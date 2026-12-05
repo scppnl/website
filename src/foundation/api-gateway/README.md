@@ -1,13 +1,14 @@
 # API gateway
 
-A small TypeScript Cloudflare Worker (`scpp-api-gateway`) that serves the contact and
-booking APIs from one hostname, `https://api.blokhutdewildert.nl`. Cloud Run domain
+A small TypeScript Cloudflare Worker (`scpp-api-gateway`) that serves the contact, booking and
+access APIs from one hostname, `https://api.blokhutdewildert.nl`. Cloud Run domain
 mappings cannot route by path, so this Worker does it.
 
 | Path | Forwarded to |
 | --- | --- |
 | `/contact`, `/contact/...` | `CONTACT_API_ORIGIN` (contact API) |
 | `/bookings`, `/bookings/...` | `BOOKING_API_ORIGIN` (booking API) |
+| `/access-requests`, `/access-requests/...` | `ACCESS_API_ORIGIN` (access API) |
 | anything else | `404 Not found` |
 
 The origins are plain `vars` in `wrangler.json`. A missing or non-HTTPS origin answers
@@ -17,8 +18,10 @@ The origins are plain `vars` in `wrangler.json`. A missing or non-HTTPS origin a
 
 - It forwards method, body, query string and headers, and returns the API's response
   unchanged. Upstream redirects are not followed.
-- It **drops the `Cookie` header**. The session cookie belongs to the auth API only.
-- **CORS, validation and Turnstile stay in the APIs.** Preflights (`OPTIONS`) pass straight
+- It **drops the `Cookie` header**. The session cookie belongs to the auth API only. APIs behind the
+  gateway authenticate with a bearer token instead: the foundation site gets one from the auth API
+  (`POST /auth/token`) and sends it in `Authorization`, which the gateway forwards untouched.
+- **CORS, validation, Turnstile and token checks stay in the APIs.** Preflights (`OPTIONS`) pass straight
   through, so the allowed origins are still the ones in `infra/production/apis.tf`.
   Turnstile checks the *site's* hostname, not the API's, so it is unaffected.
 - **The auth API is not behind it.** The auth API compares the request host with
@@ -48,7 +51,7 @@ curl -i -X OPTIONS http://localhost:8787/contact \
 
 CI publishes the Worker on pushes to `main` that affect this project (a **sites_only**
 dispatch does not). `eng/gateway.mjs` deploys with the pinned Wrangler and then checks the
-live `workers.dev` URL: a CORS preflight for `/contact` and `/bookings` must return `204`
+live `workers.dev` URL: a CORS preflight for `/contact`, `/bookings` and `/access-requests` must return `204`
 with the allowed origin, and an unknown path must return `404`.
 
 ### One-time setup (administrator)
