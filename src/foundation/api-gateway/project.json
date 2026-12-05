@@ -14,7 +14,7 @@
         "{projectRoot}/dist"
       ],
       "options": {
-        "cwd": "src/apps/api-gateway",
+        "cwd": "src/foundation/api-gateway",
         "command": "npm run build"
       }
     },
@@ -25,7 +25,7 @@
       ],
       "outputs": [],
       "options": {
-        "cwd": "src/apps/api-gateway",
+        "cwd": "src/foundation/api-gateway",
         "command": "npm test"
       }
     }

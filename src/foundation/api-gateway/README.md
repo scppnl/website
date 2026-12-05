@@ -23,7 +23,7 @@ The origins are plain `vars` in `wrangler.json`. A missing or non-HTTPS origin a
   Turnstile checks the *site's* hostname, not the API's, so it is unaffected.
 - **The auth API is not behind it.** The auth API compares the request host with
   `Auth:ApiOrigin` and the flow cookie is host-only, so it is served from its own
-  hostname, `auth.blokhutdewildert.nl` (see the [auth guide](../../foundation/auth-api/README.md)).
+  hostname, `auth.blokhutdewildert.nl` (see the [auth guide](../auth-api/README.md)).
 - No API reads the client IP, so the proxy hop changes nothing for them.
 
 ## Development

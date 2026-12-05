@@ -51,6 +51,7 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             src/apps/*/package-lock.json
+            src/foundation/api-gateway/package-lock.json
       - name: Pin npm
         run: npm install --global npm@11.19.1
       - name: Set up .NET
@@ -318,11 +319,11 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-          cache-dependency-path: src/apps/api-gateway/package-lock.json
+          cache-dependency-path: src/foundation/api-gateway/package-lock.json
       - name: Pin npm
         run: npm install --global npm@11.19.1
       - name: Install locked deployment tooling
-        working-directory: src/apps/api-gateway
+        working-directory: src/foundation/api-gateway
         run: npm ci --no-audit --no-fund
       - name: Publish existing Worker
         id: publish

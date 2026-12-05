@@ -108,7 +108,7 @@ belong to **De Wildert PenP**, account `92f5552d0543ddca6c17f012ab294a9f`.
 These existing Workers do not use Cloudflare Builds or custom domains.
 `scpp-api-gateway` is a TypeScript code Worker that serves the contact and booking APIs
 from one hostname by path. It has its own `deploy-gateway` job (`eng/gateway.mjs`), not
-the static-site deploy. See the [gateway guide](src/apps/api-gateway/README.md).
+the static-site deploy. See the [gateway guide](src/foundation/api-gateway/README.md).
 
 ### One-time credential setup
 

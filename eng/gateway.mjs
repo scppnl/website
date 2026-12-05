@@ -9,7 +9,7 @@ import { accountId } from './production.mjs';
 export const gateway = {
   project: 'api-gateway',
   worker: 'scpp-api-gateway',
-  directory: 'src/apps/api-gateway',
+  directory: 'src/foundation/api-gateway',
   url: 'https://scpp-api-gateway.de-wildert-penp.workers.dev',
 };
 // A browser origin each API allows (infra/production/apis.tf), used for the CORS preflight checks.

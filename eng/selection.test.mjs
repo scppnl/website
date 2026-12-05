@@ -17,9 +17,9 @@ for (const [files, expected] of [
   [['src/apps/frontpage-association/package-lock.json'], [both[0]]],
   [['src/apps/frontpage-foundation/src/app/app.ts'], [both[1]]],
   [['src/apps/frontpage-foundation/package-lock.json'], [both[1]]],
-  [['src/apps/api-gateway/src/gateway.ts'], ['api-gateway']],
-  [['src/apps/api-gateway/wrangler.json'], ['api-gateway']],
-  [['src/apps/api-gateway/package-lock.json'], ['api-gateway']],
+  [['src/foundation/api-gateway/src/gateway.ts'], ['api-gateway']],
+  [['src/foundation/api-gateway/wrangler.json'], ['api-gateway']],
+  [['src/foundation/api-gateway/package-lock.json'], ['api-gateway']],
   [[`${bookingRoot}/src/Scpp.Foundation.Booking.Api/Program.cs`], ['booking-api']],
   [[`${bookingRoot}/src/Scpp.Foundation.Booking.Api/Scpp.Foundation.Booking.Api.csproj`], ['booking-api']],
   [[`${bookingRoot}/tests/Scpp.Foundation.Booking.Api.UnitTests/DummyEndpointTests.cs`], ['booking-api']],
@@ -57,7 +57,7 @@ for (const [files, expected] of [
   [['.editorconfig'], all],
   [['Directory.Packages.props'], all],
   [['NuGet.Config'], all],
-  [['README.md', 'src/apps/frontpage-association/README.md', 'src/apps/frontpage-foundation/README.md', 'src/apps/api-gateway/README.md', `${authRoot}/README.md`, `${bookingRoot}/README.md`, `${contactRoot}/README.md`], []],
+  [['README.md', 'src/apps/frontpage-association/README.md', 'src/apps/frontpage-foundation/README.md', 'src/foundation/api-gateway/README.md', `${authRoot}/README.md`, `${bookingRoot}/README.md`, `${contactRoot}/README.md`], []],
 ]) {
   test(`affected selection: ${files.join(', ')}`, () => {
     const result = spawnSync(process.execPath,
