@@ -20,6 +20,13 @@ public sealed class AccessApiStartupTests
     }
 
     [TestMethod]
+    public async Task MissingFirestoreProjectStopsTheHost()
+    {
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+            AccessTestHost.StartAsync(builder => builder.Configuration["Access:Firestore:ProjectId"] = null));
+    }
+
+    [TestMethod]
     public async Task WildcardCorsOriginIsRejected()
     {
         var exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>

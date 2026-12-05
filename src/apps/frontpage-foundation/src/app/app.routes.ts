@@ -3,8 +3,8 @@ import { authGuard } from './auth/auth.guard';
 import { requireSession } from './auth/require-session.guard';
 import { AdminLayout } from './layout/admin-layout/admin-layout';
 import { SiteLayout } from './layout/site-layout/site-layout';
+import { HttpLockAccessRequestService } from './lock-access/http-lock-access-request.service';
 import { LockAccessRequestService } from './lock-access/lock-access-request.service';
-import { SimulatedLockAccessRequestService } from './lock-access/simulated-lock-access-request.service';
 
 export const routes: Routes = [
   {
@@ -32,8 +32,7 @@ export const routes: Routes = [
     },
     // Members only: signed-out visitors go to /inloggen and come back here afterwards.
     canActivate: [requireSession],
-    // Until the API exists, requests are only simulated. Swap this provider for the HTTP service.
-    providers: [{ provide: LockAccessRequestService, useClass: SimulatedLockAccessRequestService }],
+    providers: [{ provide: LockAccessRequestService, useClass: HttpLockAccessRequestService }],
     loadComponent: () => import('./pages/lock-access/lock-access').then((m) => m.LockAccess),
   },
   {

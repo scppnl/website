@@ -63,12 +63,23 @@ internal static class TestTokens
         return $"{parts[0]}.{new string(payload)}.{parts[2]}";
     }
 
-    private static Dictionary<string, object> Claims(TokenSpec spec) => new()
+    private static Dictionary<string, object> Claims(TokenSpec spec)
     {
-        ["sub"] = spec.Subject,
-        ["email"] = spec.Email,
-        ["permissions"] = spec.Permissions.ToArray(),
-    };
+        var claims = new Dictionary<string, object>
+        {
+            ["sub"] = spec.Subject,
+            ["permissions"] = spec.Permissions.ToArray(),
+        };
+        if (spec.Email is not null) {
+            claims["email"] = spec.Email;
+        }
+
+        if (spec.Name is not null) {
+            claims["name"] = spec.Name;
+        }
+
+        return claims;
+    }
 
     private static byte[] Payload(string token) => Base64UrlEncoder.DecodeBytes(token.Split('.')[1]);
 }

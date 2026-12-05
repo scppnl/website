@@ -71,6 +71,16 @@
             @if (status() === 'error') {
               <p class="alert alert--error" role="alert">{{ content.errors.submit }}</p>
             }
+            @if (status() === 'session-expired') {
+              <p class="alert alert--error" role="alert">
+                {{ content.errors.sessionExpired }}
+                @if (signInHref; as href) {
+                  <a [href]="href" target="_blank" rel="noopener">{{
+                    content.errors.signInAgain
+                  }}</a>
+                }
+              </p>
+            }
 
             <fieldset id="field-locks" class="locks" aria-describedby="locks-hint">
               <legend>Sloten</legend>

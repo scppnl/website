@@ -37,6 +37,9 @@
         },
         {
           "env": "AUTH_API_BASE_URL"
+        },
+        {
+          "env": "ACCESS_API_BASE_URL"
         }
       ]
     },

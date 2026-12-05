@@ -4,7 +4,11 @@ export type LockId =
   | 'magazijn-binnendeur'
   | 'magazijn-buitendeur';
 
-/** What the lock access API will receive. `start` and `end` are local `YYYY-MM-DDTHH:mm`, without offset. */
+/**
+ * What the access API receives. `start` and `end` are UTC instants (`2026-12-28T16:00:00.000Z`):
+ * the form works in clubhouse time (Europe/Amsterdam), and the page converts before sending. Who
+ * asks is not part of it; the API takes that from the bearer token.
+ */
 export interface LockAccessRequest {
   readonly locks: readonly LockId[];
   readonly start: string;

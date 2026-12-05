@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { siteKey, testSiteKey, bookingApiUrl, contactApiUrl, authApiUrl } from './frontend.mjs';
+import { siteKey, testSiteKey, bookingApiUrl, contactApiUrl, authApiUrl, accessApiUrl } from './frontend.mjs';
 
 test('booking API activation defaults off and accepts only an HTTPS origin', () => {
   assert.equal(bookingApiUrl({}), '');
@@ -35,6 +35,13 @@ test('contact API activation uses a public HTTPS origin for both forms', () => {
     'https://contact-api-979979719406.europe-west4.run.app');
   for (const value of ['http://example.org', 'https://example.org/contact', 'https://user:password@example.org', 'https://example.org?x=1', 'https://example.org#contact'])
     assert.throws(() => contactApiUrl({ CONTACT_API_BASE_URL: value }), /CONTACT_API_BASE_URL must be an HTTPS origin/);
+});
+
+test('access API activation defaults off and accepts only an HTTPS origin', () => {
+  assert.equal(accessApiUrl({}), '');
+  assert.equal(accessApiUrl({ ACCESS_API_BASE_URL: ' https://api.blokhutdewildert.nl/ ' }), 'https://api.blokhutdewildert.nl');
+  for (const value of ['api.example.org', 'http://example.org', 'https://example.org/access-requests', 'https://user:password@example.org', 'https://example.org?x=1'])
+    assert.throws(() => accessApiUrl({ ACCESS_API_BASE_URL: value }), /ACCESS_API_BASE_URL must be an HTTPS origin/);
 });
 
 test('auth API activation defaults off and accepts only an HTTPS origin', () => {

@@ -5,6 +5,32 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.2] - 2026-12-05
+
+### Added
+
+- Send lock access requests to the access API (`POST /access-requests`) instead of simulating
+  them. The page asks the auth API for a short-lived bearer token (`POST /auth/token`, with the
+  session cookie), kept in memory and reused until 30 seconds before it expires, and an HTTP
+  interceptor adds it to requests to the access API only (never to another host); a `401` fetches
+  one fresh token and sends the request once more. The API takes who asks from the token, so the
+  body carries no requester.
+- Build setting `ACCESS_API_BASE_URL` (Actions variable and `eng/frontend.mjs`): the origin the
+  access API is reached at, `https://api.blokhutdewildert.nl` in production and
+  `http://localhost:5083` in development. While it is empty, sending fails and the form says so.
+- When the session has ended, the form keeps what was typed and says so, with a link that signs in
+  again in a new tab so the form is not lost.
+
+### Changed
+
+- The form sends `start` and `end` as UTC instants (`2026-12-28T16:00:00.000Z`) instead of
+  Europe/Amsterdam wall-clock times without an offset, as the API stores timestamps. What the
+  visitor types, checks and sees in the confirmation is still clubhouse time.
+
+### Removed
+
+- `SimulatedLockAccessRequestService`.
+
 ## [0.1.1] - 2026-12-05
 
 ### Changed

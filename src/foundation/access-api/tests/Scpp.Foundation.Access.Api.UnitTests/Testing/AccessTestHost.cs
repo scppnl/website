@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Scpp.Foundation.Access.Api.Authentication;
+using Scpp.Foundation.Access.Api.Google;
 using Serilog.Core;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Testing;
@@ -15,32 +16,48 @@ internal sealed class AccessTestHost : IAsyncDisposable
     internal const string FrontendOrigin = "https://frontend.example.org";
     internal const string ManagePermission = "access-requests.manage";
 
-    internal const string SubmitBody = """{"locks":["voordeur-grote-gebouw"],"start":"2026-12-12T10:00","end":"2026-12-12T12:00","reason":"Opruimen na de kerstmarkt"}""";
+    internal const string ProjectId = "test-project";
+    internal const string Reason = "Opruimen na de kerstmarkt";
+
     internal const string DecisionBody = """{"outcome":"approved","comment":"Veel plezier","notify":true}""";
 
     private readonly WebApplication app;
     private readonly HttpClient client;
 
-    private AccessTestHost(WebApplication app, HttpClient client, JwksStub jwks, CollectingSink sink)
+    private AccessTestHost(WebApplication app, HttpClient client, JwksStub jwks, GoogleCloudStub cloud, CollectingSink sink)
     {
         this.app = app;
         this.client = client;
         Jwks = jwks;
+        Cloud = cloud;
         Sink = sink;
     }
 
+    /// <summary>A valid submission: one lock, starting a week from now and lasting two hours.</summary>
+    internal static string SubmitBody => SubmitJson(DateTimeOffset.UtcNow.AddDays(7), TimeSpan.FromHours(2));
+
+    /// <summary>A submission starting at <paramref name="start"/>, as the frontend sends it (UTC, with a <c>Z</c>).</summary>
+    internal static string SubmitJson(DateTimeOffset start, TimeSpan duration, string reason = Reason) =>
+        $$"""{"locks":["voordeur-grote-gebouw","magazijn-buitendeur"],"start":"{{Instant(start)}}","end":"{{Instant(start + duration)}}","reason":"{{reason}}"}""";
+
+    internal static string Instant(DateTimeOffset value) => value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture);
+
     internal JwksStub Jwks { get; }
+
+    internal GoogleCloudStub Cloud { get; }
 
     internal CollectingSink Sink { get; }
 
     internal static async Task<AccessTestHost> StartAsync(Action<WebApplicationBuilder>? configure = null)
     {
         var jwks = new JwksStub();
+        var cloud = new GoogleCloudStub();
         var sink = new CollectingSink();
         var app = AccessApi.Build(["--urls", "http://127.0.0.1:0", "--environment", "Testing"], builder => {
             Configure(builder);
             builder.Services.AddSingleton<ILogEventSink>(sink);
             builder.Services.AddHttpClient(AccessAuthentication.JwksClient).ConfigurePrimaryHttpMessageHandler(() => jwks);
+            builder.Services.AddHttpClient(GoogleEndpoints.CloudClient).ConfigurePrimaryHttpMessageHandler(() => cloud);
             configure?.Invoke(builder);
         });
         await app.StartAsync();
@@ -48,7 +65,7 @@ internal sealed class AccessTestHost : IAsyncDisposable
         {
             BaseAddress = new Uri(app.Urls.Single()),
         };
-        return new(app, client, jwks, sink);
+        return new(app, client, jwks, cloud, sink);
     }
 
     public async ValueTask DisposeAsync()
@@ -100,6 +117,7 @@ internal sealed class AccessTestHost : IAsyncDisposable
         var configuration = builder.Configuration;
         configuration["Access:Auth:Issuer"] = Issuer;
         configuration["Access:Auth:Audience"] = Audience;
+        configuration["Access:Firestore:ProjectId"] = ProjectId;
         configuration["Cors:AllowedOrigins:0"] = FrontendOrigin;
     }
 }

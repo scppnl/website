@@ -32,7 +32,7 @@ public sealed class AccessRequestAuthorizationTests
 
         using var response = await host.SendWithTokenAsync(new HttpMethod(method), path, TestTokens.Valid());
 
-        Assert.AreEqual(managersOnly ? HttpStatusCode.Forbidden : HttpStatusCode.NotImplemented, response.StatusCode);
+        Assert.AreEqual(managersOnly ? HttpStatusCode.Forbidden : HttpStatusCode.Created, response.StatusCode);
     }
 
     [TestMethod]
@@ -43,7 +43,7 @@ public sealed class AccessRequestAuthorizationTests
 
         using var response = await host.SendWithTokenAsync(new HttpMethod(method), path, TestTokens.Manager());
 
-        Assert.AreEqual(HttpStatusCode.NotImplemented, response.StatusCode);
+        Assert.AreEqual(AccessRequestRoutes.Allowed(new HttpMethod(method), path), response.StatusCode);
     }
 
     [TestMethod]
@@ -85,11 +85,24 @@ public sealed class AccessRequestAuthorizationTests
     }
 
     [TestMethod]
+    [DynamicData(nameof(Paths))]
+    public async Task ATokenWithoutAnEmailAddressIsForbiddenEverywhere(string method, string path)
+    {
+        await using var host = await AccessTestHost.StartAsync();
+        var token = TestTokens.Create(new TokenSpec { Email = null, Permissions = [AccessTestHost.ManagePermission] });
+
+        using var response = await host.SendWithTokenAsync(new HttpMethod(method), path, token);
+
+        Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.IsEmpty(host.Cloud.FirestoreCalls);
+    }
+
+    [TestMethod]
     public async Task UnfinishedRoutesAnswerWithAProblemDocument()
     {
         await using var host = await AccessTestHost.StartAsync();
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access-requests", TestTokens.Valid());
+        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests", TestTokens.Manager());
 
         Assert.AreEqual(HttpStatusCode.NotImplemented, response.StatusCode);
         Assert.AreEqual("application/problem+json", response.Content.Headers.ContentType!.MediaType);

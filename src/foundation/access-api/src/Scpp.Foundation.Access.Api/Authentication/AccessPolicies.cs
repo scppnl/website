@@ -7,4 +7,7 @@ internal static class AccessPolicies
 
     /// <summary>The claim of the access token that lists the user's permissions, one claim per permission.</summary>
     internal const string PermissionsClaim = "permissions";
+
+    /// <summary>The claim with the user's e-mail address, which is also the identity's name.</summary>
+    internal const string EmailClaim = "email";
 }

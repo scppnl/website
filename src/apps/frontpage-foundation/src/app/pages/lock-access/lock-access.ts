@@ -13,9 +13,14 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { map } from 'rxjs';
 import { currentDate } from '../../../current-date';
+import { AUTH_API_BASE_URL } from '../../auth/auth-api-config';
+import { signInUrl } from '../../auth/sign-in-url';
 import { lockAccessPage } from '../../content/site-content';
 import { LockAccessRequest, LockId } from '../../lock-access/lock-access-request';
-import { LockAccessRequestService } from '../../lock-access/lock-access-request.service';
+import {
+  LockAccessRequestService,
+  SessionExpiredError,
+} from '../../lock-access/lock-access-request.service';
 import {
   clubhouseInstant,
   clubhouseNow,
@@ -27,7 +32,7 @@ import {
 import { MemberBar } from '../../layout/member-bar/member-bar';
 import { Icon } from '../../shared/icon/icon';
 
-type SubmitStatus = 'idle' | 'submitting' | 'success' | 'error';
+type SubmitStatus = 'idle' | 'submitting' | 'success' | 'error' | 'session-expired';
 type FieldKey = 'locks' | 'start' | 'end' | 'reason';
 type Errors = Partial<Record<FieldKey, string>>;
 
@@ -65,6 +70,13 @@ export class LockAccess {
   private readonly injector = inject(Injector);
 
   protected readonly content = lockAccessPage;
+  /**
+   * Signing in again is a full page load, which would empty the form, so the link opens a new tab and
+   * the visitor presses the button again here. `null` while no auth API is configured.
+   */
+  protected readonly signInHref = signInUrl(inject(AUTH_API_BASE_URL), {
+    returnTo: '/toegang-aanvragen',
+  });
   /** Prerendered with the build's date, then the clubhouse date in the browser. */
   protected readonly minDate = signal(currentDate()().today);
   /**
@@ -219,18 +231,18 @@ export class LockAccess {
       return;
     }
 
-    const request = this.toRequest();
+    const { request, local } = this.toRequest();
     this.status.set('submitting');
     this.form.disable();
     try {
       await this.service.submit(request);
-    } catch {
-      this.status.set('error');
+    } catch (error) {
+      this.status.set(error instanceof SessionExpiredError ? 'session-expired' : 'error');
       return;
     } finally {
       this.form.enable({ emitEvent: false });
     }
-    this.sent.set(this.toSent(request));
+    this.sent.set(this.toSent(request, local));
     this.status.set('success');
     afterNextRender(() => this.sentHeading()?.nativeElement.focus(), { injector: this.injector });
   }
@@ -254,18 +266,30 @@ export class LockAccess {
     this.status.set('idle');
   }
 
-  private toRequest(): LockAccessRequest {
+  /**
+   * What is sent (UTC instants, which the API stores) and the clubhouse wall-clock times the visitor
+   * typed, which the confirmation shows. The form was validated, so both ends are real times.
+   */
+  private toRequest(): { request: LockAccessRequest; local: { start: string; end: string } } {
     const { period, reason } = this.form.getRawValue();
+    const instant = (date: string, time: string) =>
+      (clubhouseInstant(date, time) ?? new Date(Number.NaN)).toISOString();
     return {
-      locks: this.chosenLocks().map((lock) => lock.id),
-      start: toLocalIso(period.startDate, period.startTime),
-      end: toLocalIso(period.endDate, period.endTime),
-      reason: reason.trim(),
+      request: {
+        locks: this.chosenLocks().map((lock) => lock.id),
+        start: instant(period.startDate, period.startTime),
+        end: instant(period.endDate, period.endTime),
+        reason: reason.trim(),
+      },
+      local: {
+        start: toLocalIso(period.startDate, period.startTime),
+        end: toLocalIso(period.endDate, period.endTime),
+      },
     };
   }
 
   /** Built from what was sent, not from the form, which the visitor may have changed meanwhile. */
-  private toSent(request: LockAccessRequest): SentRequest {
+  private toSent(request: LockAccessRequest, local: { start: string; end: string }): SentRequest {
     const moment = (value: string) => {
       const [date, time] = value.split('T');
       return `${formatDay(date, true)}, ${time}`;
@@ -274,8 +298,8 @@ export class LockAccess {
       locks: request.locks
         .map((id) => this.content.locks.find((lock) => lock.id === id)?.name ?? id)
         .join(', '),
-      start: moment(request.start),
-      end: moment(request.end),
+      start: moment(local.start),
+      end: moment(local.end),
       reason: request.reason,
       submittedAt: clubhouseNow().time,
     };

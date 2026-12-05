@@ -1,7 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
-import { LockAccessRequestService } from '../../lock-access/lock-access-request.service';
+import { AUTH_API_BASE_URL } from '../../auth/auth-api-config';
+import {
+  LockAccessRequestService,
+  SessionExpiredError,
+} from '../../lock-access/lock-access-request.service';
 import { LockAccess } from './lock-access';
 
 /** Far enough ahead that the "not in the past" rule never trips these tests. */
@@ -18,7 +22,11 @@ describe('LockAccess', () => {
     submit.mockResolvedValue(undefined);
     await TestBed.configureTestingModule({
       imports: [LockAccess],
-      providers: [provideRouter([]), { provide: LockAccessRequestService, useValue: { submit } }],
+      providers: [
+        provideRouter([]),
+        { provide: LockAccessRequestService, useValue: { submit } },
+        { provide: AUTH_API_BASE_URL, useValue: 'https://auth.example.org' },
+      ],
     }).compileComponents();
   });
 
@@ -191,10 +199,11 @@ describe('LockAccess', () => {
     await fillValidForm();
     await submitForm();
 
+    // 19:00 and 21:30 in Amsterdam in June (UTC+2): the API receives instants, not wall-clock times.
     expect(submit).toHaveBeenCalledWith({
       locks: ['magazijn-binnendeur', 'magazijn-buitendeur'],
-      start: `${DAY}T19:00`,
-      end: `${DAY}T21:30`,
+      start: `${DAY}T17:00:00.000Z`,
+      end: `${DAY}T19:30:00.000Z`,
       reason: 'Tenten drogen en opbergen na het najaarskamp.',
     });
     expect(element.querySelector('form')).toBeNull();
@@ -202,6 +211,9 @@ describe('LockAccess', () => {
     const details = text('.sent__details');
     expect(details).toContain('Magazijn binnendeur, Magazijn buitendeur');
     expect(details).toContain('Tenten drogen en opbergen na het najaarskamp.');
+    // The confirmation still shows what the visitor typed: clubhouse time, not UTC.
+    expect(details).toContain('19:00');
+    expect(details).toContain('21:30');
     expect(text('.sent__status')).toContain('Openstaand');
     expect(text('.sent__status')).toContain('Ingediend vandaag om');
   });
@@ -236,6 +248,42 @@ describe('LockAccess', () => {
     await submitForm();
 
     expect(text('.alert--error')).toBe('Het versturen is niet gelukt. Probeer het later opnieuw.');
+    expect(element.querySelector('.sent')).toBeNull();
+    expect(field('#reason').value).toBe('Tenten drogen en opbergen na het najaarskamp.');
+    expect((element.querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(
+      false,
+    );
+  });
+
+  it('sends winter times as UTC+1', async () => {
+    const { toggleLock, setPeriod, setValue, submitForm } = await setup();
+    await toggleLock(0);
+    await setPeriod('19:00', '21:30', '2099-01-15');
+    await setValue('#reason', 'Tenten drogen en opbergen na het najaarskamp.');
+    await submitForm();
+
+    expect(submit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        start: '2099-01-15T18:00:00.000Z',
+        end: '2099-01-15T20:30:00.000Z',
+      }),
+    );
+  });
+
+  it('asks to sign in again, in a new tab, and keeps the input when the session has ended', async () => {
+    submit.mockRejectedValue(new SessionExpiredError());
+    const { fillValidForm, submitForm, element, field, text } = await setup();
+    await fillValidForm();
+    await submitForm();
+
+    expect(text('.alert--error')).toContain('Je bent niet meer ingelogd');
+    expect(text('.alert--error')).not.toContain('Het versturen is niet gelukt');
+    const link = element.querySelector('.alert--error a') as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toBe(
+      'https://auth.example.org/auth/google?return=%2Ftoegang-aanvragen',
+    );
+    expect(link.target).toBe('_blank');
+    expect(link.rel).toContain('noopener');
     expect(element.querySelector('.sent')).toBeNull();
     expect(field('#reason').value).toBe('Tenten drogen en opbergen na het najaarskamp.');
     expect((element.querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(

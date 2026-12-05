@@ -1,0 +1,92 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { ACCESS_API_BASE_URL } from './access-api-config';
+import { HttpLockAccessRequestService } from './http-lock-access-request.service';
+import { LockAccessRequest } from './lock-access-request';
+import { SessionExpiredError } from './lock-access-request.service';
+
+describe('HttpLockAccessRequestService', () => {
+  const request: LockAccessRequest = {
+    locks: ['voordeur-grote-gebouw', 'magazijn-buitendeur'],
+    start: '2026-12-28T16:00:00.000Z',
+    end: '2026-12-28T22:00:00.000Z',
+    reason: 'Winterkamp welpen: opbouw.',
+  };
+
+  function setup(baseUrl = 'https://api.example.org/') {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        HttpLockAccessRequestService,
+        { provide: ACCESS_API_BASE_URL, useValue: baseUrl },
+      ],
+    });
+    return {
+      service: TestBed.inject(HttpLockAccessRequestService),
+      http: TestBed.inject(HttpTestingController),
+    };
+  }
+
+  afterEach(() => TestBed.inject(HttpTestingController).verify());
+
+  it('posts the request, and only the request, to the access API', async () => {
+    const { service, http } = setup();
+
+    const result = service.submit(request);
+    const call = http.expectOne('https://api.example.org/access-requests');
+    expect(call.request.method).toBe('POST');
+    expect(call.request.body).toEqual(request);
+    expect(Object.keys(call.request.body as object).sort()).toEqual([
+      'end',
+      'locks',
+      'reason',
+      'start',
+    ]);
+    call.flush({ id: 'abc' }, { status: 201, statusText: 'Created' });
+
+    await expect(result).resolves.toBeUndefined();
+  });
+
+  it('rejects when the API refuses the request', async () => {
+    const { service, http } = setup();
+
+    const result = service.submit(request);
+    http
+      .expectOne('https://api.example.org/access-requests')
+      .flush(
+        { errors: { start: ['The start cannot be in the past.'] } },
+        { status: 400, statusText: 'Bad Request' },
+      );
+
+    await expect(result).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('rejects when the API is down', async () => {
+    const { service, http } = setup();
+
+    const result = service.submit(request);
+    http.expectOne('https://api.example.org/access-requests').error(new ProgressEvent('error'));
+
+    await expect(result).rejects.toBeTruthy();
+  });
+
+  it('reports a 401 as an ended session', async () => {
+    const { service, http } = setup();
+
+    const result = service.submit(request);
+    http
+      .expectOne('https://api.example.org/access-requests')
+      .flush('', { status: 401, statusText: 'Unauthorized' });
+
+    await expect(result).rejects.toBeInstanceOf(SessionExpiredError);
+  });
+
+  it('rejects without a request when the access API is not configured', async () => {
+    const { service, http } = setup('');
+
+    await expect(service.submit(request)).rejects.toThrow('Access API is not configured');
+    http.expectNone(() => true);
+  });
+});
