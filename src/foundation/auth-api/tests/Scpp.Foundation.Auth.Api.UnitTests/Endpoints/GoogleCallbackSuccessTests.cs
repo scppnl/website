@@ -78,6 +78,67 @@ public sealed class GoogleCallbackSuccessTests
     }
 
     [TestMethod]
+    [DataRow("?return=/toegang-aanvragen")]
+    [DataRow("?prompt=select_account&return=/toegang-aanvragen")]
+    public async Task AllowedReturnPageIsTheLandingPage(string query)
+    {
+        await using var host = await AuthTestHost.StartAsync();
+
+        using var response = await host.CompleteAsync(await host.StartSignInAsync(query));
+
+        Assert.AreEqual(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.AreEqual("https://frontend.example.org/toegang-aanvragen", response.Headers.Location!.AbsoluteUri);
+        Assert.IsNotNull(ResponseCookies.Value(response, AuthCookies.Session));
+    }
+
+    [TestMethod]
+    [DataRow("?return=https://evil.example/")]
+    [DataRow("?return=//evil.example")]
+    [DataRow("?return=https://frontend.example.org/toegang-aanvragen")]
+    [DataRow("?return=/beheer")]
+    [DataRow("?return=/Toegang-Aanvragen")]
+    [DataRow("?return=/toegang-aanvragen/")]
+    [DataRow("?return=/toegang-aanvragen%3Fx%3D1")]
+    [DataRow("?return=%2F%2Fevil.example")]
+    [DataRow("?return=/toegang-aanvragen&return=/beheer")]
+    [DataRow("?return=")]
+    public async Task OtherReturnValuesLeaveTheDefaultLandingPage(string query)
+    {
+        await using var host = await AuthTestHost.StartAsync();
+
+        using var response = await host.CompleteAsync(await host.StartSignInAsync(query));
+
+        Assert.AreEqual("https://frontend.example.org/beheer", response.Headers.Location!.AbsoluteUri);
+    }
+
+    [TestMethod]
+    public async Task ReturnPageIsOnlyUsedByTheAttemptThatAskedForIt()
+    {
+        await using var host = await AuthTestHost.StartAsync();
+
+        using var asked = await host.CompleteAsync(await host.StartSignInAsync("?return=/toegang-aanvragen"));
+        using var plain = await host.SignInAsync();
+
+        Assert.AreEqual("https://frontend.example.org/toegang-aanvragen", asked.Headers.Location!.AbsoluteUri);
+        Assert.AreEqual("https://frontend.example.org/beheer", plain.Headers.Location!.AbsoluteUri);
+    }
+
+    [TestMethod]
+    public async Task ReturnPageDoesNotChangeWhereRefusedSignInsGo()
+    {
+        await using var host = await AuthTestHost.StartAsync();
+        var denied = await host.StartSignInAsync("?return=/toegang-aanvragen");
+        var cancelled = await host.StartSignInAsync("?return=/toegang-aanvragen");
+
+        using var wrongDomain = await host.CompleteAsync(denied, new IdTokenClaims { Email = "x@evil.example", HostedDomain = "evil.example" });
+        using var badState = await host.CompleteAsync(cancelled, state: "not-the-state");
+
+        Assert.AreEqual("https://frontend.example.org/inloggen/geen-toegang", wrongDomain.Headers.Location!.AbsoluteUri);
+        Assert.AreEqual("https://frontend.example.org/inloggen", badState.Headers.Location!.AbsoluteUri);
+        Assert.IsNull(ResponseCookies.Value(wrongDomain, AuthCookies.Session));
+    }
+
+    [TestMethod]
     public async Task IssuerWithoutSchemeIsAccepted()
     {
         await using var host = await AuthTestHost.StartAsync();

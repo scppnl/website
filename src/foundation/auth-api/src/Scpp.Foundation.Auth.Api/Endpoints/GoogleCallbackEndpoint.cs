@@ -28,7 +28,8 @@ internal sealed class GoogleCallbackEndpoint(
     internal async Task<IResult> GetAsync(HttpContext context, CancellationToken cancellationToken)
     {
         context.Response.Headers["Referrer-Policy"] = "no-referrer";
-        var (outcome, identity) = await ResolveAsync(context.Request.Query, ReadFlow(context.Request), cancellationToken);
+        var flow = ReadFlow(context.Request);
+        var (outcome, identity) = await ResolveAsync(context.Request.Query, flow, cancellationToken);
         // Another site can send a visitor here (SameSite=Lax cookies travel on top-level navigations), so
         // cookies are only ended once the state proved that this attempt was started from this browser.
         var attemptIsOurs = outcome != SignInOutcome.InvalidState;
@@ -39,7 +40,9 @@ internal sealed class GoogleCallbackEndpoint(
         if (outcome == SignInOutcome.Success) {
             logger.LogInformation("Google sign-in finished with {Outcome}", outcome);
             IssueSession(context.Response, identity!);
-            return TypedResults.Redirect(settings.FrontendUri(settings.PostSignInPath).AbsoluteUri);
+            // The flow cookie is encrypted, but the value is checked against the fixed pages again before it is followed.
+            var landing = AuthSettings.AllowedReturnPath(flow?.ReturnPath) ?? settings.PostSignInPath;
+            return TypedResults.Redirect(settings.FrontendUri(landing).AbsoluteUri);
         }
 
         logger.LogWarning("Google sign-in finished with {Outcome}", outcome);

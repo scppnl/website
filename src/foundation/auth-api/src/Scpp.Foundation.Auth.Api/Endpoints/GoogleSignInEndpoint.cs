@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.WebUtilities;
 using Scpp.Foundation.Auth.Api.Configuration;
 using Scpp.Foundation.Auth.Api.Google;
@@ -15,12 +16,12 @@ internal sealed class GoogleSignInEndpoint(AuthSettings settings, CookieProtecto
 
     internal IResult Get(HttpContext context)
     {
-        // Only the one known prompt value is ever honoured; nothing else from the query is forwarded.
+        // Only the one known prompt value and the fixed return pages are ever honoured; nothing else from the
+        // query is forwarded, and the return page is never sent to Google.
         var selectAccount = context.Request.Query["prompt"].ToString() == SelectAccount;
+        var returnPath = AuthSettings.AllowedReturnPath(context.Request.Query["return"].ToString());
         if (!string.Equals(context.Request.Host.Value, settings.ApiOrigin.Authority, StringComparison.OrdinalIgnoreCase)) {
-            // The flow cookie is host-only, so the flow must start on the host that receives the callback.
-            var canonical = new Uri(settings.ApiOrigin, "/auth/google").AbsoluteUri;
-            return TypedResults.Redirect(selectAccount ? $"{canonical}?prompt={SelectAccount}" : canonical);
+            return RedirectToCanonicalHost(selectAccount, returnPath);
         }
 
         var pkce = PkcePair.Create();
@@ -30,6 +31,7 @@ internal sealed class GoogleSignInEndpoint(AuthSettings settings, CookieProtecto
             Nonce = PkcePair.Random(),
             CodeVerifier = pkce.Verifier,
             CreatedAt = clock.GetUtcNow().ToUnixTimeSeconds(),
+            ReturnPath = returnPath,
         };
         var parameters = new Dictionary<string, string?>
         {
@@ -51,5 +53,21 @@ internal sealed class GoogleSignInEndpoint(AuthSettings settings, CookieProtecto
             protector.Protect(AuthCookies.Flow, JsonSerializer.SerializeToUtf8Bytes(flow, AuthJsonContext.Default.FlowPayload)),
             AuthCookies.Options(clock.GetUtcNow().Add(FlowLifetime)));
         return TypedResults.Redirect(QueryHelpers.AddQueryString(GoogleEndpoints.Authorization, parameters));
+    }
+
+    /// <summary>The flow cookie is host-only, so the flow must start on the host that receives the callback.</summary>
+    private RedirectHttpResult RedirectToCanonicalHost(bool selectAccount, string? returnPath)
+    {
+        var carried = new Dictionary<string, string?>();
+        if (selectAccount) {
+            carried["prompt"] = SelectAccount;
+        }
+
+        if (returnPath is not null) {
+            carried["return"] = returnPath;
+        }
+
+        var canonical = new Uri(settings.ApiOrigin, "/auth/google").AbsoluteUri;
+        return TypedResults.Redirect(QueryHelpers.AddQueryString(canonical, carried));
     }
 }

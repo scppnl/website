@@ -1,3 +1,5 @@
+using System.Collections.Frozen;
+
 namespace Scpp.Foundation.Auth.Api.Configuration;
 
 /// <summary>Validated sign-in settings. Every redirect target is derived from these values only.</summary>
@@ -16,6 +18,9 @@ internal sealed record AuthSettings(
     internal const string AccessDeniedPath = "/inloggen/geen-toegang";
     internal const string CallbackPath = "/auth/google/callback";
 
+    /// <summary>Pages that may ask to be the landing page after sign-in. Exact, case-sensitive matches only.</summary>
+    private static readonly FrozenSet<string> ReturnPaths = new[] { "/toegang-aanvragen" }.ToFrozenSet(StringComparer.Ordinal);
+
     private const string ConfigurationError =
         "Configure AUTH_GOOGLE_CLIENT_SECRET, Auth:Google:ClientId, Auth:ApiOrigin, Auth:FrontendOrigin, Auth:PostSignInPath and Auth:AllowedDomains. " +
         "Each Auth:Permissions entry needs a lowercase dotted Name and Groups that are addresses on an allowed domain. " +
@@ -24,6 +29,10 @@ internal sealed record AuthSettings(
     internal Uri CallbackUri => new(ApiOrigin, CallbackPath);
 
     internal Uri FrontendUri(string path) => new(FrontendOrigin, path);
+
+    /// <summary>The value when it is one of the fixed return pages, otherwise <c>null</c>. Nothing else is ever echoed or followed.</summary>
+    internal static string? AllowedReturnPath(string? value) =>
+        value is not null && ReturnPaths.Contains(value) ? value : null;
 
     internal static AuthSettings Load(IConfiguration configuration, IHostEnvironment environment)
     {

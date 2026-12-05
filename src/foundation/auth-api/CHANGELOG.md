@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `GET /auth/google?return=/toegang-aanvragen` makes a successful sign-in land on that page
+  instead of `Auth:PostSignInPath`, so the lock access form can send visitors through sign-in
+  and back. Only a fixed list of frontend pages is accepted, matched exactly; any other value
+  is ignored. The page is kept in the encrypted flow cookie, is checked again at the callback and
+  is never sent to Google. The redirect to `Auth:ApiOrigin` for other hosts carries it over.
+
 ## [0.0.3] - 2026-11-21
 
 ### Added

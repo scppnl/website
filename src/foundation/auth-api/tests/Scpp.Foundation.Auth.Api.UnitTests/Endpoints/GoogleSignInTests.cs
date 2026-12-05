@@ -89,6 +89,7 @@ public sealed class GoogleSignInTests
     [DataRow("?prompt=none")]
     [DataRow("?prompt=select_account&prompt=consent")]
     [DataRow("?redirect_uri=https://evil.example&state=x&hd=evil.example&login_hint=a@b.c")]
+    [DataRow("?return=/toegang-aanvragen")]
     public async Task OtherQueryValuesAreNeverForwarded(string query)
     {
         await using var host = await AuthTestHost.StartAsync();
@@ -98,6 +99,7 @@ public sealed class GoogleSignInTests
         var forwarded = QueryHelpers.ParseQuery(attempt.Location.Query);
         Assert.IsFalse(forwarded.ContainsKey("prompt"));
         Assert.IsFalse(forwarded.ContainsKey("login_hint"));
+        Assert.IsFalse(forwarded.ContainsKey("return"));
         Assert.AreEqual("https://auth.example.org/auth/google/callback", forwarded["redirect_uri"].ToString());
         Assert.AreEqual("*", forwarded["hd"].ToString());
         Assert.AreEqual(attempt.State, forwarded["state"].ToString());
@@ -115,6 +117,21 @@ public sealed class GoogleSignInTests
         Assert.AreEqual("https://auth.example.org/auth/google", plain.Headers.Location!.AbsoluteUri);
         Assert.AreEqual("https://auth.example.org/auth/google?prompt=select_account", picker.Headers.Location!.AbsoluteUri);
         Assert.IsNull(ResponseCookies.Header(plain, AuthCookies.Flow));
+    }
+
+    [TestMethod]
+    public async Task NonCanonicalHostKeepsOnlyAnAllowedReturnPage()
+    {
+        await using var host = await AuthTestHost.StartAsync();
+        const string other = "auth-api-123.europe-west4.run.app";
+
+        using var allowed = await host.GetAsync("/auth/google?return=/toegang-aanvragen", host: other);
+        using var both = await host.GetAsync("/auth/google?prompt=select_account&return=/toegang-aanvragen", host: other);
+        using var refused = await host.GetAsync("/auth/google?return=https://evil.example", host: other);
+
+        Assert.AreEqual("https://auth.example.org/auth/google?return=%2Ftoegang-aanvragen", allowed.Headers.Location!.AbsoluteUri);
+        Assert.AreEqual("https://auth.example.org/auth/google?prompt=select_account&return=%2Ftoegang-aanvragen", both.Headers.Location!.AbsoluteUri);
+        Assert.AreEqual("https://auth.example.org/auth/google", refused.Headers.Location!.AbsoluteUri);
     }
 
     [TestMethod]

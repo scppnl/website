@@ -16,8 +16,9 @@ HTTPS origin of this API with no path.
 | `GET /` | plain text `Auth API` (deployment smoke check) | 200 |
 | `GET /auth/google` | sets the flow cookie, redirects to Google | 302 |
 | `GET /auth/google?prompt=select_account` | same, forcing Google's account picker. No other `prompt` value, and nothing else from the query, is forwarded | 302 |
-| `GET /auth/google` on a host other than `Auth:ApiOrigin` | redirects to `Auth:ApiOrigin/auth/google`, because the flow cookie is host-only | 302 |
-| `GET /auth/google/callback` | success: session cookie, redirect to `Auth:FrontendOrigin` + `Auth:PostSignInPath` | 302 |
+| `GET /auth/google?return=/toegang-aanvragen` | same, and a successful sign-in lands on that page instead of `Auth:PostSignInPath`. Only the fixed pages listed below are accepted; any other value is ignored. It can be combined with `prompt=select_account` | 302 |
+| `GET /auth/google` on a host other than `Auth:ApiOrigin` | redirects to `Auth:ApiOrigin/auth/google`, because the flow cookie is host-only. An accepted `return` and `prompt=select_account` are carried over | 302 |
+| `GET /auth/google/callback` | success: session cookie, redirect to `Auth:FrontendOrigin` + the accepted `return` page, or `Auth:PostSignInPath` without one | 302 |
 | | wrong domain, unverified email, or not on `Auth:AllowedEmails`: redirect to `/inloggen/geen-toegang` | 302 |
 | | invalid, missing or expired flow cookie, state mismatch, Google `error` (such as cancel), rejected code or invalid ID token: redirect to `/inloggen` | 302 |
 | | Google unreachable, timed out or answering unusably, including the group lookup when permissions are configured | 503 |
@@ -28,8 +29,14 @@ HTTPS origin of this API with no path.
 | | `Origin` missing or not `Auth:FrontendOrigin` | 403 |
 
 The no-access redirect never carries the email: the frontend page does not show which
-account was used. There is no return-URL parameter. Every redirect target and the OAuth
-`redirect_uri` come from configuration. Responses under `/auth` are `Cache-Control: no-store`;
+account was used. The only return parameter is `return`, and it is not a URL: it must equal,
+exactly and case-sensitively, one of the frontend pages the API has a fixed list of (currently
+only `/toegang-aanvragen`, which requires a sign-in). Anything else, such as an absolute or
+protocol-relative URL, another path or a repeated parameter, is ignored without an error and the
+visitor lands on `Auth:PostSignInPath`. The accepted page is kept in the encrypted flow cookie,
+checked against the list again at the callback, and never sent to Google. A page is added to
+the list in `AuthSettings.ReturnPaths` together with the frontend's `RETURN_PATHS`. Every redirect target and the OAuth
+`redirect_uri` come from configuration or that fixed list. Responses under `/auth` are `Cache-Control: no-store`;
 the callback also sends `Referrer-Policy: no-referrer`.
 
 Sessions last eight hours, and signing in again (**Ander account kiezen**) replaces the
