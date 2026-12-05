@@ -33,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fail the build when `AUTH_API_BASE_URL` is a `run.app`, `workers.dev` or `pages.dev` host:
   the session cookie never reaches the site from there, so `/inloggen` could not show who is
   signed in. Use `https://auth.blokhutdewildert.nl`.
+- Show the rejected value when an API base URL variable is not a valid HTTPS origin, so a
+  failed website build says what to fix (credentials are masked).
 - Tell "nobody is signed in" (401) apart from "the auth API failed" on `/inloggen`, which now
   says it could not check instead of offering sign-in as if nothing were wrong.
 

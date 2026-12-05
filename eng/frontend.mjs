@@ -22,7 +22,7 @@ function apiUrl(env, name) {
   if (!value) return '';
   const url = URL.parse(value);
   if (!url || url.protocol !== 'https:' || url.origin !== value || url.username || url.password)
-    throw new Error(`${name} must be an HTTPS origin without a path or credentials.`);
+    throw new Error(`${name} must be an HTTPS origin without a path or credentials, such as https://auth.example.org. Received ${JSON.stringify(value.replace(/\/\/[^/@]*@/, '//***@'))}.`);
   return value;
 }
 export function siteKey(env = process.env, name = 'TURNSTILE_SITE_KEY') {
