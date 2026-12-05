@@ -2,8 +2,11 @@ using System.Security.Claims;
 using Scpp.Foundation.Access.Api.Authentication;
 using Scpp.Foundation.Access.Api.Configuration;
 using Scpp.Foundation.Access.Api.Endpoints;
+using Scpp.Foundation.Access.Api.Google;
 using Scpp.Foundation.Access.Api.Logging;
 using Scpp.Foundation.Access.Api.Serialization;
+using Scpp.Foundation.Access.Api.Storage;
+using Scpp.Foundation.Access.Api.Validation;
 using Scpp.Foundation.Access.Contracts;
 
 namespace Scpp.Foundation.Access.Api;
@@ -17,8 +20,9 @@ internal static class AccessApi
         builder.Services.ConfigureHttpJsonOptions(options =>
             options.SerializerOptions.TypeInfoResolverChain.Insert(0, AccessJsonContext.Default));
         builder.AddBearerAuthentication();
+        AddStorage(builder);
         configure?.Invoke(builder);
-        builder.Services.AddSingleton(AccessSettings.Load(builder.Configuration, builder.Environment));
+        AddSettings(builder);
         AddCors(builder);
 
         var app = builder.Build();
@@ -36,8 +40,8 @@ internal static class AccessApi
 
         // Resources, not operations: the HTTP method says what happens. Anyone signed in may submit; the rest is for managers.
         var requests = app.MapGroup("/access-requests");
-        requests.MapPost("/", (SubmitAccessRequestDto request, ClaimsPrincipal user, CancellationToken cancellationToken) =>
-            AccessRequestsEndpoint.PostAsync(request, user, cancellationToken));
+        requests.MapPost("/", (SubmitAccessRequestDto request, ClaimsPrincipal user, AccessRequestsEndpoint endpoint, CancellationToken cancellationToken) =>
+            endpoint.PostAsync(request, user, cancellationToken));
 
         var managed = requests.MapGroup("").RequireAuthorization(AccessPolicies.Manage);
         managed.MapGet("/", (string? status, CancellationToken cancellationToken) =>
@@ -48,6 +52,27 @@ internal static class AccessApi
             AccessRequestDecisionEndpoint.PutAsync(id, decision, user, cancellationToken));
         managed.MapDelete("/{id}/decision", (string id, ClaimsPrincipal user, CancellationToken cancellationToken) =>
             AccessRequestDecisionEndpoint.DeleteAsync(id, user, cancellationToken));
+    }
+
+    private static void AddSettings(WebApplicationBuilder builder)
+    {
+        builder.Services.AddSingleton(AccessSettings.Load(builder.Configuration, builder.Environment));
+        builder.Services.AddSingleton(FirestoreSettings.Load(builder.Configuration, builder.Environment));
+    }
+
+    /// <summary>
+    /// The services behind submitting. The settings are read from the container when first needed, like the authentication's, so a
+    /// test can still change the configuration and replace the HTTP transport after this has run.
+    /// </summary>
+    private static void AddStorage(WebApplicationBuilder builder)
+    {
+        builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddHttpClient(GoogleEndpoints.CloudClient, client => client.Timeout = TimeSpan.FromSeconds(10))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        builder.Services.AddSingleton<MetadataTokenSource>();
+        builder.Services.AddSingleton<IAccessRequestStore, FirestoreAccessRequestStore>();
+        builder.Services.AddSingleton<AccessRequestValidator>();
+        builder.Services.AddScoped<AccessRequestsEndpoint>();
     }
 
     private static void AddCors(WebApplicationBuilder builder)

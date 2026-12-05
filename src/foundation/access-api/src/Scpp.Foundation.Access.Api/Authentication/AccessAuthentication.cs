@@ -54,9 +54,11 @@ internal static class AccessAuthentication
 
     private static void ConfigureAuthorization(AuthorizationOptions options, AccessSettings settings)
     {
-        options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
+        // Everything needs a signed-in user whose token names them: a request is always made by someone with an e-mail address.
+        options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().RequireClaim(AccessPolicies.EmailClaim).Build();
         options.AddPolicy(AccessPolicies.Manage, policy => policy
             .RequireAuthenticatedUser()
+            .RequireClaim(AccessPolicies.EmailClaim)
             .RequireClaim(AccessPolicies.PermissionsClaim, settings.ManagePermission));
     }
 

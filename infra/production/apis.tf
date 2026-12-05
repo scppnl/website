@@ -70,6 +70,8 @@ locals {
         Access__Auth__Audience = "https://api.blokhutdewildert.nl"
         # The permission (granted through a Workspace group in the auth API) that lets a user manage requests.
         Access__ManagePermission = "access-requests.manage"
+        # The project whose Firestore database holds the requests (the `access-requests` collection).
+        Access__Firestore__ProjectId = local.project_id
       }
       # Only used when the service is first created; CI deploys every later image.
       image = "us-docker.pkg.dev/cloudrun/container/hello"

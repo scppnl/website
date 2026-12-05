@@ -99,15 +99,25 @@ rebuild to disable submissions if email delivery fails persistently.
 ## Toegangsaanvragen
 
 `/toegang-aanvragen` is a form for asking the board (bestuur) for access to the building locks:
-the locks, a period and a reason. This stage is frontend only. The page is public, `noindex`
-and not linked from the menu or footer, and it sits outside the site layout like `/inloggen`.
-Submitting is **simulated**: `SimulatedLockAccessRequestService` waits briefly and succeeds, and
-nothing is sent. The route provides it for `LockAccessRequestService`; the backend stage replaces
-that one provider with an HTTP service. Sign-in and domain checks come later too, so the page
-shows no account details yet.
-Periods are clubhouse time (`Europe/Amsterdam`) whatever the browser's time zone: the
-request sends `YYYY-MM-DDTHH:mm` without an offset, and the past-start check, the summary and the
-confirmation use that zone too.
+the locks, a period and a reason. The page is `noindex` and not linked from the menu or footer,
+and it sits outside the site layout like `/inloggen`. Only signed-in visitors reach it
+(`requireSession`).
+Submitting calls `POST /access-requests` of the [access API](../../foundation/access-api/README.md)
+through `HttpLockAccessRequestService`, which the route provides for `LockAccessRequestService`.
+The API sits behind the gateway, which never sees the host-only session cookie, so
+`AccessTokenService` first trades the session for a short-lived bearer token (`POST /auth/token`
+of the auth API, with credentials) and `accessTokenInterceptor` adds it to requests to
+`ACCESS_API_BASE_URL` and to nobody else. The token is kept in memory only. The request holds no
+requester: the API takes the signed-in user from the token. A `401` that survives one retry with a
+fresh token shows "je bent niet meer ingelogd", keeps the form filled and links to a sign-in in a
+new tab.
+Set the repository Actions variable `ACCESS_API_BASE_URL` to the gateway origin
+(`https://api.blokhutdewildert.nl`, HTTPS, no path) only after the access API 0.0.2 is deployed
+and verified; local development uses `http://localhost:5083`. While it is empty, sending fails
+and the form says so.
+Periods are clubhouse time (`Europe/Amsterdam`) whatever the browser's time zone: the past-start
+check, the summary and the confirmation use that zone, and the request sends the matching UTC
+instants (`2026-12-28T16:00:00.000Z`).
 
 ## Turnstile protection
 

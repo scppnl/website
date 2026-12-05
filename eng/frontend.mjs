@@ -8,6 +8,11 @@ export function bookingApiUrl(env = process.env) {
 export function contactApiUrl(env = process.env) {
   return apiUrl(env, 'CONTACT_API_BASE_URL');
 }
+// The origin of the access API as the browser reaches it: the API gateway (https://api.blokhutdewildert.nl),
+// which sends no cookies, so any HTTPS origin is fine. Empty until the API is deployed and verified.
+export function accessApiUrl(env = process.env) {
+  return apiUrl(env, 'ACCESS_API_BASE_URL');
+}
 // These platforms are on the Public Suffix List: the host-only session cookie of an API there is
 // never sent on a fetch from the site, so the page would always look signed out.
 const publicSuffixHosts = /\.(run\.app|workers\.dev|pages\.dev)$/;
@@ -45,6 +50,7 @@ if (isMain(import.meta.url)) main(() => {
     `--define=__TURNSTILE_SITE_KEY__=${JSON.stringify(siteKey())}`,
     `--define=__CONTACT_API_BASE_URL__=${JSON.stringify(contactApiUrl())}`,
     `--define=__AUTH_API_BASE_URL__=${JSON.stringify(authApiUrl())}`,
+    `--define=__ACCESS_API_BASE_URL__=${JSON.stringify(accessApiUrl())}`,
     ...(booking ? [
       `--define=__BOOKING_TURNSTILE_SITE_KEY__=${JSON.stringify(siteKey(process.env, 'BOOKING_TURNSTILE_SITE_KEY'))}`,
       `--define=__BOOKING_API_BASE_URL__=${JSON.stringify(bookingApiUrl())}`,

@@ -10,10 +10,17 @@ public sealed class ContractTests
     [TestMethod]
     [DataRow("not json")]
     [DataRow("{}")]
-    [DataRow("""{"locks":["voordeur-onbekend"],"start":"2026-12-12T10:00","end":"2026-12-12T12:00","reason":"x"}""")]
-    [DataRow("""{"locks":"voordeur-grote-gebouw","start":"2026-12-12T10:00","end":"2026-12-12T12:00","reason":"x"}""")]
-    [DataRow("""{"locks":[],"start":"2026-12-12T10:00","end":"2026-12-12T12:00"}""")]
-    [DataRow("""{"locks":[0],"start":"2026-12-12T10:00","end":"2026-12-12T12:00","reason":"x"}""")]
+    [DataRow("""{"locks":["voordeur-onbekend"],"start":"2026-12-12T10:00:00Z","end":"2026-12-12T12:00:00Z","reason":"Opruimen na de kerstmarkt"}""")]
+    [DataRow("""{"locks":"voordeur-grote-gebouw","start":"2026-12-12T10:00:00Z","end":"2026-12-12T12:00:00Z","reason":"Opruimen na de kerstmarkt"}""")]
+    [DataRow("""{"locks":[],"start":"2026-12-12T10:00:00Z","end":"2026-12-12T12:00:00Z"}""")]
+    [DataRow("""{"locks":[0],"start":"2026-12-12T10:00:00Z","end":"2026-12-12T12:00:00Z","reason":"Opruimen na de kerstmarkt"}""")]
+    // Local times without an offset were the old contract; they would be read in the server's zone, so they are refused.
+    [DataRow("""{"locks":["voordeur-grote-gebouw"],"start":"2026-12-12T10:00","end":"2026-12-12T12:00","reason":"Opruimen na de kerstmarkt"}""")]
+    [DataRow("""{"locks":["voordeur-grote-gebouw"],"start":"2026-12-12T10:00:00","end":"2026-12-12T12:00:00","reason":"Opruimen na de kerstmarkt"}""")]
+    [DataRow("""{"locks":["voordeur-grote-gebouw"],"start":"2026-12-12","end":"2026-12-13","reason":"Opruimen na de kerstmarkt"}""")]
+    [DataRow("""{"locks":["voordeur-grote-gebouw"],"start":1797069600,"end":1797076800,"reason":"Opruimen na de kerstmarkt"}""")]
+    [DataRow("""{"locks":["voordeur-grote-gebouw"],"start":"later","end":"2026-12-12T12:00:00Z","reason":"Opruimen na de kerstmarkt"}""")]
+    [DataRow("""{"locks":["voordeur-grote-gebouw"],"start":null,"end":"2026-12-12T12:00:00Z","reason":"Opruimen na de kerstmarkt"}""")]
     public async Task MalformedSubmissionIsABadRequest(string body)
     {
         await using var host = await AccessTestHost.StartAsync();

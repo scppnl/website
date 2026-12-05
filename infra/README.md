@@ -262,10 +262,13 @@ that the access API validates (see the
 secrets, its value is uploaded by an operator and never enters Terraform state.
 
 `access-api` is an entry in `local.apis` (no Turnstile, placeholder image until CI deploys the
-first one) and is in `local.firestore_users`, because it will store the requests in the
-`access-requests` collection. Its settings are `Access__Auth__Issuer` (the auth API origin),
-`Access__Auth__Audience` (the gateway origin) and `Access__ManagePermission`
-(`access-requests.manage`). The auth API gets `Auth__Tokens__Audience` and the secret.
+first one) and is in `local.firestore_users`, because it stores the requests in the
+`access-requests` collection (0.0.2 onwards; `expiresAt` is covered by the TTL policy in
+`firestore.tf`). Its settings are `Access__Auth__Issuer` (the auth API origin),
+`Access__Auth__Audience` (the gateway origin), `Access__ManagePermission`
+(`access-requests.manage`) and `Access__Firestore__ProjectId` (the project of the one Firestore
+database; the API does not start without it, so apply Terraform before deploying 0.0.2). The auth
+API gets `Auth__Tokens__Audience` and the secret.
 
 Who may manage access requests is an auth API permission: `apis.tf` gives
 `access-requests.manage` to the members of the Workspace group `stichting@scpp.nl`

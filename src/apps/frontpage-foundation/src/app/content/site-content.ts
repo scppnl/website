@@ -667,6 +667,9 @@ export const lockAccessPage = {
     endBeforeStart: 'De eindtijd moet na de starttijd liggen.',
     reason: 'Vertel kort waarvoor je toegang nodig hebt.',
     submit: 'Het versturen is niet gelukt. Probeer het later opnieuw.',
+    sessionExpired:
+      'Je bent niet meer ingelogd, dus je aanvraag is niet verstuurd. Log opnieuw in en verstuur hem daarna nog een keer.',
+    signInAgain: 'Opnieuw inloggen (opent in een nieuw tabblad)',
   },
   sent: {
     title: 'Aanvraag verstuurd',

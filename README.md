@@ -343,9 +343,11 @@ all also in `Scpp.slnx` and in the `access-api` Nx project. Members ask for acce
 (`POST /access-requests`, any signed-in user); managers, members of the configured Google Workspace
 group, list and decide on them (`/access-requests`, `/access-requests/{id}/decision`). It is reached
 through the gateway at `https://api.blokhutdewildert.nl/access-requests` and authenticates callers with
-the bearer token the auth API hands out (`POST /auth/token`). The endpoints, authentication and
-deployment are in place and answer `501` until the request handling is written. See the
-[access API guide](src/foundation/access-api/README.md). Run it locally on port 5083:
+the bearer token the auth API hands out (`POST /auth/token`). Submitting (`POST /access-requests`)
+validates the request and stores it in Firestore with the requester from the token; listing and
+deciding answer `501` until they are written. See the
+[access API guide](src/foundation/access-api/README.md). Run it locally on port 5083 (it needs a
+Firestore emulator on port 8085, see the guide):
 
 ```sh
 ASPNETCORE_ENVIRONMENT=Development dotnet run --project src/foundation/access-api/src/Scpp.Foundation.Access.Api -- --urls http://localhost:5083
@@ -365,6 +367,12 @@ verifies the Google account's Workspace domain (`scpp.nl` or `blokhutdewildert.n
 since Google's `hd` hint accepts one domain, and redirects other accounts to
 `/inloggen/geen-toegang`. Set the variable only after the API is deployed and verified,
 following the auth guide's rollout steps, then run CI with `sites_only=true`.
+
+The lock access form (`/toegang-aanvragen`) sends its request to the access API, with a bearer token it
+gets from the auth API (`POST /auth/token`). Set Actions variable `ACCESS_API_BASE_URL` to the gateway
+origin, `https://api.blokhutdewildert.nl` (HTTPS, no path), after the access API 0.0.2 is deployed
+(its `Access__Firestore__ProjectId` is set by Terraform), then run CI with `sites_only=true`. Local
+development uses `http://localhost:5083`. While it is empty, sending fails and the form says so.
 
 ### Booking requests
 
