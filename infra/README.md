@@ -29,7 +29,8 @@ infra/
     ├── registry.tf        Docker Hub pull-through cache
     ├── github.tf          module "github_deployer"
     ├── apis.tf            the list of APIs (local.apis) and module "apis"
-    ├── auth.tf            secret containers for the auth API's Google client secret and session keys
+    ├── auth.tf            secret containers for the auth API's Google client secret and session keys,
+    │                      and the auth.blokhutdewildert.nl Cloud Run domain mapping
     ├── outputs.tf         API URLs and the two GitHub variable values
     └── locals.tf          project, region, repository IDs
 ```
@@ -54,6 +55,7 @@ in the same bucket.
 | Runtime and deploy service accounts | The GitHub environment variables: copy them from the outputs. |
 | Secret containers and who may read them | Frontends, Cloudflare, Docker Hub |
 | Cloud Run services: environment variables, secret reference, runtime account, scaling, timeout, public access | Cloud Run revisions and traffic: CI creates them; roll back with `gcloud run services update-traffic`. |
+| The `auth.blokhutdewildert.nl` Cloud Run domain mapping | DNS records (Cloudflare) and Search Console ownership of the domain |
 | Identity pool, GitHub provider and its condition | |
 | The state bucket | |
 
@@ -210,6 +212,41 @@ every API with `moved` blocks (`google_secret_manager_secret.turnstile` and
 `google_secret_manager_secret_iam_member.runtime_reads` gained an index `[0]`). The plan
 for that change must show only those moves for `contact-api` and `booking-api`, with no
 destroy or replacement of a secret container; stop and investigate otherwise.
+
+## Auth domain mapping
+
+`auth.tf` maps `auth.blokhutdewildert.nl` to the `auth-api` service (`prevent_destroy`). The
+auth API must be on the same site as the foundation website, or the session cookie is not
+sent on the frontend's `fetch` (`run.app` is on the Public Suffix List). Mapping the domain
+does not change how sign-in works: the API keeps using its `run.app` origin until
+`Auth__ApiOrigin` is switched in `apis.tf`, which is a separate change.
+
+Operator steps, in this order:
+
+1. **Verify the domain.** In Google Search Console add a *Domain* property for
+   `blokhutdewildert.nl` and verify it with the TXT record in Cloudflare DNS.
+2. **Make the applier an owner.** In that property add the `terraform-apply` service account
+   (the `TF_APPLY_SERVICE_ACCOUNT` variable) as an **Owner**. Cloud Run refuses to create a
+   mapping for anyone who is not a verified owner. The identity also needs permission to
+   create domain mappings (for example `roles/run.admin`), and `terraform-plan` needs
+   `roles/run.viewer` to read them. Both identities are provisioned outside Terraform.
+3. **Merge and approve the apply.** The plan must show exactly one resource to add,
+   `google_cloud_run_domain_mapping.auth`, and no other change.
+4. **Create the DNS record.** `terraform output auth_domain_records` lists it: a `CNAME` for
+   `auth` to `ghs.googlehosted.com.`. Add it in Cloudflare as **DNS only** (grey cloud). A
+   proxied record stops Google from issuing the certificate.
+5. **Wait for the certificate**, which can take up to an hour:
+
+   ```sh
+   gcloud beta run domain-mappings describe --domain=auth.blokhutdewildert.nl --region=europe-west4 --project=websites-514515
+   ```
+
+   until the conditions `Ready` and `CertificateProvisioned` are `True`.
+6. **Check:** `curl -i https://auth.blokhutdewildert.nl/` answers `200` with `Auth API`.
+
+Then follow the auth API guide to add the redirect URI to the Google client and switch the
+origins. If the plan shows a change only in server-added `metadata` annotations, add them to
+the resource's `ignore_changes`.
 
 ## Everyday changes
 

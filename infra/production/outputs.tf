@@ -22,3 +22,8 @@ output "auth_api_runtime_service_account" {
   description = "Service account of the auth API. A Workspace super admin must assign it the Groups Reader admin role (Admin console > Account > Admin roles) before Auth__Permissions can be used."
   value       = module.apis["auth-api"].runtime_service_account_email
 }
+
+output "auth_domain_records" {
+  description = "DNS records to create in Cloudflare for auth.blokhutdewildert.nl (DNS-only, proxy off)."
+  value       = google_cloud_run_domain_mapping.auth.status[0].resource_records
+}

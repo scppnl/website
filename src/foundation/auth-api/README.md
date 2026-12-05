@@ -185,7 +185,8 @@ Origins must be `https` and not loopback outside Development. `/inloggen` and
    and `profile` only (the name), which need no verification. Gmail scopes belong to the mailbox clients, not this one.
 2. Add the authorized redirect URIs for the hosts you use:
    - `https://auth-api-979979719406.europe-west4.run.app/auth/google/callback`
-   - later `https://auth.blokhutdewildert.nl/auth/google/callback`
+   - `https://auth.blokhutdewildert.nl/auth/google/callback`, once the domain mapping is
+     serving (see [Which URL to use](#which-url-to-use))
 3. Create a separate client for development with redirect URI
    `http://localhost:5082/auth/google/callback`.
 4. Store the client secret and a generated key ring in Secret Manager. Use the
@@ -262,14 +263,24 @@ secret or to deploy to a service that does not exist:
   cookie is not sent on a `fetch` from the frontend. `SameSite=None` would rely on
   third-party cookies, which Safari and Firefox block (and Chrome can too), so it is not used.
 - **Before any admin page reads the session,** serve the API from a hostname on the same
-  registrable domain as the site, such as `auth.blokhutdewildert.nl`: add a Cloud Run
-  domain mapping (a DNS-only `auth` CNAME to `ghs.googlehosted.com` in Cloudflare; domain
-  mappings have limited availability, so confirm europe-west4 support and domain
-  ownership first; a global external load balancer with a serverless NEG is the fallback),
-  add its redirect URI to the Google client, set `Auth__ApiOrigin` and
-  `AUTH_API_BASE_URL` to it, switch `Auth__FrontendOrigin` from the foundation Worker URL
-  to `https://blokhutdewildert.nl` once that domain is live, and set `Auth__PostSignInPath`
-  to `/beheer` when that page exists.
+  registrable domain as the site: `auth.blokhutdewildert.nl`. Terraform owns the Cloud Run
+  domain mapping (`infra/production/auth.tf`); the operator steps (Search Console ownership
+  for the Terraform applier, a DNS-only `auth` CNAME to `ghs.googlehosted.com` in
+  Cloudflare, waiting for the certificate) are in the
+  [infrastructure guide](../../../infra/README.md#auth-domain-mapping). A global external
+  load balancer with a serverless NEG is the fallback if domain mappings stop being
+  available in europe-west4. Then, in this order:
+  1. Add `https://auth.blokhutdewildert.nl/auth/google/callback` to the Google client
+     (keep the `run.app` URI until the switch is verified).
+  2. In `infra/production/apis.tf` set `Auth__ApiOrigin` to `https://auth.blokhutdewildert.nl`,
+     `Auth__FrontendOrigin` to `https://blokhutdewildert.nl` and `cors_allowed_origins` to
+     that site only, and apply. Sessions from the `run.app` host end, so users sign in again.
+  3. Set `AUTH_API_BASE_URL` to `https://auth.blokhutdewildert.nl` and run the websites-only
+     workflow (see below).
+  4. Set `Auth__PostSignInPath` to `/beheer` when that page exists.
+
+  Sign-in must keep working on `run.app` until step 2: do not change `Auth__ApiOrigin`
+  before the certificate is issued and the redirect URI is registered.
 
 ### Enabling the button
 

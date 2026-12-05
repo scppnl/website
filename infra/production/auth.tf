@@ -38,3 +38,30 @@ resource "google_secret_manager_secret" "auth_session_keys" {
 
   depends_on = [google_project_service.apis]
 }
+
+# auth.blokhutdewildert.nl serves the auth API from the same site as the foundation website,
+# so the session cookie reaches the frontend (run.app is on the Public Suffix List).
+#
+# Cloud Run only creates a mapping for a verified owner of the domain: the Terraform applier
+# must be an Owner of the blokhutdewildert.nl property in Google Search Console. DNS stays in
+# Cloudflare: create the records from the `auth_domain_records` output as DNS-only (proxy off),
+# or Google cannot issue the certificate. See infra/README.md.
+resource "google_cloud_run_domain_mapping" "auth" {
+  project  = local.project_id
+  location = local.region
+  name     = "auth.blokhutdewildert.nl"
+
+  metadata {
+    namespace = local.project_id
+  }
+
+  spec {
+    route_name = module.apis["auth-api"].name
+  }
+
+  lifecycle {
+    prevent_destroy = true
+  }
+
+  depends_on = [google_project_service.apis]
+}
