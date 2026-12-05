@@ -1,4 +1,5 @@
 using System.Net;
+using Scpp.Foundation.Auth.Api.Configuration;
 using Scpp.Foundation.Auth.Api.Sessions;
 using Scpp.Foundation.Auth.Api.UnitTests.Testing;
 
@@ -75,6 +76,111 @@ public sealed class GoogleCallbackSuccessTests
         using var response = await host.SignInAsync(new IdTokenClaims { AuthorizedParty = AuthTestHost.ClientId });
 
         Assert.AreEqual("https://frontend.example.org/beheer", response.Headers.Location!.AbsoluteUri);
+    }
+
+    [TestMethod]
+    [DataRow("/")]
+    [DataRow("/gebouw")]
+    [DataRow("/ligging")]
+    [DataRow("/tarieven")]
+    [DataRow("/reserveren")]
+    [DataRow("/contact")]
+    [DataRow("/toegang-aanvragen")]
+    [DataRow("/beheer")]
+    [DataRow("/beheer/toegangsaanvragen")]
+    public async Task EveryWhitelistedPageIsAnAcceptedLandingPage(string page)
+    {
+        await using var host = await AuthTestHost.StartAsync();
+
+        using var response = await host.CompleteAsync(await host.StartSignInAsync($"?return={page}"));
+
+        Assert.AreEqual(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.AreEqual("https://frontend.example.org" + page, response.Headers.Location!.AbsoluteUri);
+        Assert.IsNotNull(ResponseCookies.Value(response, AuthCookies.Session));
+    }
+
+    [TestMethod]
+    public void TheWhitelistHoldsExactlyTheNinePagesOfTheSite()
+    {
+        string[] pages =
+        [
+            "/", "/gebouw", "/ligging", "/tarieven", "/reserveren", "/contact", "/toegang-aanvragen", "/beheer",
+            "/beheer/toegangsaanvragen",
+        ];
+
+        CollectionAssert.AreEquivalent(pages, AuthSettings.ReturnPages.ToArray());
+    }
+
+    [TestMethod]
+    public async Task ReturnPageCanBeCombinedWithTheAccountPicker()
+    {
+        await using var host = await AuthTestHost.StartAsync();
+
+        using var response = await host.CompleteAsync(await host.StartSignInAsync("?prompt=select_account&return=/tarieven"));
+
+        Assert.AreEqual("https://frontend.example.org/tarieven", response.Headers.Location!.AbsoluteUri);
+    }
+
+    [TestMethod]
+    [DataRow("?return=https://evil.example/")]
+    [DataRow("?return=https://frontend.example.org/tarieven")]
+    [DataRow("?return=//evil.example")]
+    [DataRow("?return=%2F%2Fevil.example")]
+    [DataRow("?return=/%2Fevil.example")]
+    [DataRow("?return=/\\evil.example")]
+    [DataRow("?return=evil.example")]
+    [DataRow("?return=tarieven")]
+    [DataRow("?return=javascript:alert(1)")]
+    [DataRow("?return=/tarieven%3Fx%3D1")]
+    [DataRow("?return=/tarieven%23top")]
+    [DataRow("?return=/tarieven/../contact")]
+    [DataRow("?return=/tarieven%0d%0aSet-Cookie:x=1")]
+    [DataRow("?return=/tarieven%20")]
+    [DataRow("?return=/Tarieven")]
+    [DataRow("?return=/TARIEVEN")]
+    [DataRow("?return=/tarieven/")]
+    [DataRow("?return=/beheer/")]
+    [DataRow("?return=/toegang-aanvragen%2F")]
+    [DataRow("?return=/onbekend")]
+    [DataRow("?return=/404")]
+    [DataRow("?return=/inloggen")]
+    [DataRow("?return=/inloggen/geen-toegang")]
+    [DataRow("?return=/tarieven&return=/contact")]
+    [DataRow("?return=")]
+    public async Task EverythingElseLeavesTheDefaultLandingPage(string query)
+    {
+        await using var host = await AuthTestHost.StartAsync();
+
+        using var response = await host.CompleteAsync(await host.StartSignInAsync(query));
+
+        Assert.AreEqual("https://frontend.example.org/beheer", response.Headers.Location!.AbsoluteUri);
+    }
+
+    [TestMethod]
+    public async Task ReturnPageIsOnlyUsedByTheAttemptThatAskedForIt()
+    {
+        await using var host = await AuthTestHost.StartAsync();
+
+        using var asked = await host.CompleteAsync(await host.StartSignInAsync("?return=/toegang-aanvragen"));
+        using var plain = await host.SignInAsync();
+
+        Assert.AreEqual("https://frontend.example.org/toegang-aanvragen", asked.Headers.Location!.AbsoluteUri);
+        Assert.AreEqual("https://frontend.example.org/beheer", plain.Headers.Location!.AbsoluteUri);
+    }
+
+    [TestMethod]
+    public async Task ReturnPageDoesNotChangeWhereRefusedSignInsGo()
+    {
+        await using var host = await AuthTestHost.StartAsync();
+        var denied = await host.StartSignInAsync("?return=/toegang-aanvragen");
+        var cancelled = await host.StartSignInAsync("?return=/toegang-aanvragen");
+
+        using var wrongDomain = await host.CompleteAsync(denied, new IdTokenClaims { Email = "x@evil.example", HostedDomain = "evil.example" });
+        using var badState = await host.CompleteAsync(cancelled, state: "not-the-state");
+
+        Assert.AreEqual("https://frontend.example.org/inloggen/geen-toegang", wrongDomain.Headers.Location!.AbsoluteUri);
+        Assert.AreEqual("https://frontend.example.org/inloggen", badState.Headers.Location!.AbsoluteUri);
+        Assert.IsNull(ResponseCookies.Value(wrongDomain, AuthCookies.Session));
     }
 
     [TestMethod]

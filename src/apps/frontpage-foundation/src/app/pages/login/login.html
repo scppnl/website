@@ -38,8 +38,14 @@
         </p>
 
         <div class="login__actions">
-          <a class="btn" routerLink="/beheer">Naar beheer</a>
-          <app-google-sign-in-button [href]="switchAccountUrl" label="Ander account kiezen" />
+          @if (returnTo(); as next) {
+            <a class="btn" [routerLink]="next">{{
+              forLockAccess() ? 'Verder naar je aanvraag' : 'Verder naar de pagina'
+            }}</a>
+          } @else {
+            <a class="btn" routerLink="/beheer">Naar beheer</a>
+          }
+          <app-google-sign-in-button [href]="switchAccountUrl()" label="Ander account kiezen" />
           <button
             type="button"
             class="btn btn--outline"
@@ -57,11 +63,15 @@
       } @else {
         <h1>Welkom terug</h1>
         <p class="lead">
-          Log in met je Google-account van de stichting om reserveringen en berichten te beheren.
+          @if (forLockAccess()) {
+            Log in met je Google-account van de stichting om toegang tot de sloten aan te vragen.
+          } @else {
+            Log in met je Google-account van de stichting om reserveringen en berichten te beheren.
+          }
         </p>
 
-        <app-google-sign-in-button [href]="signInUrl" />
-        @if (!signInUrl) {
+        <app-google-sign-in-button [href]="signInUrl()" />
+        @if (!signInUrl()) {
           <p class="alert alert--error login__unavailable" role="status">
             Inloggen is tijdelijk niet beschikbaar. Probeer het later opnieuw.
           </p>

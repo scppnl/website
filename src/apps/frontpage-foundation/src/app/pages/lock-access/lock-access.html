@@ -10,7 +10,9 @@
 
     <div class="page__layout">
       <section class="card-form" aria-label="Aanvraagformulier">
-        @if (sent(); as done) {
+        @if (!ready()) {
+          <p class="checking" role="status">{{ content.checking }}</p>
+        } @else if (sent(); as done) {
           <div class="sent" role="status">
             <div class="sent__head">
               <span class="sent__icon" aria-hidden="true">

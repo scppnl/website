@@ -8,6 +8,23 @@ committing; do not inherit an email address from the environment's global config
 Before pushing, inspect both author and committer with `git show --format=fuller`.
 After pushing, verify that GitHub attributes both identities to `michelmegens`.
 
+# Versions and changelogs
+
+Never merge a change that leaves a project unversioned. Every project a change
+touches (`src/apps/*`, `src/foundation/*`, `src/shared/*`) gets a new version in
+the same change, and its `CHANGELOG.md` gets a dated heading for it:
+
+- Bump the version where the project declares it: `<Version>` in an API's
+  `.csproj`; `version` in `package.json` and the two version fields at the top of
+  `package-lock.json` for the sites and the gateway.
+- Write the entries under `## [x.y.z] - YYYY-MM-DD`. Do not add or leave a
+  `## [Unreleased]` heading.
+- Use the next patch version, for example `0.0.3` to `0.0.4`, unless the user
+  names another. Releases such as a minor bump are the user's decision.
+- An API's container image tag is its csproj version, and CI's "Check API image
+  versions are unused" fails while that tag already exists. After merging `main`,
+  check that the version you picked is still the next free one.
+
 # .NET projects
 
 Put every type in its own file, including classes, records, structs, interfaces,

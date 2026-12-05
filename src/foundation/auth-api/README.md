@@ -16,8 +16,9 @@ HTTPS origin of this API with no path.
 | `GET /` | plain text `Auth API` (deployment smoke check) | 200 |
 | `GET /auth/google` | sets the flow cookie, redirects to Google | 302 |
 | `GET /auth/google?prompt=select_account` | same, forcing Google's account picker. No other `prompt` value, and nothing else from the query, is forwarded | 302 |
-| `GET /auth/google` on a host other than `Auth:ApiOrigin` | redirects to `Auth:ApiOrigin/auth/google`, because the flow cookie is host-only | 302 |
-| `GET /auth/google/callback` | success: session cookie, redirect to `Auth:FrontendOrigin` + `Auth:PostSignInPath` | 302 |
+| `GET /auth/google?return=/toegang-aanvragen` | same, and a successful sign-in lands on that page of the frontend instead of `Auth:PostSignInPath`. Only the whitelisted pages listed below are accepted; any other value is ignored. It can be combined with `prompt=select_account` | 302 |
+| `GET /auth/google` on a host other than `Auth:ApiOrigin` | redirects to `Auth:ApiOrigin/auth/google`, because the flow cookie is host-only. An accepted `return` and `prompt=select_account` are carried over | 302 |
+| `GET /auth/google/callback` | success: session cookie, redirect to `Auth:FrontendOrigin` + the accepted `return` page, or `Auth:PostSignInPath` without one | 302 |
 | | wrong domain, unverified email, or not on `Auth:AllowedEmails`: redirect to `/inloggen/geen-toegang` | 302 |
 | | invalid, missing or expired flow cookie, state mismatch, Google `error` (such as cancel), rejected code or invalid ID token: redirect to `/inloggen` | 302 |
 | | Google unreachable, timed out or answering unusably, including the group lookup when permissions are configured | 503 |
@@ -28,8 +29,24 @@ HTTPS origin of this API with no path.
 | | `Origin` missing or not `Auth:FrontendOrigin` | 403 |
 
 The no-access redirect never carries the email: the frontend page does not show which
-account was used. There is no return-URL parameter. Every redirect target and the OAuth
-`redirect_uri` come from configuration. Responses under `/auth` are `Cache-Control: no-store`;
+account was used. The only return parameter is `return`, and it is not a URL: it must equal,
+exactly and case-sensitively, one of the pages in the whitelist `AuthSettings.ReturnPages`. These
+are all the current pages of the foundation site except the sign-in pages (returning to them would
+only loop) and the 404 page:
+
+`/`, `/gebouw`, `/ligging`, `/tarieven`, `/reserveren`, `/contact`, `/toegang-aanvragen`,
+`/beheer` and `/beheer/toegangsaanvragen`.
+
+Anything else, such as an absolute or protocol-relative URL, another path, a different case or a
+trailing slash, a repeated parameter or an empty value, is ignored without an error and the
+visitor lands on `Auth:PostSignInPath`. The accepted page is kept in the encrypted flow cookie,
+checked against the whitelist again at the callback, and never sent to Google. The redirect is
+always `Auth:FrontendOrigin` plus that path. A new page of the site is added to the whitelist
+together with the frontend's `RETURN_PATHS` (`src/apps/frontpage-foundation/src/app/auth/return-paths.ts`):
+a frontend test checks that the list matches the site's routes and `eng/return-pages.test.mjs`
+checks that the two lists are the same, so CI fails until both are updated. Every redirect target
+and the OAuth `redirect_uri` come from configuration or that whitelist on the configured frontend
+origin. Responses under `/auth` are `Cache-Control: no-store`;
 the callback also sends `Referrer-Policy: no-referrer`.
 
 Sessions last eight hours, and signing in again (**Ander account kiezen**) replaces the

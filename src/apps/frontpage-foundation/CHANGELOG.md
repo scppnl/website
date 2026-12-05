@@ -5,7 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.1.1] - 2026-12-05
+
+### Changed
+
+- Require a sign-in for the lock access request form at `/toegang-aanvragen`. Visitors who are not
+  signed in, or whose sign-in cannot be checked, go to `/inloggen` and come back to the form after
+  signing in with Google; the sign-in is checked in the browser, so the prerendered page only shows
+  a short check message and no form. `/inloggen?return=<page>` takes the visitor back to any page of
+  the site after signing in, not only this one (`RETURN_PATHS` lists them, and a test fails when a
+  route is missing from it). Needs the auth API's `return` parameter. It also needs the
+  auth API on the same site as the website: without it nobody can reach the form. The page only
+  hides the form: the API that receives the requests must check the session too.
 
 ## [0.1.0] - 2026-12-05
 

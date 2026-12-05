@@ -648,6 +648,7 @@ export const lockAccessPage = {
     },
     { id: 'magazijn-buitendeur', name: 'Magazijn buitendeur', place: 'Magazijn, vanaf buiten' },
   ] as readonly { readonly id: LockId; readonly name: string; readonly place: string }[],
+  checking: 'Even controleren of je bent ingelogd…',
   locksHint: 'Kies alle sloten die je nodig hebt. Je kunt er meerdere kiezen.',
   selectAll: 'Alle sloten kiezen',
   selectNone: 'Alles deselecteren',
