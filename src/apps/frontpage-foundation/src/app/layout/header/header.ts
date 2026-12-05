@@ -13,10 +13,11 @@ import { NavigationStart, Router, RouterLink, RouterLinkActive } from '@angular/
 import { foundation, navItems } from '../../content/site-content';
 import { Icon } from '../../shared/icon/icon';
 import { Logo } from '../../shared/logo/logo';
+import { HeaderAccount } from './header-account';
 
 @Component({
   selector: 'app-header',
-  imports: [RouterLink, RouterLinkActive, Icon, Logo],
+  imports: [RouterLink, RouterLinkActive, HeaderAccount, Icon, Logo],
   styleUrl: './header.scss',
   templateUrl: './header.html',
   host: {

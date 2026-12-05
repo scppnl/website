@@ -1,7 +1,6 @@
 import { afterNextRender, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AUTH_API_BASE_URL } from '../../auth/auth-api-config';
-import { AuthSession } from '../../auth/auth-session';
 import { AuthSessionService } from '../../auth/auth-session.service';
 import { isReturnPath, ReturnPath } from '../../auth/return-paths';
 import { signInUrl } from '../../auth/sign-in-url';
@@ -21,7 +20,7 @@ export class Login {
   protected readonly foundation = foundation;
   protected readonly photo = home.heroPhoto;
   protected readonly domains = workspaceDomainsText;
-  private readonly authSession = inject(AuthSessionService);
+  protected readonly authSession = inject(AuthSessionService);
   private readonly authApiBaseUrl = inject(AUTH_API_BASE_URL);
   private readonly route = inject(ActivatedRoute);
 
@@ -37,18 +36,21 @@ export class Login {
     signInUrl(this.authApiBaseUrl, { selectAccount: true, returnTo: this.returnTo() ?? undefined }),
   );
 
-  /** Who is signed in, or `null`. Only known in the browser: the page itself is prerendered. */
-  protected readonly session = signal<AuthSession | null>(null);
   protected readonly signingOut = signal(false);
   protected readonly signOutFailed = signal(false);
-  protected readonly signedOut = signal(false);
 
   constructor() {
-    afterNextRender(async () => {
+    // Who is signed in, and where to go back to, is only known in the browser: the page itself is
+    // prerendered, without a query string.
+    afterNextRender(() => {
       const wanted = this.route.snapshot.queryParamMap.get('return');
       if (isReturnPath(wanted)) this.returnTo.set(wanted);
-      this.session.set(await this.authSession.current());
+      void this.authSession.ensureLoaded();
     });
+  }
+
+  protected retry(): void {
+    void this.authSession.load();
   }
 
   protected async signOut(): Promise<void> {
@@ -56,8 +58,6 @@ export class Login {
     this.signOutFailed.set(false);
     try {
       await this.authSession.signOut();
-      this.session.set(null);
-      this.signedOut.set(true);
     } catch {
       this.signOutFailed.set(true);
     } finally {

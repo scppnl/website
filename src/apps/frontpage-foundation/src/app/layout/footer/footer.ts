@@ -1,6 +1,7 @@
 import { currentDate } from '../../../current-date';
-import { Component, computed } from '@angular/core';
+import { afterNextRender, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { AuthSessionService } from '../../auth/auth-session.service';
 import { foundation, navItems } from '../../content/site-content';
 
 @Component({
@@ -12,6 +13,12 @@ import { foundation, navItems } from '../../content/site-content';
 export class Footer {
   protected readonly foundation = foundation;
   protected readonly navItems = navItems;
+  protected readonly authSession = inject(AuthSessionService);
   private readonly date = currentDate();
   protected readonly year = computed(() => this.date().year);
+
+  constructor() {
+    // Only the browser knows who is signed in: the page itself is prerendered.
+    afterNextRender(() => void this.authSession.ensureLoaded());
+  }
 }

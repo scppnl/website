@@ -43,9 +43,11 @@
         }
       </ul>
       <div class="nav__foot">
+        <app-header-account class="account-card" variant="card" (signedOut)="closeMenu()" />
         <a class="btn btn--accent nav__cta" routerLink="/reserveren" (click)="closeMenu()"
           >Reserveer nu</a
         >
+        <app-header-account class="account-chip" variant="chip" />
         <address class="nav__contact">
           <span>
             <app-icon name="map-pin" [size]="18" />

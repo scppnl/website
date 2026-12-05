@@ -161,6 +161,11 @@
   font-size: 1.125rem;
 }
 
+/* Phones and tablets: the account card is in the open menu. From 68.75rem the account button is in the bar. */
+.account-chip {
+  display: none;
+}
+
 .nav__contact {
   display: flex;
   flex-direction: column;
@@ -250,8 +255,18 @@
   }
 
   .nav__foot {
+    flex-direction: row;
+    align-items: center;
     margin: 0;
     padding: 0;
+  }
+
+  .account-card {
+    display: none;
+  }
+
+  .account-chip {
+    display: contents;
   }
 
   .nav__cta {

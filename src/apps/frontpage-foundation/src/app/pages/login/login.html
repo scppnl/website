@@ -26,7 +26,7 @@
     <div class="login__content">
       <p class="login__org">{{ foundation.name }}</p>
       <p class="eyebrow">Beheeromgeving</p>
-      @if (session(); as current) {
+      @if (authSession.session(); as current) {
         <h1>Je bent ingelogd</h1>
         <p class="lead login__identity">
           Ingelogd als
@@ -40,6 +40,8 @@
         <div class="login__actions">
           @if (returnTo(); as next) {
             <a class="btn" [routerLink]="next">Verder naar je aanvraag</a>
+          } @else {
+            <a class="btn" routerLink="/beheer">Naar beheer</a>
           }
           <app-google-sign-in-button [href]="switchAccountUrl()" label="Ander account kiezen" />
           <button
@@ -72,7 +74,13 @@
             Inloggen is tijdelijk niet beschikbaar. Probeer het later opnieuw.
           </p>
         }
-        @if (signedOut()) {
+        @if (authSession.status() === 'unavailable') {
+          <p class="alert alert--error login__unavailable" role="alert">
+            We konden niet controleren of je al bent ingelogd.
+            <button type="button" class="login__retry" (click)="retry()">Opnieuw proberen</button>
+          </p>
+        }
+        @if (authSession.signedOut()) {
           <p class="login__signed-out" role="status">Je bent uitgelogd.</p>
         }
       }
