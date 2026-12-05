@@ -185,8 +185,8 @@ Origins must be `https` and not loopback outside Development. `/inloggen` and
    and `profile` only (the name), which need no verification. Gmail scopes belong to the mailbox clients, not this one.
 2. Add the authorized redirect URIs for the hosts you use:
    - `https://auth-api-979979719406.europe-west4.run.app/auth/google/callback`
-   - `https://auth.blokhutdewildert.nl/auth/google/callback`, once the domain mapping is
-     serving (see [Which URL to use](#which-url-to-use))
+   - `https://auth.blokhutdewildert.nl/auth/google/callback` (the production host; see
+     [Which URL to use](#which-url-to-use))
 3. Create a separate client for development with redirect URI
    `http://localhost:5082/auth/google/callback`.
 4. Store the client secret and a generated key ring in Secret Manager. Use the
@@ -229,8 +229,8 @@ secret or to deploy to a service that does not exist:
    "auth-api" = {
      additional_env = {
        Auth__Google__ClientId  = "<client id>.apps.googleusercontent.com"
-       Auth__ApiOrigin         = "https://auth-api-979979719406.europe-west4.run.app"
-       Auth__FrontendOrigin    = "https://scpp-foundation.de-wildert-penp.workers.dev"
+       Auth__ApiOrigin         = "https://auth.blokhutdewildert.nl"
+       Auth__FrontendOrigin    = "https://blokhutdewildert.nl"
        Auth__PostSignInPath    = "/"
        Auth__AllowedDomains__0 = "scpp.nl"
        Auth__AllowedDomains__1 = "blokhutdewildert.nl"
@@ -241,7 +241,6 @@ secret or to deploy to a service that does not exist:
      }
      image = "us-docker.pkg.dev/cloudrun/container/hello"
      cors_allowed_origins = [
-       "https://scpp-foundation.de-wildert-penp.workers.dev",
        "https://blokhutdewildert.nl",
      ]
    }
@@ -254,40 +253,38 @@ secret or to deploy to a service that does not exist:
 
 ### Which URL to use
 
-- **Development URLs work for the flow.** The Cloud Run URL and the foundation Worker
-  URL can drive the whole sign-in, the domain check and the redirect to
-  `/inloggen/geen-toegang`: each step is a top-level navigation. Open
-  `<api>/auth/session` directly in the browser to see the session.
-- **They cannot serve the session to the frontend.** `run.app` and `workers.dev` are on
-  the Public Suffix List, so the API and the site are different sites and the `Lax`
-  cookie is not sent on a `fetch` from the frontend. `SameSite=None` would rely on
-  third-party cookies, which Safari and Firefox block (and Chrome can too), so it is not used.
-- **Before any admin page reads the session,** serve the API from a hostname on the same
-  registrable domain as the site: `auth.blokhutdewildert.nl`. Terraform owns the Cloud Run
-  domain mapping (`infra/production/auth.tf`); the operator steps (Search Console ownership
-  for the Terraform applier, a DNS-only `auth` CNAME to `ghs.googlehosted.com` in
-  Cloudflare, waiting for the certificate) are in the
-  [infrastructure guide](../../../infra/README.md#auth-domain-mapping). A global external
-  load balancer with a serverless NEG is the fallback if domain mappings stop being
-  available in europe-west4. Then, in this order:
-  1. Add `https://auth.blokhutdewildert.nl/auth/google/callback` to the Google client
-     (keep the `run.app` URI until the switch is verified).
-  2. In `infra/production/apis.tf` set `Auth__ApiOrigin` to `https://auth.blokhutdewildert.nl`,
-     `Auth__FrontendOrigin` to `https://blokhutdewildert.nl` and `cors_allowed_origins` to
-     that site only, and apply. Sessions from the `run.app` host end, so users sign in again.
-  3. Set `AUTH_API_BASE_URL` to `https://auth.blokhutdewildert.nl` and run the websites-only
-     workflow (see below).
-  4. Set `Auth__PostSignInPath` to `/beheer` when that page exists.
+Production serves the API from `https://auth.blokhutdewildert.nl` and the foundation site from
+`https://blokhutdewildert.nl`. They are the same site, so the `Lax` session cookie is sent on
+the frontend's `fetch` and the site can read `/auth/session`. Terraform owns the Cloud Run
+domain mapping (`infra/production/auth.tf`); the operator steps (Search Console ownership for
+the Terraform applier, a DNS-only `auth` CNAME to `ghs.googlehosted.com` in Cloudflare,
+waiting for the certificate) are in the
+[infrastructure guide](../../../infra/README.md#auth-domain-mapping). A global external load
+balancer with a serverless NEG is the fallback if domain mappings stop being available in
+europe-west4.
 
-  Sign-in must keep working on `run.app` until step 2: do not change `Auth__ApiOrigin`
-  before the certificate is issued and the redirect URI is registered.
+- **`Auth__ApiOrigin` must stay the host that has a certificate and a registered redirect
+  URI.** Change it only after `https://auth.blokhutdewildert.nl/` answers `Auth API` and
+  `.../auth/google/callback` is in the Google client.
+- **The `run.app` URL still works for the flow,** but it cannot serve the session to the
+  frontend: `run.app` and `workers.dev` are on the Public Suffix List, so the API and the site
+  would be different sites and the `Lax` cookie is not sent on a `fetch`. `SameSite=None`
+  would rely on third-party cookies, which Safari and Firefox block (and Chrome can too), so
+  it is not used. `GET /auth/google` on any host other than `Auth:ApiOrigin` redirects to
+  `Auth:ApiOrigin`, so old `run.app` links end up on the canonical host. CI still deploys and
+  smoke-checks the `run.app` URL.
+- **`workers.dev` is not a client.** `Auth:FrontendOrigin` and the CORS origins are
+  `https://blokhutdewildert.nl` only, so the Worker URL of the site can start a sign-in but
+  cannot read the session or sign out.
+- **Moving to another host** (for example back to `run.app` for a rollback) ends every
+  session, because the cookies are host-only. Users sign in again.
+- **`Auth__PostSignInPath`** stays `/` until a `/beheer` page exists.
 
 ### Enabling the button
 
 After the API is deployed and a sign-in has been verified end to end, set repository
-**Actions variable** `AUTH_API_BASE_URL` to the API origin (HTTPS, no path), for example
-`https://auth-api-979979719406.europe-west4.run.app` first and
-`https://auth.blokhutdewildert.nl` later. A variable change starts no build: run
+**Actions variable** `AUTH_API_BASE_URL` to the API origin (HTTPS, no path):
+`https://auth.blokhutdewildert.nl` in production. A variable change starts no build: run
 **CI → Run workflow → main** with **sites_only** enabled to rebuild and deploy the website.
 Until then the button is disabled with an "Inloggen is tijdelijk niet beschikbaar" notice.
 
