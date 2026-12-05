@@ -53,6 +53,35 @@ public sealed class AuthSettingsTests
     }
 
     [TestMethod]
+    [DataRow("test-client-secret\r\n")]
+    [DataRow("test-client-secret\n")]
+    [DataRow("\uFEFFtest-client-secret")]
+    [DataRow("\uFEFFtest-client-secret\r\n")]
+    [DataRow("  test-client-secret \t")]
+    public void SecretFromATextFileLosesItsLineBreakAndByteOrderMark(string secret)
+    {
+        var settings = AuthSettings.Load(Configure(("AUTH_GOOGLE_CLIENT_SECRET", secret)), new TestHostEnvironment("Production"));
+
+        Assert.AreEqual("test-client-secret", settings.ClientSecret);
+    }
+
+    [TestMethod]
+    [DataRow("test\u0000client\u0000secret")]
+    [DataRow("test client secret")]
+    [DataRow("test\tclient-secret")]
+    [DataRow("test-client-s\u00E9cret")]
+    [DataRow("\uFEFF")]
+    public void SecretThatIsNotPlainAsciiIsRejectedAtStartup(string secret)
+    {
+        var configuration = Configure(("AUTH_GOOGLE_CLIENT_SECRET", secret));
+
+        var exception = Assert.ThrowsExactly<InvalidOperationException>(() =>
+            AuthSettings.Load(configuration, new TestHostEnvironment("Production")));
+
+        Assert.DoesNotContain("secret", exception.Message.Replace("AUTH_GOOGLE_CLIENT_SECRET", "", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
     public void NoPermissionsIsValid()
     {
         var settings = AuthSettings.Load(Configure(), new TestHostEnvironment("Production"));

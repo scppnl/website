@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.5] - 2026-12-05
+
+### Fixed
+
+- A Google client secret uploaded with a trailing line break or a byte order mark (as a text
+  file from Windows easily has) no longer makes Google refuse every sign-in as `CodeRejected`:
+  surrounding whitespace and a byte order mark are removed when the API starts. A secret that
+  still contains anything other than visible ASCII stops the API at startup instead of failing
+  each sign-in.
+
+### Added
+
+- A refused code exchange logs why Google refused it, as
+  `Google token exchange rejected with {TokenRejection} ({StatusCode})`: `InvalidClient`,
+  `InvalidGrant`, `RedirectUriMismatch`, `UnauthorizedClient`, `InvalidRequest` or `Other`.
+  Only that value and the status code are logged, never Google's text, the code or the secret.
+
 ## [0.0.4] - 2026-12-05
 
 ### Added

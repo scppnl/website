@@ -9,6 +9,7 @@ namespace Scpp.Foundation.Auth.Api.Serialization;
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(SessionResponseDto))]
 [JsonSerializable(typeof(GoogleTokenResponse))]
+[JsonSerializable(typeof(GoogleTokenErrorResponse))]
 [JsonSerializable(typeof(MetadataTokenResponse))]
 [JsonSerializable(typeof(TransitiveGroupsResponse))]
 [JsonSerializable(typeof(FlowPayload))]

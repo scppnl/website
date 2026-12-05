@@ -113,6 +113,23 @@ public sealed class LoggingTests
     }
 
     [TestMethod]
+    public async Task RejectedCodeExchangeLogsOnlyTheReasonAndNeverGooglesTextTheCodeOrTheSecret()
+    {
+        await using var host = await AuthTestHost.StartAsync();
+        host.Google.TokenStatus = System.Net.HttpStatusCode.Unauthorized;
+        host.Google.TokenBody = "{\"error\":\"invalid_client\",\"error_description\":\"marker-from-google\"}";
+        var attempt = await host.StartSignInAsync();
+
+        using var response = await host.CompleteAsync(attempt);
+
+        var everything = string.Join('\n', host.Sink.Events.Select(Describe));
+        Assert.Contains("InvalidClient", everything);
+        foreach (var secret in new[] { "marker-from-google", AuthTestHost.AuthorizationCode, AuthTestHost.ClientSecret, attempt.State, "code=" }) {
+            Assert.DoesNotContain(secret, everything);
+        }
+    }
+
+    [TestMethod]
     public async Task SigningOutLogsAnEventWithoutIdentifiers()
     {
         await using var host = await AuthTestHost.StartAsync();

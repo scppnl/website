@@ -217,6 +217,33 @@ Origins must be `https` and not loopback outside Development. `/inloggen` and
    gcloud secrets versions list auth-session-keys --project=websites-514515 --filter="state=ENABLED" --format="table(name,state,createTime)"
    ```
 
+   The secret file must hold the secret only: no line break and no byte order mark. Editors and
+   PowerShell's `Out-File` add those easily, and Google then refuses the whole value. To clean the
+   file before uploading it:
+
+   ```powershell
+   $path = "C:\secure\auth-google-client-secret.txt"
+   (Get-Content $path -Raw).Trim() | Set-Content $path -NoNewline -Encoding ascii
+   ```
+
+   The API strips surrounding whitespace and a byte order mark itself, and refuses to start when
+   anything else than visible ASCII is left (a UTF-16 file, a space or a tab inside it).
+
+### When sign-in returns to /inloggen
+
+Every refused sign-in is logged as `Google sign-in finished with {Outcome}`. For `CodeRejected`,
+Google refused the code exchange, and the line before it says why:
+`Google token exchange rejected with {TokenRejection} ({StatusCode})`.
+
+- `InvalidClient`: the client secret is wrong. Add a new version of `auth-google-client-secret`
+  with the secret of the sign-in client (create a new one under **APIs & Services → Credentials**
+  if it is lost), then start a new revision so Cloud Run reads it:
+  `gcloud run services update auth-api --project=websites-514515 --region=europe-west4 --update-secrets=AUTH_GOOGLE_CLIENT_SECRET=auth-google-client-secret:latest`.
+  The next deployment also does this.
+- `RedirectUriMismatch`: register the callback URI of `Auth:ApiOrigin` in the client (step 2).
+- `InvalidGrant`: the code was used twice or expired; try again once and check whether the
+  callback appears twice in the request log.
+
 With an Internal app, Google itself stops accounts outside the Workspace before the
 callback runs, so they see Google's error page rather than `/inloggen/geen-toegang`. The
 server checks still apply and are tested on their own. The no-access page appears for

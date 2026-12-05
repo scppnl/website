@@ -52,7 +52,7 @@ internal sealed record AuthSettings(
 
     internal static AuthSettings Load(IConfiguration configuration, IHostEnvironment environment)
     {
-        var secret = configuration["AUTH_GOOGLE_CLIENT_SECRET"];
+        var secret = NormalizeSecret(configuration["AUTH_GOOGLE_CLIENT_SECRET"]);
         var clientId = configuration["Auth:Google:ClientId"];
         var postSignIn = configuration["Auth:PostSignInPath"] ?? "/";
         var domains = ReadSet(configuration, "Auth:AllowedDomains");
@@ -61,7 +61,7 @@ internal sealed record AuthSettings(
         var apiOrigin = ParseOrigin(configuration["Auth:ApiOrigin"], environment);
         var frontendOrigin = ParseOrigin(configuration["Auth:FrontendOrigin"], environment);
 
-        if (string.IsNullOrWhiteSpace(secret) ||
+        if (secret.Length == 0 || !secret.All(IsVisibleAscii) ||
             string.IsNullOrWhiteSpace(clientId) || !clientId.EndsWith(".apps.googleusercontent.com", StringComparison.Ordinal) ||
             apiOrigin is null || frontendOrigin is null || permissions is null ||
             !IsLocalPath(postSignIn) ||
@@ -72,6 +72,15 @@ internal sealed record AuthSettings(
 
         return new(apiOrigin, frontendOrigin, postSignIn, domains, emails, permissions, clientId, secret);
     }
+
+    /// <summary>
+    /// The secret without a leading byte order mark or surrounding whitespace, which a secret uploaded from a text file
+    /// easily carries: Google would refuse the whole value as a different secret.
+    /// </summary>
+    private static string NormalizeSecret(string? value) => (value ?? "").Trim().TrimStart('\uFEFF').Trim();
+
+    /// <summary>Google client secrets are printable ASCII without spaces; anything else is a broken upload.</summary>
+    private static bool IsVisibleAscii(char character) => character is >= '!' and <= '~';
 
     /// <summary>Null when any entry is invalid. Names are unique, and every group is an address on an allowed domain.</summary>
     private static List<PermissionRule>? ReadPermissions(IConfiguration configuration, IReadOnlySet<string> domains)
