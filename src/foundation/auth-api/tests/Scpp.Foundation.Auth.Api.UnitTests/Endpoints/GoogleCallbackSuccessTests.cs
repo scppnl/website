@@ -79,15 +79,16 @@ public sealed class GoogleCallbackSuccessTests
     }
 
     [TestMethod]
-    [DataRow("/toegang-aanvragen")]
-    [DataRow("/tarieven")]
-    [DataRow("/beheer/toegangsaanvragen")]
-    [DataRow("/Toegang-Aanvragen")]
-    [DataRow("/toegang-aanvragen/")]
-    [DataRow("/pagina_1.v2~x")]
-    [DataRow("/inloggen-hulp")]
     [DataRow("/")]
-    public async Task AnyPageOfTheFrontendIsAnAcceptedLandingPage(string page)
+    [DataRow("/gebouw")]
+    [DataRow("/ligging")]
+    [DataRow("/tarieven")]
+    [DataRow("/reserveren")]
+    [DataRow("/contact")]
+    [DataRow("/toegang-aanvragen")]
+    [DataRow("/beheer")]
+    [DataRow("/beheer/toegangsaanvragen")]
+    public async Task EveryWhitelistedPageIsAnAcceptedLandingPage(string page)
     {
         await using var host = await AuthTestHost.StartAsync();
 
@@ -96,6 +97,18 @@ public sealed class GoogleCallbackSuccessTests
         Assert.AreEqual(HttpStatusCode.Redirect, response.StatusCode);
         Assert.AreEqual("https://frontend.example.org" + page, response.Headers.Location!.AbsoluteUri);
         Assert.IsNotNull(ResponseCookies.Value(response, AuthCookies.Session));
+    }
+
+    [TestMethod]
+    public void TheWhitelistHoldsExactlyTheNinePagesOfTheSite()
+    {
+        string[] pages =
+        [
+            "/", "/gebouw", "/ligging", "/tarieven", "/reserveren", "/contact", "/toegang-aanvragen", "/beheer",
+            "/beheer/toegangsaanvragen",
+        ];
+
+        CollectionAssert.AreEquivalent(pages, AuthSettings.ReturnPages.ToArray());
     }
 
     [TestMethod]
@@ -112,48 +125,35 @@ public sealed class GoogleCallbackSuccessTests
     [DataRow("?return=https://evil.example/")]
     [DataRow("?return=https://frontend.example.org/tarieven")]
     [DataRow("?return=//evil.example")]
-    [DataRow("?return=///evil.example")]
     [DataRow("?return=%2F%2Fevil.example")]
     [DataRow("?return=/%2Fevil.example")]
     [DataRow("?return=/\\evil.example")]
-    [DataRow("?return=%2F%5Cevil.example")]
     [DataRow("?return=evil.example")]
     [DataRow("?return=tarieven")]
     [DataRow("?return=javascript:alert(1)")]
     [DataRow("?return=/tarieven%3Fx%3D1")]
     [DataRow("?return=/tarieven%23top")]
-    [DataRow("?return=/tarieven%2F..%2Fcontact")]
     [DataRow("?return=/tarieven/../contact")]
-    [DataRow("?return=/./tarieven")]
-    [DataRow("?return=/tarieven//contact")]
     [DataRow("?return=/tarieven%0d%0aSet-Cookie:x=1")]
     [DataRow("?return=/tarieven%20")]
-    [DataRow("?return=/tarieven@evil.example")]
+    [DataRow("?return=/Tarieven")]
+    [DataRow("?return=/TARIEVEN")]
+    [DataRow("?return=/tarieven/")]
+    [DataRow("?return=/beheer/")]
+    [DataRow("?return=/toegang-aanvragen%2F")]
+    [DataRow("?return=/onbekend")]
+    [DataRow("?return=/404")]
     [DataRow("?return=/inloggen")]
     [DataRow("?return=/inloggen/geen-toegang")]
-    [DataRow("?return=/Inloggen")]
     [DataRow("?return=/tarieven&return=/contact")]
     [DataRow("?return=")]
-    public async Task OtherReturnValuesLeaveTheDefaultLandingPage(string query)
+    public async Task EverythingElseLeavesTheDefaultLandingPage(string query)
     {
         await using var host = await AuthTestHost.StartAsync();
 
         using var response = await host.CompleteAsync(await host.StartSignInAsync(query));
 
         Assert.AreEqual("https://frontend.example.org/beheer", response.Headers.Location!.AbsoluteUri);
-    }
-
-    [TestMethod]
-    public async Task OverlongReturnValuesLeaveTheDefaultLandingPage()
-    {
-        await using var host = await AuthTestHost.StartAsync();
-        var limit = "/" + new string('a', AuthSettings.MaxReturnPathLength - 1);
-
-        using var atLimit = await host.CompleteAsync(await host.StartSignInAsync($"?return={limit}"));
-        using var overLimit = await host.CompleteAsync(await host.StartSignInAsync($"?return={limit}a"));
-
-        Assert.AreEqual("https://frontend.example.org" + limit, atLimit.Headers.Location!.AbsoluteUri);
-        Assert.AreEqual("https://frontend.example.org/beheer", overLimit.Headers.Location!.AbsoluteUri);
     }
 
     [TestMethod]

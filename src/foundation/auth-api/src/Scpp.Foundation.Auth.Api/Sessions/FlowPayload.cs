@@ -8,6 +8,6 @@ internal sealed class FlowPayload
     public required string CodeVerifier { get; init; }
     public required long CreatedAt { get; init; }
 
-    /// <summary>Where to land after a successful sign-in: a plain local page of the frontend, or <c>null</c> for the default.</summary>
+    /// <summary>Where to land after a successful sign-in: one of <see cref="Configuration.AuthSettings.ReturnPages"/>, or <c>null</c> for the default.</summary>
     public string? ReturnPath { get; init; }
 }

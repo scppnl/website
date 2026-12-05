@@ -125,22 +125,26 @@ describe('foundation /inloggen page', () => {
       expect(next?.getAttribute('href')).toBe('/beheer/toegangsaanvragen');
     });
 
-    it.each(['https://evil.example/', '//evil.example', '/inloggen', '/tarieven?x=1', ''])(
-      'ignores %j',
-      async (value) => {
-        const { element } = await render(
-          'https://auth.example.nl',
-          signedIn,
-          `/inloggen?return=${encodeURIComponent(value)}`,
-        );
+    it.each([
+      'https://evil.example/',
+      '//evil.example',
+      '/inloggen',
+      '/onbekend',
+      '/tarieven?x=1',
+      '',
+    ])('ignores %j', async (value) => {
+      const { element } = await render(
+        'https://auth.example.nl',
+        signedIn,
+        `/inloggen?return=${encodeURIComponent(value)}`,
+      );
 
-        expect(element.querySelector('a.google-btn')?.getAttribute('href')).toBe(
-          'https://auth.example.nl/auth/google?prompt=select_account',
-        );
-        expect(element.querySelector('a[href="/toegang-aanvragen"]')).toBeNull();
-        expect(element.querySelector('a[href="/beheer"]')).toBeTruthy();
-      },
-    );
+      expect(element.querySelector('a.google-btn')?.getAttribute('href')).toBe(
+        'https://auth.example.nl/auth/google?prompt=select_account',
+      );
+      expect(element.querySelector('a[href="/toegang-aanvragen"]')).toBeNull();
+      expect(element.querySelector('a[href="/beheer"]')).toBeTruthy();
+    });
   });
 
   it('says so, and still offers sign-in, when it cannot tell who is signed in', async () => {
