@@ -39,6 +39,27 @@ resource "google_secret_manager_secret" "auth_session_keys" {
   depends_on = [google_project_service.apis]
 }
 
+# The ES256 key ring that signs the access tokens other APIs verify (a JSON document, see the auth API
+# README). Like the secrets above, the value is uploaded by an operator.
+resource "google_secret_manager_secret" "auth_token_signing_keys" {
+  project   = local.project_id
+  secret_id = "auth-token-signing-keys"
+
+  replication {
+    user_managed {
+      replicas {
+        location = local.region
+      }
+    }
+  }
+
+  lifecycle {
+    prevent_destroy = true
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
 # auth.blokhutdewildert.nl serves the auth API from the same site as the foundation website,
 # so the session cookie reaches the frontend (run.app is on the Public Suffix List).
 #
