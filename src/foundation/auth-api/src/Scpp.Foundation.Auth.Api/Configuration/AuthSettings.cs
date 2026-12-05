@@ -119,7 +119,7 @@ internal sealed record AuthSettings(
         domain.All(char.IsAscii) && !domain.Contains('*', StringComparison.Ordinal) && domain.Contains('.', StringComparison.Ordinal) &&
         Uri.CheckHostName(domain) == UriHostNameType.Dns;
 
-    private static Uri? ParseOrigin(string? value, IHostEnvironment environment)
+    internal static Uri? ParseOrigin(string? value, IHostEnvironment environment)
     {
         if (string.IsNullOrWhiteSpace(value) || !Uri.TryCreate(value, UriKind.Absolute, out var origin) ||
             origin.GetLeftPart(UriPartial.Authority) != value || origin.UserInfo.Length > 0) {

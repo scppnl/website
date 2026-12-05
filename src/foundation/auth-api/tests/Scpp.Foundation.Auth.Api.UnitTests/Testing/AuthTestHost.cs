@@ -22,6 +22,11 @@ internal sealed class AuthTestHost : IAsyncDisposable
         "\"k1\":\"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=\"," +
         "\"k2\":\"ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8=\"}}";
 
+    internal const string TokenAudience = "https://api.example.org";
+    internal const string TokenKeyRing = "{\"activeKeyId\":\"t2\",\"keys\":{" +
+        "\"t1\":\"MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgxwwr+fAKeC/hNrKJMwh5LMABtembN0ORhEsfnRz7AKChRANCAAR6XYWq/QK6+/hV9Nog6G8Mea8JlJmLLN2ZMYFVNe1n2iXTn8T4I0xQZVsuRB0IAFvISii4nYXFGmRysN2eDjzZ\"," +
+        "\"t2\":\"MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgUFdbJDc7Dns2Egl8uuDy4zqjx4M3xdVLVv2urgd/PIGhRANCAAQ9ulcHP3BHY9kej3+5ioiljc/zWiN36BLKcZlyUweSqpAfTFk7HZ1QZixfVTLHXlqjalo9FCcazYYmgWUpY1/u\"}}";
+
     private readonly WebApplication app;
     private readonly HttpClient client;
 
@@ -79,6 +84,9 @@ internal sealed class AuthTestHost : IAsyncDisposable
     internal Task<HttpResponseMessage> DeleteAsync(string pathAndQuery, string? cookie = null, string? origin = null) =>
         SendAsync(HttpMethod.Delete, pathAndQuery, cookie, ApiHost, origin);
 
+    internal Task<HttpResponseMessage> PostAsync(string pathAndQuery, string? cookie = null, string? origin = null) =>
+        SendAsync(HttpMethod.Post, pathAndQuery, cookie, ApiHost, origin);
+
     /// <summary>A CORS preflight, as a browser sends it before a cross-origin request with a non-simple method.</summary>
     internal Task<HttpResponseMessage> PreflightAsync(string pathAndQuery, string origin, string method)
     {
@@ -135,6 +143,8 @@ internal sealed class AuthTestHost : IAsyncDisposable
         var configuration = builder.Configuration;
         configuration["AUTH_GOOGLE_CLIENT_SECRET"] = ClientSecret;
         configuration["AUTH_SESSION_KEYS"] = KeyRing;
+        configuration["AUTH_TOKEN_SIGNING_KEYS"] = TokenKeyRing;
+        configuration["Auth:Tokens:Audience"] = TokenAudience;
         configuration["Auth:Google:ClientId"] = ClientId;
         configuration["Auth:ApiOrigin"] = "https://" + ApiHost;
         configuration["Auth:FrontendOrigin"] = FrontendOrigin;

@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.5] - 2026-12-05
+
+### Added
+
+- `POST /auth/token` exchanges a valid session for a short-lived (at most five minutes, never
+  longer than the session) bearer token for the APIs behind the gateway, which cannot see the
+  host-only session cookie. It is an ES256 JWT (`typ` `at+jwt`) with `iss`, `aud`, `sub`,
+  `email`, `name`, `permissions`, `iat`, `nbf`, `exp` and `jti`. Only `Auth:FrontendOrigin`
+  may ask, the account and its permissions are checked again, and a failed group lookup
+  answers `503` instead of issuing a token.
+- `GET /auth/jwks` publishes the public signing keys, so those APIs verify tokens offline.
+- Required settings `AUTH_TOKEN_SIGNING_KEYS` (a rotatable ring of P-256 private keys, like
+  `AUTH_SESSION_KEYS`) and `Auth:Tokens:Audience` (the gateway origin). The host does not start
+  without them.
+- CORS allows `POST` from the listed origins.
+
+### Changed
+
+- `GET /auth/session` and `POST /auth/token` share one session check (`SessionReader`). The
+  behaviour of `GET /auth/session` does not change.
+
 ## [0.0.4] - 2026-12-05
 
 ### Added

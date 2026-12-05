@@ -8,6 +8,7 @@ using Scpp.Foundation.Auth.Api.Http;
 using Scpp.Foundation.Auth.Api.Logging;
 using Scpp.Foundation.Auth.Api.Serialization;
 using Scpp.Foundation.Auth.Api.Sessions;
+using Scpp.Foundation.Auth.Api.Tokens;
 
 namespace Scpp.Foundation.Auth.Api;
 
@@ -21,7 +22,7 @@ internal static class AuthApi
         configure?.Invoke(builder);
         var settings = AuthSettings.Load(builder.Configuration, builder.Environment);
         builder.Services.AddSingleton(settings);
-        builder.Services.AddSingleton(SessionKeyRing.Load(builder.Configuration["AUTH_SESSION_KEYS"]));
+        AddStartupSecrets(builder);
         AddCors(builder, settings);
 
         var app = builder.Build();
@@ -41,6 +42,9 @@ internal static class AuthApi
         app.MapGet("/auth/session", (HttpContext context, SessionEndpoint endpoint, CancellationToken cancellationToken) =>
             endpoint.GetAsync(context, cancellationToken));
         app.MapDelete("/auth/session", (HttpContext context, SignOutEndpoint endpoint) => endpoint.Delete(context));
+        app.MapPost("/auth/token", (HttpContext context, TokenEndpoint endpoint, CancellationToken cancellationToken) =>
+            endpoint.PostAsync(context, cancellationToken));
+        app.MapGet("/auth/jwks", (JwksEndpoint endpoint) => endpoint.Get());
     }
 
     private static void AddServices(WebApplicationBuilder builder)
@@ -49,6 +53,7 @@ internal static class AuthApi
             options.SerializerOptions.TypeInfoResolverChain.Insert(0, AuthJsonContext.Default));
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<CookieProtector>();
+        builder.Services.AddSingleton<SessionReader>();
         builder.Services.AddSingleton<AccessPolicy>();
         builder.Services.AddSingleton<GoogleIdTokenValidator>();
         builder.Services.AddHttpClient(GoogleEndpoints.MetadataClient, client => client.Timeout = TimeSpan.FromSeconds(10))
@@ -68,6 +73,22 @@ internal static class AuthApi
         builder.Services.AddScoped<GoogleCallbackEndpoint>();
         builder.Services.AddScoped<SessionEndpoint>();
         builder.Services.AddScoped<SignOutEndpoint>();
+        AddTokenServices(builder);
+    }
+
+    /// <summary>The secrets and settings that must be valid for the host to start.</summary>
+    private static void AddStartupSecrets(WebApplicationBuilder builder)
+    {
+        builder.Services.AddSingleton(SessionKeyRing.Load(builder.Configuration["AUTH_SESSION_KEYS"]));
+        builder.Services.AddSingleton(TokenSigningKeyRing.Load(builder.Configuration["AUTH_TOKEN_SIGNING_KEYS"]));
+        builder.Services.AddSingleton(TokenSettings.Load(builder.Configuration, builder.Environment));
+    }
+
+    private static void AddTokenServices(WebApplicationBuilder builder)
+    {
+        builder.Services.AddSingleton<AccessTokenIssuer>();
+        builder.Services.AddScoped<TokenEndpoint>();
+        builder.Services.AddScoped<JwksEndpoint>();
     }
 
     private static void AddPermissionServices(WebApplicationBuilder builder)
@@ -93,6 +114,6 @@ internal static class AuthApi
         }
 
         builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
-            policy.WithOrigins(allowedOrigins).WithMethods("GET", "DELETE").AllowCredentials()));
+            policy.WithOrigins(allowedOrigins).WithMethods("GET", "POST", "DELETE").AllowCredentials()));
     }
 }

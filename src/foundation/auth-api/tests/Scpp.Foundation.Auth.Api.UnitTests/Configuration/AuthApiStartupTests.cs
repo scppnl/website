@@ -36,4 +36,18 @@ public sealed class AuthApiStartupTests
         await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
             AuthTestHost.StartAsync(builder => builder.Configuration["AUTH_GOOGLE_CLIENT_SECRET"] = null));
     }
+
+    [TestMethod]
+    public async Task MissingTokenSigningKeysStopTheHost()
+    {
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+            AuthTestHost.StartAsync(builder => builder.Configuration["AUTH_TOKEN_SIGNING_KEYS"] = null));
+    }
+
+    [TestMethod]
+    public async Task MissingTokenAudienceStopsTheHost()
+    {
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+            AuthTestHost.StartAsync(builder => builder.Configuration["Auth:Tokens:Audience"] = null));
+    }
 }

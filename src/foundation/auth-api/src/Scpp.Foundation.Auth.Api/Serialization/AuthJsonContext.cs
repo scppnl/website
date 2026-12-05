@@ -2,16 +2,20 @@ using System.Text.Json.Serialization;
 using Scpp.Foundation.Auth.Api.Configuration;
 using Scpp.Foundation.Auth.Api.Google;
 using Scpp.Foundation.Auth.Api.Sessions;
+using Scpp.Foundation.Auth.Api.Tokens;
 using Scpp.Foundation.Auth.Contracts;
 
 namespace Scpp.Foundation.Auth.Api.Serialization;
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(SessionResponseDto))]
+[JsonSerializable(typeof(TokenResponseDto))]
+[JsonSerializable(typeof(JwksDto))]
 [JsonSerializable(typeof(GoogleTokenResponse))]
 [JsonSerializable(typeof(MetadataTokenResponse))]
 [JsonSerializable(typeof(TransitiveGroupsResponse))]
 [JsonSerializable(typeof(FlowPayload))]
 [JsonSerializable(typeof(SessionPayload))]
 [JsonSerializable(typeof(SessionKeyRingDocument))]
+[JsonSerializable(typeof(TokenSigningKeyRingDocument))]
 internal partial class AuthJsonContext : JsonSerializerContext;
