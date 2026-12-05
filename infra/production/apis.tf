@@ -36,8 +36,8 @@ locals {
     "auth-api" = {
       additional_env = {
         Auth__Google__ClientId  = "979979719406-brkpjbj4pal832tvic51rlkqu99m9krd.apps.googleusercontent.com"
-        Auth__ApiOrigin         = "https://auth-api-979979719406.europe-west4.run.app"
-        Auth__FrontendOrigin    = "https://scpp-foundation.de-wildert-penp.workers.dev"
+        Auth__ApiOrigin         = "https://auth.blokhutdewildert.nl"
+        Auth__FrontendOrigin    = "https://blokhutdewildert.nl"
         Auth__PostSignInPath    = "/"
         Auth__AllowedDomains__0 = "scpp.nl"
         Auth__AllowedDomains__1 = "blokhutdewildert.nl"
@@ -48,8 +48,9 @@ locals {
       }
       # Only used when the service is first created; CI deploys every later image.
       image = "us-docker.pkg.dev/cloudrun/container/hello"
+      # Only the foundation site: it is the only client, and the API requires its own
+      # frontend origin in this list.
       cors_allowed_origins = [
-        "https://scpp-foundation.de-wildert-penp.workers.dev",
         "https://blokhutdewildert.nl",
       ]
     }

@@ -341,8 +341,9 @@ The foundation site has a Google Workspace sign-in page at `/inloggen` and a "no
 page at `/inloggen/geen-toegang`. Both are frontend-only: they are `noindex`, linked only
 from the footer, and the sign-in button is a link to `{AUTH_API_BASE_URL}/auth/google`
 (`?prompt=select_account` for "Ander account kiezen"). There are no local accounts.
-Set repository Actions variable `AUTH_API_BASE_URL` to the auth API origin (HTTPS, no path)
-once that API exists. Its default is empty: the button is disabled with an unavailable
+Set repository Actions variable `AUTH_API_BASE_URL` to the auth API origin (HTTPS, no path):
+`https://auth.blokhutdewildert.nl` in production, which is on the same site as the website so
+the session cookie reaches it. Its default is empty: the button is disabled with an unavailable
 notice. Local development uses `http://localhost:5082`. The [auth API](src/foundation/auth-api/README.md)
 verifies the Google account's Workspace domain (`scpp.nl` or `blokhutdewildert.nl`) itself,
 since Google's `hd` hint accepts one domain, and redirects other accounts to

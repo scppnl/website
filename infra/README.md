@@ -217,9 +217,10 @@ destroy or replacement of a secret container; stop and investigate otherwise.
 
 `auth.tf` maps `auth.blokhutdewildert.nl` to the `auth-api` service (`prevent_destroy`). The
 auth API must be on the same site as the foundation website, or the session cookie is not
-sent on the frontend's `fetch` (`run.app` is on the Public Suffix List). Mapping the domain
-does not change how sign-in works: the API keeps using its `run.app` origin until
-`Auth__ApiOrigin` is switched in `apis.tf`, which is a separate change.
+sent on the frontend's `fetch` (`run.app` is on the Public Suffix List). `apis.tf` sets
+`Auth__ApiOrigin` to this host and `Auth__FrontendOrigin` to `https://blokhutdewildert.nl`.
+Do not change those origins until the mapping serves HTTPS and its redirect URI is registered
+in the Google client.
 
 Operator steps, in this order:
 
@@ -244,8 +245,9 @@ Operator steps, in this order:
    until the conditions `Ready` and `CertificateProvisioned` are `True`.
 6. **Check:** `curl -i https://auth.blokhutdewildert.nl/` answers `200` with `Auth API`.
 
-Then follow the auth API guide to add the redirect URI to the Google client and switch the
-origins. If the plan shows a change only in server-added `metadata` annotations, add them to
+The Google client also needs the redirect URI `https://auth.blokhutdewildert.nl/auth/google/callback`
+(see the [auth API guide](../src/foundation/auth-api/README.md#google-client-setup-administrator-once)).
+If the plan shows a change only in server-added `metadata` annotations, add them to
 the resource's `ignore_changes`.
 
 ## Everyday changes
