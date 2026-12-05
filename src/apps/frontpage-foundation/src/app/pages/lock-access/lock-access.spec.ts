@@ -87,6 +87,13 @@ describe('LockAccess', () => {
     expect(element.querySelector('app-member-bar')).toBeTruthy();
   });
 
+  it('shows the form, not the sign-in check, once it runs in the browser', async () => {
+    const { element } = await setup();
+
+    expect(element.querySelector('form')).toBeTruthy();
+    expect(element.querySelector('.checking')).toBeNull();
+  });
+
   it('lists every problem of an empty form and does not submit', async () => {
     const { element, submitForm, text } = await setup();
     await submitForm();

@@ -67,6 +67,11 @@ export class LockAccess {
   protected readonly content = lockAccessPage;
   /** Prerendered with the build's date, then the clubhouse date in the browser. */
   protected readonly minDate = signal(currentDate()().today);
+  /**
+   * The form only shows in the browser. The page is prerendered for everybody, and the route guard
+   * only lets signed-in members reach it once it runs there, so the prerendered page holds no form.
+   */
+  protected readonly ready = signal(false);
   protected readonly status = signal<SubmitStatus>('idle');
   protected readonly sent = signal<SentRequest | null>(null);
   /** Errors only show once the visitor tried to submit. */
@@ -153,7 +158,10 @@ export class LockAccess {
       }
     });
     inject(DestroyRef).onDestroy(() => subscription.unsubscribe());
-    afterNextRender(() => this.minDate.set(clubhouseNow().date));
+    afterNextRender(() => {
+      this.minDate.set(clubhouseNow().date);
+      this.ready.set(true);
+    });
   }
 
   /** Checked against the clubhouse clock at the moment of asking, so a stale page cannot pass a past start. */

@@ -23,7 +23,7 @@ async function settle(harness: RouterTestingHarness) {
 
 describe('foundation /inloggen page', () => {
   /** Renders the page and answers its session check: a session object, or null for 401. */
-  async function render(authApi: string, session: object | null = null) {
+  async function render(authApi: string, session: object | null = null, url = '/inloggen') {
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
@@ -32,7 +32,7 @@ describe('foundation /inloggen page', () => {
         { provide: AUTH_API_BASE_URL, useValue: authApi },
       ],
     });
-    const harness = await RouterTestingHarness.create('/inloggen');
+    const harness = await RouterTestingHarness.create(url);
     await harness.fixture.whenStable();
     const http = TestBed.inject(HttpTestingController);
     if (authApi) {
@@ -80,6 +80,48 @@ describe('foundation /inloggen page', () => {
     expect(element.querySelector('button.google-btn')?.hasAttribute('disabled')).toBe(true);
     expect(element.textContent).toContain('Inloggen is tijdelijk niet beschikbaar');
     http.expectNone(() => true);
+  });
+
+  describe('when sent here by the lock access page', () => {
+    const url = '/inloggen?return=%2Ftoegang-aanvragen';
+
+    it('asks the auth API to come back to that page after signing in', async () => {
+      const { element } = await render('https://auth.example.nl', null, url);
+
+      expect(element.querySelector('a.google-btn')?.getAttribute('href')).toBe(
+        'https://auth.example.nl/auth/google?return=%2Ftoegang-aanvragen',
+      );
+      expect(element.querySelector('.lead')?.textContent).toContain(
+        'om toegang tot de sloten aan te vragen',
+      );
+    });
+
+    it('keeps the page when another account is chosen, and offers to continue', async () => {
+      const { element } = await render('https://auth.example.nl', signedIn, url);
+
+      expect(element.querySelector('a.google-btn')?.getAttribute('href')).toBe(
+        'https://auth.example.nl/auth/google?prompt=select_account&return=%2Ftoegang-aanvragen',
+      );
+      const next = element.querySelector('.login__actions a.btn');
+      expect(next?.textContent).toContain('Verder naar je aanvraag');
+      expect(next?.getAttribute('href')).toBe('/toegang-aanvragen');
+    });
+
+    it.each(['https://evil.example/', '//evil.example', '/beheer', '/Toegang-Aanvragen', ''])(
+      'ignores %j',
+      async (value) => {
+        const { element } = await render(
+          'https://auth.example.nl',
+          signedIn,
+          `/inloggen?return=${encodeURIComponent(value)}`,
+        );
+
+        expect(element.querySelector('a.google-btn')?.getAttribute('href')).toBe(
+          'https://auth.example.nl/auth/google?prompt=select_account',
+        );
+        expect(element.querySelector('.login__actions a.btn')).toBeNull();
+      },
+    );
   });
 
   describe('when already signed in', () => {

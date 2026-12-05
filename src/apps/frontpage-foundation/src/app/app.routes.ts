@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { requireSession } from './auth/require-session.guard';
 import { AdminLayout } from './layout/admin-layout/admin-layout';
 import { SiteLayout } from './layout/site-layout/site-layout';
 import { LockAccessRequestService } from './lock-access/lock-access-request.service';
@@ -28,6 +29,8 @@ export const routes: Routes = [
       description: 'Vraag het bestuur van de stichting toegang tot de sloten van het clubhuis.',
       robots: 'noindex',
     },
+    // Members only: signed-out visitors go to /inloggen and come back here afterwards.
+    canActivate: [requireSession],
     // Until the API exists, requests are only simulated. Swap this provider for the HTTP service.
     providers: [{ provide: LockAccessRequestService, useClass: SimulatedLockAccessRequestService }],
     loadComponent: () => import('./pages/lock-access/lock-access').then((m) => m.LockAccess),

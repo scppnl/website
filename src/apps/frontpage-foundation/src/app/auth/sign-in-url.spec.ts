@@ -19,4 +19,19 @@ describe('signInUrl', () => {
       'https://auth.example.nl/auth/google?prompt=select_account',
     );
   });
+
+  it('can ask to return to a page after signing in', () => {
+    expect(signInUrl('https://auth.example.nl', { returnTo: '/toegang-aanvragen' })).toBe(
+      'https://auth.example.nl/auth/google?return=%2Ftoegang-aanvragen',
+    );
+  });
+
+  it('combines the account picker and the return page', () => {
+    expect(
+      signInUrl('https://auth.example.nl/', {
+        selectAccount: true,
+        returnTo: '/toegang-aanvragen',
+      }),
+    ).toBe('https://auth.example.nl/auth/google?prompt=select_account&return=%2Ftoegang-aanvragen');
+  });
 });

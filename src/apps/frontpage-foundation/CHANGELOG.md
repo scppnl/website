@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Require a sign-in for the lock access request form at `/toegang-aanvragen`. Visitors who are not
+  signed in go to `/inloggen` and come back to the form after signing in with Google; the sign-in
+  is checked in the browser, so the prerendered page only shows a short check message and no
+  form. Needs the auth API's `return` parameter. It also needs the auth API on the same site as
+  the website: without it nobody can reach the form. The page only hides the form: the API that
+  receives the requests must check the session too.
+
 ### Added
 
 - Add the lock access request form at `/toegang-aanvragen`: choose locks, a period and a
