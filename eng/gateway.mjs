@@ -14,7 +14,7 @@ export const gateway = {
 };
 // A browser origin each API allows (infra/production/apis.tf), used for the CORS preflight checks.
 export const preflightOrigin = 'https://blokhutdewildert.nl';
-export const preflightPaths = ['/contact', '/bookings'];
+export const preflightPaths = ['/contact', '/bookings', '/access-requests'];
 
 export function writeGatewaySelection(projects, output = process.env.GITHUB_OUTPUT) {
   if (output) appendFileSync(output, `gateway=${projects.includes(gateway.project)}\n`);
@@ -45,7 +45,7 @@ export async function smoke({ fetchImpl = fetch, attempts = 6, pause = setTimeou
       const missing = await request('/__ci_missing__');
       assert.equal(missing.status, 404, '/__ci_missing__: HTTP status');
       await missing.body?.cancel();
-      console.log(`${gateway.worker}: contact and bookings preflights and 404 passed at ${url}`);
+      console.log(`${gateway.worker}: contact, bookings and access-requests preflights and 404 passed at ${url}`);
       return;
     } catch (error) {
       if (attempt === attempts) throw error;

@@ -3,6 +3,7 @@ import { appendFileSync } from 'node:fs';
 import { isMain, main, root, taskEnv } from './process.mjs';
 
 const projects = new Map([
+  ['access-api', 'src/foundation/access-api/src/Scpp.Foundation.Access.Api/Scpp.Foundation.Access.Api.csproj'],
   ['auth-api', 'src/foundation/auth-api/src/Scpp.Foundation.Auth.Api/Scpp.Foundation.Auth.Api.csproj'],
   ['booking-api', 'src/foundation/booking-api/src/Scpp.Foundation.Booking.Api/Scpp.Foundation.Booking.Api.csproj'],
   ['contact-api', 'src/shared/contact-api/src/Scpp.Shared.Contact.Api/Scpp.Shared.Contact.Api.csproj'],
@@ -53,7 +54,7 @@ function requireMissing(reference, exec, hint = '') {
 function parseSelection(env) {
   const selected = JSON.parse(env.CONTAINERS ?? 'null');
   if (!Array.isArray(selected) || selected.some(name => typeof name !== 'string' || !projects.has(name))) {
-    throw new Error('Expected CONTAINERS to contain only registered APIs: auth-api, booking-api, contact-api');
+    throw new Error('Expected CONTAINERS to contain only registered APIs: access-api, auth-api, booking-api, contact-api');
   }
   return [...new Set(selected)];
 }

@@ -98,10 +98,10 @@ test('the auth API is registered and published under its own csproj version', ()
 });
 
 test('an existing tag for any API blocks every push and requests a version bump', () => {
-  for (const project of ['auth-api', 'booking-api', 'contact-api']) {
+  for (const project of ['access-api', 'auth-api', 'booking-api', 'contact-api']) {
     const { exec, calls } = fixture((command, args) => command === 'docker'
       && args[0] === 'manifest' && args.at(-1).includes(project) ? ok('{}') : undefined);
-    assert.throws(() => publishContainers({ ...env, CONTAINERS: '["auth-api","booking-api","contact-api"]' }, exec),
+    assert.throws(() => publishContainers({ ...env, CONTAINERS: '["access-api","auth-api","booking-api","contact-api"]' }, exec),
       /already exists.*Bump/);
     assert.ok(!calls.some(call => ['tag', 'push'].includes(call[1])));
   }
