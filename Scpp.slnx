@@ -1,4 +1,9 @@
 <Solution>
+  <Folder Name="/src/foundation/access-api/">
+    <Project Path="src/foundation/access-api/src/Scpp.Foundation.Access.Api/Scpp.Foundation.Access.Api.csproj" />
+    <Project Path="src/foundation/access-api/src/Scpp.Foundation.Access.Contracts/Scpp.Foundation.Access.Contracts.csproj" />
+    <Project Path="src/foundation/access-api/tests/Scpp.Foundation.Access.Api.UnitTests/Scpp.Foundation.Access.Api.UnitTests.csproj" />
+  </Folder>
   <Folder Name="/src/foundation/auth-api/">
     <Project Path="src/foundation/auth-api/src/Scpp.Foundation.Auth.Api/Scpp.Foundation.Auth.Api.csproj" />
     <Project Path="src/foundation/auth-api/src/Scpp.Foundation.Auth.Contracts/Scpp.Foundation.Auth.Contracts.csproj" />
