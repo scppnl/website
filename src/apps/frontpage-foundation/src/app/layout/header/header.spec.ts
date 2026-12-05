@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { provideSessionStatus } from '../../auth/auth-session-testing';
 import { Header } from './header';
 
 describe('Header', () => {
@@ -21,6 +22,7 @@ describe('Header', () => {
     await TestBed.configureTestingModule({
       imports: [Header],
       providers: [
+        provideSessionStatus('signed-out'),
         provideRouter([
           { path: '', component: Header },
           { path: 'contact', component: Header },
@@ -81,6 +83,11 @@ describe('Header', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await fixture.whenStable();
     expect(document.activeElement).toBe(brand);
+  });
+
+  it('shows no account controls to a visitor who is not signed in', () => {
+    expect(root.querySelector('.chip, .card')).toBeNull();
+    expect(root.textContent).not.toContain('Uitloggen');
   });
 
   it('links to the contact page instead of showing an e-mail address', () => {

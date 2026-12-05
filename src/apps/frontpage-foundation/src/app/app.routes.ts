@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { authGuard } from './auth/auth.guard';
 import { AdminLayout } from './layout/admin-layout/admin-layout';
 import { SiteLayout } from './layout/site-layout/site-layout';
 import { LockAccessRequestService } from './lock-access/lock-access-request.service';
@@ -35,6 +36,7 @@ export const routes: Routes = [
   {
     path: 'beheer',
     component: AdminLayout,
+    canActivateChild: [authGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'toegangsaanvragen' },
       {

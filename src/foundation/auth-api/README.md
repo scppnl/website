@@ -288,6 +288,15 @@ After the API is deployed and a sign-in has been verified end to end, set reposi
 **CI → Run workflow → main** with **sites_only** enabled to rebuild and deploy the website.
 Until then the button is disabled with an "Inloggen is tijdelijk niet beschikbaar" notice.
 
+The build refuses a `run.app`, `workers.dev` or `pages.dev` value: those hosts are on the
+Public Suffix List, so the host-only session cookie would never reach the site's `fetch` and
+`/inloggen` would always say nobody is signed in, even right after a successful sign-in.
+
+The site is prerendered, so it only learns who is signed in in the browser, from
+`GET /auth/session`. The `/beheer` pages stay hidden (placeholder, no page components and no
+data calls) until that answers, and a visitor who is not signed in is sent to `/inloggen`.
+This hides pages, it does not protect data: every API behind them must check the session.
+
 ```powershell
 gh workflow run ci.yml --repo=scppnl/website --ref=main -f sites_only=true
 ```

@@ -5,6 +5,7 @@ import { Meta } from '@angular/platform-browser';
 import { provideRouter, Router, TitleStrategy, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../../app.routes';
+import { provideSessionStatus } from '../../auth/auth-session-testing';
 import { SeoTitleStrategy } from '../../seo-title-strategy';
 
 /** Lets the service's promises finish, then renders what they changed. */
@@ -23,6 +24,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       providers: [
         provideRouter(routes, withComponentInputBinding()),
         { provide: TitleStrategy, useClass: SeoTitleStrategy },
+        provideSessionStatus(),
       ],
     });
     harness = await RouterTestingHarness.create(url);
