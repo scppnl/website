@@ -267,10 +267,10 @@ first one) and is in `local.firestore_users`, because it will store the requests
 `Access__Auth__Audience` (the gateway origin) and `Access__ManagePermission`
 (`access-requests.manage`). The auth API gets `Auth__Tokens__Audience` and the secret.
 
-Who may manage access requests is an auth API permission. `apis.tf` holds the
-`Auth__Permissions__0__Name` / `Auth__Permissions__0__Groups__0` block **commented out**,
-because the auth API refuses to start when a configured group does not exist. Until it is
-enabled, nobody is a manager and every management route answers `403`.
+Who may manage access requests is an auth API permission: `apis.tf` gives
+`access-requests.manage` to the members of the Workspace group `stichting@scpp.nl`
+(`Auth__Permissions__0__*`). That group must exist before the auth API revision with this
+setting starts, because the auth API refuses to start for a group that does not exist.
 
 Rollout, in this order (the auth API 0.0.5 does not start without the key ring):
 
@@ -281,16 +281,14 @@ Rollout, in this order (the auth API 0.0.5 does not start without the key ring):
      (generation is described in the auth API guide; do not echo the key).
    - Create the **public** Docker Hub repository `scppnl/access-api` and make sure the
      `DOCKER_HUB_KEY` token covers it.
-   - Create the manager security group in Google Workspace (for example
-     `website-toegang@scpp.nl`) with email delivery turned off, and add the managers.
+   - Check that the Workspace group `stichting@scpp.nl` exists and holds the managers.
    - Confirm the auth API's service account can read group memberships (Groups Reader).
 3. **Services.** Apply the `apis.tf` and `firestore.tf` changes. The `access-api` service now
-   exists with the placeholder image, and the auth API revision gets the new settings and the
-   secret. The running auth API 0.0.4 ignores them.
+   exists with the placeholder image, and the auth API revision gets the new settings, the
+   permission and the secret. The running auth API 0.0.4 ignores them.
 4. **Application.** Merge the code. CI publishes `scppnl/auth-api:0.0.5` and
    `scppnl/access-api:0.0.1`, deploys both, and deploys the gateway. Merging this before step 3
    fails only the deploy jobs, because CI never creates services.
-5. **Managers.** Uncomment the permission block with the real group and apply.
 
 ## Auth domain mapping
 

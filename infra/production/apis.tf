@@ -44,11 +44,11 @@ locals {
         # The audience of the access tokens: the gateway's origin, one audience for every API behind it.
         Auth__Tokens__Audience = "https://api.blokhutdewildert.nl"
 
-        # Who may manage access requests (the access API's Access__ManagePermission). Enable this once
-        # the Workspace security group exists (see src/foundation/access-api/README.md). Do not enable a
-        # group that does not exist: the host refuses to start, and a group lookup fails for it.
-        # Auth__Permissions__0__Name     = "access-requests.manage"
-        # Auth__Permissions__0__Groups__0 = "<security group>@scpp.nl"
+        # Who may manage access requests (the access API's Access__ManagePermission): members of this
+        # Workspace group, directly or through nested groups. The group must exist: the auth API refuses
+        # to start for a group that does not, and the group lookup fails for it.
+        Auth__Permissions__0__Name      = "access-requests.manage"
+        Auth__Permissions__0__Groups__0 = "stichting@scpp.nl"
       }
       additional_secrets = {
         AUTH_GOOGLE_CLIENT_SECRET = google_secret_manager_secret.auth_google_client_secret.secret_id
