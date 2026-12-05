@@ -1,0 +1,33 @@
+{
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "name": "api-gateway",
+  "projectType": "application",
+  "metadata": {
+    "ci": {
+      "npm": true
+    }
+  },
+  "targets": {
+    "build": {
+      "executor": "nx:run-commands",
+      "outputs": [
+        "{projectRoot}/dist"
+      ],
+      "options": {
+        "cwd": "src/foundation/api-gateway",
+        "command": "npm run build"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "dependsOn": [
+        "build"
+      ],
+      "outputs": [],
+      "options": {
+        "cwd": "src/foundation/api-gateway",
+        "command": "npm test"
+      }
+    }
+  }
+}

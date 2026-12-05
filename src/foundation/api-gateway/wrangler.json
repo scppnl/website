@@ -1,0 +1,12 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "scpp-api-gateway",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-11",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {
+    "CONTACT_API_ORIGIN": "https://contact-api-979979719406.europe-west4.run.app",
+    "BOOKING_API_ORIGIN": "https://booking-api-979979719406.europe-west4.run.app"
+  }
+}

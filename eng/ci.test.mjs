@@ -51,6 +51,8 @@ test('successful CI exports checked websites and projects with a Docker target',
     {projects: ['frontpage-association'], sites: ['frontpage-association'], containers: []},
     {projects: ['frontpage-foundation'], sites: ['frontpage-foundation'], containers: []},
     {projects: ['future-api'], sites: [], containers: []},
+    {projects: ['api-gateway'], sites: [], containers: []},
+    {projects: ['api-gateway', 'frontpage-foundation'], sites: ['frontpage-foundation'], containers: []},
     {projects: ['booking-api'], sites: [], containers: ['booking-api']},
     {projects: ['contact-api'], sites: [], containers: ['contact-api']},
     {projects: ['booking-api', 'contact-api'], sites: [], containers: ['booking-api', 'contact-api']},
@@ -65,7 +67,7 @@ test('successful CI exports checked websites and projects with a Docker target',
     });
     assert.equal(result.status, 0, result.stderr);
     assert.equal(readFileSync(output, 'utf8'),
-      `containers=${JSON.stringify(containers)}\nsites=${JSON.stringify(sites)}\n`);
+      `containers=${JSON.stringify(containers)}\nsites=${JSON.stringify(sites)}\ngateway=${projects.includes('api-gateway')}\n`);
   }
 });
 
@@ -98,7 +100,7 @@ test('websites-only manual runs build and export websites without selecting API 
     const args = JSON.parse(readFileSync(runLog, 'utf8').trim());
     assert.ok(args.includes(`--projects=${selected.join(',')}`));
     assert.equal(readFileSync(output, 'utf8'),
-      `containers=${JSON.stringify(sitesOnly ? [] : ['booking-api', 'contact-api'])}\nsites=["frontpage-association","frontpage-foundation"]\n`);
+      `containers=${JSON.stringify(sitesOnly ? [] : ['booking-api', 'contact-api'])}\nsites=["frontpage-association","frontpage-foundation"]\ngateway=false\n`);
   }
   const workflow = readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8');
   assert.match(workflow, /workflow_dispatch:\s+inputs:\s+sites_only:/);
@@ -125,7 +127,7 @@ test('CI-only changes build and test every project but publish no images', () =>
     const built = JSON.parse(readFileSync(runLog, 'utf8').trim());
     assert.ok(built.includes(`--projects=${(sitesOnly ? ['frontpage-association'] : projects).join(',')}`));
     assert.equal(readFileSync(output, 'utf8'),
-      `containers=${JSON.stringify(containers)}\nsites=["frontpage-association"]\n`);
+      `containers=${JSON.stringify(containers)}\nsites=["frontpage-association"]\ngateway=false\n`);
   }
 });
 

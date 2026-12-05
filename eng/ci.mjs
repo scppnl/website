@@ -3,6 +3,7 @@ import { install } from './install.mjs';
 import { main, nx } from './process.mjs';
 import { options, selectProjects } from './select-projects.mjs';
 import { selectedSites, writeSelection } from './production.mjs';
+import { writeGatewaySelection } from './gateway.mjs';
 import { writeContainerSelection } from './containers.mjs';
 import { writeSelectionSummary } from './selection-summary.mjs';
 
@@ -18,6 +19,7 @@ main(async () => {
     console.log('No affected projects; application installation, builds, and tests skipped.');
     writeContainerSelection([]);
     writeSelection([]);
+    writeGatewaySelection([]);
     return;
   }
   try {
@@ -31,6 +33,7 @@ main(async () => {
   // Publish selection only after every selected project has passed its checks.
   writeContainerSelection(selection.imageProjects);
   writeSelection(selection.projects);
+  writeGatewaySelection(selection.projects);
   // Lets a failed publication name the commit this run compared with.
   if (selection.base && process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `baseline=${selection.base}\n`);
 });

@@ -28,6 +28,7 @@ jobs:
     timeout-minutes: 30
     outputs:
       sites: ${{ steps.ci.outputs.sites }}
+      gateway: ${{ steps.ci.outputs.gateway }}
       containers: ${{ steps.ci.outputs.containers }}
       baseline: ${{ steps.ci.outputs.baseline }}
     env:
@@ -50,6 +51,7 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             src/apps/*/package-lock.json
+            src/foundation/api-gateway/package-lock.json
       - name: Pin npm
         run: npm install --global npm@11.19.1
       - name: Set up .NET
@@ -291,3 +293,52 @@ jobs:
         run: |
           printf 'Worker: %s\n\nURL: %s\n\nCommit: `%s`\n\nPublish: %s; smoke checks: %s\n' \
             "$WORKER" "$SITE_URL" "$GITHUB_SHA" "$PUBLISH" "$SMOKE" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy-gateway:
+    name: Publish API gateway
+    needs: check
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      needs.check.outputs.gateway == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: https://scpp-api-gateway.de-wildert-penp.workers.dev
+    env:
+      CI: 'true'
+    steps:
+      - name: Check out the tested commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: src/foundation/api-gateway/package-lock.json
+      - name: Pin npm
+        run: npm install --global npm@11.19.1
+      - name: Install locked deployment tooling
+        working-directory: src/foundation/api-gateway
+        run: npm ci --no-audit --no-fund
+      - name: Publish existing Worker
+        id: publish
+        run: node eng/gateway.mjs deploy
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Check published gateway
+        id: smoke
+        run: node eng/gateway.mjs smoke
+      - name: Summarize deployment
+        if: always()
+        env:
+          PUBLISH: ${{ steps.publish.outcome }}
+          SMOKE: ${{ steps.smoke.outcome }}
+        run: |
+          printf 'Worker: scpp-api-gateway\n\nURL: https://scpp-api-gateway.de-wildert-penp.workers.dev\n\nCommit: `%s`\n\nPublish: %s; smoke checks: %s\n' \
+            "$GITHUB_SHA" "$PUBLISH" "$SMOKE" >> "$GITHUB_STEP_SUMMARY"

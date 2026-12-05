@@ -100,11 +100,15 @@ therefore publishes both.
 | --- | --- | --- |
 | `frontpage-association` | `scpp-association` | https://scpp-association.de-wildert-penp.workers.dev |
 | `frontpage-foundation` | `scpp-foundation` | https://scpp-foundation.de-wildert-penp.workers.dev |
+| `api-gateway` | `scpp-api-gateway` | https://scpp-api-gateway.de-wildert-penp.workers.dev |
 
 The explicit deployment allowlist lives in `eng/production.mjs`. Adding an Nx
 project only registers it for checks, not production publishing. Both Workers
 belong to **De Wildert PenP**, account `92f5552d0543ddca6c17f012ab294a9f`.
 These existing Workers do not use Cloudflare Builds or custom domains.
+`scpp-api-gateway` is a TypeScript code Worker that serves the contact and booking APIs
+from one hostname by path. It has its own `deploy-gateway` job (`eng/gateway.mjs`), not
+the static-site deploy. See the [gateway guide](src/foundation/api-gateway/README.md).
 
 ### One-time credential setup
 
@@ -135,7 +139,7 @@ configuration. Its branch policy allows only the selected **branch** `main`
 without a required reviewer. Environment variable `CLOUDFLARE_ACCOUNT_ID` holds
 the account ID above, and environment secret `CLOUDFLARE_API_TOKEN` holds an
 account-owned token with **Editor** access scoped only to `scpp-association`
-and `scpp-foundation`.
+and `scpp-foundation`; add `scpp-api-gateway` to that scope.
 See [Workers authorization](https://developers.cloudflare.com/workers/authorization/workers/#wrangler).
 No zone or DNS permissions are needed for these existing `workers.dev` targets.
 Never commit the token or paste it into a command argument or chat.

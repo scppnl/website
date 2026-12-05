@@ -122,6 +122,8 @@ Both frontends use injectable `CONTACT_API_BASE_URL`, defaulting to their Angula
 environment's `contactApiBaseUrl`. The build wrapper injects the public repository
 Actions variable `CONTACT_API_BASE_URL` into both production bundles. Set it to
 `https://contact-api-979979719406.europe-west4.run.app`, without `/contact`.
+Once `api.blokhutdewildert.nl` is live, use `https://api.blokhutdewildert.nl` instead: the
+[API gateway](../../foundation/api-gateway/README.md) Worker forwards `/contact` to this service.
 The association `/contact` form submits `source: association`; the foundation
 `/contact` form submits `source: foundation`. The server chooses the recipient.
 Development replacements retain `http://localhost:5081`.
