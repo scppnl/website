@@ -40,7 +40,7 @@ internal sealed class GoogleCallbackEndpoint(
         if (outcome == SignInOutcome.Success) {
             logger.LogInformation("Google sign-in finished with {Outcome}", outcome);
             IssueSession(context.Response, identity!);
-            // The flow cookie is encrypted, but the value is checked against the fixed pages again before it is followed.
+            // The flow cookie is encrypted, but the value is checked as a plain local page again before it is followed.
             var landing = AuthSettings.AllowedReturnPath(flow?.ReturnPath) ?? settings.PostSignInPath;
             return TypedResults.Redirect(settings.FrontendUri(landing).AbsoluteUri);
         }

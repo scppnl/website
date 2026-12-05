@@ -16,7 +16,7 @@ internal sealed class GoogleSignInEndpoint(AuthSettings settings, CookieProtecto
 
     internal IResult Get(HttpContext context)
     {
-        // Only the one known prompt value and the fixed return pages are ever honoured; nothing else from the
+        // Only the one known prompt value and a plain local return page are ever honoured; nothing else from the
         // query is forwarded, and the return page is never sent to Google.
         var selectAccount = context.Request.Query["prompt"].ToString() == SelectAccount;
         var returnPath = AuthSettings.AllowedReturnPath(context.Request.Query["return"].ToString());

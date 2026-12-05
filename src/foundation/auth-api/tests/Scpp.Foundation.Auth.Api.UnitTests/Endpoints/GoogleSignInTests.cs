@@ -120,17 +120,19 @@ public sealed class GoogleSignInTests
     }
 
     [TestMethod]
-    public async Task NonCanonicalHostKeepsOnlyAnAllowedReturnPage()
+    public async Task NonCanonicalHostKeepsOnlyAPlainLocalReturnPage()
     {
         await using var host = await AuthTestHost.StartAsync();
         const string other = "auth-api-123.europe-west4.run.app";
 
         using var allowed = await host.GetAsync("/auth/google?return=/toegang-aanvragen", host: other);
         using var both = await host.GetAsync("/auth/google?prompt=select_account&return=/toegang-aanvragen", host: other);
+        using var page = await host.GetAsync("/auth/google?return=/tarieven", host: other);
         using var refused = await host.GetAsync("/auth/google?return=https://evil.example", host: other);
 
         Assert.AreEqual("https://auth.example.org/auth/google?return=%2Ftoegang-aanvragen", allowed.Headers.Location!.AbsoluteUri);
         Assert.AreEqual("https://auth.example.org/auth/google?prompt=select_account&return=%2Ftoegang-aanvragen", both.Headers.Location!.AbsoluteUri);
+        Assert.AreEqual("https://auth.example.org/auth/google?return=%2Ftarieven", page.Headers.Location!.AbsoluteUri);
         Assert.AreEqual("https://auth.example.org/auth/google", refused.Headers.Location!.AbsoluteUri);
     }
 

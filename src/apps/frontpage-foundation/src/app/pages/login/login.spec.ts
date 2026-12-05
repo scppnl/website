@@ -108,7 +108,24 @@ describe('foundation /inloggen page', () => {
       expect(element.querySelector('a[href="/beheer"]')).toBeNull();
     });
 
-    it.each(['https://evil.example/', '//evil.example', '/beheer', '/Toegang-Aanvragen', ''])(
+    it('takes any other page of the site back to it, without the lock access wording', async () => {
+      const url = '/inloggen?return=%2Fbeheer%2Ftoegangsaanvragen';
+      const signedOut = await render('https://auth.example.nl', null, url);
+
+      expect(signedOut.element.querySelector('a.google-btn')?.getAttribute('href')).toBe(
+        'https://auth.example.nl/auth/google?return=%2Fbeheer%2Ftoegangsaanvragen',
+      );
+      expect(signedOut.element.querySelector('.lead')?.textContent).not.toContain('sloten');
+      TestBed.resetTestingModule();
+
+      const { element } = await render('https://auth.example.nl', signedIn, url);
+
+      const next = element.querySelector('.login__actions a.btn');
+      expect(next?.textContent).toContain('Verder naar de pagina');
+      expect(next?.getAttribute('href')).toBe('/beheer/toegangsaanvragen');
+    });
+
+    it.each(['https://evil.example/', '//evil.example', '/inloggen', '/tarieven?x=1', ''])(
       'ignores %j',
       async (value) => {
         const { element } = await render(

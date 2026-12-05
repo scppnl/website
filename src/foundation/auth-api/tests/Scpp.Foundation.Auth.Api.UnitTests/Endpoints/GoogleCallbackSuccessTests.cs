@@ -1,4 +1,5 @@
 using System.Net;
+using Scpp.Foundation.Auth.Api.Configuration;
 using Scpp.Foundation.Auth.Api.Sessions;
 using Scpp.Foundation.Auth.Api.UnitTests.Testing;
 
@@ -78,29 +79,60 @@ public sealed class GoogleCallbackSuccessTests
     }
 
     [TestMethod]
-    [DataRow("?return=/toegang-aanvragen")]
-    [DataRow("?prompt=select_account&return=/toegang-aanvragen")]
-    public async Task AllowedReturnPageIsTheLandingPage(string query)
+    [DataRow("/toegang-aanvragen")]
+    [DataRow("/tarieven")]
+    [DataRow("/beheer/toegangsaanvragen")]
+    [DataRow("/Toegang-Aanvragen")]
+    [DataRow("/toegang-aanvragen/")]
+    [DataRow("/pagina_1.v2~x")]
+    [DataRow("/inloggen-hulp")]
+    [DataRow("/")]
+    public async Task AnyPageOfTheFrontendIsAnAcceptedLandingPage(string page)
     {
         await using var host = await AuthTestHost.StartAsync();
 
-        using var response = await host.CompleteAsync(await host.StartSignInAsync(query));
+        using var response = await host.CompleteAsync(await host.StartSignInAsync($"?return={page}"));
 
         Assert.AreEqual(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.AreEqual("https://frontend.example.org/toegang-aanvragen", response.Headers.Location!.AbsoluteUri);
+        Assert.AreEqual("https://frontend.example.org" + page, response.Headers.Location!.AbsoluteUri);
         Assert.IsNotNull(ResponseCookies.Value(response, AuthCookies.Session));
     }
 
     [TestMethod]
+    public async Task ReturnPageCanBeCombinedWithTheAccountPicker()
+    {
+        await using var host = await AuthTestHost.StartAsync();
+
+        using var response = await host.CompleteAsync(await host.StartSignInAsync("?prompt=select_account&return=/tarieven"));
+
+        Assert.AreEqual("https://frontend.example.org/tarieven", response.Headers.Location!.AbsoluteUri);
+    }
+
+    [TestMethod]
     [DataRow("?return=https://evil.example/")]
+    [DataRow("?return=https://frontend.example.org/tarieven")]
     [DataRow("?return=//evil.example")]
-    [DataRow("?return=https://frontend.example.org/toegang-aanvragen")]
-    [DataRow("?return=/beheer")]
-    [DataRow("?return=/Toegang-Aanvragen")]
-    [DataRow("?return=/toegang-aanvragen/")]
-    [DataRow("?return=/toegang-aanvragen%3Fx%3D1")]
+    [DataRow("?return=///evil.example")]
     [DataRow("?return=%2F%2Fevil.example")]
-    [DataRow("?return=/toegang-aanvragen&return=/beheer")]
+    [DataRow("?return=/%2Fevil.example")]
+    [DataRow("?return=/\\evil.example")]
+    [DataRow("?return=%2F%5Cevil.example")]
+    [DataRow("?return=evil.example")]
+    [DataRow("?return=tarieven")]
+    [DataRow("?return=javascript:alert(1)")]
+    [DataRow("?return=/tarieven%3Fx%3D1")]
+    [DataRow("?return=/tarieven%23top")]
+    [DataRow("?return=/tarieven%2F..%2Fcontact")]
+    [DataRow("?return=/tarieven/../contact")]
+    [DataRow("?return=/./tarieven")]
+    [DataRow("?return=/tarieven//contact")]
+    [DataRow("?return=/tarieven%0d%0aSet-Cookie:x=1")]
+    [DataRow("?return=/tarieven%20")]
+    [DataRow("?return=/tarieven@evil.example")]
+    [DataRow("?return=/inloggen")]
+    [DataRow("?return=/inloggen/geen-toegang")]
+    [DataRow("?return=/Inloggen")]
+    [DataRow("?return=/tarieven&return=/contact")]
     [DataRow("?return=")]
     public async Task OtherReturnValuesLeaveTheDefaultLandingPage(string query)
     {
@@ -109,6 +141,19 @@ public sealed class GoogleCallbackSuccessTests
         using var response = await host.CompleteAsync(await host.StartSignInAsync(query));
 
         Assert.AreEqual("https://frontend.example.org/beheer", response.Headers.Location!.AbsoluteUri);
+    }
+
+    [TestMethod]
+    public async Task OverlongReturnValuesLeaveTheDefaultLandingPage()
+    {
+        await using var host = await AuthTestHost.StartAsync();
+        var limit = "/" + new string('a', AuthSettings.MaxReturnPathLength - 1);
+
+        using var atLimit = await host.CompleteAsync(await host.StartSignInAsync($"?return={limit}"));
+        using var overLimit = await host.CompleteAsync(await host.StartSignInAsync($"?return={limit}a"));
+
+        Assert.AreEqual("https://frontend.example.org" + limit, atLimit.Headers.Location!.AbsoluteUri);
+        Assert.AreEqual("https://frontend.example.org/beheer", overLimit.Headers.Location!.AbsoluteUri);
     }
 
     [TestMethod]

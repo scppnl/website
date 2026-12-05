@@ -39,7 +39,9 @@
 
         <div class="login__actions">
           @if (returnTo(); as next) {
-            <a class="btn" [routerLink]="next">Verder naar je aanvraag</a>
+            <a class="btn" [routerLink]="next">{{
+              forLockAccess() ? 'Verder naar je aanvraag' : 'Verder naar de pagina'
+            }}</a>
           } @else {
             <a class="btn" routerLink="/beheer">Naar beheer</a>
           }
@@ -61,7 +63,7 @@
       } @else {
         <h1>Welkom terug</h1>
         <p class="lead">
-          @if (returnTo()) {
+          @if (forLockAccess()) {
             Log in met je Google-account van de stichting om toegang tot de sloten aan te vragen.
           } @else {
             Log in met je Google-account van de stichting om reserveringen en berichten te beheren.

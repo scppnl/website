@@ -1,5 +1,3 @@
-using System.Collections.Frozen;
-
 namespace Scpp.Foundation.Auth.Api.Configuration;
 
 /// <summary>Validated sign-in settings. Every redirect target is derived from these values only.</summary>
@@ -18,8 +16,7 @@ internal sealed record AuthSettings(
     internal const string AccessDeniedPath = "/inloggen/geen-toegang";
     internal const string CallbackPath = "/auth/google/callback";
 
-    /// <summary>Pages that may ask to be the landing page after sign-in. Exact, case-sensitive matches only.</summary>
-    private static readonly FrozenSet<string> ReturnPaths = new[] { "/toegang-aanvragen" }.ToFrozenSet(StringComparer.Ordinal);
+    internal const int MaxReturnPathLength = 200;
 
     private const string ConfigurationError =
         "Configure AUTH_GOOGLE_CLIENT_SECRET, Auth:Google:ClientId, Auth:ApiOrigin, Auth:FrontendOrigin, Auth:PostSignInPath and Auth:AllowedDomains. " +
@@ -30,9 +27,30 @@ internal sealed record AuthSettings(
 
     internal Uri FrontendUri(string path) => new(FrontendOrigin, path);
 
-    /// <summary>The value when it is one of the fixed return pages, otherwise <c>null</c>. Nothing else is ever echoed or followed.</summary>
-    internal static string? AllowedReturnPath(string? value) =>
-        value is not null && ReturnPaths.Contains(value) ? value : null;
+    /// <summary>
+    /// The value when it is a page of the frontend, otherwise <c>null</c>. A page is a plain path: it starts with a
+    /// single <c>/</c> and holds only ASCII letters, digits and <c>- _ . ~ /</c>, so there is no scheme, host, query,
+    /// fragment, escape or backslash, no empty segment and no <c>.</c> or <c>..</c> segment. The sign-in pages are
+    /// refused: returning to them would only loop. The path is always resolved against <c>Auth:FrontendOrigin</c>,
+    /// which is what keeps a redirect on the site. Nothing else is ever echoed or followed.
+    /// </summary>
+    internal static string? AllowedReturnPath(string? value)
+    {
+        if (string.IsNullOrEmpty(value) || value.Length > MaxReturnPathLength || value[0] != '/' ||
+            !value.All(IsReturnPathCharacter) || value.Contains("//", StringComparison.Ordinal) ||
+            value.Split('/').Any(segment => segment is "." or "..") || IsSignInPage(value)) {
+            return null;
+        }
+
+        return value;
+    }
+
+    private static bool IsReturnPathCharacter(char character) =>
+        char.IsAsciiLetterOrDigit(character) || character is '/' or '-' or '_' or '.' or '~';
+
+    private static bool IsSignInPage(string path) =>
+        path.Equals(SignInPath, StringComparison.OrdinalIgnoreCase) ||
+        path.StartsWith(SignInPath + "/", StringComparison.OrdinalIgnoreCase);
 
     internal static AuthSettings Load(IConfiguration configuration, IHostEnvironment environment)
     {
