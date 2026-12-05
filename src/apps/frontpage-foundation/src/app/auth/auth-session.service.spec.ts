@@ -45,6 +45,63 @@ describe('AuthSessionService', () => {
     }
   });
 
+  it('maps the answer to a status: signed in, signed out, or unavailable', async () => {
+    const service = TestBed.inject(AuthSessionService);
+    const http = TestBed.inject(HttpTestingController);
+    expect(service.status()).toBe('unknown');
+
+    const answer = async (respond: (request: ReturnType<typeof http.expectOne>) => void) => {
+      const pending = service.load();
+      respond(http.expectOne(url));
+      await pending;
+      return [service.status(), service.session()] as const;
+    };
+
+    expect(await answer((r) => r.flush(session))).toEqual(['signed-in', session]);
+    expect(await answer((r) => r.flush(null, { status: 401, statusText: 'Unauthorized' }))).toEqual(
+      ['signed-out', null],
+    );
+    expect(
+      await answer((r) => r.flush('later', { status: 503, statusText: 'Service Unavailable' })),
+    ).toEqual(['unavailable', null]);
+    expect(await answer((r) => r.error(new ProgressEvent('error')))).toEqual(['unavailable', null]);
+  });
+
+  it('shares one request between overlapping loads', async () => {
+    const service = TestBed.inject(AuthSessionService);
+    const first = service.load();
+    const second = service.load();
+    TestBed.inject(HttpTestingController).expectOne(url).flush(session);
+
+    expect(await first).toEqual(session);
+    expect(await second).toEqual(session);
+  });
+
+  it('keeps a known answer, but asks again when the API was unavailable', async () => {
+    const service = TestBed.inject(AuthSessionService);
+    const http = TestBed.inject(HttpTestingController);
+
+    const first = service.ensureLoaded();
+    http.expectOne(url).flush('later', { status: 503, statusText: 'Service Unavailable' });
+    await first;
+    expect(service.status()).toBe('unavailable');
+
+    const second = service.ensureLoaded();
+    http.expectOne(url).flush(session);
+    expect(await second).toEqual(session);
+
+    expect(await service.ensureLoaded()).toEqual(session);
+    http.expectNone(url);
+  });
+
+  it('is signed out, without a request, when the API is not configured', async () => {
+    TestBed.overrideProvider(AUTH_API_BASE_URL, { useValue: '' });
+    const service = TestBed.inject(AuthSessionService);
+
+    await service.load();
+    expect(service.status()).toBe('signed-out');
+  });
+
   it('does not call the API when it is not configured', async () => {
     TestBed.overrideProvider(AUTH_API_BASE_URL, { useValue: '' });
     const service = TestBed.inject(AuthSessionService);
@@ -63,6 +120,22 @@ describe('AuthSessionService', () => {
     request.flush(null, { status: 204, statusText: 'No Content' });
 
     await expect(pending).resolves.toBeUndefined();
+  });
+
+  it('remembers that this page signed the user out', async () => {
+    const service = TestBed.inject(AuthSessionService);
+    const load = service.load();
+    TestBed.inject(HttpTestingController).expectOne(url).flush(session);
+    await load;
+    expect(service.signedOut()).toBe(false);
+
+    const pending = service.signOut();
+    TestBed.inject(HttpTestingController).expectOne(url).flush(null, { status: 204, statusText: 'No Content' });
+    await pending;
+
+    expect(service.signedOut()).toBe(true);
+    expect(service.status()).toBe('signed-out');
+    expect(service.session()).toBeNull();
   });
 
   it('rejects when signing out fails', async () => {

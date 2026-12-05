@@ -8,8 +8,14 @@ export function bookingApiUrl(env = process.env) {
 export function contactApiUrl(env = process.env) {
   return apiUrl(env, 'CONTACT_API_BASE_URL');
 }
+// These platforms are on the Public Suffix List: the host-only session cookie of an API there is
+// never sent on a fetch from the site, so the page would always look signed out.
+const publicSuffixHosts = /\.(run\.app|workers\.dev|pages\.dev)$/;
 export function authApiUrl(env = process.env) {
-  return apiUrl(env, 'AUTH_API_BASE_URL');
+  const value = apiUrl(env, 'AUTH_API_BASE_URL');
+  if (value && publicSuffixHosts.test(new URL(value).hostname))
+    throw new Error('AUTH_API_BASE_URL must be on the same site as the website (https://auth.blokhutdewildert.nl), not a run.app, workers.dev or pages.dev host: the session cookie would never reach the site.');
+  return value;
 }
 function apiUrl(env, name) {
   const value = (env[name] ?? '').trim().replace(/\/+$/, '');

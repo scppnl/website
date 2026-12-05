@@ -1,0 +1,31 @@
+import { Provider, signal } from '@angular/core';
+import { AuthSession } from './auth-session';
+import { AuthSessionService, AuthStatus } from './auth-session.service';
+
+export const testSession: AuthSession = {
+  email: 'jan@scpp.nl',
+  name: 'Jan Jansen',
+  expiresAt: '2026-11-21T20:00:00Z',
+  permissions: [],
+};
+
+/** An already answered session, for tests of pages that sit behind the sign-in. */
+export function provideSessionStatus(
+  status: AuthStatus = 'signed-in',
+  session: AuthSession | null = status === 'signed-in' ? testSession : null,
+): Provider {
+  const state = signal(status);
+  return {
+    provide: AuthSessionService,
+    useValue: {
+      available: true,
+      status: state.asReadonly(),
+      session: signal(session).asReadonly(),
+      signedOut: signal(false).asReadonly(),
+      load: async () => session,
+      ensureLoaded: async () => session,
+      current: async () => session,
+      signOut: async () => state.set('signed-out'),
+    },
+  };
+}

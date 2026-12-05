@@ -82,6 +82,34 @@ describe('foundation /inloggen page', () => {
     http.expectNone(() => true);
   });
 
+  it('says so, and still offers sign-in, when it cannot tell who is signed in', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: AUTH_API_BASE_URL, useValue: 'https://auth.example.nl' },
+      ],
+    });
+    const harness = await RouterTestingHarness.create('/inloggen');
+    await harness.fixture.whenStable();
+    TestBed.inject(HttpTestingController)
+      .expectOne(sessionUrl)
+      .flush('later', { status: 503, statusText: 'Service Unavailable' });
+    await settle(harness);
+    const element = harness.routeNativeElement as HTMLElement;
+
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+      'konden niet controleren',
+    );
+    expect(element.querySelector('a.google-btn')).toBeTruthy();
+
+    (element.querySelector('.login__retry') as HTMLButtonElement).click();
+    TestBed.inject(HttpTestingController).expectOne(sessionUrl).flush(signedIn);
+    await settle(harness);
+    expect(element.querySelector('h1')?.textContent).toContain('Je bent ingelogd');
+  });
+
   describe('when already signed in', () => {
     it('shows as whom, and offers another account and sign-out instead of sign-in', async () => {
       const { element } = await render('https://auth.example.nl', signedIn);
@@ -96,6 +124,12 @@ describe('foundation /inloggen page', () => {
       expect(element.textContent).not.toContain('Inloggen met Google');
       expect(element.textContent).not.toContain('Welkom terug');
       expect(element.querySelector('button.btn')?.textContent).toContain('Uitloggen');
+    });
+
+    it('links to the management pages', async () => {
+      const { element } = await render('https://auth.example.nl', signedIn);
+
+      expect(element.querySelector('a[href="/beheer"]')?.textContent).toContain('Naar beheer');
     });
 
     it('shows only the email when Google sent no name', async () => {

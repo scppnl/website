@@ -15,13 +15,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add the **Toegangsaanvragen** management page at `/beheer/toegangsaanvragen`: filter the access
   requests by status, search and lock, open one, and approve or reject it with a comment, one
   request or a person's whole series at once (showing the overlaps of every request in it), with
-  undo. It shows example data, sends no e-mail and says so, and is not protected yet; saving
+  undo. It shows example data, sends no e-mail and says so; saving
   decisions, sign-in checks and the decision e-mail come with the API. `/beheer` redirects to it.
 - Show on `/inloggen` as whom you are signed in (name and email) with **Ander account
   kiezen** and **Uitloggen**, using the auth API's session endpoints. It needs the auth API
   on the same site as the website; otherwise the page keeps offering sign-in.
+- Protect the `/beheer` pages with the sign-in: they show a placeholder until the session is
+  known, send anyone who is not signed in to `/inloggen`, and offer a retry when the auth API
+  cannot be reached. The management header shows who is signed in and has an **Uitloggen**
+  button, and `/inloggen` links to **Naar beheer**. This only hides the pages: the APIs behind
+  them must enforce access.
 - Protect booking submissions with a separate Turnstile widget and fresh-token
   retries; preserve form input on failure and keep pricing usable when unavailable.
+
+### Changed
+
+- Fail the build when `AUTH_API_BASE_URL` is a `run.app`, `workers.dev` or `pages.dev` host:
+  the session cookie never reaches the site from there, so `/inloggen` could not show who is
+  signed in. Use `https://auth.blokhutdewildert.nl`.
+- Tell "nobody is signed in" (401) apart from "the auth API failed" on `/inloggen`, which now
+  says it could not check instead of offering sign-in as if nothing were wrong.
 
 ### Removed
 

@@ -43,3 +43,9 @@ test('auth API activation defaults off and accepts only an HTTPS origin', () => 
   for (const value of ['auth.example.org', 'http://example.org', 'https://example.org/auth', 'https://user:password@example.org', 'https://example.org?x=1'])
     assert.throws(() => authApiUrl({ AUTH_API_BASE_URL: value }), /AUTH_API_BASE_URL must be an HTTPS origin/);
 });
+
+test('auth API activation rejects public-suffix hosts that cannot share the session cookie', () => {
+  assert.equal(authApiUrl({ AUTH_API_BASE_URL: 'https://auth.blokhutdewildert.nl' }), 'https://auth.blokhutdewildert.nl');
+  for (const value of ['https://auth-api-979979719406.europe-west4.run.app', 'https://scpp-foundation.de-wildert-penp.workers.dev', 'https://x.pages.dev'])
+    assert.throws(() => authApiUrl({ AUTH_API_BASE_URL: value }), /same site as the website/);
+});

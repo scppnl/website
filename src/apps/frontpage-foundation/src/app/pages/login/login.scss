@@ -258,3 +258,14 @@
     border-top: 0;
   }
 }
+
+.login__retry {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
