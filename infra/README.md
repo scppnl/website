@@ -1,8 +1,8 @@
 # Infrastructure (Terraform)
 
 Terraform for the Google Cloud hosting of the contact, booking and auth APIs: Cloud Run
-services, their runtime accounts and secrets, the Docker Hub image cache, and the
-keyless GitHub Actions login. Frontends stay on Cloudflare and are not described
+services, their runtime accounts and secrets, the Firestore database, the Docker Hub image
+cache, and the keyless GitHub Actions login. Frontends stay on Cloudflare and are not described
 here. GitHub Actions checks and plans pull requests, then applies changes on `main`
 after approval in the `infrastructure` environment.
 
@@ -29,6 +29,7 @@ infra/
     ├── registry.tf        Docker Hub pull-through cache
     ├── github.tf          module "github_deployer"
     ├── apis.tf            the list of APIs (local.apis) and module "apis"
+    ├── firestore.tf       the Firestore database, TTL fields, and which APIs may use it
     ├── auth.tf            secret containers for the auth API's Google client secret and session keys,
     │                      and the auth.blokhutdewildert.nl Cloud Run domain mapping
     ├── outputs.tf         API URLs and the two GitHub variable values
@@ -57,10 +58,47 @@ in the same bucket.
 | Cloud Run services: environment variables, secret reference, runtime account, scaling, timeout, public access | Cloud Run revisions and traffic: CI creates them; roll back with `gcloud run services update-traffic`. |
 | The `auth.blokhutdewildert.nl` Cloud Run domain mapping | DNS records (Cloudflare) and Search Console ownership of the domain |
 | Identity pool, GitHub provider and its condition | |
+| The Firestore database, its TTL fields, and which APIs may use it | Firestore **documents**: the APIs write them. |
 | The state bucket | |
 
 All IAM is additive (`*_iam_member`), so Terraform never removes access it does not
 know about.
+
+## Firestore
+
+`firestore.tf` owns the project's `(default)` Firestore database (Native mode, Standard
+edition, `europe-west4`, delete protection and `prevent_destroy`). The free tier covers one
+database per project, so every collection lives in this one: do not add a second database.
+Its location can never be changed.
+
+- **Access:** each API in `local.firestore_users` gets `roles/datastore.user` on the project,
+  with a condition that limits it to this database. The APIs call the Firestore REST API with
+  their Cloud Run account's token from the metadata server. There are no Firebase security
+  rules and no keys: browsers have no access.
+- **Retention:** Firestore deletes a document in a collection listed in
+  `local.firestore_ttl_collections` once its `expiresAt` timestamp has passed, usually within
+  a day. The API that writes the document sets `expiresAt`. Indexing is off for that field.
+
+Firestore access is set in `firestore.tf`, not in `modules/cloud-run-api`. To let another API
+use the database, add its key to `local.firestore_users`; to have a new collection expire, add
+it to `local.firestore_ttl_collections`.
+
+The Terraform identities need these project roles, granted outside Terraform:
+
+| Identity | Role | Why |
+| --- | --- | --- |
+| `terraform-apply` | `roles/datastore.owner` | Create the database and TTL fields |
+| `terraform-apply` | `roles/resourcemanager.projectIamAdmin`, with condition `grant-datastore-user-only`: `api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly(['roles/datastore.user'])` | Grant the APIs Firestore access, and no other project role |
+| `terraform-plan` | `roles/datastore.viewer`, `roles/browser` | Read the database, TTL fields and project IAM policy |
+
+Before the first apply, `gcloud firestore databases list --project websites-514515` must
+show no database; otherwise import it instead of creating one, or the free tier stays with
+the existing database. After the apply, check the database and its TTL fields:
+
+```sh
+gcloud firestore databases describe --database="(default)" --project=websites-514515
+gcloud firestore fields ttls list --database="(default)" --project=websites-514515
+```
 
 ## Gmail OAuth secrets
 

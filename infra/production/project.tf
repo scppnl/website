@@ -9,6 +9,7 @@ resource "google_project_service" "apis" {
     "sts.googleapis.com",
     "gmail.googleapis.com",
     "cloudidentity.googleapis.com",
+    "firestore.googleapis.com",
   ])
 
   project            = local.project_id
