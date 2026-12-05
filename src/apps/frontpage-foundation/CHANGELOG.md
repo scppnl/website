@@ -25,6 +25,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cannot be reached. The management header shows who is signed in and has an **Uitloggen**
   button, and `/inloggen` links to **Naar beheer**. This only hides the pages: the APIs behind
   them must enforce access.
+- Show who is signed in on the public pages. From 68.75rem the header has an account button
+  (initials and first name) whose dropdown shows the name and e-mail address, links to
+  **Naar beheer** and has **Uitloggen**. On phones and tablets the same account card sits in the
+  open menu above **Reserveer nu**, and the bar is unchanged. The footer link changes from
+  **Inloggen** to **Naar beheer** while signed in. Visitors who are not signed in see nothing new.
 - Protect booking submissions with a separate Turnstile widget and fresh-token
   retries; preserve form input on failure and keep pricing usable when unavailable.
 

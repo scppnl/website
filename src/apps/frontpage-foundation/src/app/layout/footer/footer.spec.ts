@@ -1,13 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { provideSessionStatus } from '../../auth/auth-session-testing';
 import { foundation, navItems } from '../../content/site-content';
 import { Footer } from './footer';
 
 describe('Footer', () => {
-  async function render() {
+  async function render(status: 'signed-in' | 'signed-out' = 'signed-out') {
     await TestBed.configureTestingModule({
       imports: [Footer],
-      providers: [provideRouter([])],
+      providers: [provideRouter([]), provideSessionStatus(status)],
     }).compileComponents();
     const fixture = TestBed.createComponent(Footer);
     await fixture.whenStable();
@@ -35,5 +36,14 @@ describe('Footer', () => {
 
     expect(link?.textContent?.trim()).toBe('Inloggen');
     expect(link?.closest('nav')).toBeNull();
+  });
+
+  it('links to beheer instead of sign-in while signed in', async () => {
+    const element = await render('signed-in');
+    const link = element.querySelector('.footer__login');
+
+    expect(link?.textContent?.trim()).toBe('Naar beheer');
+    expect(link?.getAttribute('href')).toBe('/beheer');
+    expect(element.querySelector('a[href="/inloggen"]')).toBeNull();
   });
 });

@@ -13,19 +13,25 @@ export const testSession: AuthSession = {
 export function provideSessionStatus(
   status: AuthStatus = 'signed-in',
   session: AuthSession | null = status === 'signed-in' ? testSession : null,
+  signOut: () => Promise<void> = async () => undefined,
 ): Provider {
   const state = signal(status);
+  const current = signal(session);
   return {
     provide: AuthSessionService,
     useValue: {
       available: true,
       status: state.asReadonly(),
-      session: signal(session).asReadonly(),
+      session: current.asReadonly(),
       signedOut: signal(false).asReadonly(),
       load: async () => session,
       ensureLoaded: async () => session,
       current: async () => session,
-      signOut: async () => state.set('signed-out'),
+      signOut: async () => {
+        await signOut();
+        state.set('signed-out');
+        current.set(null);
+      },
     },
   };
 }

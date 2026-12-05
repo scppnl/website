@@ -4,6 +4,7 @@ import { provideHttpClientTesting, HttpTestingController } from '@angular/common
 import { CONTACT_API_BASE_URL } from './contact-api-config';
 import { turnstileProviders } from './turnstile-testing';
 import { routes } from '../app.routes';
+import { provideSessionStatus } from '../auth/auth-session-testing';
 import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 
@@ -14,8 +15,9 @@ describe('foundation /contact page', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
-      provideHttpClient(),
+        provideHttpClient(),
         provideHttpClientTesting(),
+        provideSessionStatus('signed-out'),
         ...turnstileProviders(),
         { provide: CONTACT_API_BASE_URL, useValue: origin },
       ],
@@ -39,10 +41,17 @@ describe('foundation /contact page', () => {
     const http = TestBed.inject(HttpTestingController);
     const request = http.expectOne(`${origin}/contact`);
     expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual(expect.objectContaining({
-      source: 'foundation', name: 'José', email: 'visitor@example.nl', message: 'Een vraag', phone: '0164 123456', subject: 'viewing',
-      turnstileToken: expect.any(String),
-    }));
+    expect(request.request.body).toEqual(
+      expect.objectContaining({
+        source: 'foundation',
+        name: 'José',
+        email: 'visitor@example.nl',
+        message: 'Een vraag',
+        phone: '0164 123456',
+        subject: 'viewing',
+        turnstileToken: expect.any(String),
+      }),
+    );
     expect(request.request.body).not.toHaveProperty('to');
     request.flush(null, { status: 204, statusText: 'No Content' });
     await harness.fixture.whenStable();
