@@ -33,6 +33,7 @@ locals {
 
   # APIs (keys of local.apis) that may read and write documents in the database.
   firestore_users = toset([
+    "access-api",
     "booking-api",
   ])
 }

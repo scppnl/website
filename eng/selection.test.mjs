@@ -8,7 +8,8 @@ import { affectsImages, changedFiles } from './select-projects.mjs';
 const env = { ...process.env };
 delete env.NODE_TEST_CONTEXT;
 const both = ['frontpage-association', 'frontpage-foundation'];
-const all = ['api-gateway', 'auth-api', 'booking-api', 'contact-api', ...both];
+const all = ['access-api', 'api-gateway', 'auth-api', 'booking-api', 'contact-api', ...both];
+const accessRoot = 'src/foundation/access-api';
 const authRoot = 'src/foundation/auth-api';
 const bookingRoot = 'src/foundation/booking-api';
 const contactRoot = 'src/shared/contact-api';
@@ -26,6 +27,12 @@ for (const [files, expected] of [
   [[`${bookingRoot}/tests/Scpp.Foundation.Booking.Api.UnitTests/Scpp.Foundation.Booking.Api.UnitTests.csproj`], ['booking-api']],
   [[`${bookingRoot}/project.json`], ['booking-api']],
   [[`${bookingRoot}/Dockerfile`], ['booking-api']],
+  [[`${accessRoot}/src/Scpp.Foundation.Access.Api/Program.cs`], ['access-api']],
+  [[`${accessRoot}/src/Scpp.Foundation.Access.Contracts/AccessRequestDto.cs`], ['access-api']],
+  [[`${accessRoot}/tests/Scpp.Foundation.Access.Api.UnitTests/Endpoints/RootTests.cs`], ['access-api']],
+  [[`${accessRoot}/project.json`], ['access-api']],
+  [[`${accessRoot}/Dockerfile`], ['access-api']],
+  [[`${accessRoot}/Scpp.Foundation.Access.Api.slnx`], ['access-api']],
   [[`${authRoot}/src/Scpp.Foundation.Auth.Api/Program.cs`], ['auth-api']],
   [[`${authRoot}/src/Scpp.Foundation.Auth.Api/Scpp.Foundation.Auth.Api.csproj`], ['auth-api']],
   [[`${authRoot}/src/Scpp.Foundation.Auth.Api/Sessions/CookieProtector.cs`], ['auth-api']],
@@ -34,7 +41,7 @@ for (const [files, expected] of [
   [[`${authRoot}/project.json`], ['auth-api']],
   [[`${authRoot}/Dockerfile`], ['auth-api']],
   [[`${authRoot}/Scpp.Foundation.Auth.Api.slnx`], ['auth-api']],
-  [['.dockerignore'], ['auth-api', 'booking-api', 'contact-api']],
+  [['.dockerignore'], ['access-api', 'auth-api', 'booking-api', 'contact-api']],
   [[`${bookingRoot}/Scpp.Foundation.Booking.Api.slnx`], ['booking-api']],
   [[`${contactRoot}/src/Scpp.Shared.Contact.Api/Program.cs`], ['contact-api']],
   [[`${contactRoot}/src/Scpp.Shared.Contact.Api/Scpp.Shared.Contact.Api.csproj`], ['contact-api']],
@@ -47,7 +54,7 @@ for (const [files, expected] of [
   [[`${contactRoot}/project.json`], ['contact-api']],
   [[`${contactRoot}/Dockerfile`], ['contact-api']],
   [[`${contactRoot}/Scpp.Shared.Contact.slnx`], ['contact-api']],
-  [['Scpp.slnx'], ['auth-api', 'booking-api', 'contact-api']],
+  [['Scpp.slnx'], ['access-api', 'auth-api', 'booking-api', 'contact-api']],
   [['eng/ci.mjs'], all],
   [['.github/workflows/ci.yml'], all],
   [['.github/workflows/terraform.yml', 'infra/production/apis.tf', 'infra/production/imports.tf', 'infra/README.md', 'infra/ci/plan-summary.py', 'infra/billing-guard/budget.tf', 'infra/billing-guard/function/main.py'], []],
@@ -77,7 +84,7 @@ test('documentation-only CI succeeds without installing or running apps', () => 
   assert.doesNotMatch(result.stdout, /Installing locked dependencies|nx run/);
 });
 
-const apis = ['auth-api', 'booking-api', 'contact-api'];
+const apis = ['access-api', 'auth-api', 'booking-api', 'contact-api'];
 // Images are only republished for changes that can alter their contents. CI-only
 // changes still build and test every project (see the table above) but never select an image.
 for (const [files, expected] of [

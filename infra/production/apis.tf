@@ -2,7 +2,7 @@ locals {
   # One entry per API. To host another API, add an entry (and an import block
   # only if it already exists in Google Cloud).
   #
-  # An API without a Turnstile widget (the auth API) omits secret_id, secret_env_var
+  # An API without a Turnstile widget (the auth and access APIs) omits secret_id, secret_env_var
   # and turnstile_allowed_hostnames.
   #
   # `image` is used only when a service is first created. CI deploys every later
@@ -41,15 +41,39 @@ locals {
         Auth__PostSignInPath    = "/"
         Auth__AllowedDomains__0 = "scpp.nl"
         Auth__AllowedDomains__1 = "blokhutdewildert.nl"
+        # The audience of the access tokens: the gateway's origin, one audience for every API behind it.
+        Auth__Tokens__Audience = "https://api.blokhutdewildert.nl"
+
+        # Who may manage access requests (the access API's Access__ManagePermission): members of this
+        # Workspace group, directly or through nested groups. The group must exist: the auth API refuses
+        # to start for a group that does not, and the group lookup fails for it.
+        Auth__Permissions__0__Name      = "access-requests.manage"
+        Auth__Permissions__0__Groups__0 = "stichting@scpp.nl"
       }
       additional_secrets = {
         AUTH_GOOGLE_CLIENT_SECRET = google_secret_manager_secret.auth_google_client_secret.secret_id
         AUTH_SESSION_KEYS         = google_secret_manager_secret.auth_session_keys.secret_id
+        AUTH_TOKEN_SIGNING_KEYS   = google_secret_manager_secret.auth_token_signing_keys.secret_id
       }
       # Only used when the service is first created; CI deploys every later image.
       image = "us-docker.pkg.dev/cloudrun/container/hello"
       # Only the foundation site: it is the only client, and the API requires its own
       # frontend origin in this list.
+      cors_allowed_origins = [
+        "https://blokhutdewildert.nl",
+      ]
+    }
+    "access-api" = {
+      additional_env = {
+        # Tokens come from the auth API, which publishes the keys that verify them.
+        Access__Auth__Issuer   = "https://auth.blokhutdewildert.nl"
+        Access__Auth__Audience = "https://api.blokhutdewildert.nl"
+        # The permission (granted through a Workspace group in the auth API) that lets a user manage requests.
+        Access__ManagePermission = "access-requests.manage"
+      }
+      # Only used when the service is first created; CI deploys every later image.
+      image = "us-docker.pkg.dev/cloudrun/container/hello"
+      # Only the foundation site calls this API, from the browser, with a bearer token.
       cors_allowed_origins = [
         "https://blokhutdewildert.nl",
       ]

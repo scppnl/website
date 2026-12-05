@@ -27,6 +27,11 @@ HTTPS origin of this API with no path.
 | | the user's groups could not be looked up (only when permissions are configured) | 503 |
 | `DELETE /auth/session` | signs out: deletes the session cookie, also when there is none | 204 |
 | | `Origin` missing or not `Auth:FrontendOrigin` | 403 |
+| `POST /auth/token` | `{"accessToken":"…","expiresAt":"…"}`: a bearer token for the APIs behind the gateway (see [Tokens for other APIs](#tokens-for-other-apis)) | 200 |
+| | no, invalid or expired session, or an account that is no longer allowed | 401 |
+| | `Origin` missing or not `Auth:FrontendOrigin` | 403 |
+| | the user's groups could not be looked up (only when permissions are configured) | 503 |
+| `GET /auth/jwks` | the public keys that verify access tokens (a JSON Web Key Set) | 200 |
 
 The no-access redirect never carries the email: the frontend page does not show which
 account was used. The only return parameter is `return`, and it is not a URL: it must equal,
@@ -147,6 +152,48 @@ is no key file and no domain-wide delegation.
 Locally there is no metadata server, so leave `Auth:Permissions` empty. The unit tests replace
 Google's endpoints entirely.
 
+## Tokens for other APIs
+
+The session cookie is host-only on `Auth:ApiOrigin`, and the gateway drops `Cookie`, so an API behind
+`api.blokhutdewildert.nl` can never see who is signed in. The foundation site therefore asks for a
+bearer token: `POST /auth/token` with `credentials: 'include'` and no body. The answer is
+`{"accessToken": "<jwt>", "expiresAt": "…"}`; the site sends the token as `Authorization: Bearer` and asks
+for a new one before `expiresAt`. Only `Auth:FrontendOrigin` may call it (a missing or other `Origin` is `403`).
+
+The token is an ES256 JWT (RFC 9068 shape). Its header has `typ: at+jwt` and the `kid` of the signing key. Its
+claims are:
+
+| Claim | Value |
+| --- | --- |
+| `iss` | `Auth:ApiOrigin` |
+| `aud` | `Auth:Tokens:Audience`: the gateway's origin, one audience for every API behind it |
+| `sub`, `email`, `name` | the Google subject, the email address, and the name when Google sent one |
+| `permissions` | the user's permissions, sorted; `[]` when none apply (see [Permissions](#permissions)) |
+| `iat`, `nbf`, `exp`, `jti` | issue time, the same, expiry and a random id |
+
+A token lives at most five minutes and never outlives the session. The account rules and the permissions
+are checked again for every token, so a removal from a group takes effect when the current token expires
+(plus the 10-minute group cache). If the group lookup fails, the answer is `503` and no token is issued.
+A token is not revocable: signing out does not invalidate one that was already handed out, which is why
+the lifetime is short. The token is never logged.
+
+An API validates a token with the public keys from `GET /auth/jwks` (`kty` `EC`, `crv` `P-256`, `alg`
+`ES256`, one entry per key of the ring) and must check the signature, `alg`, `typ`, `iss`, `aud` and the
+expiry, and then enforce the permission it needs from `permissions`. The access API is the first one.
+
+The signing keys are the `AUTH_TOKEN_SIGNING_KEYS` secret:
+
+```json
+{"activeKeyId":"2026-12","keys":{"2026-12":"<base64 of a PKCS#8 P-256 private key>"}}
+```
+
+Generate a key without echoing it, for example
+`openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 | openssl pkcs8 -topk8 -nocrypt -outform DER | base64 -w0`,
+and put it only in Secret Manager. To rotate, add a new key, make it active, keep the old one, deploy a new
+revision and remove the old key after the tokens it signed have expired (a few minutes later); consumers
+refresh the JWKS when they meet an unknown `kid`. Every key of the ring is published, so never list a key
+you do not want to keep trusting.
+
 ## Session cookies
 
 Both cookies are host-only (`__Host-` prefix, Secure, `Path=/`, no `Domain`), HttpOnly and
@@ -188,10 +235,12 @@ invalid values.
 | `Auth__AllowedDomains__0..n` | Cloud Run env | `scpp.nl`, `blokhutdewildert.nl`; exact hostnames, no wildcards |
 | `Auth__AllowedEmails__0..n` | Cloud Run env | optional; empty allows every account in the allowed domains |
 | `Auth__Permissions__n__Name`, `Auth__Permissions__n__Groups__m` | Cloud Run env | optional; see [Permissions](#permissions) |
+| `AUTH_TOKEN_SIGNING_KEYS` | Secret Manager `auth-token-signing-keys` | required key ring of P-256 private keys; see [Tokens for other APIs](#tokens-for-other-apis) |
+| `Auth__Tokens__Audience` | Cloud Run env | the gateway's HTTPS origin, no path (`https://api.blokhutdewildert.nl`); `http://localhost:5083` in Development |
 | `Cors__AllowedOrigins__0..n` | Cloud Run env | explicit origins; must include `Auth:FrontendOrigin`; no `*` |
 
 Origins must be `https` and not loopback outside Development. `/inloggen` and
-`/inloggen/geen-toegang` are fixed: they are the frontend's contract. CORS allows `GET` and
+`/inloggen/geen-toegang` are fixed: they are the frontend's contract. CORS allows `GET`, `POST` and
 `DELETE` with credentials for the listed origins only.
 
 ## Google client setup (administrator, once)
@@ -331,7 +380,7 @@ variables, never as files in the checkout:
 ASPNETCORE_ENVIRONMENT=Development dotnet run --project src/foundation/auth-api/src/Scpp.Foundation.Auth.Api -- --urls http://localhost:5082
 ```
 
-with `AUTH_GOOGLE_CLIENT_SECRET`, `AUTH_SESSION_KEYS` and `Auth__Google__ClientId` set.
+with `AUTH_GOOGLE_CLIENT_SECRET`, `AUTH_SESSION_KEYS`, `AUTH_TOKEN_SIGNING_KEYS` and `Auth__Google__ClientId` set.
 `appsettings.Development.json` sets the API origin `http://localhost:5082`, the frontend
 `http://localhost:4200`, the post-sign-in path `/` and the allowed domains. `localhost`
 on different ports is one site, so `fetch('http://localhost:5082/auth/session', { credentials: 'include' })`

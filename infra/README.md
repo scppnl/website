@@ -231,9 +231,11 @@ terraform -chdir=infra/production plan -input=false
 Remove-Item infra/production/recovery.tfplan
 ```
 
-The follow-up plan should report no changes. Check that both APIs still answer at
-`https://contact-api-979979719406.europe-west4.run.app/` (`Contact API`) and
-`https://booking-api-979979719406.europe-west4.run.app/` (`Booking API`).
+The follow-up plan should report no changes. Check that the APIs still answer at
+`https://contact-api-979979719406.europe-west4.run.app/` (`Contact API`),
+`https://booking-api-979979719406.europe-west4.run.app/` (`Booking API`),
+`https://auth-api-979979719406.europe-west4.run.app/` (`Auth API`) and
+`https://access-api-979979719406.europe-west4.run.app/` (`Access API`).
 
 ## Auth API secrets
 
@@ -250,6 +252,43 @@ every API with `moved` blocks (`google_secret_manager_secret.turnstile` and
 `google_secret_manager_secret_iam_member.runtime_reads` gained an index `[0]`). The plan
 for that change must show only those moves for `contact-api` and `booking-api`, with no
 destroy or replacement of a secret container; stop and investigate otherwise.
+
+## Access API and token signing keys
+
+`auth.tf` also owns the `auth-token-signing-keys` secret container (`prevent_destroy`). It holds
+the P-256 key ring (`AUTH_TOKEN_SIGNING_KEYS`) with which the auth API signs the bearer tokens
+that the access API validates (see the
+[auth API guide](../src/foundation/auth-api/README.md#tokens-for-other-apis)). Like the other
+secrets, its value is uploaded by an operator and never enters Terraform state.
+
+`access-api` is an entry in `local.apis` (no Turnstile, placeholder image until CI deploys the
+first one) and is in `local.firestore_users`, because it will store the requests in the
+`access-requests` collection. Its settings are `Access__Auth__Issuer` (the auth API origin),
+`Access__Auth__Audience` (the gateway origin) and `Access__ManagePermission`
+(`access-requests.manage`). The auth API gets `Auth__Tokens__Audience` and the secret.
+
+Who may manage access requests is an auth API permission: `apis.tf` gives
+`access-requests.manage` to the members of the Workspace group `stichting@scpp.nl`
+(`Auth__Permissions__0__*`). That group must exist before the auth API revision with this
+setting starts, because the auth API refuses to start for a group that does not exist.
+
+Rollout, in this order (the auth API 0.0.5 does not start without the key ring):
+
+1. **Secret container.** Apply the change that adds `auth-token-signing-keys`. The plan shows
+   one new resource and no destroy.
+2. **Operator steps.**
+   - Generate the key ring and upload it: `gcloud secrets versions add auth-token-signing-keys --data-file=-`
+     (generation is described in the auth API guide; do not echo the key).
+   - Create the **public** Docker Hub repository `scppnl/access-api` and make sure the
+     `DOCKER_HUB_KEY` token covers it.
+   - Check that the Workspace group `stichting@scpp.nl` exists and holds the managers.
+   - Confirm the auth API's service account can read group memberships (Groups Reader).
+3. **Services.** Apply the `apis.tf` and `firestore.tf` changes. The `access-api` service now
+   exists with the placeholder image, and the auth API revision gets the new settings, the
+   permission and the secret. The running auth API 0.0.4 ignores them.
+4. **Application.** Merge the code. CI publishes `scppnl/auth-api:0.0.5` and
+   `scppnl/access-api:0.0.1`, deploys both, and deploys the gateway. Merging this before step 3
+   fails only the deploy jobs, because CI never creates services.
 
 ## Auth domain mapping
 
@@ -303,7 +342,7 @@ merge, and approve the `infrastructure` job to apply.
 - **Scaling or timeout:** the module's `min_instances`, `max_instances` and
   `timeout_seconds` inputs.
 - **Add an API:** add an entry to `local.apis` in `production/apis.tf` (omit the Turnstile
-  keys for an API without a widget), apply, add the
+  keys for an API without a widget; add it to `local.firestore_users` if it uses Firestore), apply, add the
   secret value, and grant nothing by hand: the module creates the runtime account, the
   secret, public access and the deploy account's rights. Then deploy it from CI.
   Add `Dockerfile`/publish wiring as for the existing APIs.

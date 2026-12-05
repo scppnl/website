@@ -6,6 +6,7 @@ type FetchLike = (request: Request) => Promise<Response>;
 const routes: Readonly<Record<string, keyof Env>> = {
   contact: 'CONTACT_API_ORIGIN',
   bookings: 'BOOKING_API_ORIGIN',
+  'access-requests': 'ACCESS_API_ORIGIN',
 };
 
 const plain = (status: number, body: string): Response =>
@@ -21,8 +22,9 @@ function upstreamOrigin(value: string | undefined): URL | undefined {
 }
 
 /**
- * Forwards /contact and /bookings (and anything below them) to the matching Cloud Run API.
- * CORS, validation and Turnstile stay in the APIs; preflights pass straight through.
+ * Forwards /contact, /bookings and /access-requests (and anything below them) to the matching Cloud Run API.
+ * CORS, validation, Turnstile and bearer-token checks stay in the APIs; preflights pass straight through,
+ * and the `Authorization` header is forwarded untouched.
  */
 export async function handle(request: Request, env: Env, fetchImpl: FetchLike): Promise<Response> {
   const incoming = new URL(request.url);

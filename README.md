@@ -198,7 +198,7 @@ successful `main` push deploys both sites with passing smoke checks.
 After each selected image is pushed and its manifest verified, CI exposes its
 service name and digest to an independent API deployment matrix. Only `main`
 pushes and manual runs deploy; PRs and other branches only validate. Full manual runs
-select all three APIs and need unused versions for each; **sites_only** runs skip APIs.
+select all four APIs and need unused versions for each; **sites_only** runs skip APIs.
 Changes to CI tooling alone do not select API images.
 No API selection means no
 API deployment. Main runs remain serialized.
@@ -208,6 +208,7 @@ API deployment. Main runs remain serialized.
 | `contact-api` | https://contact-api-979979719406.europe-west4.run.app | `Contact API` | `POST /contact` |
 | `booking-api` | https://booking-api-979979719406.europe-west4.run.app | `Booking API` | `POST /bookings` |
 | `auth-api` | https://auth-api-979979719406.europe-west4.run.app | `Auth API` | `GET /auth/google` |
+| `access-api` | https://access-api-979979719406.europe-west4.run.app | `Access API` | `POST /access-requests` |
 
 Cloud Run uses the exact verified manifest digest through the Artifact Registry
 Docker Hub mirror:
@@ -335,6 +336,21 @@ foundation frontend's development setting expects:
 ASPNETCORE_ENVIRONMENT=Development dotnet run --project src/foundation/auth-api/src/Scpp.Foundation.Auth.Api -- --urls http://localhost:5082
 ```
 
+The foundation access API (toegangsverzoeken) is in `src/foundation/access-api/`, with component
+solution `Scpp.Foundation.Access.Api.slnx`: the host `Scpp.Foundation.Access.Api` (Native AOT), the DTO
+library `Scpp.Foundation.Access.Contracts` and the MSTest project `Scpp.Foundation.Access.Api.UnitTests`,
+all also in `Scpp.slnx` and in the `access-api` Nx project. Members ask for access to the clubhouse locks
+(`POST /access-requests`, any signed-in user); managers, members of the configured Google Workspace
+group, list and decide on them (`/access-requests`, `/access-requests/{id}/decision`). It is reached
+through the gateway at `https://api.blokhutdewildert.nl/access-requests` and authenticates callers with
+the bearer token the auth API hands out (`POST /auth/token`). The endpoints, authentication and
+deployment are in place and answer `501` until the request handling is written. See the
+[access API guide](src/foundation/access-api/README.md). Run it locally on port 5083:
+
+```sh
+ASPNETCORE_ENVIRONMENT=Development dotnet run --project src/foundation/access-api/src/Scpp.Foundation.Access.Api -- --urls http://localhost:5083
+```
+
 ### Foundation sign-in
 
 The foundation site has a Google Workspace sign-in page at `/inloggen` and a "no access"
@@ -401,7 +417,7 @@ The API also requires `BookingEmail__From`, `BookingEmail__To`, and the Secret
 Manager-backed `BOOKING_GMAIL_OAUTH_JSON`. See the [booking Gmail rollout guide](src/foundation/booking-api/README.md#gmail-configuration-and-rollout)
 for mailbox consent, secret bootstrap, form activation and recovery. Image-only CI
 deployment does not configure these values.
-All three APIs route Microsoft `ILogger<T>` events through Serilog to readable console
+All four APIs route Microsoft `ILogger<T>` events through Serilog to readable console
 output. The default minimum level is Information, with Microsoft.AspNetCore and
 System at Warning. Each event includes its timestamp, level, logger category,
 message, remaining structured properties, and exception when present. Application
@@ -421,20 +437,20 @@ Serilog 4.4 disables reflection-based object destructuring in trimmed/native
 builds. Use named scalar properties and collections in message templates rather
 than relying on `{@Object}` to reflect over arbitrary objects.
 
-CI registers the components as Nx projects `auth-api`, `booking-api` and `contact-api`. An affected
+CI registers the components as Nx projects `access-api`, `auth-api`, `booking-api` and `contact-api`. An affected
 run restores, builds Release, and runs MSTest without rebuilding or restoring.
 The separate Docker job publishes Native AOT executables and builds images for
 affected projects with a `docker` target, after the check job passes. It runs on
 Ubuntu 24.04 with `clang` and `zlib1g-dev`, targets Linux amd64, and checks out the
 same commit as the check job. On pushes to `main`, CI pushes affected images to
-Docker Hub after building them. Full manual runs on `main` publish all three APIs; PRs and
+Docker Hub after building them. Full manual runs on `main` publish all four APIs; PRs and
 manual runs on other branches only build, and PRs also check that each selected API's
 version tag is still unused (see below). A Docker build or publication failure
 fails the workflow and keeps those changes in the next main run's affected selection. Manual runs build
 all registered images unless **sites_only** is enabled; Markdown-only and frontend-only changes build none.
-All three APIs have `publish` and `docker` targets and participate in these image builds.
+All four APIs have `publish` and `docker` targets and participate in these image builds.
 API sources, tests, project configuration, and component solutions affect only
-their own API; the root solution affects all three APIs.
+their own API; the root solution affects all four APIs.
 Frontend-only changes select only the corresponding frontend. Shared SDK,
 build/package configuration, and CI tooling changes affect every project, so all
 of them are built and tested.
@@ -530,15 +546,16 @@ hosting credentials. Docker Hub publication explicitly registers the APIs in
 
 In repository **Settings → Secrets and variables → Actions**, configure repository
 variable `DOCKER_HUB_USER` as `scppnl` and repository secret `DOCKER_HUB_KEY` as a
-Docker Hub token with read/write access to `scppnl/auth-api`, `scppnl/booking-api` and
-`scppnl/contact-api`. A new image such as `scppnl/auth-api` must be allowed before its first
+Docker Hub token with read/write access to `scppnl/access-api`, `scppnl/auth-api`,
+`scppnl/booking-api` and `scppnl/contact-api`. A new image such as `scppnl/auth-api` must be allowed before its first
 push: create the public repository under the `scppnl` organization (Cloud Run pulls it
 through the Artifact Registry cache, which only reads public images) or confirm the token
 may create it. Only eligible main runs log in; the key is supplied only to
 the login action, which logs out at job completion.
 
 CI uses each API project's evaluated Release `Version` as its exact image tag:
-`scppnl/auth-api:<Version>`, `scppnl/booking-api:<Version>` and `scppnl/contact-api:<Version>`. The versions
+`scppnl/access-api:<Version>`, `scppnl/auth-api:<Version>`, `scppnl/booking-api:<Version>` and
+`scppnl/contact-api:<Version>`. The versions
 are independent. There is no `latest`, `v` prefix, or commit tag.
 Versions must be valid Docker tags; for example, `1.2.3-rc.1` is supported but
 SemVer build metadata containing `+` is not. Local builds still use `<api>:ci`.
@@ -560,7 +577,7 @@ reference, manifest digest, and source commit in the run summary.
 Bump the version of each selected API whenever its tag has already been
 published. This applies to manual runs, reruns, API test changes, and changes to shared
 SDK or build configuration that select all APIs. A manual **CI → Run workflow →
-main** run publishes all three APIs unless **sites_only** is enabled. Use that option
+main** run publishes all four APIs unless **sites_only** is enabled. Use that option
 for frontend configuration changes; full runs need unused versions for every API.
 
 Main runs are serialized, and CI refuses to overwrite existing tags. Publication
