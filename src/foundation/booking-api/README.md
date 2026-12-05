@@ -89,7 +89,8 @@ omitted until the API host's proxy trust model is configured.
 
 Deploy and verify the email-enabled API first. Then set repository variable
 `BOOKING_API_BASE_URL` to its HTTPS origin, without `/bookings`, and rebuild/deploy
-the frontend. An absent API URL or booking site
+the frontend. Once `api.blokhutdewildert.nl` is live, use `https://api.blokhutdewildert.nl`:
+the [API gateway](../../apps/api-gateway/README.md) Worker forwards `/bookings` to this service. An absent API URL or booking site
 key disables submission with an unavailable notice; the calculator stays usable.
 The frontend API URL setting is separate from Cloud Run deployment.
 
