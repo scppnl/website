@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   was read again and retried up to three times and then answered with `409`. A `409` after saving still means
   the email notifier could not confirm the final decision.
 - CORS allows the `If-Match` header.
+- Rebuild with `Scpp.Shared.Api.Hosting` 0.0.2: the last spans are sent when the host stops.
 
 ## [1.0.2] - 2026-12-06
 
