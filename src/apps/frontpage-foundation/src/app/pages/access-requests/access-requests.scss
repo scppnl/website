@@ -246,8 +246,11 @@
     flex: 0 0 calc(100% + 2.5rem);
     max-width: none;
     margin-inline: -1.25rem;
-    padding: 0 1.25rem 0.125rem;
+    padding: 0 1.25rem 0.625rem;
     overflow-x: auto;
+    scroll-padding-inline: 1.25rem;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border) transparent;
   }
 
   .page--detail .browse,
