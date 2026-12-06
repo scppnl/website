@@ -13,7 +13,7 @@ namespace Scpp.Shared.Contact.Api.UnitTests.Email;
 [TestClass]
 public sealed class GmailEmailTests
 {
-    private static ContactEmailSettings Settings() => new("noreply@scpp.nl", "stichting@scpp.nl", "info@scpp.nl",
+    private static ContactEmailSettings Settings() => new("noreply@scpp.nl", "bestuur@blokhutdewildert.nl", "info@scpp.nl",
         new() { ClientId = "client+id", ClientSecret = "secret&", RefreshToken = "refresh/" });
 
     private static ContactSubmission Request(string source = "foundation") => new(
@@ -38,7 +38,7 @@ public sealed class GmailEmailTests
     }
 
     [TestMethod]
-    [DataRow("foundation", "stichting@scpp.nl")]
+    [DataRow("foundation", "bestuur@blokhutdewildert.nl")]
     [DataRow("association", "info@scpp.nl")]
     public async Task SendsCompleteMimeMessageWithFixedRecipientsAndSafeReplyTo(string source, string to)
     {
@@ -71,7 +71,7 @@ public sealed class GmailEmailTests
         }
 
         StringAssert.Contains(body, source == "foundation" ? "Telefoon: 0123456789" : "Naam kind: Zoë");
-        Assert.IsFalse(parts[0].Contains(source == "foundation" ? "info@scpp.nl" : "stichting@scpp.nl"));
+        Assert.IsFalse(parts[0].Contains(source == "foundation" ? "info@scpp.nl" : "bestuur@blokhutdewildert.nl"));
     }
 
     [TestMethod]
@@ -116,7 +116,7 @@ public sealed class GmailEmailTests
         foreach (var json in new[] { "{secret-data", "null", "{}", "{\"client_id\":\"secret-data\"}" })
         {
             var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> {
-                ["ContactEmail:From"] = "noreply@scpp.nl", ["ContactEmail:FoundationTo"] = "stichting@scpp.nl", ["ContactEmail:AssociationTo"] = "info@scpp.nl", ["CONTACT_GMAIL_OAUTH_JSON"] = json
+                ["ContactEmail:From"] = "noreply@scpp.nl", ["ContactEmail:FoundationTo"] = "bestuur@blokhutdewildert.nl", ["ContactEmail:AssociationTo"] = "info@scpp.nl", ["CONTACT_GMAIL_OAUTH_JSON"] = json
             }).Build();
             var exception = Assert.Throws<InvalidOperationException>(() => ContactEmailConfiguration.Load(config));
             Assert.IsFalse(exception.ToString().Contains("secret-data"));
@@ -128,12 +128,12 @@ public sealed class GmailEmailTests
     {
         var values = new Dictionary<string, string?> {
             ["ContactEmail:From"] = "noreply@scpp.nl",
-            ["ContactEmail:FoundationTo"] = "stichting@scpp.nl",
+            ["ContactEmail:FoundationTo"] = "bestuur@blokhutdewildert.nl",
             ["ContactEmail:AssociationTo"] = "info@scpp.nl",
             ["CONTACT_GMAIL_OAUTH_JSON"] = "{\"client_id\":\"client\",\"client_secret\":\"secret\",\"refresh_token\":\"refresh\"}"
         };
         var valid = new ConfigurationBuilder().AddInMemoryCollection(values).Build();
-        Assert.AreEqual("stichting@scpp.nl", ContactEmailConfiguration.Load(valid).Recipient("foundation"));
+        Assert.AreEqual("bestuur@blokhutdewildert.nl", ContactEmailConfiguration.Load(valid).Recipient("foundation"));
         Assert.AreEqual("info@scpp.nl", ContactEmailConfiguration.Load(valid).Recipient("association"));
         foreach (var key in values.Keys)
         {

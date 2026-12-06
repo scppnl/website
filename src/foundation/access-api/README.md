@@ -2,9 +2,9 @@
 
 The .NET 10 Native AOT API behind the foundation website's access requests
 (toegangsverzoeken): members ask for access to the clubhouse locks, and managers decide on
-those requests. Requests are stored in Firestore: any signed-in user submits one, and managers (members
-of the Workspace group `stichting@scpp.nl`) list them, read them, approve or reject them and take
-a decision back.
+those requests. Any signed-in user can submit a request, which the API stores in Firestore. Members
+of either Workspace group, `stichting@scpp.nl` or `bestuur@blokhutdewildert.nl`, can list and read
+requests, approve or reject them, and withdraw decisions.
 
 ## Endpoints
 
@@ -128,9 +128,9 @@ Mail goes out through the Gmail API as `noreply@blokhutdewildert.nl`, using the 
 The texts are plain Dutch text, with dates in `Europe/Amsterdam`.
 
 - **The decision** (`PUT .../decision` with `notify: true`). The API claims the notification in
-  Firestore after the decision is stored. To the requester,
-  Reply-To `stichting@scpp.nl`; the subject says approved or rejected, or that the decision was
-  changed. The body names the locks, the period, the reason, who decided and the comment, if any.
+  Firestore after the decision is stored. The requester receives the email with
+  `bestuur@blokhutdewildert.nl` as Reply-To. The subject says approved or rejected, or that the decision
+  was changed. The body names the locks, the period, the reason, who decided and the comment, if any.
   - One mail per decision revision, including when a manager decides a series. A concurrent
     save of the same revision sees the existing claim.
   - Gmail acceptance sets `notified` on the original history entry and on the current decision
@@ -160,10 +160,11 @@ passes it as `ACCESS_GMAIL_OAUTH_JSON`. To rotate it, sign in again, add a new s
 deploy a new revision. If the OAuth client's consent screen is in testing, the token expires after
 seven days: publish it to production (internal, for a Workspace-only user).
 
-Check once after deployment that `stichting@scpp.nl` (a group) accepts mail from
-`noreply@blokhutdewildert.nl`: the group's posting settings must allow it, or the board mail is
-bounced although Gmail accepted it. `blokhutdewildert.nl` has no DMARC record yet; adding one makes
-the mail more likely to be accepted by other providers.
+Check after deployment that the posting settings for `bestuur@blokhutdewildert.nl` accept mail
+from `noreply@blokhutdewildert.nl` and replies from requesters. Gmail can accept a send that the group
+later bounces, so verify delivery to the group.
+`blokhutdewildert.nl` has no DMARC record yet; adding one makes the mail more likely to be accepted
+by other providers.
 
 ## Authentication and authorization
 
@@ -188,9 +189,9 @@ When the key set cannot be fetched nobody is signed in (`401`): the API fails cl
 Every route needs a signed-in user whose token has a non-empty `email` (otherwise `403`). The
 management routes also require the permission `Access:ManagePermission` in the token, as one of the
 token's `permissions` (an exact match). Which Google Workspace groups hold it is configured in the
-auth API (`Auth:Permissions`, set in Terraform), not here: today `stichting@scpp.nl`, directly or
-through nested groups. A group is added with the next `Auth__Permissions__0__Groups__n` in
-`infra/production/apis.tf`, without a change to this API. Group changes reach a user with their
+auth API (`Auth:Permissions`, set in Terraform). Members of either `stichting@scpp.nl` or
+`bestuur@blokhutdewildert.nl` qualify, directly or through nested groups. Add a group using the next
+`Auth__Permissions__0__Groups__n` in `infra/production/apis.tf`. Group changes reach a user with their
 next token (at most five minutes, and the auth API caches memberships for ten). A test walks the
 routing table, so a route added later cannot be reachable without a policy. Tokens, emails and request bodies are never logged.
 
@@ -204,8 +205,8 @@ routing table, so a route added later cannot be reachable without a policy. Toke
 | `Access__Firestore__ProjectId` | Cloud Run env | the Google Cloud project of the Firestore database; the host does not start without it |
 | `Access__Firestore__EmulatorHost` | Development only | `host:port` of a local Firestore emulator; refused in any other environment |
 | `AccessEmail__From` | Cloud Run env | the sender, a plain address (`noreply@blokhutdewildert.nl`) |
-| `AccessEmail__ReplyTo` | Cloud Run env | Reply-To of the decision mail (`stichting@scpp.nl`) |
-| `AccessEmail__BoardTo` | Cloud Run env | recipient of the new-request mail (`stichting@scpp.nl`) |
+| `AccessEmail__ReplyTo` | Cloud Run env | Reply-To of the decision mail (`bestuur@blokhutdewildert.nl`) |
+| `AccessEmail__BoardTo` | Cloud Run env | recipient of the new-request mail (`bestuur@blokhutdewildert.nl`) |
 | `AccessEmail__ManageUrl` | Cloud Run env | link to the manager page in the board mail (`https://blokhutdewildert.nl/beheer/toegangsaanvragen`); `https` and no credentials, loopback only in Development |
 | `ACCESS_GMAIL_OAUTH_JSON` | Secret Manager `access-gmail-oauth` | Gmail credential JSON (see [E-mail](#the-mailbox-and-its-credential)) |
 | `Cors__AllowedOrigins__0..n` | Cloud Run env | explicit origins, no `*` |

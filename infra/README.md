@@ -134,7 +134,7 @@ Cloud Run. An empty container cannot satisfy a runtime reference to `latest`.
 Each API uses its own credential secret, even when both authorize `noreply@scpp.nl`.
 
 The contact Cloud Run service uses `ContactEmail__From=noreply@scpp.nl`,
-`ContactEmail__FoundationTo=stichting@scpp.nl`,
+`ContactEmail__FoundationTo=bestuur@blokhutdewildert.nl`,
 `ContactEmail__AssociationTo=info@scpp.nl`, and
 `CONTACT_GMAIL_OAUTH_JSON`, a secret environment reference to
 `contact-gmail-oauth:latest`. The shared module grants secret-specific
@@ -308,11 +308,15 @@ first one) and is in `local.firestore_users`, because it stores the requests in 
 database; the API does not start without it, so apply Terraform before deploying 0.0.2). The auth
 API gets `Auth__Tokens__Audience` and the secret.
 
-Who may manage access requests is an auth API permission: `apis.tf` gives
-`access-requests.manage` to the members of the Workspace group `stichting@scpp.nl`
-(`Auth__Permissions__0__*`). The group must exist in Workspace and carry the Security label:
-a group that does not exist, or has no Security label, grants nobody the permission (the auth API
-still starts and signs people in).
+`apis.tf` gives `access-requests.manage` to members of either Workspace group,
+`stichting@scpp.nl` or `bestuur@blokhutdewildert.nl` (`Auth__Permissions__0__*`). Each group
+must exist in Workspace and carry the Security label to grant the permission.
+
+The access API sends new-request notifications to `bestuur@blokhutdewildert.nl`
+(`AccessEmail__BoardTo`) and uses the same address for replies to decision emails
+(`AccessEmail__ReplyTo`). Check that the group accepts posts from
+`noreply@blokhutdewildert.nl` (access requests), `noreply@scpp.nl` (foundation contact
+submissions), and requesters replying to decisions.
 
 Rollout, in this order (the auth API 0.0.5 does not start without the key ring):
 
@@ -323,7 +327,7 @@ Rollout, in this order (the auth API 0.0.5 does not start without the key ring):
      (generation is described in the auth API guide; do not echo the key).
    - Create the **public** Docker Hub repository `scppnl/access-api` and make sure the
      `DOCKER_HUB_KEY` token covers it.
-   - Check that the Workspace group `stichting@scpp.nl` exists and holds the managers.
+   - Verify that both configured Workspace groups carry the Security label and contain the intended managers.
    - Confirm the auth API's service account can read group memberships (Groups Reader).
 3. **Services.** Apply the `apis.tf` and `firestore.tf` changes. The `access-api` service now
    exists with the placeholder image, and the auth API revision gets the new settings, the

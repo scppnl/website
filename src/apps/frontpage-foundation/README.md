@@ -65,7 +65,7 @@ and [limits](https://developers.cloudflare.com/workers/platform/limits/#static-a
 
 The contact form validates inputs and posts through `ContactMessageService` to the
 shared contact API. At `/contact`, requests use `source: foundation` and are emailed
-from `noreply@scpp.nl` to `stichting@scpp.nl`, with the visitor as Reply-To.
+from `noreply@scpp.nl` to `bestuur@blokhutdewildert.nl`, with the visitor as Reply-To.
 The UI confirms success after Gmail accepts the message. Development builds use
 `http://localhost:5081`. Set repository Actions variable `CONTACT_API_BASE_URL` to
 `https://contact-api-979979719406.europe-west4.run.app` after verifying delivery,

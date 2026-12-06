@@ -11,7 +11,7 @@ locals {
     "contact-api" = {
       additional_env = {
         ContactEmail__From          = "noreply@scpp.nl"
-        ContactEmail__FoundationTo  = "stichting@scpp.nl"
+        ContactEmail__FoundationTo  = "bestuur@blokhutdewildert.nl"
         ContactEmail__AssociationTo = "info@scpp.nl"
       }
       additional_secrets = {
@@ -44,11 +44,11 @@ locals {
         # The audience of the access tokens: the gateway's origin, one audience for every API behind it.
         Auth__Tokens__Audience = "https://api.blokhutdewildert.nl"
 
-        # Who may manage access requests (the access API's Access__ManagePermission): members of this
-        # Workspace group, directly or through nested groups. The group must exist and carry the
-        # Security label: otherwise nobody holds the permission (the auth API still starts).
+        # Members of either Workspace group may manage access requests, directly or through nested
+        # groups. Each group must exist and carry the Security label to grant the permission.
         Auth__Permissions__0__Name      = "access-requests.manage"
         Auth__Permissions__0__Groups__0 = "stichting@scpp.nl"
+        Auth__Permissions__0__Groups__1 = "bestuur@blokhutdewildert.nl"
       }
       additional_secrets = {
         AUTH_GOOGLE_CLIENT_SECRET = google_secret_manager_secret.auth_google_client_secret.secret_id
@@ -68,15 +68,15 @@ locals {
         # Tokens come from the auth API, which publishes the keys that verify them.
         Access__Auth__Issuer   = "https://auth.blokhutdewildert.nl"
         Access__Auth__Audience = "https://api.blokhutdewildert.nl"
-        # The permission that lets a user manage requests. Who holds it is the auth API's Auth__Permissions__0__Groups__n
-        # (stichting@scpp.nl today): add another group there, not here.
+        # The permission that lets a user manage requests. The auth API maps it to Workspace
+        # groups in Auth__Permissions__0__Groups__n.
         Access__ManagePermission = "access-requests.manage"
         # The project whose Firestore database holds the requests (the `access-requests` collection).
         Access__Firestore__ProjectId = local.project_id
         # The mail the API sends (Gmail, as the noreply mailbox): decisions to requesters, new requests to the board.
         AccessEmail__From    = "noreply@blokhutdewildert.nl"
-        AccessEmail__ReplyTo = "stichting@scpp.nl"
-        AccessEmail__BoardTo = "stichting@scpp.nl"
+        AccessEmail__ReplyTo = "bestuur@blokhutdewildert.nl"
+        AccessEmail__BoardTo = "bestuur@blokhutdewildert.nl"
         # Where the board mail links to: the manager page of the foundation site.
         AccessEmail__ManageUrl = "https://blokhutdewildert.nl/beheer/toegangsaanvragen"
       }

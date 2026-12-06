@@ -41,7 +41,7 @@ public sealed class ContactRequestTests
             builder => {
                 builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> {
                     ["ContactEmail:From"] = "noreply@scpp.nl",
-                    ["ContactEmail:FoundationTo"] = "stichting@scpp.nl",
+                    ["ContactEmail:FoundationTo"] = "bestuur@blokhutdewildert.nl",
                     ["ContactEmail:AssociationTo"] = "info@scpp.nl",
                     ["CONTACT_GMAIL_OAUTH_JSON"] = "{\"client_id\":\"test\",\"client_secret\":\"test\",\"refresh_token\":\"test\"}"
                 });
@@ -75,7 +75,7 @@ public sealed class ContactRequestTests
         using var sent = JsonDocument.Parse(gmail.Requests.Last().Body);
         var raw = sent.RootElement.GetProperty("raw").GetString()!.Replace('-', '+').Replace('_', '/');
         var mime = Encoding.UTF8.GetString(Convert.FromBase64String(raw.PadRight((raw.Length + 3) / 4 * 4, '=')));
-        var recipient = source == "foundation" ? "stichting@scpp.nl" : "info@scpp.nl";
+        var recipient = source == "foundation" ? "bestuur@blokhutdewildert.nl" : "info@scpp.nl";
         StringAssert.Contains(mime, $"From: noreply@scpp.nl\r\nTo: {recipient}\r\nReply-To: jan@example.nl\r\n");
         var logEvent = logs.Entries.Single();
         Assert.AreEqual(
