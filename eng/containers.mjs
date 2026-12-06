@@ -1,13 +1,9 @@
 import { appendFileSync } from 'node:fs';
+import { projectsWithTarget } from './nx-projects.mjs';
 import { isMain, main, nx } from './process.mjs';
 
 export function selectedContainers(projects) {
-  return projects.filter((name) => {
-    const project = JSON.parse(nx(['show', 'project', name, '--json'], {
-      stdio: ['ignore', 'pipe', 'inherit'],
-    }));
-    return Boolean(project.targets?.docker);
-  });
+  return projectsWithTarget(projects, 'docker');
 }
 
 export function writeContainerSelection(projects, output = process.env.GITHUB_OUTPUT) {
@@ -21,6 +17,8 @@ if (isMain(import.meta.url)) main(() => {
     || !/^[a-zA-Z0-9][a-zA-Z0-9._/-]*$/.test(name))) {
     throw new Error('Expected CONTAINERS to be a JSON array of Nx project names');
   }
+  // One at a time: every API publish builds src/shared/api-hosting into the same obj and bin
+  // folders, so concurrent publishes collide (MSB3026).
   if (projects.length) nx(['run-many', '--target=docker', `--projects=${projects.join(',')}`,
-    '--parallel=2', '--outputStyle=static']);
+    '--parallel=1', '--outputStyle=static']);
 });
