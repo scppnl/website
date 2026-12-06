@@ -33,9 +33,8 @@ test('deployment rejects absent credentials, wrong account and invalid commit be
   assert.throws(() => validateDeployment({ ...sites[0], worker: sites[1].worker }, env), /does not match/);
 });
 
-test('foundation publication requires the live gateway to allow conditional decisions', async () => {
-  const methods = [];
-  const preflight = allowHeaders => (url, options) => {
+function preflight(allowHeaders, { methods = [] } = {}) {
+  return (url, options) => {
     assert.equal(url.href, 'https://gateway.example/access-requests/preflight/decision');
     assert.equal(options.method, 'OPTIONS');
     const method = options.headers['Access-Control-Request-Method'];
@@ -46,9 +45,61 @@ test('foundation publication requires the live gateway to allow conditional deci
       'access-control-allow-headers': allowHeaders,
     } });
   };
-  await checkAccessApi('https://gateway.example/', preflight('Authorization,Content-Type,If-Match'));
+}
+
+const conditional = 'Authorization,Content-Type,If-Match';
+
+test('foundation publication requires the live gateway to allow conditional decisions', async () => {
+  const methods = [];
+  const pauses = [];
+  const pause = async ms => { pauses.push(ms); };
+  await checkAccessApi('https://gateway.example/', { fetchImpl: preflight(conditional, { methods }), pause });
   assert.deepEqual(methods, ['PUT', 'DELETE']);
-  await assert.rejects(checkAccessApi('https://gateway.example', preflight('Authorization,Content-Type')), /If-Match/);
+  assert.deepEqual(pauses, []);
+});
+
+test('access API check waits for a revision that still answers without If-Match', async () => {
+  const stale = preflight('Authorization,Content-Type');
+  const fresh = preflight(conditional);
+  let calls = 0;
+  const pauses = [];
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    await checkAccessApi('https://gateway.example', {
+      fetchImpl: (url, options) => (calls++ < 1 ? stale : fresh)(url, options),
+      pause: async ms => { pauses.push(ms); },
+    });
+  } finally { console.warn = warn; }
+  assert.deepEqual(pauses, [5_000]);
+});
+
+test('access API check retries a failed request', async () => {
+  let calls = 0;
+  const good = preflight(conditional);
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    await checkAccessApi('https://gateway.example', {
+      fetchImpl: (url, options) => { if (calls++ === 0) throw new TypeError('fetch failed'); return good(url, options); },
+      pause: async () => {},
+    });
+  } finally { console.warn = warn; }
+});
+
+test('access API check fails after its attempts and reports what the API sent', async () => {
+  let pauses = 0;
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    await assert.rejects(checkAccessApi('https://gateway.example', {
+      fetchImpl: preflight('Authorization,Content-Type'), attempts: 3, pause: async () => { pauses++; },
+    }), /PUT decisions with If-Match.*HTTP 204.*allow-headers: Authorization,Content-Type\)/);
+    await assert.rejects(checkAccessApi('https://gateway.example', {
+      fetchImpl: () => { throw new TypeError('fetch failed'); }, attempts: 2, pause: async () => { pauses++; },
+    }), /preflight failed: fetch failed/);
+  } finally { console.warn = warn; }
+  assert.equal(pauses, 3);
 });
 
 function fixture(site) {

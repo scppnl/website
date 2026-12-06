@@ -1,5 +1,6 @@
 import { appendFileSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { setTimeout } from 'node:timers/promises';
 import { accessApiUrl } from './frontend.mjs';
 import { isMain, main, npm, root } from './process.mjs';
 
@@ -34,23 +35,45 @@ export function validateDeployment(site, env = process.env) {
   }
 }
 
+// One preflight as a manager's browser sends it. Returns what is wrong with the answer, or nothing when it is fine.
+async function preflightProblem(url, origin, method, fetchImpl) {
+  const headers = ['authorization', 'content-type', 'if-match'];
+  const response = await fetchImpl(url, {
+    method: 'OPTIONS', redirect: 'error', signal: AbortSignal.timeout(15_000),
+    headers: { Origin: origin, 'Access-Control-Request-Method': method,
+      'Access-Control-Request-Headers': headers.join(', ') },
+  });
+  const received = name => response.headers.get(name) ?? '';
+  const allowed = name => received(name).toLowerCase().split(',').map(value => value.trim());
+  if (response.ok && received('access-control-allow-origin') === origin &&
+    allowed('access-control-allow-methods').includes(method.toLowerCase()) &&
+    headers.every(header => allowed('access-control-allow-headers').includes(header))) return undefined;
+  return `The access API does not allow ${method} decisions with If-Match from ${origin} ` +
+    `(HTTP ${response.status}; allow-origin: ${received('access-control-allow-origin') || '-'}; ` +
+    `allow-methods: ${received('access-control-allow-methods') || '-'}; ` +
+    `allow-headers: ${received('access-control-allow-headers') || '-'})`;
+}
+
 // Use the same gateway and origin as a manager's browser. This also covers sites-only releases.
-export async function checkAccessApi(baseUrl, fetchImpl = fetch) {
+// Cloud Run can keep serving the previous revision for a short while after deploy-api reports the new one ready,
+// so a mismatch is retried before it fails the publication.
+export async function checkAccessApi(baseUrl, { fetchImpl = fetch, attempts = 12, pause = setTimeout } = {}) {
   const origin = 'https://blokhutdewildert.nl';
   const url = new URL('access-requests/preflight/decision', baseUrl.replace(/\/+$/, '') + '/');
-  for (const method of ['PUT', 'DELETE']) {
-    const headers = ['authorization', 'content-type', 'if-match'];
-    const response = await fetchImpl(url, {
-      method: 'OPTIONS', redirect: 'error', signal: AbortSignal.timeout(15_000),
-      headers: { Origin: origin, 'Access-Control-Request-Method': method,
-        'Access-Control-Request-Headers': headers.join(', ') },
-    });
-    const allowed = name => (response.headers.get(name) ?? '').toLowerCase().split(',').map(value => value.trim());
-    if (!response.ok || response.headers.get('access-control-allow-origin') !== origin ||
-      !allowed('access-control-allow-methods').includes(method.toLowerCase()) ||
-      !headers.every(header => allowed('access-control-allow-headers').includes(header))) {
-      throw new Error(`The access API does not allow ${method} decisions with If-Match from ${origin}`);
+  for (let attempt = 1; ; attempt++) {
+    let problem;
+    try {
+      for (const method of ['PUT', 'DELETE']) {
+        problem = await preflightProblem(url, origin, method, fetchImpl);
+        if (problem) break;
+      }
+    } catch (error) {
+      problem = `The access API preflight failed: ${error instanceof Error ? error.message : error}`;
     }
+    if (!problem) return;
+    if (attempt >= attempts) throw new Error(problem);
+    console.warn(`access API preflight attempt ${attempt}/${attempts} failed: ${problem}`);
+    await pause(5_000);
   }
 }
 
