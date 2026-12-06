@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.Extensions.DependencyInjection;
 using Scpp.Foundation.Access.Api.UnitTests.Testing;
 using Scpp.Foundation.Access.Contracts;
 
@@ -125,7 +126,7 @@ public sealed class DecideAccessRequestEmailTests
         var body = await ApiBody.DataAsync(second);
         Assert.IsTrue(body.GetProperty("decision").GetProperty("notified").GetBoolean());
         Assert.IsTrue(host.Cloud.Stored(AccessRequests.Id)!.Decision!.Notified);
-        Assert.AreEqual(writes + 1, host.Cloud.Writes, "Only the record of the mail is written: the decision itself did not change.");
+        Assert.AreEqual(writes + 2, host.Cloud.Writes, "Only the notification claim and delivery are written.");
         Assert.AreEqual(2, host.Cloud.Stored(AccessRequests.Id)!.History.Count, "Retrying adds no history entry.");
     }
 
@@ -142,6 +143,50 @@ public sealed class DecideAccessRequestEmailTests
         Assert.AreEqual(1, host.Gmail.Mail.Count);
         var body = await ApiBody.DataAsync(byAnotherManager);
         Assert.IsTrue(body.GetProperty("decision").GetProperty("notified").GetBoolean(), "The answer still says the requester was mailed.");
+    }
+
+    [TestMethod]
+    public async Task OverlappingIdenticalDecisionsSendOnlyOneMail()
+    {
+        await using var host = await AccessTestHost.StartAsync();
+        host.Cloud.Seed(AccessRequests.Pending());
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.Gmail.BeforeSendAsync = cancellationToken => {
+            entered.TrySetResult();
+            return release.Task.WaitAsync(cancellationToken);
+        };
+
+        var sending = PutAsync(host, Approve);
+        try {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            using var overlapping = await PutAsync(host, Approve).WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.AreEqual(HttpStatusCode.OK, overlapping.StatusCode);
+            Assert.IsEmpty(host.Gmail.Mail);
+        } finally {
+            release.TrySetResult();
+        }
+
+        using var first = await sending;
+        Assert.AreEqual(HttpStatusCode.OK, first.StatusCode);
+        Assert.AreEqual(1, host.Gmail.Mail.Count);
+        Assert.IsTrue(host.Cloud.Stored(AccessRequests.Id)!.Decision!.Notified);
+    }
+
+    [TestMethod]
+    public async Task ADeliveryGmailDidNotConfirmIsNotRetried()
+    {
+        await using var host = await AccessTestHost.StartAsync();
+        host.Cloud.Seed(AccessRequests.Pending());
+        host.Gmail.SendAnswers.Enqueue(HttpStatusCode.InternalServerError);
+
+        using var first = await PutAsync(host, Approve);
+        using var repeated = await PutAsync(host, Approve);
+
+        Assert.AreEqual(HttpStatusCode.OK, first.StatusCode);
+        Assert.AreEqual(HttpStatusCode.OK, repeated.StatusCode);
+        Assert.IsEmpty(host.Gmail.Mail);
+        Assert.IsFalse(host.Cloud.Stored(AccessRequests.Id)!.Decision!.Notified);
     }
 
     [TestMethod]
@@ -250,7 +295,7 @@ public sealed class DecideAccessRequestEmailTests
     {
         await using var host = await AccessTestHost.StartAsync();
         host.Cloud.Seed(AccessRequests.Pending());
-        host.Cloud.AfterUpdates(1);
+        host.Cloud.AfterUpdates(2);
         host.Cloud.ChangeBehindTheApi(1);
 
         using var response = await PutAsync(host, Approve);
@@ -260,52 +305,65 @@ public sealed class DecideAccessRequestEmailTests
     }
 
     [TestMethod]
-    public async Task ARecordThatKeepsConflictingIsGivenUpButTheAnswerStillSaysTheMailWasSent()
+    public async Task ARecordThatKeepsConflictingDoesNotAllowAnotherSend()
     {
         await using var host = await AccessTestHost.StartAsync();
         host.Cloud.Seed(AccessRequests.Pending());
-        host.Cloud.AfterUpdates(1);
+        host.Cloud.AfterUpdates(2);
         host.Cloud.ChangeBehindTheApi(3);
 
         using var response = await PutAsync(host, Approve);
+        using var repeated = await PutAsync(host, Approve);
 
-        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+        Assert.AreEqual(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.AreEqual(HttpStatusCode.OK, repeated.StatusCode);
         Assert.AreEqual(1, host.Gmail.Mail.Count);
-        var body = await ApiBody.DataAsync(response);
-        Assert.IsTrue(body.GetProperty("decision").GetProperty("notified").GetBoolean(), "The mail went out.");
         Assert.IsFalse(host.Cloud.Stored(AccessRequests.Id)!.Decision!.Notified);
-        StringAssert.Contains(host.LogText(), "the e-mail was sent but could not be recorded");
+        StringAssert.Contains(host.LogText(), "e-mail result could not be recorded");
     }
 
     [TestMethod]
-    public async Task ARecordThatFindsAnotherDecisionIsNotWritten()
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task MailForAnEarlierRevisionIsRecordedWithoutChangingTheNewDecision(bool withdrawFirst)
     {
-        await using var host = await AccessTestHost.StartAsync();
+        await using var host = await AccessTestHost.StartAsync(builder => builder.Services.AddSingleton<TimeProvider>(new FixedAccessClock(DateTimeOffset.UtcNow)));
         host.Cloud.Seed(AccessRequests.Pending());
-        // While the mail is on its way another manager rejects the request: the mail told them something that no longer stands.
-        host.Gmail.OnSend = () => host.Cloud.Seed(AccessRequests.Decided(AccessDecisionOutcome.Rejected, "Toch niet."));
+        host.Gmail.BeforeSendAsync = async _ => {
+            if (withdrawFirst) {
+                using var withdrawn = await host.SendWithTokenAsync(HttpMethod.Delete, Path, TestTokens.Karin());
+                Assert.AreEqual(HttpStatusCode.OK, withdrawn.StatusCode);
+            }
+
+            var next = withdrawFirst
+                ? """{"outcome":"approved","comment":"Akkoord."}"""
+                : """{"outcome":"rejected","comment":"Toch niet."}""";
+            using var revised = await PutAsync(host, next);
+            Assert.AreEqual(HttpStatusCode.OK, revised.StatusCode);
+        };
 
         using var response = await PutAsync(host, Approve);
 
-        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+        Assert.AreEqual(HttpStatusCode.Conflict, response.StatusCode);
         Assert.AreEqual(1, host.Gmail.Mail.Count);
         var stored = host.Cloud.Stored(AccessRequests.Id)!;
-        Assert.AreEqual(AccessRequestStatus.Rejected, stored.Status);
-        Assert.IsFalse(stored.Decision!.Notified, "The other manager's decision was not mailed, so it is not marked.");
-        StringAssert.Contains(host.LogText(), "the decision changed while its e-mail was sent");
+        Assert.AreEqual(withdrawFirst ? AccessRequestStatus.Approved : AccessRequestStatus.Rejected, stored.Status);
+        Assert.IsTrue(stored.History[1].Notified);
+        Assert.IsFalse(stored.History.Last().Notified);
+        Assert.IsFalse(stored.Decision!.Notified);
     }
 
     [TestMethod]
-    public async Task ARecordForARequestThatIsGoneIsNotAnError()
+    public async Task ARequestRemovedDuringDeliveryDoesNotReturnAStaleDecision()
     {
         await using var host = await AccessTestHost.StartAsync();
         host.Cloud.Seed(AccessRequests.Pending());
-        host.Cloud.AfterUpdates(1);
+        host.Cloud.AfterUpdates(2);
         host.Cloud.DeleteBehindTheApi();
 
         using var response = await PutAsync(host, Approve);
 
-        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+        Assert.AreEqual(HttpStatusCode.Conflict, response.StatusCode);
         Assert.AreEqual(1, host.Gmail.Mail.Count);
         Assert.IsNull(host.Cloud.Stored(AccessRequests.Id));
     }

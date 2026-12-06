@@ -377,15 +377,20 @@ export class AccessRequests {
   }
 
   /**
-   * What the toast says about the e-mail: nothing was asked for, all went out, or the manager has to
-   * tell the requester about the ones that did not. A mail that went out stays out when undone.
+   * Report delivery from the saved decisions, including earlier mail when the checkbox was off.
    */
   private mailDetail(asked: boolean, mailed: readonly boolean[], first: string): string {
     const { mail, noMail } = this.content;
     const tellThem = mail.tellThem.replace('{name}', first);
-    if (!asked) return `${noMail}: ${tellThem}.`;
     const sent = mailed.filter(Boolean).length;
-    if (sent === 0) return `${mail.failed}: ${tellThem}.`;
+    if (sent === 0) return `${asked ? mail.failed : noMail}: ${tellThem}.`;
+    if (!asked) {
+      const alreadySent = `${mail.alreadySent} ${first}`;
+      if (sent < mailed.length) {
+        return `${alreadySent} (${sent} van ${mailed.length}). ${mail.tellThemRemaining.replace('{name}', first)} ${mail.cannotRecall}`;
+      }
+      return `${alreadySent}. ${mail.cannotRecall}`;
+    }
     if (sent < mailed.length)
       return `${mail.someFailed} (${sent} van ${mailed.length}): ${tellThem}. ${mail.cannotRecall}`;
     return `${mail.sent} ${first}. ${mail.cannotRecall}`;

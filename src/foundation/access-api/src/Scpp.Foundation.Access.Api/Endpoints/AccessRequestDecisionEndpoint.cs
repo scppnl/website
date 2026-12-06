@@ -41,12 +41,11 @@ internal sealed class AccessRequestDecisionEndpoint(
             AccessRequestDecisions.Decide(request, decision.Outcome, comment, manager, clock.GetUtcNow()), cancellationToken);
         if (result is { Kind: AccessRequestDecisionResultKind.Applied, Request: { } decided }) {
             logger.LogInformation("Access request {AccessRequestId} is {Status}", decided.Id, decided.Status);
-            if (decision.Notify) {
-                // The decision is stored: the mail is finished even when the manager's browser goes away.
-                decided = await notifier.NotifyAsync(decided, CancellationToken.None);
-            }
-
-            return ApiResults.Ok(decided.ToDto(), AccessJsonContext.Default.ApiResponseAccessRequestDto);
+            // The decision is stored: finish the mail even when the manager's browser goes away.
+            var current = decision.Notify ? await notifier.NotifyAsync(decided, CancellationToken.None) : decided;
+            return current is { } saved
+                ? ApiResults.Ok(saved.ToDto(), AccessJsonContext.Default.ApiResponseAccessRequestDto)
+                : Problem(AccessRequestDecisionResultKind.Conflict);
         }
 
         if (result.Kind == AccessRequestDecisionResultKind.NotFound) {

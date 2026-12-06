@@ -778,9 +778,11 @@ export const accessRequestsPage = {
   /** What the toast says about the e-mail the manager asked for. */
   mail: {
     sent: 'E-mail verstuurd naar',
+    alreadySent: 'E-mail was al verstuurd naar',
     failed: 'De e-mail kon niet worden verstuurd',
     someFailed: 'Niet alle e-mails konden worden verstuurd',
     tellThem: 'laat {name} het besluit zelf weten',
+    tellThemRemaining: 'Laat {name} de overige besluiten zelf weten.',
     cannotRecall: 'Een verstuurde e-mail haal je met ongedaan maken niet terug.',
   },
 };

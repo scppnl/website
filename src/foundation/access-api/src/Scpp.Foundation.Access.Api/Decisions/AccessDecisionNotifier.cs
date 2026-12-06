@@ -4,55 +4,80 @@ using Scpp.Foundation.Access.Api.Storage;
 
 namespace Scpp.Foundation.Access.Api.Decisions;
 
-/// <summary>
-/// Tells the requester about a decision that is stored, and records that it did. The decision stands whatever happens to the
-/// mail: a mail that fails leaves <c>notified</c> false, which the manager sees and a repeated <c>PUT</c> can try again.
-/// </summary>
+/// <summary>Claims and records decision e-mail in Firestore so concurrent managers share the same delivery state.</summary>
 internal sealed class AccessDecisionNotifier(IAccessRequestStore store, IAccessRequestEmailSender sender, ILogger<AccessDecisionNotifier> logger)
 {
-    /// <summary>How often recording is tried again when another manager changed the request in between.</summary>
     private const int Attempts = 3;
 
-    /// <summary>
-    /// Mails the requester the decision of <paramref name="decided"/>, unless they were mailed it already, and stores that they were.
-    /// Returns the request as it is now: <c>notified</c> is true exactly when Gmail accepted the mail.
-    /// </summary>
-    internal async Task<AccessRequestRecord> NotifyAsync(AccessRequestRecord decided, CancellationToken cancellationToken)
-    {
-        if (decided.Decision is not { Notified: false } sent || !await sender.SendDecisionAsync(decided, cancellationToken)) {
-            return decided;
-        }
-
-        // The mail is out: say so, whatever becomes of recording it.
-        await RecordAsync(decided.Id, sent);
-        return AccessRequestDecisions.MarkNotified(decided, sent) ?? decided;
-    }
-
-    /// <summary>
-    /// Stores <c>notified</c> on the decision that was mailed, if that is still the decision. Nobody waits for this to succeed, and
-    /// it is not cancelled with the caller: the mail went out, so the record should too.
-    /// </summary>
-    private async Task RecordAsync(string id, AccessRequestDecisionRecord sent)
+    /// <summary>Mails the stored revision. Returns null when the decision changed or its current state could not be confirmed.</summary>
+    internal async Task<AccessRequestRecord?> NotifyAsync(AccessRequestRecord decided, CancellationToken cancellationToken)
     {
         try {
-            for (var attempt = 1; attempt <= Attempts; attempt++) {
-                if (await store.GetAsync(id, CancellationToken.None) is not { } stored || stored.Request.Decision is { Notified: true }) {
-                    return;
-                }
-
-                if (AccessRequestDecisions.MarkNotified(stored.Request, sent) is not { } marked) {
-                    logger.LogWarning("Access request {AccessRequestId}: the decision changed while its e-mail was sent", id);
-                    return;
-                }
-
-                if (await store.UpdateAsync(marked, stored.UpdateTime, CancellationToken.None) != AccessRequestUpdateResult.Conflict) {
-                    return;
-                }
-            }
-
-            logger.LogWarning("Access request {AccessRequestId}: the e-mail was sent but could not be recorded, others kept changing the request", id);
+            return await TryNotifyAsync(decided, cancellationToken);
         } catch (GoogleUnavailableException exception) {
-            logger.LogError(exception, "Access request {AccessRequestId}: the e-mail was sent but could not be recorded: {FailureCategory}", id, exception.Category);
+            logger.LogWarning(exception, "Access request {AccessRequestId}: e-mail claim could not be confirmed ({FailureCategory})", decided.Id, exception.Category);
+            return null;
         }
     }
+
+    private async Task<AccessRequestRecord?> TryNotifyAsync(AccessRequestRecord decided, CancellationToken cancellationToken)
+    {
+        // History is append-only. Its zero-based position identifies a revision even when two decisions share a timestamp.
+        var revision = decided.History.Count - 1;
+        var claim = Guid.NewGuid().ToString("N");
+        for (var attempt = 0; attempt < Attempts; attempt++) {
+            if (await store.GetAsync(decided.Id, cancellationToken) is not { } stored || !IsCurrent(stored.Request, revision)) {
+                return null;
+            }
+
+            var request = stored.Request;
+            var entry = request.History[revision];
+            if (request.Decision!.Notified || entry.NotificationClaim is not null) {
+                return request;
+            }
+
+            var claimed = AccessRequestDecisions.SetNotification(request, revision, entry with { NotificationClaim = claim });
+            if (await store.UpdateAsync(claimed, stored.UpdateTime, cancellationToken) == AccessRequestUpdateResult.Updated) {
+                var delivery = await sender.SendDecisionAsync(request, cancellationToken);
+                return await CompleteAsync(request.Id, revision, claim, delivery, cancellationToken);
+            }
+        }
+
+        return null;
+    }
+
+    private async Task<AccessRequestRecord?> CompleteAsync(
+        string id, int revision, string claim, AccessEmailDelivery delivery, CancellationToken cancellationToken)
+    {
+        string failure = "conflict";
+        for (var attempt = 0; attempt < Attempts; attempt++) {
+            try {
+                if (await store.GetAsync(id, cancellationToken) is not { } stored) {
+                    return null;
+                }
+
+                var request = stored.Request;
+                // A lost response from Gmail leaves the claim in place. Retrying could send a second e-mail.
+                if (delivery == AccessEmailDelivery.Unconfirmed || revision >= request.History.Count ||
+                    request.History[revision] is not { NotificationClaim: { } owner } entry || owner != claim) {
+                    return IsCurrent(request, revision) ? request : null;
+                }
+
+                var completed = AccessRequestDecisions.SetNotification(request, revision,
+                    entry with { NotificationClaim = null, Notified = delivery == AccessEmailDelivery.Accepted });
+                var result = await store.UpdateAsync(completed, stored.UpdateTime, cancellationToken);
+                if (result != AccessRequestUpdateResult.Conflict) {
+                    return result == AccessRequestUpdateResult.Updated && IsCurrent(completed, revision) ? completed : null;
+                }
+            } catch (GoogleUnavailableException exception) {
+                failure = exception.Category;
+            }
+        }
+
+        logger.LogWarning("Access request {AccessRequestId}: e-mail result could not be recorded ({FailureCategory})", id, failure);
+        return null;
+    }
+
+    private static bool IsCurrent(AccessRequestRecord request, int revision) =>
+        revision >= 0 && request.Decision is not null && request.History.Count == revision + 1;
 }

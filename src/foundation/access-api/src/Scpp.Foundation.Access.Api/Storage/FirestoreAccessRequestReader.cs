@@ -53,6 +53,7 @@ internal static class FirestoreAccessRequestReader
         Revised = Flag(fields, "revised"),
         By = fields.TryGetProperty("by", out var by) ? Person(by.GetProperty("mapValue").GetProperty("fields")) : null,
         Notified = fields.TryGetProperty("notified", out var notified) ? notified.GetProperty("booleanValue").GetBoolean() : null,
+        NotificationClaim = fields.TryGetProperty("notificationClaim", out var claim) ? claim.GetProperty("stringValue").GetString() : null,
     };
 
     private static AccessRequestPerson Person(JsonElement fields) =>

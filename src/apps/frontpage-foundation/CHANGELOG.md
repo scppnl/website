@@ -19,7 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - "De e-mail kon niet worden verstuurd: laat {voornaam} het besluit zelf weten" when the decision
     is saved but the mail is not;
   - "Niet alle e-mails konden worden verstuurd (2 van 3)" for a series, which is one mail per request;
-  - "Er is geen e-mail verstuurd" when the box was turned off, as before.
+  - "E-mail was al verstuurd naar {voornaam}" when the box was turned off and the returned
+    decision was already mailed;
+  - "Er is geen e-mail verstuurd" when the box was turned off and the decision has no recorded mail.
 - The history of a request shows "e-mail verstuurd" once the API recorded the mail.
 
 ### Changed

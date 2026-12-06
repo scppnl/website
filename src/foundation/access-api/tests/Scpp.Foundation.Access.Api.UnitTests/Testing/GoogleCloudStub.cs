@@ -16,10 +16,12 @@ namespace Scpp.Foundation.Access.Api.UnitTests.Testing;
 internal sealed class GoogleCloudStub : HttpMessageHandler
 {
     private const string DocumentsMarker = "/documents";
+    private const string BoardNotificationCollection = "/access-request-board-notifications";
     private const string ConflictBody = """{"error":{"code":400,"message":"The request was rejected.","status":"FAILED_PRECONDITION"}}""";
 
     private readonly ConcurrentQueue<HttpStatusCode> firestoreStatuses = new();
     private readonly Dictionary<string, StubFirestoreDocument> documents = [];
+    private readonly HashSet<string> boardNotificationClaims = [];
     private readonly Lock gate = new();
     private int metadataRequests;
     private int writes;
@@ -36,6 +38,8 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
     internal ConcurrentQueue<string?> MetadataScopes { get; } = new();
 
     internal HttpStatusCode MetadataStatus { get; set; } = HttpStatusCode.OK;
+
+    internal HttpStatusCode BoardNotificationStatus { get; set; } = HttpStatusCode.OK;
 
     /// <summary>When set, Firestore cannot be reached at all.</summary>
     internal Exception? FirestoreFailure { get; set; }
@@ -131,6 +135,19 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
     private async Task<HttpResponseMessage> FirestoreAsync(HttpRequestMessage request, Uri uri, CancellationToken cancellationToken)
     {
         var query = QueryHelpers.ParseQuery(uri.Query);
+        var target = uri.AbsolutePath[(uri.AbsolutePath.IndexOf(DocumentsMarker, StringComparison.Ordinal) + DocumentsMarker.Length)..];
+        if (target == BoardNotificationCollection && request.Method == HttpMethod.Post) {
+            lock (gate) {
+                if (BoardNotificationStatus != HttpStatusCode.OK) {
+                    return Json(BoardNotificationStatus, "{}");
+                }
+
+                return boardNotificationClaims.Add(query["documentId"].ToString())
+                    ? Json(HttpStatusCode.OK, "{}")
+                    : Json(HttpStatusCode.Conflict, """{"error":{"code":409,"status":"ALREADY_EXISTS"}}""");
+            }
+        }
+
         var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken);
         FirestoreCalls.Enqueue(new(
             query.TryGetValue("documentId", out var documentId) ? documentId.ToString() : null,
@@ -147,7 +164,6 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
             return Json(status, "{}");
         }
 
-        var target = uri.AbsolutePath[(uri.AbsolutePath.IndexOf(DocumentsMarker, StringComparison.Ordinal) + DocumentsMarker.Length)..];
         lock (gate) {
             return target switch
             {

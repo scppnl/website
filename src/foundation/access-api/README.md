@@ -127,23 +127,24 @@ Mail goes out through the Gmail API as `noreply@blokhutdewildert.nl`, using the 
 [`Scpp.Shared.Gmail`](../../shared/gmail/README.md) library (the booking and contact APIs use it too).
 The texts are plain Dutch text, with dates in `Europe/Amsterdam`.
 
-- **The decision** (`PUT .../decision` with `notify: true`). Sent after the decision is stored, so a
-  manager who lost a race (409) or whose request was not found sends nothing. To the requester,
+- **The decision** (`PUT .../decision` with `notify: true`). The API claims the notification in
+  Firestore after the decision is stored. To the requester,
   Reply-To `stichting@scpp.nl`; the subject says approved or rejected, or that the decision was
   changed. The body names the locks, the period, the reason, who decided and the comment, if any.
-  - One mail per request, also when the manager page decides a whole series.
-  - When Gmail accepts it, `notified` is stored on the decision and its history entry (an update
-    with the same `updateTime` precondition, retried three times). The response says `notified: true`
-    even if that record could not be stored; the next `PUT` then would mail again, which is the
-    cheaper mistake than a lost mail.
-  - When Gmail fails, the answer is still `200`: the decision stands, `notified` stays `false`, and
-    repeating the `PUT` with `notify: true` is the retry. A decision that was mailed is never
-    mailed twice, and a revision (a different outcome or comment) is mailed again.
+  - One mail per decision revision, including when a manager decides a series. A concurrent
+    save of the same revision sees the existing claim.
+  - Gmail acceptance sets `notified` on the original history entry and on the current decision
+    if it is still that revision. If another manager revised or withdrew it during delivery,
+    the first save returns `409` so the manager can reload the current request.
+  - A confirmed failure leaves the decision standing with `notified: false`. Repeating the
+    `PUT` with `notify: true` then retries the mail. When delivery is uncertain, the claim
+    stays in place to prevent a duplicate.
   - A withdrawal (`DELETE`) never mails.
   - A requester address that is not a plain mailbox is not mailed (category `invalid-recipient`).
-- **A new request** (`POST /access-requests`). The board (`AccessEmail:BoardTo`) is mailed after the
-  request is stored, with Reply-To the requester and a link to `AccessEmail:ManageUrl`. A failure is
-  logged only; the requester still gets `201`.
+- **A new request** (`POST /access-requests`). The board (`AccessEmail:BoardTo`) can be mailed
+  once per signed-in member per UTC hour, with Reply-To the requester and a link to
+  `AccessEmail:ManageUrl`. Firestore coordinates the limit across API instances and expires
+  the claims. All valid requests are stored and return `201` regardless of e-mail delivery.
 
 Each mail is one attempt within 15 seconds, with no retry of its own. Logs hold the request id, the
 kind (`decision` or `submitted`) and Gmail's message id or a failure category (`gmail-rejected`,

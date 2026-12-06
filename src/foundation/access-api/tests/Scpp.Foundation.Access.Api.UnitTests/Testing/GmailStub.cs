@@ -19,6 +19,8 @@ internal sealed class GmailStub : HttpMessageHandler
     /// <summary>Runs while a message is on its way, to let something else happen in between, such as another manager deciding.</summary>
     internal Action? OnSend { get; set; }
 
+    internal Func<CancellationToken, Task>? BeforeSendAsync { get; set; }
+
     /// <summary>The answers of the next Gmail sends, in order, instead of accepting; after that it accepts again.</summary>
     internal ConcurrentQueue<HttpStatusCode> SendAnswers { get; } = new();
 
@@ -39,6 +41,10 @@ internal sealed class GmailStub : HttpMessageHandler
         Assert.AreEqual("Bearer access", request.Headers.Authorization?.ToString());
         if (SendAnswers.TryDequeue(out var status) && status != HttpStatusCode.OK) {
             return new(status) { Content = new StringContent("private provider body") };
+        }
+
+        if (BeforeSendAsync is { } beforeSend) {
+            await beforeSend(cancellationToken);
         }
 
         OnSend?.Invoke();

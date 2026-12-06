@@ -116,7 +116,7 @@ public sealed class AccessRequestDecisionsTests
     {
         var decided = AccessRequestDecisions.Decide(AccessRequests.Pending(), AccessDecisionOutcome.Approved, "Akkoord.", Jan, Now).Request;
 
-        var marked = AccessRequestDecisions.MarkNotified(decided, decided.Decision!)!;
+        var marked = AccessRequestDecisions.SetNotification(decided, 1, decided.History[1] with { Notified = true });
 
         Assert.IsTrue(marked.Decision!.Notified);
         Assert.AreEqual(true, marked.History.Last().Notified);
@@ -131,10 +131,10 @@ public sealed class AccessRequestDecisionsTests
     public void MarkingARevisionLeavesTheEarlierEntriesAsTheyWere()
     {
         var first = AccessRequestDecisions.Decide(AccessRequests.Pending(), AccessDecisionOutcome.Approved, "Akkoord.", Jan, Now).Request;
-        var mailed = AccessRequestDecisions.MarkNotified(first, first.Decision!)!;
+        var mailed = AccessRequestDecisions.SetNotification(first, 1, first.History[1] with { Notified = true });
         var revised = AccessRequestDecisions.Decide(mailed, AccessDecisionOutcome.Rejected, "Toch niet.", Jan, Now.AddHours(1)).Request;
 
-        var marked = AccessRequestDecisions.MarkNotified(revised, revised.Decision!)!;
+        var marked = AccessRequestDecisions.SetNotification(revised, 2, revised.History[2] with { Notified = true });
 
         CollectionAssert.AreEqual(new bool?[] { null, true, true }, marked.History.Select(entry => entry.Notified).ToArray());
         Assert.IsTrue(marked.History.Last().Revised);
@@ -142,30 +142,15 @@ public sealed class AccessRequestDecisionsTests
     }
 
     [TestMethod]
-    public void MarkingFindsNothingToMarkWhenTheDecisionIsNotTheOneThatWasMailed()
+    public void MarkingAnOlderRevisionLeavesTheCurrentDecisionAsItWas()
     {
-        var sent = AccessRequestDecisions.Decide(AccessRequests.Pending(), AccessDecisionOutcome.Approved, "Akkoord.", Jan, Now).Request.Decision!;
-        var otherOutcome = AccessRequestDecisions.Decide(AccessRequests.Pending(), AccessDecisionOutcome.Rejected, "Akkoord.", Jan, Now).Request;
-        var otherComment = AccessRequestDecisions.Decide(AccessRequests.Pending(), AccessDecisionOutcome.Approved, "Anders.", Jan, Now).Request;
-        var otherManager = AccessRequestDecisions.Decide(AccessRequests.Pending(), AccessDecisionOutcome.Approved, "Akkoord.", new("els@scpp.nl", "Els"), Now).Request;
-        var later = AccessRequestDecisions.Decide(AccessRequests.Pending(), AccessDecisionOutcome.Approved, "Akkoord.", Jan, Now.AddMinutes(5)).Request;
+        var first = AccessRequestDecisions.Decide(AccessRequests.Pending(), AccessDecisionOutcome.Approved, "Akkoord.", Jan, Now).Request;
+        var revised = AccessRequestDecisions.Decide(first, AccessDecisionOutcome.Rejected, "Toch niet.", Jan, Now).Request;
 
-        Assert.IsNull(AccessRequestDecisions.MarkNotified(otherOutcome, sent));
-        Assert.IsNull(AccessRequestDecisions.MarkNotified(otherComment, sent));
-        Assert.IsNull(AccessRequestDecisions.MarkNotified(otherManager, sent));
-        Assert.IsNull(AccessRequestDecisions.MarkNotified(later, sent));
-        Assert.IsNull(AccessRequestDecisions.MarkNotified(AccessRequests.Pending(), sent), "A withdrawn decision is not marked.");
-    }
+        var marked = AccessRequestDecisions.SetNotification(revised, 1, revised.History[1] with { Notified = true });
 
-    [TestMethod]
-    public void MarkingTwiceIsTheSameAsOnce()
-    {
-        var decided = AccessRequestDecisions.Decide(AccessRequests.Pending(), AccessDecisionOutcome.Approved, "Akkoord.", Jan, Now).Request;
-        var once = AccessRequestDecisions.MarkNotified(decided, decided.Decision!)!;
-
-        var twice = AccessRequestDecisions.MarkNotified(once, decided.Decision!)!;
-
-        Assert.IsTrue(twice.Decision!.Notified);
-        CollectionAssert.AreEqual(once.History.Select(entry => entry.Notified).ToArray(), twice.History.Select(entry => entry.Notified).ToArray());
+        Assert.AreEqual(revised.Decision, marked.Decision);
+        Assert.IsTrue(marked.History[1].Notified);
+        Assert.IsFalse(marked.History[2].Notified);
     }
 }

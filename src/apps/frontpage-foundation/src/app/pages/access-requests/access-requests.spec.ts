@@ -324,6 +324,17 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     expect(text($('app-access-request-panel'))).not.toContain('e-mail verstuurd');
   });
 
+  it('shows that the unchanged decision was already mailed when the box is turned off', async () => {
+    await render('/beheer/toegangsaanvragen?aanvraag=a1');
+    await click(button('Besluit herzien'));
+    await click($<HTMLInputElement>('.check--plain input')!);
+    await submit();
+
+    expect(service.notifies).toEqual([false]);
+    expect(text($('.toast'))).toContain('E-mail was al verstuurd naar Lotte.');
+    expect(text($('.toast'))).not.toContain('het besluit zelf weten');
+  });
+
   it('says when the e-mail could not be sent, because the decision is saved all the same', async () => {
     await render('/beheer/toegangsaanvragen?aanvraag=d1');
     service.failMail('d1');

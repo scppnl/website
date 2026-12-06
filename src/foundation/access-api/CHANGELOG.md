@@ -12,13 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - E-mail for access requests, sent through Gmail as `noreply@blokhutdewildert.nl` with the shared
   `Scpp.Shared.Gmail` library.
   - `PUT /access-requests/{id}/decision` with `notify: true` mails the requester the decision once it
-    is stored, in Dutch, with `stichting@scpp.nl` as Reply-To. A revision gets its own subject. One mail
-    per request, and a decision that was mailed already is not mailed again.
-  - `notified` is now recorded (on the decision and on its history entry) once Gmail accepted the mail.
-    A mail that fails leaves the decision as it is with `notified: false`; repeating the `PUT` with
-    `notify: true` tries again.
-  - `POST /access-requests` mails the board (`stichting@scpp.nl`) about every new request, with a link to
-    the manager page. A failing mail does not change the `201`.
+    is stored, in Dutch, with `stichting@scpp.nl` as Reply-To. A revision gets its own subject.
+    A Firestore claim keeps concurrent saves from mailing the same revision twice.
+  - Gmail acceptance is recorded on that revision's history entry, even after a revision or withdrawal.
+    A save superseded during sending returns `409`. A confirmed failure leaves the decision standing
+    with `notified: false` and allows another `PUT` with `notify: true` to retry.
+  - `POST /access-requests` can mail the board (`stichting@scpp.nl`) once per signed-in member
+    per UTC hour, with a link to the manager page. All valid requests are still stored.
   - Logs hold the request id, the kind of mail and Gmail's message id or the failure category, never
     addresses, names or texts.
 - Settings `AccessEmail__From`, `AccessEmail__ReplyTo`, `AccessEmail__BoardTo`, `AccessEmail__ManageUrl`

@@ -126,9 +126,10 @@ form's checkbox "Stuur {voornaam} een e-mail met het besluit en de toelichting" 
 the manager turns it off. It becomes the body's `notify`; the access API mails the requester after
 the decision is stored, and answers with `notified` (see its
 [E-mail section](../../foundation/access-api/README.md#e-mail)). A mail that fails does not fail
-the decision. The message after saving says which of the three happened (sent, not sent, not asked
-for), per request for a whole series, so the manager knows whether to tell the requester
-themselves. "Ongedaan maken" only withdraws or restores the decision: it sends no mail, and the
+the decision. The message after saving uses the returned delivery state, including decisions that
+were already mailed when the checkbox was off. For a series, it shows how many decisions were
+mailed so the manager knows whether to tell the requester themselves.
+"Ongedaan maken" only withdraws or restores the decision: it sends no mail, and the
 message warns that a mail that was sent stays sent.
 
 ## Turnstile protection
