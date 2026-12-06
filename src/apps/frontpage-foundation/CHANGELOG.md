@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.3] - 2026-12-06
+
+### Changed
+
+- Read the shared API response envelope `{ "data", "error", "trace" }`: the session
+  (`GET /auth/session`) and the access token (`POST /auth/token`) are read from `data`, and field
+  errors of the contact form from `error.fields`. A new `api/api-response.ts` holds the helpers
+  (`unwrapApiData`, `apiFieldErrors`, `apiTraceId`). A body that is not an envelope is still
+  accepted, so the site can be released before the APIs.
+- Sign-out, contact, booking and lock access requests no longer expect an empty `204`: the APIs
+  answer `200` with an empty envelope, and the site ignores the body.
+
 ## [0.1.2] - 2026-12-05
 
 ### Added

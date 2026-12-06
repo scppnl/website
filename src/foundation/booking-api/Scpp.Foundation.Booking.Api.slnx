@@ -3,6 +3,9 @@
     <Project Path="src/Scpp.Foundation.Booking.Api/Scpp.Foundation.Booking.Api.csproj" />
     <Project Path="src/Scpp.Foundation.Booking.Contracts/Scpp.Foundation.Booking.Contracts.csproj" />
   </Folder>
+  <Folder Name="/shared/">
+    <Project Path="../../shared/api-hosting/src/Scpp.Shared.Api.Hosting/Scpp.Shared.Api.Hosting.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Scpp.Foundation.Booking.Api.UnitTests/Scpp.Foundation.Booking.Api.UnitTests.csproj" />
   </Folder>

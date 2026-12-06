@@ -3,7 +3,7 @@
 The .NET 10 minimal API validates requests from both frontends, verifies Turnstile,
 and sends a Gmail notification from `noreply@scpp.nl`. Foundation requests go to
 `stichting@scpp.nl`; association requests go to `info@scpp.nl`. The visitor's validated
-email is Reply-To. HTTP 204 means Gmail accepted the notification, not guaranteed
+email is Reply-To. HTTP 200 means Gmail accepted the notification, not guaranteed
 inbox delivery. No visitor confirmation email is sent.
 
 The normalized receipt log retains submitted contact fields; tokens and credentials
@@ -33,8 +33,8 @@ to the submission service. Validation produces either field errors or a normaliz
 domain submission. The submission service verifies valid requests through
 `IContactVerificationService`; only accepted submissions reach the sink. The endpoint
 maps validation errors to `400`, rejected verification to `403`, unavailable
-verification to `503`, and returns `204` only after Gmail accepts the message. Expected delivery failures
-return `503` Problem Details without a receipt log; unexpected failures propagate
+verification to `503`, and returns `200` with an empty envelope only after Gmail accepts the message. Expected delivery failures
+return `503` `unavailable` without a receipt log; unexpected failures propagate
 to server error handling. The API sink sends through Infrastructure and then logs
 one normalized receipt. `ContactSubmissionResult.Delivered` carries delivery success.
 The API's service adapters connect its interfaces to concrete Infrastructure
@@ -103,11 +103,11 @@ required fields are rejected; blank optional fields become null. Internal messag
 formatting is preserved. After field validation, the API calls `https://challenges.cloudflare.com/turnstile/v0/siteverify`.
 It requires `success: true`, action `contact`, and an exact configured frontend
 hostname match before accepting the request. After Gmail accepts the notification, requests produce one structured log entry with
-all contact fields (excluding the verification token), UTC timestamp and trace identifier, then return `204 No Content`.
-Invalid fields return `400 application/problem+json` with an `errors` dictionary
-keyed by camelCase field names. Malformed JSON returns `400`; unsupported content
+all contact fields (excluding the verification token), UTC timestamp and the W3C trace identifier (the same value as `trace.traceId` and `X-Trace-Id`), then return `200` with an
+empty envelope `{ "data": null, "error": null, "trace": { "traceId": "…" } }`.
+Invalid fields return `400` `validation-failed` with `error.fields`, keyed by camelCase field names. Malformed JSON returns `400`; unsupported content
 types return `415`. Failed verification (including wrong hostname/action or expired/reused tokens)
-returns `403 application/problem+json`. Verification network failures, timeouts
+returns `403` `verification-failed`. Verification network failures, timeouts
 (10 seconds), non-success HTTP responses, and malformed responses return `503`.
 Verification does not automatically retry. Rejected request bodies and verification
 tokens are not logged. Verification outcome categories are available at Debug level
@@ -156,7 +156,7 @@ dotnet publish src/shared/contact-api/src/Scpp.Shared.Contact.Api -c Release -r 
 
 Publishing requires the platform's native compiler and zlib development libraries.
 HTTP tests start a local Kestrel server to verify actual binding, status codes,
-Problem Details serialization, logging and CORS. Frontend tests cover request
+envelope serialization, logging and CORS. Frontend tests cover request
 mapping, validation, pending state, successful reset, failure/retry and an absent
 API URL. Service tests verify validation and submission orchestration without
 starting a web host. Delivery tests cover fixed routing, MIME encoding, safe headers, cached OAuth refresh,
@@ -277,7 +277,7 @@ gh workflow run ci.yml --repo=scppnl/website --ref=main -f sites_only=true
 ```
 
 Variable changes do not trigger a build. On each deployed `/contact` page, submit
-with a fresh real widget token: confirm HTTP 204, one receipt log, correct destination,
+with a fresh real widget token: confirm HTTP 200, one receipt log, correct destination,
 and Reply-To. Invalid/missing/expired tokens produce no email or receipt. Verify
 fresh-token retry after error. Turnstile replay detection is eventually consistent,
 not application-level exactly-once processing.

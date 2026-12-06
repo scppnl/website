@@ -9,10 +9,14 @@ mappings cannot route by path, so this Worker does it.
 | `/contact`, `/contact/...` | `CONTACT_API_ORIGIN` (contact API) |
 | `/bookings`, `/bookings/...` | `BOOKING_API_ORIGIN` (booking API) |
 | `/access-requests`, `/access-requests/...` | `ACCESS_API_ORIGIN` (access API) |
-| anything else | `404 Not found` |
+| anything else | `404`, an `application/json` error envelope (`not-found`) |
 
 The origins are plain `vars` in `wrangler.json`. A missing or non-HTTPS origin answers
-`500 Gateway misconfigured`, and an unreachable API answers `502 Bad gateway`.
+`500` (`internal-error`), and an unreachable API answers `502` (`unavailable`).
+
+The gateway's own errors use the same envelope as the APIs, `{"data": null, "error": {"status", "code", "message"}, "trace": {"traceId": "…"}}`,
+and send the trace id as `X-Trace-Id`. The trace id is the one of a valid incoming `traceparent`, otherwise
+a new random one. Answers of the APIs pass through untouched, including their own envelope and `X-Trace-Id`.
 
 ## What the gateway does and does not do
 

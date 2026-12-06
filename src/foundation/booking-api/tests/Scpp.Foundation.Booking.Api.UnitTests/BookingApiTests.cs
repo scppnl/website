@@ -53,7 +53,7 @@ public sealed class BookingApiTests
     }
 
     [TestMethod]
-    public async Task ValidBookingReturnsNoContent()
+    public async Task ValidBookingReturnsAnEmptyEnvelope()
     {
         var request = new BookingRequestDto
         {
@@ -69,8 +69,11 @@ public sealed class BookingApiTests
         using var response = await client.PostAsJsonAsync("/bookings", request,
             BookingJsonContext.Default.BookingRequestDto);
 
-        Assert.AreEqual(HttpStatusCode.NoContent, response.StatusCode);
-        Assert.AreEqual("", await response.Content.ReadAsStringAsync());
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.AreEqual(JsonValueKind.Null, body.RootElement.GetProperty("data").ValueKind);
+        Assert.AreEqual(JsonValueKind.Null, body.RootElement.GetProperty("error").ValueKind);
+        Assert.AreEqual(response.Headers.GetValues("X-Trace-Id").Single(), body.RootElement.GetProperty("trace").GetProperty("traceId").GetString());
         Assert.AreEqual(1, email.Calls);
     }
 
@@ -81,12 +84,14 @@ public sealed class BookingApiTests
             BookingJsonContext.Default.BookingRequestDto);
 
         Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.AreEqual("application/problem+json", response.Content.Headers.ContentType!.MediaType);
+        Assert.AreEqual("application/json", response.Content.Headers.ContentType!.MediaType);
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.AreEqual(400, body.RootElement.GetProperty("status").GetInt32());
+        var error = body.RootElement.GetProperty("error");
+        Assert.AreEqual(400, error.GetProperty("status").GetInt32());
+        Assert.AreEqual("validation-failed", error.GetProperty("code").GetString());
         CollectionAssert.AreEquivalent(
             new[] { "name", "email", "building", "groupType", "date", "dayparts", "guests", "turnstileToken" },
-            body.RootElement.GetProperty("errors").EnumerateObject().Select(field => field.Name).ToArray());
+            error.GetProperty("fields").EnumerateObject().Select(field => field.Name).ToArray());
         Assert.AreEqual(0, verification.Calls);
         Assert.AreEqual(0, email.Calls);
     }
@@ -103,9 +108,11 @@ public sealed class BookingApiTests
             "{\"name\":\"Renter\",\"email\":\"renter@example.org\",\"building\":\"groot\",\"groupType\":\"family\",\"date\":\"2099-06-04\",\"dayparts\":[\"ochtend\"],\"guests\":10,\"turnstileToken\":\"token\"}",
             Encoding.UTF8, "application/json"));
         Assert.AreEqual(status, response.StatusCode);
-        Assert.AreEqual("application/problem+json", response.Content.Headers.ContentType!.MediaType);
+        Assert.AreEqual("application/json", response.Content.Headers.ContentType!.MediaType);
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.AreEqual((int)status, body.RootElement.GetProperty("status").GetInt32());
+        var error = body.RootElement.GetProperty("error");
+        Assert.AreEqual((int)status, error.GetProperty("status").GetInt32());
+        Assert.AreEqual(status == HttpStatusCode.Forbidden ? "verification-failed" : "unavailable", error.GetProperty("code").GetString());
         Assert.AreEqual(1, verification.Calls);
         Assert.AreEqual(0, email.Calls);
     }
@@ -128,6 +135,21 @@ public sealed class BookingApiTests
             new StringContent(body, Encoding.UTF8, contentType));
 
         Assert.AreEqual(status, response.StatusCode);
+        using var envelope = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.AreEqual((int)status, envelope.RootElement.GetProperty("error").GetProperty("status").GetInt32());
+    }
+
+    [TestMethod]
+    public async Task ErrorResponsesToACorsRequestExposeTheTraceId()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/bookings") { Content = JsonContent.Create(new BookingRequestDto(), BookingJsonContext.Default.BookingRequestDto) };
+        request.Headers.Add("Origin", AllowedOrigin);
+        using var response = await client.SendAsync(request);
+
+        Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.AreEqual(AllowedOrigin, response.Headers.GetValues("Access-Control-Allow-Origin").Single());
+        Assert.AreEqual("X-Trace-Id", response.Headers.GetValues("Access-Control-Expose-Headers").Single());
+        Assert.AreEqual(32, response.Headers.GetValues("X-Trace-Id").Single().Length);
     }
 
     [TestMethod]
@@ -183,7 +205,8 @@ public sealed class BookingApiTests
             Encoding.UTF8, "application/json"));
         Assert.AreEqual(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.AreEqual(503, body.RootElement.GetProperty("status").GetInt32());
+        Assert.AreEqual(503, body.RootElement.GetProperty("error").GetProperty("status").GetInt32());
+        Assert.AreEqual("unavailable", body.RootElement.GetProperty("error").GetProperty("code").GetString());
         Assert.AreEqual(1, email.Calls);
     }
 }

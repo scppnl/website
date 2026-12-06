@@ -2,7 +2,9 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Scpp.Foundation.Auth.Api.Access;
 using Scpp.Foundation.Auth.Api.Google;
 using Scpp.Foundation.Auth.Api.Sessions;
+using Scpp.Foundation.Auth.Api.Serialization;
 using Scpp.Foundation.Auth.Contracts;
+using Scpp.Shared.Api.Hosting.Results;
 
 namespace Scpp.Foundation.Auth.Api.Endpoints;
 
@@ -15,27 +17,28 @@ internal sealed class SessionEndpoint(
     PermissionResolver permissions,
     ILogger<SessionEndpoint> logger)
 {
-    internal async Task<Results<Ok<SessionResponseDto>, UnauthorizedHttpResult, ContentHttpResult>> GetAsync(
+    internal const string PermissionsUnavailableMessage = "Permissions are temporarily unavailable. Please try again.";
+
+    internal async Task<Results<ApiResult<SessionResponseDto>, ApiErrorResult>> GetAsync(
         HttpContext context, CancellationToken cancellationToken)
     {
         var session = sessions.ReadValid(context.Request);
         if (session is null) {
-            return TypedResults.Unauthorized();
+            return ApiResults.Unauthorized();
         }
 
         try {
-            return TypedResults.Ok(new SessionResponseDto
+            return ApiResults.Ok(new SessionResponseDto
             {
                 Email = session.Email,
                 Name = session.Name,
                 ExpiresAt = DateTimeOffset.FromUnixTimeSeconds(session.ExpiresAt),
                 Permissions = await permissions.ResolveAsync(session.Email, cancellationToken),
-            });
+            }, AuthJsonContext.Default.ApiResponseSessionResponseDto);
         } catch (GoogleUnavailableException exception) {
             // Fail closed: without a trustworthy answer nobody is told which permissions they hold.
             logger.LogWarning(exception, "Session permissions lookup failed with {FailureCategory}", exception.Category);
-            return TypedResults.Text("Permissions are temporarily unavailable. Please try again.", "text/plain",
-                statusCode: StatusCodes.Status503ServiceUnavailable);
+            return ApiResults.Unavailable(PermissionsUnavailableMessage);
         }
     }
 }

@@ -22,8 +22,8 @@ public sealed class DecideAccessRequestTests
             """{"outcome":"approved","comment":"  Akkoord. Wil je na afloop de verwarming terugzetten?  ","notify":true}""");
 
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        var root = body.RootElement;
+        var body = await ApiBody.DataAsync(response);
+        var root = body;
         Assert.AreEqual("approved", root.GetProperty("status").GetString());
         var decision = root.GetProperty("decision");
         Assert.AreEqual("approved", decision.GetProperty("outcome").GetString());
@@ -52,9 +52,9 @@ public sealed class DecideAccessRequestTests
 
         using var response = await host.SendWithTokenAsync(HttpMethod.Put, Path, TestTokens.Karin(), """{"outcome":"approved","notify":true}""");
 
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.IsFalse(body.RootElement.GetProperty("decision").GetProperty("notified").GetBoolean());
-        Assert.IsFalse(body.RootElement.GetProperty("history").EnumerateArray().Last().GetProperty("notified").GetBoolean());
+        var body = await ApiBody.DataAsync(response);
+        Assert.IsFalse(body.GetProperty("decision").GetProperty("notified").GetBoolean());
+        Assert.IsFalse(body.GetProperty("history").EnumerateArray().Last().GetProperty("notified").GetBoolean());
         Assert.IsFalse(host.Cloud.Stored(AccessRequests.Id)!.Decision!.Notified);
     }
 
@@ -108,7 +108,7 @@ public sealed class DecideAccessRequestTests
 
         Assert.AreEqual(HttpStatusCode.OK, first.StatusCode);
         Assert.AreEqual(HttpStatusCode.OK, second.StatusCode);
-        Assert.AreEqual(await first.Content.ReadAsStringAsync(), await second.Content.ReadAsStringAsync());
+        Assert.AreEqual((await ApiBody.DataAsync(first)).ToString(), (await ApiBody.DataAsync(second)).ToString());
         Assert.AreEqual(1, host.Cloud.Writes);
         Assert.AreEqual(2, host.Cloud.Stored(AccessRequests.Id)!.History.Count);
         Assert.AreEqual("karin@scpp.nl", host.Cloud.Stored(AccessRequests.Id)!.Decision!.By.Email);
@@ -243,8 +243,7 @@ public sealed class DecideAccessRequestTests
         using var exactly = await host.SendWithTokenAsync(HttpMethod.Put, Path, TestTokens.Karin(), $$"""{"outcome":"approved","comment":" {{new string('x', 1000)}} "}""");
 
         Assert.AreEqual(HttpStatusCode.BadRequest, tooLong.StatusCode);
-        using var body = JsonDocument.Parse(await tooLong.Content.ReadAsStringAsync());
-        Assert.IsTrue(body.RootElement.GetProperty("errors").TryGetProperty("comment", out _));
+        Assert.IsTrue((await ApiBody.FieldsAsync(tooLong)).TryGetProperty("comment", out _));
         Assert.AreEqual(0, callsAfterRefusal);
         Assert.AreEqual(HttpStatusCode.OK, exactly.StatusCode);
     }

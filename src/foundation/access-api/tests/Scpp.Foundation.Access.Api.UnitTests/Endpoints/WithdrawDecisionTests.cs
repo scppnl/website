@@ -19,8 +19,10 @@ public sealed class WithdrawDecisionTests
 
         using var response = await host.SendWithTokenAsync(HttpMethod.Delete, Path, TestTokens.ManagerNamed("jan@scpp.nl", "Jan de Vries"));
 
-        Assert.AreEqual(HttpStatusCode.NoContent, response.StatusCode);
-        Assert.AreEqual("", await response.Content.ReadAsStringAsync());
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+        var envelope = await ApiBody.EnvelopeAsync(response);
+        Assert.AreEqual(JsonValueKind.Null, envelope.GetProperty("data").ValueKind);
+        Assert.AreEqual(JsonValueKind.Null, envelope.GetProperty("error").ValueKind);
         var stored = host.Cloud.Stored(AccessRequests.Id)!;
         Assert.AreEqual(AccessRequestStatus.Pending, stored.Status);
         Assert.IsNull(stored.Decision);
@@ -43,10 +45,10 @@ public sealed class WithdrawDecisionTests
 
         using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests/" + AccessRequests.Id, TestTokens.Karin());
 
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.AreEqual("pending", body.RootElement.GetProperty("status").GetString());
-        Assert.IsFalse(body.RootElement.TryGetProperty("decision", out _));
-        Assert.AreEqual("withdrawn", body.RootElement.GetProperty("history").EnumerateArray().Last().GetProperty("event").GetString());
+        var body = await ApiBody.DataAsync(response);
+        Assert.AreEqual("pending", body.GetProperty("status").GetString());
+        Assert.IsFalse(body.TryGetProperty("decision", out _));
+        Assert.AreEqual("withdrawn", body.GetProperty("history").EnumerateArray().Last().GetProperty("event").GetString());
     }
 
     [TestMethod]
@@ -123,6 +125,7 @@ public sealed class WithdrawDecisionTests
         using var response = await host.SendWithTokenAsync(HttpMethod.Delete, Path, TestTokens.ManagerNamed("KARIN@scpp.nl", "Karin Willems"));
 
         Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.AreEqual("forbidden", (await ApiBody.ErrorAsync(response)).GetProperty("code").GetString());
         Assert.AreEqual(0, host.Cloud.Writes);
         Assert.AreEqual(AccessRequestStatus.Approved, host.Cloud.Stored(AccessRequests.Id)!.Status);
     }
@@ -136,7 +139,7 @@ public sealed class WithdrawDecisionTests
 
         using var response = await host.SendWithTokenAsync(HttpMethod.Delete, Path, TestTokens.Karin());
 
-        Assert.AreEqual(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
         Assert.AreEqual(2, host.Cloud.FirestoreCalls.Count(call => call.Method == "PATCH"));
         Assert.AreEqual(1, host.Cloud.Writes);
     }
@@ -151,6 +154,7 @@ public sealed class WithdrawDecisionTests
         using var response = await host.SendWithTokenAsync(HttpMethod.Delete, Path, TestTokens.Karin());
 
         Assert.AreEqual(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.AreEqual("conflict", (await ApiBody.ErrorAsync(response)).GetProperty("code").GetString());
         Assert.AreEqual(AccessRequestStatus.Approved, host.Cloud.Stored(AccessRequests.Id)!.Status);
     }
 

@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Scpp.Shared.Contact.Api.Configuration;
+using Scpp.Shared.Api.Hosting.Logging;
 using Scpp.Shared.Contact.Api.Endpoints;
 using Serilog.Core;
 using Serilog.Events;
@@ -110,7 +110,7 @@ public sealed class LoggingTests
     {
         var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
         {
-            ApplicationName = typeof(LoggingSetup).Assembly.GetName().Name,
+            ApplicationName = typeof(ContactApi).Assembly.GetName().Name,
             EnvironmentName = "Testing"
         });
         builder.Services.AddSingleton<ILogEventSink>(sink);

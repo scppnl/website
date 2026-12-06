@@ -3,11 +3,14 @@ using Scpp.Foundation.Access.Api.Authentication;
 using Scpp.Foundation.Access.Api.Configuration;
 using Scpp.Foundation.Access.Api.Endpoints;
 using Scpp.Foundation.Access.Api.Google;
-using Scpp.Foundation.Access.Api.Logging;
 using Scpp.Foundation.Access.Api.Serialization;
 using Scpp.Foundation.Access.Api.Storage;
 using Scpp.Foundation.Access.Api.Validation;
 using Scpp.Foundation.Access.Contracts;
+using Scpp.Shared.Api.Hosting.Hosting;
+using Scpp.Shared.Api.Hosting.Logging;
+using Scpp.Shared.Api.Hosting.Telemetry;
+using Scpp.Shared.Api.Hosting.Tracing;
 
 namespace Scpp.Foundation.Access.Api;
 
@@ -17,21 +20,33 @@ internal static class AccessApi
     {
         var builder = WebApplication.CreateSlimBuilder(args);
         builder.AddApiLogging();
-        builder.Services.ConfigureHttpJsonOptions(options =>
-            options.SerializerOptions.TypeInfoResolverChain.Insert(0, AccessJsonContext.Default));
-        builder.AddBearerAuthentication();
+        AddAuthentication(builder);
         AddStorage(builder);
         configure?.Invoke(builder);
+        builder.AddApiTelemetry("access-api", typeof(AccessApi).Assembly);
         AddSettings(builder);
         AddCors(builder);
 
         var app = builder.Build();
+        UsePipeline(app);
+        MapEndpoints(app);
+        return app;
+    }
+
+    private static void UsePipeline(WebApplication app)
+    {
         app.UseApiRequestLogging();
+        app.UseApiHosting();
         app.UseCors();
         app.UseAuthentication();
         app.UseAuthorization();
-        MapEndpoints(app);
-        return app;
+    }
+
+    private static void AddAuthentication(WebApplicationBuilder builder)
+    {
+        builder.Services.ConfigureHttpJsonOptions(options =>
+            options.SerializerOptions.TypeInfoResolverChain.Insert(0, AccessJsonContext.Default));
+        builder.AddBearerAuthentication();
     }
 
     private static void MapEndpoints(WebApplication app)
@@ -86,6 +101,6 @@ internal static class AccessApi
 
         // Bearer tokens only: no cookies, so no credentials.
         builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
-            policy.WithOrigins(allowedOrigins).WithMethods("GET", "POST", "PUT", "DELETE").WithHeaders("Authorization", "Content-Type")));
+            policy.WithOrigins(allowedOrigins).WithMethods("GET", "POST", "PUT", "DELETE").WithHeaders("Authorization", "Content-Type").WithExposedHeaders(ApiHeaders.TraceId)));
     }
 }

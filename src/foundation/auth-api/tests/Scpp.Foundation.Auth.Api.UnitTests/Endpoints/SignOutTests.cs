@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using Scpp.Foundation.Auth.Api.Sessions;
 using Scpp.Foundation.Auth.Api.UnitTests.Testing;
 
@@ -15,7 +16,12 @@ public sealed class SignOutTests
 
         using var response = await host.DeleteAsync("/auth/session", cookie, AuthTestHost.FrontendOrigin);
 
-        Assert.AreEqual(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+        var envelope = await ApiBody.EnvelopeAsync(response);
+        Assert.AreEqual(JsonValueKind.Null, envelope.GetProperty("data").ValueKind);
+        Assert.AreEqual(JsonValueKind.Null, envelope.GetProperty("error").ValueKind);
+        Assert.AreEqual(response.Headers.GetValues("X-Trace-Id").Single(), envelope.GetProperty("trace").GetProperty("traceId").GetString());
+        Assert.Contains("X-Trace-Id", response.Headers.GetValues("Access-Control-Expose-Headers").Single());
         Assert.IsTrue(ResponseCookies.IsDeleted(response, AuthCookies.Session));
         Assert.Contains("no-store", response.Headers.CacheControl!.ToString());
         Assert.AreEqual(AuthTestHost.FrontendOrigin, response.Headers.GetValues("Access-Control-Allow-Origin").Single());
@@ -29,7 +35,7 @@ public sealed class SignOutTests
 
         using var response = await host.DeleteAsync("/auth/session", origin: AuthTestHost.FrontendOrigin);
 
-        Assert.AreEqual(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
     }
 
     [TestMethod]
@@ -44,6 +50,8 @@ public sealed class SignOutTests
         using var response = await host.DeleteAsync("/auth/session", cookie, origin);
 
         Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode);
+        var error = await ApiBody.ErrorAsync(response);
+        Assert.AreEqual("forbidden", error.GetProperty("code").GetString());
         Assert.IsNull(ResponseCookies.Header(response, AuthCookies.Session));
     }
 

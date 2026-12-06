@@ -8,11 +8,12 @@ import { affectsImages, changedFiles } from './select-projects.mjs';
 const env = { ...process.env };
 delete env.NODE_TEST_CONTEXT;
 const both = ['frontpage-association', 'frontpage-foundation'];
-const all = ['access-api', 'api-gateway', 'auth-api', 'booking-api', 'contact-api', ...both];
+const all = ['access-api', 'api-gateway', 'api-hosting', 'auth-api', 'booking-api', 'contact-api', ...both];
 const accessRoot = 'src/foundation/access-api';
 const authRoot = 'src/foundation/auth-api';
 const bookingRoot = 'src/foundation/booking-api';
 const contactRoot = 'src/shared/contact-api';
+const hostingRoot = 'src/shared/api-hosting';
 for (const [files, expected] of [
   [['src/apps/frontpage-association/src/app.ts'], [both[0]]],
   [['src/apps/frontpage-association/package-lock.json'], [both[0]]],
@@ -54,7 +55,11 @@ for (const [files, expected] of [
   [[`${contactRoot}/project.json`], ['contact-api']],
   [[`${contactRoot}/Dockerfile`], ['contact-api']],
   [[`${contactRoot}/Scpp.Shared.Contact.slnx`], ['contact-api']],
-  [['Scpp.slnx'], ['access-api', 'auth-api', 'booking-api', 'contact-api']],
+  [['Scpp.slnx'], ['access-api', 'api-hosting', 'auth-api', 'booking-api', 'contact-api']],
+  [[`${hostingRoot}/src/Scpp.Shared.Api.Hosting/Results/ApiResults.cs`], ['access-api', 'api-hosting', 'auth-api', 'booking-api', 'contact-api']],
+  [[`${hostingRoot}/tests/Scpp.Shared.Api.Hosting.UnitTests/Errors/ErrorHandlingTests.cs`], ['access-api', 'api-hosting', 'auth-api', 'booking-api', 'contact-api']],
+  [[`${hostingRoot}/project.json`], ['access-api', 'api-hosting', 'auth-api', 'booking-api', 'contact-api']],
+  [[`${hostingRoot}/README.md`, `${hostingRoot}/CHANGELOG.md`], []],
   [['eng/ci.mjs'], all],
   [['.github/workflows/ci.yml'], all],
   [['.github/workflows/terraform.yml', 'infra/production/apis.tf', 'infra/production/imports.tf', 'infra/README.md', 'infra/ci/plan-summary.py', 'infra/billing-guard/budget.tf', 'infra/billing-guard/function/main.py'], []],
@@ -104,6 +109,7 @@ for (const [files, expected] of [
   [['NuGet.Config'], apis],
   [['.editorconfig'], apis],
   [['Scpp.slnx'], apis],
+  [[`${hostingRoot}/src/Scpp.Shared.Api.Hosting/Scpp.Shared.Api.Hosting.csproj`], apis],
   [[`${bookingRoot}/Dockerfile`], ['booking-api']],
   [['eng/frontend.mjs', `${contactRoot}/src/Scpp.Shared.Contact.Api/Program.cs`], ['contact-api']],
   [['.github/workflows/ci.yml', `${authRoot}/project.json`, `${bookingRoot}/project.json`], ['auth-api', 'booking-api']],

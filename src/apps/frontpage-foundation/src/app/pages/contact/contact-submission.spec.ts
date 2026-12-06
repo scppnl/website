@@ -6,6 +6,7 @@ import { provideHttpClientTesting, HttpTestingController } from '@angular/common
 import { provideRouter } from '@angular/router';
 import { Contact } from './contact';
 import { CONTACT_API_BASE_URL } from '../../contact/contact-api-config';
+import { apiBody, apiErrorBody } from '../../api/api-response-testing';
 
 const url = 'https://contact-api-979979719406.europe-west4.run.app/contact';
 
@@ -76,7 +77,7 @@ describe('foundation contact submission', () => {
       true,
     );
     expect(element.textContent).not.toContain('bericht is ontvangen');
-    request.flush(null, { status: 204, statusText: 'No Content' });
+    request.flush(apiBody(), { status: 200, statusText: 'OK' });
     await fixture.whenStable();
     await vi.waitFor(() => expect(element.textContent).toContain('bericht is ontvangen'));
     expect((element.querySelector('[formControlName="name"]') as HTMLInputElement).value).toBe('');
@@ -96,7 +97,7 @@ describe('foundation contact submission', () => {
       'Jan',
     );
     submit();
-    http.expectOne(url).flush(null, { status: 204, statusText: 'No Content' });
+    http.expectOne(url).flush(apiBody(), { status: 200, statusText: 'OK' });
     await fixture.whenStable();
     await vi.waitFor(() => expect(element.textContent).toContain('bericht is ontvangen'));
   });
@@ -107,7 +108,7 @@ describe('foundation contact submission', () => {
     submit();
     http
       .expectOne(url)
-      .flush({ errors: { name: ['invalid'] } }, { status: 400, statusText: 'Bad Request' });
+      .flush(apiErrorBody(400, 'validation-failed', { name: ['invalid'] }), { status: 400, statusText: 'Bad Request' });
     await fixture.whenStable();
     expect(element.querySelector('[formControlName="name"]')!.getAttribute('aria-invalid')).toBe(
       'true',
@@ -117,7 +118,7 @@ describe('foundation contact submission', () => {
     http.expectNone(url);
     set('name', 'Jan Jansen');
     submit();
-    http.expectOne(url).flush(null, { status: 204, statusText: 'No Content' });
+    http.expectOne(url).flush(apiBody(), { status: 200, statusText: 'OK' });
     await fixture.whenStable();
     await vi.waitFor(() => expect(element.textContent).toContain('bericht is ontvangen'));
   });
@@ -161,7 +162,7 @@ describe('foundation contact submission', () => {
     submit();
     const retry = http.expectOne(url);
     expect(retry.request.body.turnstileToken).toBe('next-token');
-    retry.flush(null, { status: 204, statusText: 'No Content' });
+    retry.flush(apiBody(), { status: 200, statusText: 'OK' });
     await fixture.whenStable();
   });
 });

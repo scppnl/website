@@ -38,9 +38,9 @@ public sealed class TokenTests
 
         using var response = await host.PostAsync("/auth/token", cookie, AuthTestHost.FrontendOrigin);
 
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.AreEqual(host.Clock.GetUtcNow().AddMinutes(5), body.RootElement.GetProperty("expiresAt").GetDateTimeOffset());
-        var token = body.RootElement.GetProperty("accessToken").GetString()!;
+        var body = await ApiBody.DataAsync(response);
+        Assert.AreEqual(host.Clock.GetUtcNow().AddMinutes(5), body.GetProperty("expiresAt").GetDateTimeOffset());
+        var token = body.GetProperty("accessToken").GetString()!;
         var header = JsonDocument.Parse(Microsoft.IdentityModel.Tokens.Base64UrlEncoder.DecodeBytes(token.Split('.')[0]));
         Assert.AreEqual("t2", header.RootElement.GetProperty("kid").GetString());
         Assert.AreEqual("ES256", header.RootElement.GetProperty("alg").GetString());
@@ -72,8 +72,8 @@ public sealed class TokenTests
 
         using var response = await host.PostAsync("/auth/token", cookie, AuthTestHost.FrontendOrigin);
 
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.AreEqual(DateTimeOffset.Parse("2026-11-21T20:00:00Z"), body.RootElement.GetProperty("expiresAt").GetDateTimeOffset());
+        var body = await ApiBody.DataAsync(response);
+        Assert.AreEqual(DateTimeOffset.Parse("2026-11-21T20:00:00Z"), body.GetProperty("expiresAt").GetDateTimeOffset());
     }
 
     [TestMethod]
@@ -109,6 +109,8 @@ public sealed class TokenTests
         using var response = await host.PostAsync("/auth/token", origin: AuthTestHost.FrontendOrigin);
 
         Assert.AreEqual(HttpStatusCode.Unauthorized, response.StatusCode);
+        var error = await ApiBody.ErrorAsync(response);
+        Assert.AreEqual("unauthorized", error.GetProperty("code").GetString());
     }
 
     [TestMethod]
@@ -162,6 +164,7 @@ public sealed class TokenTests
         using var response = await host.PostAsync("/auth/token", cookie, AuthTestHost.FrontendOrigin);
 
         Assert.AreEqual(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.AreEqual("unavailable", (await ApiBody.ErrorAsync(response)).GetProperty("code").GetString());
         Assert.DoesNotContain("accessToken", await response.Content.ReadAsStringAsync());
     }
 

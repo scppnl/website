@@ -7,6 +7,7 @@ import { routes } from '../app.routes';
 import { provideSessionStatus } from '../auth/auth-session-testing';
 import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
+import { apiBody, apiErrorBody } from '../api/api-response-testing';
 
 const origin = 'https://contact-api-979979719406.europe-west4.run.app';
 
@@ -53,7 +54,7 @@ describe('foundation /contact page', () => {
       }),
     );
     expect(request.request.body).not.toHaveProperty('to');
-    request.flush(null, { status: 204, statusText: 'No Content' });
+    request.flush(apiBody(), { status: 200, statusText: 'OK' });
     await harness.fixture.whenStable();
     http.verify();
   });

@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Scpp.Foundation.Booking.Api.Endpoints;
-using Scpp.Foundation.Booking.Api.Logging;
+using Scpp.Shared.Api.Hosting.Logging;
 using Serilog.Core;
 using Serilog.Events;
 
@@ -111,7 +111,7 @@ public sealed class LoggingTests
     {
         var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
         {
-            ApplicationName = typeof(LoggingSetup).Assembly.GetName().Name,
+            ApplicationName = typeof(BookingApi).Assembly.GetName().Name,
             EnvironmentName = "Testing"
         });
         builder.Services.AddSingleton<ILogEventSink>(sink);

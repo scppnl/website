@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { AccessTokenService } from './access-token.service';
 import { AUTH_API_BASE_URL } from './auth-api-config';
+import { apiBody, apiErrorBody } from '../api/api-response-testing';
 
 describe('AccessTokenService', () => {
   const now = new Date('2026-12-05T10:00:00Z');
@@ -23,10 +24,11 @@ describe('AccessTokenService', () => {
   }
 
   /** A token that lives for the given number of seconds from `now`. */
-  const token = (value: string, seconds = 300) => ({
+  const bare = (value: string, seconds = 300) => ({
     accessToken: value,
     expiresAt: new Date(now.getTime() + seconds * 1000).toISOString(),
   });
+  const token = (value: string, seconds = 300) => apiBody(bare(value, seconds));
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -36,6 +38,15 @@ describe('AccessTokenService', () => {
   afterEach(() => {
     vi.useRealTimers();
     TestBed.inject(HttpTestingController).verify();
+  });
+
+  it('still reads a response that is not an envelope yet', async () => {
+    const { service, http } = setup();
+
+    const result = service.get();
+    http.expectOne('https://auth.example.org/auth/token').flush(bare('legacy'));
+
+    expect(await result).toBe('legacy');
   });
 
   it('trades the session for a token, sending the cookie', async () => {

@@ -117,7 +117,7 @@ module "apis" {
   cors_allowed_origins           = each.value.cors_allowed_origins
   turnstile_allowed_hostnames    = try(each.value.turnstile_allowed_hostnames, [])
   deployer_service_account_email = module.github_deployer.service_account_email
-  additional_env                 = try(each.value.additional_env, {})
+  additional_env                 = merge(try(each.value.additional_env, {}), local.telemetry_env)
   additional_secrets             = try(each.value.additional_secrets, {})
 
   depends_on = [

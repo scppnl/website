@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Scpp.Shared.Api.Hosting/Scpp.Shared.Api.Hosting.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Scpp.Shared.Api.Hosting.UnitTests/Scpp.Shared.Api.Hosting.UnitTests.csproj" />
+  </Folder>
+</Solution>

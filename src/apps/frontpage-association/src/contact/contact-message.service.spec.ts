@@ -7,6 +7,7 @@ import {
 } from "@angular/common/http/testing";
 import { ContactMessageService } from "./contact-message.service";
 import { CONTACT_API_BASE_URL } from "./contact-api-config";
+import { apiBody, apiErrorBody } from "../api/api-response-testing";
 
 const message = {
     name: "Jan",
@@ -48,7 +49,7 @@ describe("ContactMessageService", () => {
             source: "association",
         });
         expect(done).toBe(false);
-        request.flush(null, { status: 204, statusText: "No Content" });
+        request.flush(apiBody(), { status: 200, statusText: "OK" });
         await pending;
         expect(done).toBe(true);
     });
@@ -66,7 +67,7 @@ describe("ContactMessageService", () => {
             if (network) request.error(new ProgressEvent("error"));
             else
                 request.flush(
-                    { errors: { name: ["invalid"] } },
+                    apiErrorBody(400, "validation-failed", { name: ["invalid"] }),
                     { status: 400, statusText: "Bad Request" },
                 );
             await assertion;

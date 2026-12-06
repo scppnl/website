@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using Scpp.Shared.Api.Hosting.Results;
+using Scpp.Shared.Api.Hosting.Tracing;
 using Scpp.Shared.Contact.Api.Interfaces;
 using Scpp.Shared.Contact.Api.Verification;
 using Scpp.Shared.Contact.Models;
@@ -7,27 +9,29 @@ namespace Scpp.Shared.Contact.Api.Endpoints;
 
 internal static class ContactEndpoint
 {
-    internal static async Task<Results<NoContent, ValidationProblem, ProblemHttpResult>> PostAsync(
+    private const string VerificationFailedMessage = "Contact verification failed. Please try again.";
+
+    internal static async Task<Results<ApiEmptyResult, ApiErrorResult>> PostAsync(
         ContactRequest request, HttpContext context, IContactSubmissionService service,
         CancellationToken cancellationToken)
     {
-        var result = await service.SubmitAsync(request, context.TraceIdentifier, cancellationToken);
+        var result = await service.SubmitAsync(request, ApiTraceId.Current(context), cancellationToken);
         if (result.Validation.Errors.Count > 0)
         {
-            return TypedResults.ValidationProblem(result.Validation.Errors);
+            return ApiResults.Validation(result.Validation.Errors);
         }
         if (result.Verification != VerificationOutcome.Accepted)
         {
-            return TypedResults.Problem(
-                statusCode: result.Verification == VerificationOutcome.Rejected ? 403 : 503,
-                title: "Contact verification failed. Please try again.");
+            return result.Verification == VerificationOutcome.Rejected
+                ? ApiResults.VerificationFailed(VerificationFailedMessage)
+                : ApiResults.Unavailable(VerificationFailedMessage);
         }
 
         if (result.Delivered != true)
         {
-            return TypedResults.Problem(statusCode: 503, title: "Contact email could not be sent. Please try again.");
+            return ApiResults.Unavailable("Contact email could not be sent. Please try again.");
         }
 
-        return TypedResults.NoContent();
+        return ApiResults.Empty();
     }
 }

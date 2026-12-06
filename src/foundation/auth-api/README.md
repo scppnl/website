@@ -11,6 +11,19 @@ the foundation site only (`blokhutdewildert.nl`); the association site is not a 
 All paths are lowercase with no `/api` segment. `AUTH_API_BASE_URL` (frontend) is the
 HTTPS origin of this API with no path.
 
+**Response envelope.** `GET /auth/session`, `DELETE /auth/session` and `POST /auth/token`, and
+every error from the API (including framework errors such as an unknown path), answer with the
+shared envelope `{"data": …, "error": null, "trace": {"traceId": "…"}}`. In the table below,
+the JSON shown for a `200` is the `data` value, and a `200` without a body (sign-out) has
+`"data": null`. Every error has `"data": null` and `"error": {"status", "code", "message"}`
+(for example `401` `unauthorized`, `403` `forbidden`, `503` `unavailable`). `trace.traceId` is the
+W3C trace id of the request and is also sent as `X-Trace-Id`, which CORS exposes to the
+frontend. The envelope is not used by `GET /` (smoke text), `GET /auth/jwks` (an RFC 7517 document
+read by the other APIs) or the two browser redirects `/auth/google` and `/auth/google/callback`
+(including the callback's text `503`); they only get the `X-Trace-Id` header. See the
+[api-hosting README](../../shared/api-hosting/README.md) for the full contract and the
+tracing setup (`Telemetry:*` settings).
+
 | Method and path | Result | Status |
 | --- | --- | --- |
 | `GET /` | plain text `Auth API` (deployment smoke check) | 200 |
@@ -25,7 +38,7 @@ HTTPS origin of this API with no path.
 | `GET /auth/session` | `{"email":"…","name":"…","expiresAt":"…","permissions":["…"]}` for a valid session; `name` is `null` when Google sent none; `permissions` is `[]` when none apply (see [Permissions](#permissions)) | 200 |
 | | no, invalid or expired session, or an account that is no longer allowed | 401 |
 | | the user's groups could not be looked up (only when permissions are configured) | 503 |
-| `DELETE /auth/session` | signs out: deletes the session cookie, also when there is none | 204 |
+| `DELETE /auth/session` | signs out: deletes the session cookie, also when there is none (an empty envelope) | 200 |
 | | `Origin` missing or not `Auth:FrontendOrigin` | 403 |
 | `POST /auth/token` | `{"accessToken":"…","expiresAt":"…"}`: a bearer token for the APIs behind the gateway (see [Tokens for other APIs](#tokens-for-other-apis)) | 200 |
 | | no, invalid or expired session, or an account that is no longer allowed | 401 |

@@ -88,7 +88,7 @@ The Terraform identities need these project roles, granted outside Terraform:
 | Identity | Role | Why |
 | --- | --- | --- |
 | `terraform-apply` | `roles/datastore.owner` | Create the database and TTL fields |
-| `terraform-apply` | `roles/resourcemanager.projectIamAdmin`, with condition `grant-datastore-user-only`: `api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly(['roles/datastore.user'])` | Grant the APIs Firestore access, and no other project role |
+| `terraform-apply` | `roles/resourcemanager.projectIamAdmin`, with condition `grant-datastore-user-only`: `api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly(['roles/datastore.user', 'roles/telemetry.tracesWriter'])` | Grant the APIs Firestore and trace access, and no other project role. **Widen the existing condition before applying the telemetry change**, or the grant is refused. |
 | `terraform-plan` | `roles/datastore.viewer`, `roles/browser` | Read the database, TTL fields and project IAM policy |
 
 Before the first apply, `gcloud firestore databases list --project websites-514515` must
@@ -99,6 +99,27 @@ the existing database. After the apply, check the database and its TTL fields:
 gcloud firestore databases describe --database="(default)" --project=websites-514515
 gcloud firestore fields ttls list --database="(default)" --project=websites-514515
 ```
+
+
+## Tracing
+
+`telemetry.tf` turns on Cloud Trace for every API in `local.apis`:
+
+- **APIs:** `telemetry.googleapis.com` and `cloudtrace.googleapis.com` are enabled in `project.tf`.
+- **Access:** each API's runtime account gets `roles/telemetry.tracesWriter`, which only allows writing
+  traces. The API sends its OpenTelemetry spans to `https://telemetry.googleapis.com/v1/traces` (OTLP over
+  HTTP) with the account's token from the metadata server; there are no keys.
+- **Settings:** every service gets `Telemetry__Enabled=true` and `Telemetry__ProjectId` from
+  `local.telemetry_env`. Without them an API exports nothing (local development, tests).
+- **Cost:** Cloud Trace is free for the first 2.5 million spans a month, then $0.20 per million. An API
+  adds about one span per request and one per outgoing call.
+- **Reading traces:** the console needs `roles/cloudtrace.user` on the person's own account, which
+  Terraform does not grant. A response's `trace.traceId` (or `X-Trace-Id`) is the trace to search for.
+- **Delivery:** Cloud Run bills by request, so an instance's CPU is throttled between requests and spans can
+  arrive a little late. The API flushes its spans when it shuts down.
+
+After the apply, send a request to an API and look for its `X-Trace-Id` in Trace Explorer; it should show
+within a minute or two.
 
 ## Gmail OAuth secrets
 

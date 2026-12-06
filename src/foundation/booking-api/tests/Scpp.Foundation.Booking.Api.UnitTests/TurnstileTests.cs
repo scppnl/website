@@ -7,6 +7,7 @@ using Scpp.Foundation.Booking.Api.Endpoints;
 using Scpp.Foundation.Booking.Api.Validation;
 using Scpp.Foundation.Booking.Api.Verification;
 using Scpp.Foundation.Booking.Contracts;
+using Scpp.Shared.Api.Hosting.Results;
 
 namespace Scpp.Foundation.Booking.Api.UnitTests;
 
@@ -14,7 +15,7 @@ namespace Scpp.Foundation.Booking.Api.UnitTests;
 public sealed class TurnstileTests
 {
     [TestMethod]
-    [DataRow("{\"success\":true,\"hostname\":\"blokhutdewildert.nl\",\"action\":\"booking\"}", 204)]
+    [DataRow("{\"success\":true,\"hostname\":\"blokhutdewildert.nl\",\"action\":\"booking\"}", 200)]
     [DataRow("{\"success\":false,\"error-codes\":[\"timeout-or-duplicate\"]}", 403)]
     [DataRow("{\"success\":true,\"hostname\":\"blokhutdewildert.nl\",\"action\":\"contact\"}", 403)]
     [DataRow("{\"success\":true,\"hostname\":\"other.blokhutdewildert.nl\",\"action\":\"booking\"}", 403)]
@@ -29,10 +30,10 @@ public sealed class TurnstileTests
         using var stub = new SiteverifyStub { Response = response };
         using var client = new HttpClient(stub);
         var result = await PostAsync("fresh+token", client);
-        if (status == 204) {
-            Assert.IsInstanceOfType<NoContent>(result.Result);
+        if (status == 200) {
+            Assert.IsInstanceOfType<ApiEmptyResult>(result.Result);
         } else {
-            Assert.AreEqual(status, ((ProblemHttpResult)result.Result).StatusCode);
+            Assert.AreEqual(status, ((ApiErrorResult)result.Result).StatusCode);
         }
 
         Assert.AreEqual("https://challenges.cloudflare.com/turnstile/v0/siteverify", stub.Url);
@@ -47,19 +48,19 @@ public sealed class TurnstileTests
             using var stub = new SiteverifyStub();
             using var client = new HttpClient(stub);
             var result = await PostAsync(token, client);
-            Assert.IsInstanceOfType<ValidationProblem>(result.Result);
-            Assert.IsTrue(((ValidationProblem)result.Result).ProblemDetails.Errors.ContainsKey("turnstileToken"));
+            Assert.IsInstanceOfType<ApiErrorResult>(result.Result);
+            Assert.IsTrue(((ApiErrorResult)result.Result).Error.Fields!.ContainsKey("turnstileToken"));
             Assert.AreEqual(0, stub.Calls);
         }
         using var boundaryClient = new HttpClient(new SiteverifyStub());
-        Assert.IsInstanceOfType<NoContent>((await PostAsync(new string('x', 2048), boundaryClient)).Result);
+        Assert.IsInstanceOfType<ApiEmptyResult>((await PostAsync(new string('x', 2048), boundaryClient)).Result);
     }
 
     [TestMethod]
     public async Task UpstreamErrorsAndTimeoutsFailClosed()
     {
         using var httpFailure = new HttpClient(new SiteverifyStub { Status = HttpStatusCode.InternalServerError });
-        Assert.AreEqual(503, ((ProblemHttpResult)(await PostAsync("token", httpFailure)).Result).StatusCode);
+        Assert.AreEqual(503, ((ApiErrorResult)(await PostAsync("token", httpFailure)).Result).StatusCode);
         foreach (var network in new[] { true, false })
         {
             using var stub = new SiteverifyStub { Respond = async token => {
@@ -71,7 +72,7 @@ public sealed class TurnstileTests
                 return new(HttpStatusCode.OK);
             } };
             using var client = new HttpClient(stub) { Timeout = TimeSpan.FromMilliseconds(25) };
-            Assert.AreEqual(503, ((ProblemHttpResult)(await PostAsync("token", client)).Result).StatusCode);
+            Assert.AreEqual(503, ((ApiErrorResult)(await PostAsync("token", client)).Result).StatusCode);
         }
     }
 
@@ -113,7 +114,7 @@ public sealed class TurnstileTests
             ["BOOKING_TURNSTILE_SECRET_KEY"] = secret, ["Turnstile:AllowedHostnames:0"] = host
         }).Build(), new TestHostEnvironment(environment));
 
-    private static Task<Results<NoContent, ValidationProblem, ProblemHttpResult>> PostAsync(string? token, HttpClient client) =>
+    private static Task<Results<ApiEmptyResult, ApiErrorResult>> PostAsync(string? token, HttpClient client) =>
         new BookingEndpoint(new BookingRequestValidator(TimeProvider.System), NullLogger<BookingEndpoint>.Instance, new TurnstileVerifier(client, new("test-secret", ["blokhutdewildert.nl"])), new BookingEmailStub()).PostAsync(new BookingRequestDto {
             Name = "Renter", Email = "renter@example.org", Building = "groot", GroupType = "family",
             Date = new DateOnly(2099, 6, 4), Dayparts = ["ochtend"], Guests = 20, TurnstileToken = token

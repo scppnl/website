@@ -46,5 +46,7 @@ public sealed class CorsTests
         Assert.AreEqual(HttpStatusCode.Unauthorized, refused.StatusCode);
         Assert.AreEqual(AccessTestHost.FrontendOrigin, refused.Headers.GetValues("Access-Control-Allow-Origin").Single());
         Assert.AreEqual(AccessTestHost.FrontendOrigin, allowed.Headers.GetValues("Access-Control-Allow-Origin").Single());
+        Assert.Contains("X-Trace-Id", refused.Headers.GetValues("Access-Control-Expose-Headers").Single());
+        Assert.Contains("X-Trace-Id", allowed.Headers.GetValues("Access-Control-Expose-Headers").Single());
     }
 }

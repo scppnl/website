@@ -15,6 +15,7 @@ public sealed class RootTests
 
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
         Assert.AreEqual("Access API", await response.Content.ReadAsStringAsync());
+        Assert.HasCount(1, response.Headers.GetValues("X-Trace-Id"));
         Assert.AreEqual(0, host.Jwks.Requests);
     }
 
@@ -36,6 +37,7 @@ public sealed class RootTests
         using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/missing", TestTokens.Manager());
 
         Assert.AreEqual(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.AreEqual("not-found", (await ApiBody.ErrorAsync(response)).GetProperty("code").GetString());
     }
 
     [TestMethod]

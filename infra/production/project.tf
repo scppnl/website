@@ -10,6 +10,8 @@ resource "google_project_service" "apis" {
     "gmail.googleapis.com",
     "cloudidentity.googleapis.com",
     "firestore.googleapis.com",
+    "telemetry.googleapis.com",
+    "cloudtrace.googleapis.com",
   ])
 
   project            = local.project_id

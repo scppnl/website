@@ -1,11 +1,15 @@
 using Serilog;
 using Serilog.Events;
 
-namespace Scpp.Foundation.Booking.Api.Logging;
+namespace Scpp.Shared.Api.Hosting.Logging;
 
-internal static class LoggingSetup
+/// <summary>
+/// Serilog behind Microsoft.Extensions.Logging for every API: application code uses <c>ILogger&lt;T&gt;</c> and structured message
+/// templates. Every event carries the trace and span id of the request, so a log line can be found from a trace and the other way round.
+/// </summary>
+public static class LoggingSetup
 {
-    internal static void AddApiLogging(this WebApplicationBuilder builder)
+    public static void AddApiLogging(this WebApplicationBuilder builder)
     {
         builder.Logging.ClearProviders();
         builder.Services.AddSerilog((services, configuration) => configuration
@@ -17,11 +21,12 @@ internal static class LoggingSetup
             .Enrich.WithProperty("Environment", builder.Environment.EnvironmentName)
             .ReadFrom.Services(services)
             .WriteTo.Console(outputTemplate:
-                "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {SourceContext} {Message:lj} {Properties:j}{NewLine}{Exception}"),
+                "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {TraceId} {SpanId} {SourceContext} {Message:lj} {Properties:j}{NewLine}{Exception}"),
             preserveStaticLogger: true);
     }
 
-    internal static void UseApiRequestLogging(this WebApplication app) =>
+    /// <summary>One event per request with its method, path, status and duration, from the host's own logger.</summary>
+    public static void UseApiRequestLogging(this WebApplication app) =>
         app.UseSerilogRequestLogging(options =>
             options.Logger = app.Services.GetRequiredService<Serilog.ILogger>());
 }

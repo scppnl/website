@@ -68,7 +68,11 @@ public sealed class PermissionsFailureTests
         using var failed = await host.GetAsync("/auth/session", cookie);
 
         Assert.AreEqual(HttpStatusCode.ServiceUnavailable, failed.StatusCode);
-        Assert.AreEqual("text/plain", failed.Content.Headers.ContentType!.MediaType);
+        Assert.AreEqual("application/json", failed.Content.Headers.ContentType!.MediaType);
+        var error = await ApiBody.ErrorAsync(failed);
+        Assert.AreEqual(503, error.GetProperty("status").GetInt32());
+        Assert.AreEqual("unavailable", error.GetProperty("code").GetString());
+        Assert.AreEqual("Permissions are temporarily unavailable. Please try again.", error.GetProperty("message").GetString());
         host.Google.GroupsStatus = HttpStatusCode.OK;
         CollectionAssert.AreEqual(new[] { "bookings.manage", "contact.read" }, await PermissionHost.PermissionsAsync(host, cookie));
         Assert.HasCount(3, host.Google.GroupRequests);

@@ -9,6 +9,7 @@ using Scpp.Foundation.Booking.Api.Verification;
 using Scpp.Foundation.Booking.Contracts;
 using Scpp.Foundation.Booking.Api.Email;
 using Scpp.Foundation.Booking.Api.Configuration;
+using Scpp.Shared.Api.Hosting.Results;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Scpp.Foundation.Booking.Api.UnitTests;
@@ -20,13 +21,13 @@ public sealed class BookingEndpointTests
     private static readonly TimeProvider Clock = new FixedClock(new DateTimeOffset(2027, 6, 4, 22, 30, 0, TimeSpan.Zero));
 
     [TestMethod]
-    public void ValidRequestReturnsNoContentAndLogsBookingFieldsWithoutTheTokenOnce()
+    public void ValidRequestReturnsAnEmptySuccessAndLogsBookingFieldsWithoutTheTokenOnce()
     {
         var logger = new RecordingLogger();
         var result = Post(Request(), logger);
 
-        Assert.IsInstanceOfType<NoContent>(result.Result);
-        Assert.AreEqual(StatusCodes.Status204NoContent, ((NoContent)result.Result).StatusCode);
+        Assert.IsInstanceOfType<ApiEmptyResult>(result.Result);
+        Assert.AreEqual(StatusCodes.Status200OK, ((ApiEmptyResult)result.Result).StatusCode);
         Assert.HasCount(1, logger.Entries);
         Assert.AreEqual(LogLevel.Information, logger.Entries[0].Level);
         using var payload = JsonDocument.Parse(logger.Entries[0].Payload);
@@ -54,19 +55,19 @@ public sealed class BookingEndpointTests
         var verifier = new TurnstileVerifier(client, new("test-secret", ["blokhutdewildert.nl"]));
         var validator = new BookingRequestValidator(Clock);
         var email = new BookingEmailStub();
-        Assert.IsInstanceOfType<NoContent>((await new BookingEndpoint(validator, logger, verifier, email).PostAsync(Request(), CancellationToken.None)).Result);
+        Assert.IsInstanceOfType<ApiEmptyResult>((await new BookingEndpoint(validator, logger, verifier, email).PostAsync(Request(), CancellationToken.None)).Result);
         Assert.HasCount(1, logger.Entries);
         logger.Entries.Clear();
         stub.Response = "{\"success\":false,\"error-codes\":[\"timeout-or-duplicate\"]}";
         var replay = await new BookingEndpoint(validator, logger, verifier, email).PostAsync(Request(), CancellationToken.None);
-        Assert.AreEqual(403, ((ProblemHttpResult)replay.Result).StatusCode);
+        Assert.AreEqual(403, ((ApiErrorResult)replay.Result).StatusCode);
         stub.Response = "not-json";
         var unavailable = await new BookingEndpoint(validator, logger, verifier, email).PostAsync(Request(), CancellationToken.None);
-        Assert.AreEqual(503, ((ProblemHttpResult)unavailable.Result).StatusCode);
+        Assert.AreEqual(503, ((ApiErrorResult)unavailable.Result).StatusCode);
+        Assert.AreEqual("unavailable", ((ApiErrorResult)unavailable.Result).Error.Code);
+        Assert.AreEqual("verification-failed", ((ApiErrorResult)replay.Result).Error.Code);
         Assert.IsEmpty(logger.Entries);
         Assert.AreEqual(1, email.Calls);
-        var json = JsonSerializer.Serialize(((ProblemHttpResult)unavailable.Result).ProblemDetails, BookingJsonContext.Default.ProblemDetails);
-        Assert.IsTrue(json.Contains("503"));
     }
 
     [TestMethod]
@@ -75,18 +76,13 @@ public sealed class BookingEndpointTests
         var logger = new RecordingLogger();
         var result = Post(new BookingRequestDto(), logger);
 
-        Assert.IsInstanceOfType<ValidationProblem>(result.Result);
-        var problem = (ValidationProblem)result.Result;
+        Assert.IsInstanceOfType<ApiErrorResult>(result.Result);
+        var problem = (ApiErrorResult)result.Result;
         Assert.AreEqual(StatusCodes.Status400BadRequest, problem.StatusCode);
+        Assert.AreEqual("validation-failed", problem.Error.Code);
         CollectionAssert.AreEquivalent(new[] { "name", "email", "building", "groupType", "date", "dayparts", "guests", "turnstileToken" },
-            problem.ProblemDetails.Errors.Keys.ToArray());
+            problem.Error.Fields!.Keys.ToArray());
         Assert.IsEmpty(logger.Entries);
-
-        // This is also the metadata used to write HTTP errors when reflection is disabled in AOT.
-        var json = JsonSerializer.Serialize(problem.ProblemDetails, BookingJsonContext.Default.HttpValidationProblemDetails);
-        using var document = JsonDocument.Parse(json);
-        Assert.AreEqual(400, document.RootElement.GetProperty("status").GetInt32());
-        Assert.IsTrue(document.RootElement.GetProperty("errors").TryGetProperty("groupType", out _));
     }
 
     [TestMethod]
@@ -165,8 +161,8 @@ public sealed class BookingEndpointTests
     {
         var logger = new RecordingLogger();
         var result = Post(request, logger);
-        Assert.IsInstanceOfType<ValidationProblem>(result.Result);
-        CollectionAssert.AreEqual(new[] { field }, ((ValidationProblem)result.Result).ProblemDetails.Errors.Keys.ToArray());
+        Assert.IsInstanceOfType<ApiErrorResult>(result.Result);
+        CollectionAssert.AreEqual(new[] { field }, ((ApiErrorResult)result.Result).Error.Fields!.Keys.ToArray());
         Assert.IsEmpty(logger.Entries);
     }
 
@@ -177,7 +173,7 @@ public sealed class BookingEndpointTests
         using var client = new HttpClient(new SiteverifyStub());
         var sender = new BookingEmailStub { Accepted = false };
         var result = await new BookingEndpoint(new BookingRequestValidator(Clock), logger, new TurnstileVerifier(client, new("secret", ["blokhutdewildert.nl"])), sender).PostAsync(Request(), CancellationToken.None);
-        Assert.AreEqual(503, ((ProblemHttpResult)result.Result).StatusCode);
+        Assert.AreEqual(503, ((ApiErrorResult)result.Result).StatusCode);
         Assert.AreEqual(1, sender.Calls);
         Assert.IsEmpty(logger.Entries);
     }
@@ -205,7 +201,7 @@ public sealed class BookingEndpointTests
         var sender = new GmailBookingEmailSender(gmailClient, tokens, settings, Clock, NullLogger<GmailBookingEmailSender>.Instance);
         using var verificationClient = new HttpClient(new SiteverifyStub());
         var result = await new BookingEndpoint(new BookingRequestValidator(Clock), receiptLogger, new TurnstileVerifier(verificationClient, new("secret", ["blokhutdewildert.nl"])), sender).PostAsync(Request(), cancellation.Token);
-        Assert.IsInstanceOfType<NoContent>(result.Result);
+        Assert.IsInstanceOfType<ApiEmptyResult>(result.Result);
         Assert.HasCount(1, receiptLogger.Entries);
         Assert.HasCount(2, gmail.Requests);
     }
@@ -219,7 +215,7 @@ public sealed class BookingEndpointTests
         Dayparts = ["ochtend", "middag"], Remarks = "Booking test",
     };
 
-    private static Results<NoContent, ValidationProblem, ProblemHttpResult> Post(BookingRequestDto request, RecordingLogger logger)
+    private static Results<ApiEmptyResult, ApiErrorResult> Post(BookingRequestDto request, RecordingLogger logger)
     {
         using var client = new HttpClient(new SiteverifyStub());
         var verifier = new TurnstileVerifier(client, new("test-secret", ["blokhutdewildert.nl"]));

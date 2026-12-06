@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Scpp.Foundation.Auth.Api.Sessions;
 
@@ -30,8 +29,8 @@ internal static class PermissionHost
     {
         using var response = await host.GetAsync("/auth/session", cookie);
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        return body.RootElement.GetProperty("permissions").EnumerateArray().Select(item => item.GetString()!).ToArray();
+        var body = await ApiBody.DataAsync(response);
+        return body.GetProperty("permissions").EnumerateArray().Select(item => item.GetString()!).ToArray();
     }
 
     private static void Configure(WebApplicationBuilder builder)

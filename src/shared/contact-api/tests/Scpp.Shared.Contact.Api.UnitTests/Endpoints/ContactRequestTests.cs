@@ -68,8 +68,10 @@ public sealed class ContactRequestTests
     public async Task AcceptsBothFormsAndLogsEveryNormalizedFieldOnce(string source)
     {
         var response = await client.PostAsJsonAsync("/contact", Valid(source));
-        Assert.AreEqual(HttpStatusCode.NoContent, response.StatusCode);
-        Assert.AreEqual("", await response.Content.ReadAsStringAsync());
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+        using var envelope = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.AreEqual(JsonValueKind.Null, envelope.RootElement.GetProperty("data").ValueKind);
+        Assert.AreEqual(JsonValueKind.Null, envelope.RootElement.GetProperty("error").ValueKind);
         using var sent = JsonDocument.Parse(gmail.Requests.Last().Body);
         var raw = sent.RootElement.GetProperty("raw").GetString()!.Replace('-', '+').Replace('_', '/');
         var mime = Encoding.UTF8.GetString(Convert.FromBase64String(raw.PadRight((raw.Length + 3) / 4 * 4, '=')));
@@ -90,7 +92,51 @@ public sealed class ContactRequestTests
         Assert.AreEqual(source == "foundation" ? "question" : null, entry["Subject"]);
         Assert.IsInstanceOfType<DateTimeOffset>(entry["Timestamp"]);
         Assert.AreEqual(TimeSpan.Zero, ((DateTimeOffset)entry["Timestamp"]!).Offset);
-        Assert.IsFalse(string.IsNullOrEmpty(entry["TraceId"]?.ToString()));
+        var traceId = envelope.RootElement.GetProperty("trace").GetProperty("traceId").GetString();
+        Assert.AreEqual(32, traceId!.Length);
+        Assert.AreEqual(traceId, entry["TraceId"]);
+        Assert.AreEqual(traceId, response.Headers.GetValues("X-Trace-Id").Single());
+    }
+
+    [TestMethod]
+    public async Task ErrorResponsesToACorsRequestExposeTheTraceId()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/contact") { Content = JsonContent.Create(Valid() with { Name = "" }) };
+        request.Headers.Add("Origin", "http://localhost:4173");
+
+        using var response = await client.SendAsync(request);
+
+        Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.AreEqual("http://localhost:4173", response.Headers.GetValues("Access-Control-Allow-Origin").Single());
+        Assert.AreEqual("X-Trace-Id", response.Headers.GetValues("Access-Control-Expose-Headers").Single());
+        Assert.AreEqual(32, response.Headers.GetValues("X-Trace-Id").Single().Length);
+    }
+
+    [TestMethod]
+    public async Task UnknownRoutesAndWrongMethodsAnswerInTheEnvelope()
+    {
+        using var notFound = await client.GetAsync("/nowhere");
+        using var wrongMethod = await client.GetAsync("/contact");
+
+        Assert.AreEqual(HttpStatusCode.NotFound, notFound.StatusCode);
+        Assert.AreEqual(HttpStatusCode.MethodNotAllowed, wrongMethod.StatusCode);
+        using var body = JsonDocument.Parse(await wrongMethod.Content.ReadAsStringAsync());
+        Assert.AreEqual("method-not-allowed", body.RootElement.GetProperty("error").GetProperty("code").GetString());
+        Assert.AreEqual(0, siteverify.Calls);
+    }
+
+    [TestMethod]
+    public async Task TheTraceOfAnIncomingRequestIsTheTraceOfTheResponseAndTheReceiptLog()
+    {
+        const string traceId = "4bf92f3577b34da6a3ce929d0e0e4736";
+        using var plain = new HttpClient(new SocketsHttpHandler { ActivityHeadersPropagator = null }) { BaseAddress = client.BaseAddress };
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/contact") { Content = JsonContent.Create(Valid()) };
+        request.Headers.Add("traceparent", $"00-{traceId}-00f067aa0ba902b7-01");
+
+        using var response = await plain.SendAsync(request);
+
+        Assert.AreEqual(traceId, response.Headers.GetValues("X-Trace-Id").Single());
+        Assert.AreEqual(traceId, ((ScalarValue)logs.Entries.Single().Properties["TraceId"]).Value);
     }
 
     [TestMethod]
@@ -111,9 +157,10 @@ public sealed class ContactRequestTests
     {
         var response = await client.PostAsJsonAsync("/contact", Valid() with { Name = value, Email = value, Message = value });
         Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.AreEqual("application/problem+json", response.Content.Headers.ContentType!.MediaType);
+        Assert.AreEqual("application/json", response.Content.Headers.ContentType!.MediaType);
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        var errors = body.RootElement.GetProperty("errors");
+        Assert.AreEqual("validation-failed", body.RootElement.GetProperty("error").GetProperty("code").GetString());
+        var errors = body.RootElement.GetProperty("error").GetProperty("fields");
         foreach (var key in new[] { "name", "email", "message" }) {
             Assert.IsTrue(errors.TryGetProperty(key, out _));
         }
@@ -142,7 +189,7 @@ public sealed class ContactRequestTests
     [DataRow("viewing")]
     [DataRow("other")]
     public async Task AcceptsAllFoundationSubjects(string subject) =>
-        Assert.AreEqual(HttpStatusCode.NoContent,
+        Assert.AreEqual(HttpStatusCode.OK,
             (await client.PostAsJsonAsync("/contact", Valid() with { Subject = subject })).StatusCode);
 
     [TestMethod]
@@ -191,7 +238,7 @@ public sealed class ContactRequestTests
     [TestMethod]
     public async Task SendsOnlySecretAndTokenToCanonicalSiteverify()
     {
-        Assert.AreEqual(HttpStatusCode.NoContent, (await client.PostAsJsonAsync("/contact", Valid())).StatusCode);
+        Assert.AreEqual(HttpStatusCode.OK, (await client.PostAsJsonAsync("/contact", Valid())).StatusCode);
         Assert.AreEqual("https://challenges.cloudflare.com/turnstile/v0/siteverify", siteverify.Url);
         Assert.AreEqual("secret=test-secret&response=test-token", siteverify.Body);
         Assert.IsFalse(logs.Entries.Single().Properties.ContainsKey("TurnstileToken"));
@@ -200,7 +247,7 @@ public sealed class ContactRequestTests
     [TestMethod]
     public async Task AcceptsMaximumTokenLength()
     {
-        Assert.AreEqual(HttpStatusCode.NoContent,
+        Assert.AreEqual(HttpStatusCode.OK,
             (await client.PostAsJsonAsync("/contact", Valid() with { TurnstileToken = new string('x', 2048) })).StatusCode);
         Assert.AreEqual(1, siteverify.Calls);
     }
@@ -215,7 +262,9 @@ public sealed class ContactRequestTests
         siteverify.Response = body;
         var response = await client.PostAsJsonAsync("/contact", Valid());
         Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.AreEqual("application/problem+json", response.Content.Headers.ContentType!.MediaType);
+        Assert.AreEqual("application/json", response.Content.Headers.ContentType!.MediaType);
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.AreEqual("verification-failed", problem.RootElement.GetProperty("error").GetProperty("code").GetString());
         Assert.AreEqual(0, logs.Entries.Count);
         Assert.AreEqual(0, gmail.Requests.Count);
     }
@@ -242,8 +291,10 @@ public sealed class ContactRequestTests
         gmail.GmailResponse = "private-provider-body";
         var response = await client.PostAsJsonAsync("/contact", Valid());
         Assert.AreEqual(HttpStatusCode.ServiceUnavailable, response.StatusCode);
-        Assert.AreEqual("application/problem+json", response.Content.Headers.ContentType!.MediaType);
-        Assert.IsFalse((await response.Content.ReadAsStringAsync()).Contains("private-provider-body"));
+        Assert.AreEqual("application/json", response.Content.Headers.ContentType!.MediaType);
+        var text = await response.Content.ReadAsStringAsync();
+        Assert.IsFalse(text.Contains("private-provider-body"));
+        Assert.AreEqual("unavailable", JsonDocument.Parse(text).RootElement.GetProperty("error").GetProperty("code").GetString());
         Assert.AreEqual(0, logs.Entries.Count);
         Assert.AreEqual(2, gmail.Requests.Count);
     }

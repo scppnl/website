@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.3] - 2026-12-06
+
+### Changed
+
+- **Breaking:** the gateway's own errors (`404` for an unknown path, `500` for a misconfigured
+  upstream, `502` for an unreachable API) are `application/json` envelopes
+  `{ "data": null, "error": { "status", "code", "message" }, "trace": { "traceId" } }` with an
+  `X-Trace-Id` header, instead of plain text. The trace id is that of a valid `traceparent`, else a
+  random one. Answers of the APIs still pass through untouched.
+
 ## [0.0.2] - 2026-12-05
 
 ### Added

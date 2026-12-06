@@ -1,8 +1,11 @@
 using Scpp.Foundation.Booking.Contracts;
+using Scpp.Shared.Api.Hosting.Hosting;
+using Scpp.Shared.Api.Hosting.Logging;
+using Scpp.Shared.Api.Hosting.Telemetry;
+using Scpp.Shared.Api.Hosting.Tracing;
 using Scpp.Foundation.Booking.Api.Configuration;
 using Scpp.Foundation.Booking.Api.Endpoints;
 using Scpp.Foundation.Booking.Api.Email;
-using Scpp.Foundation.Booking.Api.Logging;
 using Scpp.Foundation.Booking.Api.Serialization;
 using Scpp.Foundation.Booking.Api.Validation;
 using Scpp.Foundation.Booking.Api.Verification;
@@ -19,11 +22,13 @@ internal static class BookingApi
         configure?.Invoke(builder);
         builder.Services.AddSingleton(TurnstileSettings.Load(builder.Configuration, builder.Environment));
         builder.Services.AddSingleton(BookingEmailSettings.Load(builder.Configuration));
+        builder.AddApiTelemetry("booking-api", typeof(BookingApi).Assembly);
 
         AddCors(builder);
 
         var app = builder.Build();
         app.UseApiRequestLogging();
+        app.UseApiHosting();
         app.UseCors();
         app.MapGet("/", DummyEndpoint.Get);
         app.MapPost("/bookings", (BookingRequestDto request, BookingEndpoint endpoint, CancellationToken cancellationToken) =>
@@ -55,6 +60,6 @@ internal static class BookingApi
         }
 
         builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
-            policy.WithOrigins(allowedOrigins).WithMethods("POST").WithHeaders("Content-Type")));
+            policy.WithOrigins(allowedOrigins).WithMethods("POST").WithHeaders("Content-Type").WithExposedHeaders(ApiHeaders.TraceId)));
     }
 }

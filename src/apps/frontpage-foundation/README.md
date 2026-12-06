@@ -89,7 +89,7 @@ without publishing API images or bumping API versions. The CLI equivalent is
 `gh workflow run ci.yml --repo=scppnl/website --ref=main -f sites_only=true`.
 
 The API validates and verifies requests, emails the rental team, and then logs a
-receipt. HTTP 204 triggers the existing success state only after Gmail accepts the
+receipt. HTTP 200 triggers the existing success state only after Gmail accepts the
 notification. Email failures return 503, preserve entered values, and require a fresh
 Turnstile token. A booking is still a request awaiting confirmation. Follow the
 [Gmail rollout guide](../../foundation/booking-api/README.md#gmail-configuration-and-rollout)

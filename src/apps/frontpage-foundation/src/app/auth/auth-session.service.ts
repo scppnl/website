@@ -1,6 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { ApiResponse, unwrapApiData } from '../api/api-response';
 import { AUTH_API_BASE_URL } from './auth-api-config';
 import { AuthSession } from './auth-session';
 
@@ -66,7 +67,7 @@ export class AuthSessionService {
   async signOut(): Promise<void> {
     if (!this.available) throw new Error('Auth API is not configured');
     await firstValueFrom(
-      this.http.delete<void>(`${this.baseUrl}/auth/session`, { withCredentials: true }),
+      this.http.delete<unknown>(`${this.baseUrl}/auth/session`, { withCredentials: true }),
     );
     this.signedOutState.set(true);
     this.set('signed-out', null);
@@ -74,9 +75,13 @@ export class AuthSessionService {
 
   private async fetchSession(): Promise<AuthSession | null> {
     try {
-      const session = await firstValueFrom(
-        this.http.get<AuthSession>(`${this.baseUrl}/auth/session`, { withCredentials: true }),
-      );
+      const session = unwrapApiData(
+        await firstValueFrom(
+          this.http.get<ApiResponse<AuthSession> | AuthSession>(`${this.baseUrl}/auth/session`, {
+            withCredentials: true,
+          }),
+        ),
+      ) as AuthSession;
       this.signedOutState.set(false);
       this.set('signed-in', session);
       return session;
