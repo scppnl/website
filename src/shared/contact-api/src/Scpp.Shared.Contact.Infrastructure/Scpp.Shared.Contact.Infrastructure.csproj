@@ -14,6 +14,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Scpp.Shared.Contact.Domain/Scpp.Shared.Contact.Domain.csproj" />
+    <ProjectReference Include="../../../gmail/src/Scpp.Shared.Gmail/Scpp.Shared.Gmail.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Scpp.Shared.Contact.Api" />

@@ -1,6 +1,6 @@
 using Scpp.Shared.Contact.Models;
 using Scpp.Shared.Contact.Api.UnitTests.Email;
-using Scpp.Shared.Contact.Infrastructure.Email;
+using Scpp.Shared.Gmail;
 using Microsoft.Extensions.Configuration;
 using Scpp.Shared.Contact.Infrastructure.Verification;
 using Scpp.Shared.Contact.Api.UnitTests.Testing;
@@ -45,8 +45,8 @@ public sealed class ContactRequestTests
                     ["ContactEmail:AssociationTo"] = "info@scpp.nl",
                     ["CONTACT_GMAIL_OAUTH_JSON"] = "{\"client_id\":\"test\",\"client_secret\":\"test\",\"refresh_token\":\"test\"}"
                 });
-                builder.Services.AddHttpClient("gmail-oauth").ConfigurePrimaryHttpMessageHandler(() => gmail);
-                builder.Services.AddHttpClient<GmailContactEmailSender>().ConfigurePrimaryHttpMessageHandler(() => gmail);
+                builder.Services.AddHttpClient(GmailClients.OAuth).ConfigurePrimaryHttpMessageHandler(() => gmail);
+                builder.Services.AddHttpClient(GmailClients.Send).ConfigurePrimaryHttpMessageHandler(() => gmail);
                 builder.Services.AddSingleton<ILogEventSink>(logs);
                 builder.Services.AddHttpClient<TurnstileVerifier>().ConfigurePrimaryHttpMessageHandler(() => siteverify);
             });

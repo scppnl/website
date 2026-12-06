@@ -1,10 +1,9 @@
 using System.Text.Json.Serialization;
-using Scpp.Shared.Contact.Infrastructure.Email;
 
-namespace Scpp.Shared.Contact.Infrastructure.Serialization;
+namespace Scpp.Shared.Gmail;
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
-[JsonSerializable(typeof(GmailOAuthCredentials))]
+[JsonSerializable(typeof(GmailCredentials))]
 [JsonSerializable(typeof(GmailTokenResponse))]
 [JsonSerializable(typeof(GmailSendRequest))]
 [JsonSerializable(typeof(GmailSendResponse))]

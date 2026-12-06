@@ -1,6 +1,5 @@
-using System.Globalization;
-using System.Text;
 using Scpp.Shared.Contact.Domain.Models;
+using Scpp.Shared.Gmail;
 
 namespace Scpp.Shared.Contact.Infrastructure.Email;
 
@@ -32,13 +31,10 @@ internal static class ContactEmailMessage
             {request.Message}
             """;
         var title = request.Source == "foundation" ? $"Contact stichting – {subject}" : "Contact vereniging";
-        var encodedSubject = Convert.ToBase64String(Encoding.UTF8.GetBytes(title));
-        var body = Convert.ToBase64String(Encoding.UTF8.GetBytes(text.ReplaceLineEndings("\r\n")), Base64FormattingOptions.InsertLineBreaks);
-        var mime = $"From: {settings.From}\r\nTo: {to}\r\nReply-To: {request.Email}\r\n" +
-            $"Subject: =?utf-8?B?{encodedSubject}?=\r\nDate: {now.UtcDateTime.ToString("r", CultureInfo.InvariantCulture)}\r\n" +
-            $"Message-ID: <{Guid.NewGuid():N}@scpp.nl>\r\nMIME-Version: 1.0\r\n" +
-            $"Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n{body}\r\n";
-        return Convert.ToBase64String(Encoding.UTF8.GetBytes(mime)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        return GmailRawMessage.Create(new()
+        {
+            From = settings.From, To = to, ReplyTo = request.Email, Subject = title, Text = text,
+        }, now);
     }
 
     private static string Optional(string? value) => string.IsNullOrWhiteSpace(value) ? "Niet opgegeven" : value;

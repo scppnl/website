@@ -7,6 +7,7 @@ using Scpp.Foundation.Booking.Api.Serialization;
 using Scpp.Foundation.Booking.Api.Validation;
 using Scpp.Foundation.Booking.Api.Verification;
 using Scpp.Foundation.Booking.Contracts;
+using Scpp.Shared.Gmail;
 using Scpp.Foundation.Booking.Api.Email;
 using Scpp.Foundation.Booking.Api.Configuration;
 using Scpp.Shared.Api.Hosting.Results;
@@ -196,9 +197,9 @@ public sealed class BookingEndpointTests
         };
         var settings = new BookingEmailSettings("noreply@scpp.nl", "verhuur@scpp.nl",
             new() { ClientId = "client", ClientSecret = "secret", RefreshToken = "refresh" });
-        using var tokens = new GmailTokenProvider(gmail, settings, Clock);
+        using var tokens = new GmailTokenProvider(gmail, settings.Credentials, Clock);
         using var gmailClient = gmail.CreateClient("");
-        var sender = new GmailBookingEmailSender(gmailClient, tokens, settings, Clock, NullLogger<GmailBookingEmailSender>.Instance);
+        var sender = new GmailBookingEmailSender(new GmailSender(gmailClient, tokens), settings, Clock, NullLogger<GmailBookingEmailSender>.Instance);
         using var verificationClient = new HttpClient(new SiteverifyStub());
         var result = await new BookingEndpoint(new BookingRequestValidator(Clock), receiptLogger, new TurnstileVerifier(verificationClient, new("secret", ["blokhutdewildert.nl"])), sender).PostAsync(Request(), cancellation.Token);
         Assert.IsInstanceOfType<ApiEmptyResult>(result.Result);

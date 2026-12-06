@@ -1,3 +1,3 @@
-namespace Scpp.Shared.Contact.Infrastructure.Email;
+namespace Scpp.Shared.Gmail;
 
 internal sealed record GmailSendRequest(string Raw);

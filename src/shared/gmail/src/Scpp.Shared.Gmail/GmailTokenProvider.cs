@@ -1,9 +1,12 @@
 using System.Net.Http.Json;
-using Scpp.Shared.Contact.Infrastructure.Serialization;
 
-namespace Scpp.Shared.Contact.Infrastructure.Email;
+namespace Scpp.Shared.Gmail;
 
-internal sealed class GmailTokenProvider(IHttpClientFactory clients, ContactEmailSettings settings, TimeProvider clock) : IDisposable
+/// <summary>
+/// Exchanges the refresh token for an access token and keeps that token until shortly before it expires. One instance serves
+/// every sender in the process, so concurrent messages cause one refresh.
+/// </summary>
+public sealed class GmailTokenProvider(IHttpClientFactory clients, GmailCredentials credentials, TimeProvider clock) : IDisposable
 {
     private readonly SemaphoreSlim refreshLock = new(1, 1);
     private string? accessToken;
@@ -27,13 +30,13 @@ internal sealed class GmailTokenProvider(IHttpClientFactory clients, ContactEmai
         Justification = "Google OAuth uses this fixed protocol endpoint; it is not deployment configuration.")]
     private async Task<string> RefreshAsync(CancellationToken cancellationToken)
     {
-        using var client = clients.CreateClient("gmail-oauth");
+        using var client = clients.CreateClient(GmailClients.OAuth);
         using var body = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["grant_type"] = "refresh_token",
-            ["client_id"] = settings.Credentials.ClientId!,
-            ["client_secret"] = settings.Credentials.ClientSecret!,
-            ["refresh_token"] = settings.Credentials.RefreshToken!
+            ["client_id"] = credentials.ClientId!,
+            ["client_secret"] = credentials.ClientSecret!,
+            ["refresh_token"] = credentials.RefreshToken!
         });
         using var response = await client.PostAsync("https://oauth2.googleapis.com/token", body, cancellationToken);
         if (!response.IsSuccessStatusCode) {

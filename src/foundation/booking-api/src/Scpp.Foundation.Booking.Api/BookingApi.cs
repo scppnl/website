@@ -9,6 +9,7 @@ using Scpp.Foundation.Booking.Api.Email;
 using Scpp.Foundation.Booking.Api.Serialization;
 using Scpp.Foundation.Booking.Api.Validation;
 using Scpp.Foundation.Booking.Api.Verification;
+using Scpp.Shared.Gmail;
 
 namespace Scpp.Foundation.Booking.Api;
 
@@ -43,11 +44,9 @@ internal static class BookingApi
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<BookingRequestValidator>();
         builder.Services.AddHttpClient<TurnstileVerifier>(client => client.Timeout = TimeSpan.FromSeconds(10));
-        builder.Services.AddSingleton<GmailTokenProvider>();
-        builder.Services.AddHttpClient("gmail-oauth", client => client.Timeout = Timeout.InfiniteTimeSpan)
-            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
-        builder.Services.AddHttpClient<IBookingEmailSender, GmailBookingEmailSender>(client => client.Timeout = Timeout.InfiniteTimeSpan)
-            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        builder.Services.AddGmail(provider => provider.GetRequiredService<BookingEmailSettings>().Credentials);
+        // Transient: the sender holds a typed HTTP client, which must be renewed with its handler.
+        builder.Services.AddTransient<IBookingEmailSender, GmailBookingEmailSender>();
         builder.Services.AddScoped<BookingEndpoint>();
     }
 
