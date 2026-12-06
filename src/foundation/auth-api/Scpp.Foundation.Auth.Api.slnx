@@ -3,6 +3,9 @@
     <Project Path="src/Scpp.Foundation.Auth.Api/Scpp.Foundation.Auth.Api.csproj" />
     <Project Path="src/Scpp.Foundation.Auth.Contracts/Scpp.Foundation.Auth.Contracts.csproj" />
   </Folder>
+  <Folder Name="/shared/">
+    <Project Path="../../shared/api-hosting/src/Scpp.Shared.Api.Hosting/Scpp.Shared.Api.Hosting.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Scpp.Foundation.Auth.Api.UnitTests/Scpp.Foundation.Auth.Api.UnitTests.csproj" />
   </Folder>

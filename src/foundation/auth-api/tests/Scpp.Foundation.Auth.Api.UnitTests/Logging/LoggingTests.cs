@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Scpp.Foundation.Auth.Api.Logging;
+using Scpp.Shared.Api.Hosting.Logging;
 using Scpp.Foundation.Auth.Api.Sessions;
 using Scpp.Foundation.Auth.Api.UnitTests.Testing;
 using Serilog.Core;

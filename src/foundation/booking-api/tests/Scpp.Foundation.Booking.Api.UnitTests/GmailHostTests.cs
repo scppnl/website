@@ -38,7 +38,7 @@ public sealed class GmailHostTests
                 Name = "Test Renter", Email = address, Building = "groot", GroupType = "family",
                 Date = new(2099, 6, 4), Dayparts = ["ochtend"], Guests = 10, TurnstileToken = "fresh-token"
             }, BookingJsonContext.Default.BookingRequestDto);
-            Assert.AreEqual(HttpStatusCode.NoContent, response.StatusCode);
+            Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
         }
         Assert.HasCount(1, oauth.Requests, "Typed senders must share the singleton token cache.");
         Assert.AreEqual("https://oauth2.googleapis.com/token", oauth.Requests.Single().Url);

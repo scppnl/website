@@ -22,6 +22,6 @@ export class BookingRequestService {
     if (!this.available) {
       throw new Error('The booking API base URL is not configured.');
     }
-    await firstValueFrom(this.http.post<void>(`${baseUrl}/bookings`, { ...request, turnstileToken }));
+    await firstValueFrom(this.http.post<unknown>(`${baseUrl}/bookings`, { ...request, turnstileToken }));
   }
 }

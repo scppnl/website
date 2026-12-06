@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { AUTH_API_BASE_URL } from './auth-api-config';
 import { AuthSessionService } from './auth-session.service';
+import { apiBody, apiErrorBody } from '../api/api-response-testing';
 
 const url = 'https://auth.example.nl/auth/session';
 const session = {
@@ -24,12 +25,19 @@ describe('AuthSessionService', () => {
   );
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
+  it('still reads a response that is not an envelope yet', async () => {
+    const pending = TestBed.inject(AuthSessionService).current();
+    TestBed.inject(HttpTestingController).expectOne(url).flush(session);
+
+    expect(await pending).toEqual(session);
+  });
+
   it('reads the session with credentials', async () => {
     const pending = TestBed.inject(AuthSessionService).current();
     const request = TestBed.inject(HttpTestingController).expectOne(url);
     expect(request.request.method).toBe('GET');
     expect(request.request.withCredentials).toBe(true);
-    request.flush(session);
+    request.flush(apiBody(session));
 
     expect(await pending).toEqual(session);
   });
@@ -57,7 +65,7 @@ describe('AuthSessionService', () => {
       return [service.status(), service.session()] as const;
     };
 
-    expect(await answer((r) => r.flush(session))).toEqual(['signed-in', session]);
+    expect(await answer((r) => r.flush(apiBody(session)))).toEqual(['signed-in', session]);
     expect(await answer((r) => r.flush(null, { status: 401, statusText: 'Unauthorized' }))).toEqual(
       ['signed-out', null],
     );
@@ -71,7 +79,7 @@ describe('AuthSessionService', () => {
     const service = TestBed.inject(AuthSessionService);
     const first = service.load();
     const second = service.load();
-    TestBed.inject(HttpTestingController).expectOne(url).flush(session);
+    TestBed.inject(HttpTestingController).expectOne(url).flush(apiBody(session));
 
     expect(await first).toEqual(session);
     expect(await second).toEqual(session);
@@ -87,7 +95,7 @@ describe('AuthSessionService', () => {
     expect(service.status()).toBe('unavailable');
 
     const second = service.ensureLoaded();
-    http.expectOne(url).flush(session);
+    http.expectOne(url).flush(apiBody(session));
     expect(await second).toEqual(session);
 
     expect(await service.ensureLoaded()).toEqual(session);
@@ -117,7 +125,7 @@ describe('AuthSessionService', () => {
     const request = TestBed.inject(HttpTestingController).expectOne(url);
     expect(request.request.method).toBe('DELETE');
     expect(request.request.withCredentials).toBe(true);
-    request.flush(null, { status: 204, statusText: 'No Content' });
+    request.flush(apiBody(), { status: 200, statusText: 'OK' });
 
     await expect(pending).resolves.toBeUndefined();
   });
@@ -125,12 +133,12 @@ describe('AuthSessionService', () => {
   it('remembers that this page signed the user out', async () => {
     const service = TestBed.inject(AuthSessionService);
     const load = service.load();
-    TestBed.inject(HttpTestingController).expectOne(url).flush(session);
+    TestBed.inject(HttpTestingController).expectOne(url).flush(apiBody(session));
     await load;
     expect(service.signedOut()).toBe(false);
 
     const pending = service.signOut();
-    TestBed.inject(HttpTestingController).expectOne(url).flush(null, { status: 204, statusText: 'No Content' });
+    TestBed.inject(HttpTestingController).expectOne(url).flush(apiBody(), { status: 200, statusText: 'OK' });
     await pending;
 
     expect(service.signedOut()).toBe(true);

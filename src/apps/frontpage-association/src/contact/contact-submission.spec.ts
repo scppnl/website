@@ -9,6 +9,7 @@ import {
 import { provideRouter } from "@angular/router";
 import { ContactForm } from "./contact-form";
 import { CONTACT_API_BASE_URL } from "./contact-api-config";
+import { apiBody, apiErrorBody } from "../api/api-response-testing";
 
 const url = "https://contact-api-979979719406.europe-west4.run.app/contact";
 
@@ -100,7 +101,7 @@ describe("association contact submission", () => {
             ).disabled,
         ).toBe(true);
         expect(element.textContent).not.toContain("bericht is ontvangen");
-        request.flush(null, { status: 204, statusText: "No Content" });
+        request.flush(apiBody(), { status: 200, statusText: "OK" });
         await fixture.whenStable();
         await vi.waitFor(() =>
             expect(element.textContent).toContain("bericht is ontvangen"),
@@ -144,7 +145,7 @@ describe("association contact submission", () => {
         fill();
         submit();
         http.expectOne(url).flush(
-            { errors: { name: ["invalid"] } },
+            apiErrorBody(400, "validation-failed", { name: ["invalid"] }),
             { status: 400, statusText: "Bad Request" },
         );
         await fixture.whenStable();
@@ -221,7 +222,7 @@ describe("association contact submission", () => {
             submit();
             const retry = http.expectOne(url);
             expect(retry.request.body.turnstileToken).toBe("next-token");
-            retry.flush(null, { status: 204, statusText: "No Content" });
+            retry.flush(apiBody(), { status: 200, statusText: "OK" });
             await fixture.whenStable();
         },
     );

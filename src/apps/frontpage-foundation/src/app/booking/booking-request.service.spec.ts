@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { BookingRequest } from './booking-request';
 import { BOOKING_TURNSTILE_SITE_KEY } from './booking-turnstile';
 import { BOOKING_API_BASE_URL, BookingRequestService } from './booking-request.service';
+import { apiBody, apiErrorBody } from '../api/api-response-testing';
 
 const request: BookingRequest = {
   name: 'Test Renter',
@@ -46,7 +47,7 @@ describe('BookingRequestService', () => {
     expect(pending.request.method).toBe('POST');
     expect(pending.request.body).toEqual({ ...request, turnstileToken: 'fresh-token' });
     expect(resolved).toBe(false);
-    pending.flush(null, { status: 204, statusText: 'No Content' });
+    pending.flush(apiBody(), { status: 200, statusText: 'OK' });
     await result;
     expect(resolved).toBe(true);
   });
@@ -57,7 +58,7 @@ describe('BookingRequestService', () => {
     const result = expect(service.submit(request, 'fresh-token')).rejects.toMatchObject({ status });
     http
       .expectOne('https://booking.example.org/bookings')
-      .flush({ errors: {} }, { status, statusText: 'Error' });
+      .flush(apiErrorBody(status, 'error'), { status, statusText: 'Error' });
     await result;
   });
 

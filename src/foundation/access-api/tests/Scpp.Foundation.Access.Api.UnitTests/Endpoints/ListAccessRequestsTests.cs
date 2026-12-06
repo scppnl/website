@@ -19,7 +19,7 @@ public sealed class ListAccessRequestsTests
         using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests", TestTokens.Karin());
 
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
-        Assert.AreEqual("[]", (await response.Content.ReadAsStringAsync()).Trim());
+        Assert.AreEqual(0, (await ApiBody.DataAsync(response)).GetArrayLength());
     }
 
     [TestMethod]
@@ -100,8 +100,7 @@ public sealed class ListAccessRequestsTests
         using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests?" + query, TestTokens.Karin());
 
         Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.IsTrue(body.RootElement.GetProperty("errors").TryGetProperty("status", out _));
+        Assert.IsTrue((await ApiBody.FieldsAsync(response)).TryGetProperty("status", out _));
         Assert.IsEmpty(host.Cloud.FirestoreCalls);
     }
 
@@ -195,7 +194,7 @@ public sealed class ListAccessRequestsTests
     {
         using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests" + query, TestTokens.Karin());
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
-        var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        return [.. document.RootElement.EnumerateArray().Select(item => item.Clone())];
+        var data = await ApiBody.DataAsync(response);
+        return [.. data.EnumerateArray()];
     }
 }

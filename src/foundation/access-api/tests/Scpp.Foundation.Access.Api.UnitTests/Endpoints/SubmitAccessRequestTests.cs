@@ -20,8 +20,8 @@ public sealed class SubmitAccessRequestTests
         using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access-requests", token, AccessTestHost.SubmitJson(Start, TimeSpan.FromHours(6)));
 
         Assert.AreEqual(HttpStatusCode.Created, response.StatusCode);
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        var root = body.RootElement;
+        var body = await ApiBody.DataAsync(response);
+        var root = body;
         var id = root.GetProperty("id").GetString()!;
         Assert.AreEqual($"/access-requests/{id}", response.Headers.Location!.OriginalString);
         Assert.AreEqual("mila@scpp.nl", root.GetProperty("requester").GetProperty("email").GetString());
@@ -48,9 +48,9 @@ public sealed class SubmitAccessRequestTests
 
         using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access-requests", TestTokens.Valid());
 
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.IsFalse(body.RootElement.TryGetProperty("decision", out _));
-        Assert.IsFalse(body.RootElement.TryGetProperty("expiresAt", out _));
+        var body = await ApiBody.DataAsync(response);
+        Assert.IsFalse(body.TryGetProperty("decision", out _));
+        Assert.IsFalse(body.TryGetProperty("expiresAt", out _));
     }
 
     [TestMethod]
@@ -64,10 +64,10 @@ public sealed class SubmitAccessRequestTests
         using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access-requests", token, body);
 
         Assert.AreEqual(HttpStatusCode.Created, response.StatusCode);
-        using var created = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.AreEqual("mila@scpp.nl", created.RootElement.GetProperty("requester").GetProperty("email").GetString());
-        Assert.AreNotEqual("chosen", created.RootElement.GetProperty("id").GetString());
-        Assert.AreEqual("pending", created.RootElement.GetProperty("status").GetString());
+        var created = await ApiBody.DataAsync(response);
+        Assert.AreEqual("mila@scpp.nl", created.GetProperty("requester").GetProperty("email").GetString());
+        Assert.AreNotEqual("chosen", created.GetProperty("id").GetString());
+        Assert.AreEqual("pending", created.GetProperty("status").GetString());
         var fields = StoredFields(host.Cloud.FirestoreCalls.Single());
         Assert.AreEqual("mila@scpp.nl", fields.GetProperty("requester").GetProperty("mapValue").GetProperty("fields").GetProperty("email").GetProperty("stringValue").GetString());
         Assert.DoesNotContain("karin", host.Cloud.FirestoreCalls.Single().Body);
@@ -81,10 +81,10 @@ public sealed class SubmitAccessRequestTests
 
         using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access-requests", token, AccessTestHost.SubmitJson(Start, TimeSpan.FromHours(6), "  Winterkamp welpen: opbouw.  "));
 
-        using var created = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var created = await ApiBody.DataAsync(response);
         var call = host.Cloud.FirestoreCalls.Single();
         var fields = StoredFields(call);
-        Assert.AreEqual(created.RootElement.GetProperty("id").GetString(), call.DocumentId);
+        Assert.AreEqual(created.GetProperty("id").GetString(), call.DocumentId);
         var requester = fields.GetProperty("requester").GetProperty("mapValue").GetProperty("fields");
         Assert.AreEqual("mila@scpp.nl", requester.GetProperty("email").GetProperty("stringValue").GetString());
         Assert.AreEqual("Mila Koster", requester.GetProperty("name").GetProperty("stringValue").GetString());
@@ -94,10 +94,10 @@ public sealed class SubmitAccessRequestTests
         Assert.AreEqual(AccessTestHost.Instant(Start.AddHours(6)), fields.GetProperty("end").GetProperty("timestampValue").GetString());
         Assert.AreEqual("Winterkamp welpen: opbouw.", fields.GetProperty("reason").GetProperty("stringValue").GetString());
         Assert.AreEqual("pending", fields.GetProperty("status").GetProperty("stringValue").GetString());
-        Assert.AreEqual(created.RootElement.GetProperty("submittedAt").GetString(), fields.GetProperty("submittedAt").GetProperty("timestampValue").GetString());
+        Assert.AreEqual(created.GetProperty("submittedAt").GetString(), fields.GetProperty("submittedAt").GetProperty("timestampValue").GetString());
         var entry = fields.GetProperty("history").GetProperty("arrayValue").GetProperty("values").EnumerateArray().Single().GetProperty("mapValue").GetProperty("fields");
         Assert.AreEqual("submitted", entry.GetProperty("event").GetProperty("stringValue").GetString());
-        Assert.AreEqual(created.RootElement.GetProperty("submittedAt").GetString(), entry.GetProperty("at").GetProperty("timestampValue").GetString());
+        Assert.AreEqual(created.GetProperty("submittedAt").GetString(), entry.GetProperty("at").GetProperty("timestampValue").GetString());
         Assert.IsFalse(entry.GetProperty("revised").GetProperty("booleanValue").GetBoolean());
         Assert.IsFalse(fields.TryGetProperty("decision", out _));
     }
@@ -122,8 +122,8 @@ public sealed class SubmitAccessRequestTests
 
         using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access-requests", TestTokens.Valid());
 
-        using var created = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.AreEqual(JsonValueKind.Null, created.RootElement.GetProperty("requester").GetProperty("name").ValueKind);
+        var created = await ApiBody.DataAsync(response);
+        Assert.AreEqual(JsonValueKind.Null, created.GetProperty("requester").GetProperty("name").ValueKind);
         var requester = StoredFields(host.Cloud.FirestoreCalls.Single()).GetProperty("requester").GetProperty("mapValue").GetProperty("fields");
         Assert.IsTrue(requester.GetProperty("name").TryGetProperty("nullValue", out _));
     }
@@ -172,10 +172,10 @@ public sealed class SubmitAccessRequestTests
 
         Assert.AreEqual(HttpStatusCode.Created, response.StatusCode);
         Assert.AreEqual(2, host.Cloud.FirestoreCalls.Count);
-        using var created = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.AreEqual(host.Cloud.FirestoreCalls.Last().DocumentId, created.RootElement.GetProperty("id").GetString());
+        var created = await ApiBody.DataAsync(response);
+        Assert.AreEqual(host.Cloud.FirestoreCalls.Last().DocumentId, created.GetProperty("id").GetString());
         Assert.AreNotEqual(host.Cloud.FirestoreCalls.First().DocumentId, host.Cloud.FirestoreCalls.Last().DocumentId);
-        Assert.AreEqual(created.RootElement.GetProperty("id").GetString(), response.Headers.Location!.OriginalString.Split('/').Last());
+        Assert.AreEqual(created.GetProperty("id").GetString(), response.Headers.Location!.OriginalString.Split('/').Last());
     }
 
     [TestMethod]
@@ -199,7 +199,8 @@ public sealed class SubmitAccessRequestTests
         using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access-requests", TestTokens.Valid());
 
         Assert.AreEqual(HttpStatusCode.ServiceUnavailable, response.StatusCode);
-        Assert.AreEqual("application/problem+json", response.Content.Headers.ContentType!.MediaType);
+        Assert.AreEqual("application/json", response.Content.Headers.ContentType!.MediaType);
+        Assert.AreEqual("unavailable", (await ApiBody.ErrorAsync(response)).GetProperty("code").GetString());
         Assert.AreEqual(1, host.Cloud.FirestoreCalls.Count, "a failure is not retried");
         var text = await response.Content.ReadAsStringAsync();
         Assert.DoesNotContain("member@scpp.nl", text);
@@ -238,8 +239,7 @@ public sealed class SubmitAccessRequestTests
             AccessTestHost.SubmitJson(DateTimeOffset.UtcNow.AddDays(-1), TimeSpan.FromHours(2), "kort"));
 
         Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
-        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        var errors = problem.RootElement.GetProperty("errors");
+        var errors = await ApiBody.FieldsAsync(response);
         Assert.IsTrue(errors.TryGetProperty("start", out _));
         Assert.IsTrue(errors.TryGetProperty("reason", out _));
         Assert.IsFalse(errors.TryGetProperty("locks", out _));

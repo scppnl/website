@@ -4,6 +4,7 @@ import { provideHttpClientTesting, HttpTestingController } from '@angular/common
 import { CONTACT_API_BASE_URL } from './contact-api-config';
 import { turnstileProviders } from './turnstile-testing';
 import { appConfig } from '../app';
+import { apiBody, apiErrorBody } from '../api/api-response-testing';
 
 const origin = 'https://contact-api-979979719406.europe-west4.run.app';
 
@@ -38,7 +39,7 @@ describe('association /contact page', () => {
       turnstileToken: expect.any(String),
     }));
     expect(request.request.body).not.toHaveProperty('to');
-    request.flush(null, { status: 204, statusText: 'No Content' });
+    request.flush(apiBody(), { status: 200, statusText: 'OK' });
     await harness.fixture.whenStable();
     http.verify();
   });

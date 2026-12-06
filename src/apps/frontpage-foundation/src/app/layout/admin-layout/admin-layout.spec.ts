@@ -5,6 +5,7 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../../app.routes';
 import { AUTH_API_BASE_URL } from '../../auth/auth-api-config';
+import { apiBody, apiErrorBody } from '../../api/api-response-testing';
 
 const sessionUrl = 'https://auth.example.nl/auth/session';
 const signedIn = {
@@ -23,7 +24,7 @@ async function settle(harness: RouterTestingHarness) {
 
 function answer(http: HttpTestingController, kind: Answer) {
   const request = http.expectOne(sessionUrl);
-  if (kind === 'signed-in') request.flush(signedIn);
+  if (kind === 'signed-in') request.flush(apiBody(signedIn));
   else if (kind === 'signed-out') request.flush(null, { status: 401, statusText: 'Unauthorized' });
   else request.flush('later', { status: 503, statusText: 'Service Unavailable' });
 }
@@ -89,7 +90,7 @@ describe('foundation /beheer protection', () => {
     (element.querySelector('.account__signout') as HTMLButtonElement).click();
     const request = http.expectOne(sessionUrl);
     expect(request.request.method).toBe('DELETE');
-    request.flush(null, { status: 204, statusText: 'No Content' });
+    request.flush(apiBody(), { status: 200, statusText: 'OK' });
     await settle(harness);
 
     expect(TestBed.inject(Router).url).toBe('/inloggen');

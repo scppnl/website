@@ -5,6 +5,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.6] - 2026-12-06
+
+### Added
+
+- Every request has a W3C trace id, sent as the `X-Trace-Id` response header (exposed to the
+  foundation site through CORS) and as `trace.traceId` in the body. Traces of the incoming
+  requests and the outgoing Google calls are exported to Google Cloud Trace when
+  `Telemetry:Enabled` and `Telemetry:ProjectId` are set; the console log shows `TraceId` and
+  `SpanId`.
+- `GET /auth/session`, `DELETE /auth/session` and `POST /auth/token` use the shared response
+  envelope `{ "data", "error", "trace" }` from `Scpp.Shared.Api.Hosting`. Errors, including
+  unknown paths, wrong methods and unexpected failures, use the same shape with a stable
+  `error.code`.
+
+### Changed
+
+- **Breaking:** the session and token payloads moved under `data`, the `401` and `403` answers
+  now have an envelope body, and the `503` for an unavailable permissions lookup is an
+  `unavailable` envelope instead of plain text.
+- **Breaking:** `DELETE /auth/session` answers `200` with an empty envelope instead of `204`.
+- Logging setup moved to `Scpp.Shared.Api.Hosting`; the output is otherwise unchanged.
+
+`GET /`, `GET /auth/jwks` and the OAuth redirects keep their format.
+
 ## [0.0.5] - 2026-12-05
 
 ### Added

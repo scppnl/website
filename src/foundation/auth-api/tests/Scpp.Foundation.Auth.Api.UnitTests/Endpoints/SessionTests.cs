@@ -18,12 +18,12 @@ public sealed class SessionTests
 
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("no-store", response.Headers.CacheControl!.ToString());
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.AreEqual("member@scpp.nl", body.RootElement.GetProperty("email").GetString());
-        Assert.AreEqual("Jan Jansen", body.RootElement.GetProperty("name").GetString());
-        Assert.AreEqual(DateTimeOffset.Parse("2026-11-21T20:00:00Z"), body.RootElement.GetProperty("expiresAt").GetDateTimeOffset());
-        Assert.AreEqual(JsonValueKind.Array, body.RootElement.GetProperty("permissions").ValueKind);
-        Assert.AreEqual(0, body.RootElement.GetProperty("permissions").GetArrayLength());
+        var body = await ApiBody.DataAsync(response);
+        Assert.AreEqual("member@scpp.nl", body.GetProperty("email").GetString());
+        Assert.AreEqual("Jan Jansen", body.GetProperty("name").GetString());
+        Assert.AreEqual(DateTimeOffset.Parse("2026-11-21T20:00:00Z"), body.GetProperty("expiresAt").GetDateTimeOffset());
+        Assert.AreEqual(JsonValueKind.Array, body.GetProperty("permissions").ValueKind);
+        Assert.AreEqual(0, body.GetProperty("permissions").GetArrayLength());
     }
 
     [TestMethod]
@@ -38,9 +38,9 @@ public sealed class SessionTests
         using var response = await host.GetAsync("/auth/session", cookie);
 
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.AreEqual("member@scpp.nl", body.RootElement.GetProperty("email").GetString());
-        Assert.AreEqual(JsonValueKind.Null, body.RootElement.GetProperty("name").ValueKind);
+        var body = await ApiBody.DataAsync(response);
+        Assert.AreEqual("member@scpp.nl", body.GetProperty("email").GetString());
+        Assert.AreEqual(JsonValueKind.Null, body.GetProperty("name").ValueKind);
     }
 
     [TestMethod]
@@ -71,6 +71,10 @@ public sealed class SessionTests
         using var response = await host.GetAsync("/auth/session");
 
         Assert.AreEqual(HttpStatusCode.Unauthorized, response.StatusCode);
+        var envelope = await ApiBody.EnvelopeAsync(response);
+        Assert.AreEqual("unauthorized", envelope.GetProperty("error").GetProperty("code").GetString());
+        Assert.AreEqual(JsonValueKind.Null, envelope.GetProperty("data").ValueKind);
+        Assert.AreEqual(response.Headers.GetValues("X-Trace-Id").Single(), envelope.GetProperty("trace").GetProperty("traceId").GetString());
     }
 
     [TestMethod]

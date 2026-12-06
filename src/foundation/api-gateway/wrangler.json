@@ -8,6 +8,12 @@
   "vars": {
     "CONTACT_API_ORIGIN": "https://contact-api-979979719406.europe-west4.run.app",
     "BOOKING_API_ORIGIN": "https://booking-api-979979719406.europe-west4.run.app",
-    "ACCESS_API_ORIGIN": "https://access-api-979979719406.europe-west4.run.app"
+    "ACCESS_API_ORIGIN": "https://access-api-979979719406.europe-west4.run.app",
+    "ALLOWED_ORIGINS": [
+      "https://blokhutdewildert.nl",
+      "https://scpp.nl",
+      "https://scpp-association.de-wildert-penp.workers.dev",
+      "https://scpp-foundation.de-wildert-penp.workers.dev"
+    ]
   }
 }

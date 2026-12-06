@@ -1,9 +1,10 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { ApiResponse, unwrapApiData } from '../api/api-response';
 import { AUTH_API_BASE_URL } from './auth-api-config';
 
-/** What `POST /auth/token` answers. */
+/** The `data` of what `POST /auth/token` answers. */
 interface AccessTokenResponse {
   readonly accessToken: string;
   /** ISO timestamp; the token is never valid for longer than five minutes. */
@@ -43,11 +44,15 @@ export class AccessTokenService {
 
   private async fetch(): Promise<string> {
     if (!this.baseUrl) throw new Error('Auth API is not configured');
-    const response = await firstValueFrom(
-      this.http.post<AccessTokenResponse>(`${this.baseUrl}/auth/token`, null, {
-        withCredentials: true,
-      }),
-    );
+    const response = unwrapApiData(
+      await firstValueFrom(
+        this.http.post<ApiResponse<AccessTokenResponse> | AccessTokenResponse>(
+          `${this.baseUrl}/auth/token`,
+          null,
+          { withCredentials: true },
+        ),
+      ),
+    ) as AccessTokenResponse;
     this.cached = {
       token: response.accessToken,
       validUntil: Date.parse(response.expiresAt) - MARGIN_MS,

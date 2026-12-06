@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
@@ -26,8 +25,8 @@ internal static class TestAccessTokens
 
     internal static async Task<string> ReadTokenAsync(HttpResponseMessage response)
     {
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        return body.RootElement.GetProperty("accessToken").GetString()!;
+        var body = await ApiBody.DataAsync(response);
+        return body.GetProperty("accessToken").GetString()!;
     }
 
     internal static string TamperPayload(string token)

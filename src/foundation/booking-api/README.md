@@ -2,7 +2,7 @@
 
 The .NET 10 Native AOT API accepts `POST /bookings`. It validates booking
 fields and Turnstile verification before emailing the rental team, logging one
-receipt and returning `204`. It does not store bookings. Receipt logs retain the existing booking
+receipt and returning `200` with an empty envelope. It does not store bookings. Receipt logs retain the existing booking
 fields, including contact details and remarks; tokens and secrets are excluded.
 
 ## Cloudflare and GitHub setup
@@ -102,12 +102,14 @@ booking URL. This rebuilds/deploys the websites without publishing API images.
 
 Keep the existing booking JSON fields and append `turnstileToken`, a nonblank
 string of at most 2,048 characters, obtained from the widget for this attempt.
-Validation failures return `400` with field errors. After field validation the API
+Validation failures return `400` `validation-failed` with `error.fields`. Every response is
+the shared envelope `{ "data", "error", "trace" }` with an `X-Trace-Id` header (see the
+[api-hosting README](../../shared/api-hosting/README.md)). After field validation the API
 POSTs the secret and token to Cloudflare Siteverify with a ten-second timeout.
 Only `success: true`, action `booking`, and an exact allowed hostname are accepted.
-Rejected verification returns `403`; provider errors/timeouts or malformed
-responses return `503`. Neither produces a booking receipt. Successful requests
-return `204` and log once only after Gmail accepts the email. Email failures
+Rejected verification returns `403` `verification-failed`; provider errors/timeouts or malformed
+responses return `503` `unavailable`. Neither produces a booking receipt. Successful requests
+return `200` and log once only after Gmail accepts the email. Email failures
 return `503` without a receipt. Client cancellation propagates through verification
 and OAuth acquisition. Once Gmail submission starts, the API finishes reading the
 response and records an accepted booking even if the visitor disconnects; the
@@ -142,7 +144,7 @@ Official dummy keys cannot pass strict action/hostname checks unchanged; use rea
 development keys for end-to-end testing rather than bypassing verification.
 
 Before release, submit a valid form at `/reserveren` using a real token and confirm
-`204`, delivery to the rental mailbox, correct Reply-To, and one receipt. Check missing/invalid tokens, expiry, fresh-token retry,
+`200`, delivery to the rental mailbox, correct Reply-To, and one receipt. Check missing/invalid tokens, expiry, fresh-token retry,
 and replay rejection after redemption propagation. Live verification remains
 a separate check requiring a configured frontend URL and real widget tokens.
 
@@ -234,7 +236,7 @@ token does not reduce the scope of a previously issued refresh token.
 
 Use a development frontend targeting the deployed API, from a configured CORS and
 Turnstile hostname, to make one controlled request with a fresh real token. Confirm
-`204`, one notification in `verhuur@scpp.nl`, all fields and accents, and that Reply
+`200`, one notification in `verhuur@scpp.nl`, all fields and accents, and that Reply
 targets the applicant. Inspect the `Booking email accepted by Gmail` event and one
 booking receipt. Simulate provider failure in automated tests, never by breaking
 production credentials. Then set **repository Actions variable**

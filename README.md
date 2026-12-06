@@ -353,6 +353,32 @@ Firestore emulator on port 8085, see the guide):
 ASPNETCORE_ENVIRONMENT=Development dotnet run --project src/foundation/access-api/src/Scpp.Foundation.Access.Api -- --urls http://localhost:5083
 ```
 
+### API responses and tracing
+
+The four APIs share one library, `src/shared/api-hosting` (`Scpp.Shared.Api.Hosting`, see its
+[README](src/shared/api-hosting/README.md)), so a change to it selects, builds and releases all four
+APIs. It holds the response contract, error handling, Serilog setup and OpenTelemetry tracing.
+
+Every JSON response has the same envelope, whether it succeeds or fails:
+
+```json
+{ "data": null, "error": { "status": 400, "code": "validation-failed", "message": "…", "fields": { "start": ["…"] } },
+  "trace": { "traceId": "4bf92f3577b34da6a3ce929d0e0e4736" } }
+```
+
+`data` is the payload (or `null`), `error` is `null` on success, and `fields` only appears for
+validation errors. `trace.traceId` is the W3C trace id, also sent as the `X-Trace-Id` header (which
+CORS exposes to the sites), so a failure a visitor reports can be found in Cloud Trace and in the logs
+(`TraceId`). Endpoints that used to answer `204` answer `200` with an empty envelope. The API gateway's
+own errors use the same shape. Not enveloped, but still given `X-Trace-Id`: `GET /` (smoke text),
+`GET /auth/jwks` and the OAuth redirects of the auth API.
+
+The APIs export traces to Google Cloud Trace through the Telemetry API (OTLP) when
+`Telemetry__Enabled=true` and `Telemetry__ProjectId` are set; Terraform sets both and grants the runtime
+accounts `roles/telemetry.tracesWriter` (see [infra/README.md](infra/README.md) for the one manual
+IAM step). Without these settings nothing is exported, which is the default for local development and
+tests. Cloud Trace is free for the first 2.5 million spans a month.
+
 ### Foundation sign-in
 
 The foundation site has a Google Workspace sign-in page at `/inloggen` and a "no access"

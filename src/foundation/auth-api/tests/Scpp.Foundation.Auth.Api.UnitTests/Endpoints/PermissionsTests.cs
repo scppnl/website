@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text.Json;
 using Scpp.Foundation.Auth.Api.UnitTests.Testing;
 
 namespace Scpp.Foundation.Auth.Api.UnitTests.Endpoints;
@@ -19,8 +18,8 @@ public sealed class PermissionsTests
         using var response = await host.GetAsync("/auth/session", cookie);
 
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.AreEqual(0, body.RootElement.GetProperty("permissions").GetArrayLength());
+        var body = await ApiBody.DataAsync(response);
+        Assert.AreEqual(0, body.GetProperty("permissions").GetArrayLength());
         Assert.IsEmpty(host.Google.MetadataRequests);
         Assert.IsEmpty(host.Google.GroupRequests);
     }

@@ -4,7 +4,9 @@ using Scpp.Foundation.Access.Api.Authentication;
 using Scpp.Foundation.Access.Api.Decisions;
 using Scpp.Foundation.Access.Api.Google;
 using Scpp.Foundation.Access.Api.Storage;
+using Scpp.Foundation.Access.Api.Serialization;
 using Scpp.Foundation.Access.Contracts;
+using Scpp.Shared.Api.Hosting.Results;
 
 namespace Scpp.Foundation.Access.Api.Endpoints;
 
@@ -21,12 +23,12 @@ internal sealed class AccessRequestDecisionEndpoint(IAccessRequestStore store, T
     /// <c>PUT /access-requests/{id}/decision</c>: sets or replaces the decision. Idempotent. 200 with the updated request, 400
     /// for invalid input, 403 for the manager's own request, 404, 409 when others kept changing the request, or 503.
     /// </summary>
-    internal async Task<Results<Ok<AccessRequestDto>, ValidationProblem, NotFound, ProblemHttpResult>> PutAsync(
+    internal async Task<Results<ApiResult<AccessRequestDto>, ApiErrorResult>> PutAsync(
         string id, AccessRequestDecisionDto decision, ClaimsPrincipal user, CancellationToken cancellationToken)
     {
         var comment = decision.Comment?.Trim() ?? "";
         if (comment.Length > AccessRequestDecisions.MaxCommentLength) {
-            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+            return ApiResults.Validation(new Dictionary<string, string[]>
             {
                 ["comment"] = [$"Keep the comment to {AccessRequestDecisions.MaxCommentLength} characters."],
             });
@@ -36,21 +38,21 @@ internal sealed class AccessRequestDecisionEndpoint(IAccessRequestStore store, T
             AccessRequestDecisions.Decide(request, decision.Outcome, comment, manager, clock.GetUtcNow()), cancellationToken);
         if (result is { Kind: AccessRequestDecisionResultKind.Applied, Request: { } decided }) {
             logger.LogInformation("Access request {AccessRequestId} is {Status}", decided.Id, decided.Status);
-            return TypedResults.Ok(decided.ToDto());
+            return ApiResults.Ok(decided.ToDto(), AccessJsonContext.Default.ApiResponseAccessRequestDto);
         }
 
         if (result.Kind == AccessRequestDecisionResultKind.NotFound) {
-            return TypedResults.NotFound();
+            return ApiResults.NotFound();
         }
 
         return Problem(result.Kind);
     }
 
     /// <summary>
-    /// <c>DELETE /access-requests/{id}/decision</c>: withdraws the decision, so the request is pending again. 204; 403 for the
+    /// <c>DELETE /access-requests/{id}/decision</c>: withdraws the decision, so the request is pending again. 200 with an empty envelope; 403 for the
     /// manager's own request; 404 when the request does not exist or has no decision; 409; or 503.
     /// </summary>
-    internal async Task<Results<NoContent, NotFound, ProblemHttpResult>> DeleteAsync(
+    internal async Task<Results<ApiEmptyResult, ApiErrorResult>> DeleteAsync(
         string id, ClaimsPrincipal user, CancellationToken cancellationToken)
     {
         var result = await ApplyAsync(id, user, (request, manager) =>
@@ -59,11 +61,11 @@ internal sealed class AccessRequestDecisionEndpoint(IAccessRequestStore store, T
                 : null, cancellationToken);
         if (result.Kind == AccessRequestDecisionResultKind.Applied) {
             logger.LogInformation("Access request {AccessRequestId} decision withdrawn", id);
-            return TypedResults.NoContent();
+            return ApiResults.Empty();
         }
 
         if (result.Kind == AccessRequestDecisionResultKind.NotFound) {
-            return TypedResults.NotFound();
+            return ApiResults.NotFound();
         }
 
         return Problem(result.Kind);
@@ -124,12 +126,10 @@ internal sealed class AccessRequestDecisionEndpoint(IAccessRequestStore store, T
         };
     }
 
-    private static ProblemHttpResult Problem(AccessRequestDecisionResultKind kind) => kind switch
+    private static ApiErrorResult Problem(AccessRequestDecisionResultKind kind) => kind switch
     {
-        AccessRequestDecisionResultKind.OwnRequest =>
-            TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden, title: "You cannot decide on your own request"),
-        AccessRequestDecisionResultKind.Conflict =>
-            TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "The request was changed by someone else; try again"),
-        _ => TypedResults.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "The decision could not be saved"),
+        AccessRequestDecisionResultKind.OwnRequest => ApiResults.Forbidden("You cannot decide on your own request"),
+        AccessRequestDecisionResultKind.Conflict => ApiResults.Conflict("The request was changed by someone else; try again"),
+        _ => ApiResults.Unavailable("The decision could not be saved"),
     };
 }

@@ -20,6 +20,9 @@ public sealed class AccessRequestAuthorizationTests
 
         Assert.AreEqual(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.AreEqual("Bearer", response.Headers.WwwAuthenticate.Single().Scheme);
+        var envelope = await ApiBody.EnvelopeAsync(response);
+        Assert.AreEqual("unauthorized", envelope.GetProperty("error").GetProperty("code").GetString());
+        Assert.AreEqual(response.Headers.GetValues("X-Trace-Id").Single(), envelope.GetProperty("trace").GetProperty("traceId").GetString());
         Assert.AreEqual(0, host.Jwks.Requests);
     }
 
@@ -58,6 +61,7 @@ public sealed class AccessRequestAuthorizationTests
         using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests", TestTokens.WithPermissions(permission));
 
         Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.AreEqual("forbidden", (await ApiBody.ErrorAsync(response)).GetProperty("code").GetString());
     }
 
     [TestMethod]

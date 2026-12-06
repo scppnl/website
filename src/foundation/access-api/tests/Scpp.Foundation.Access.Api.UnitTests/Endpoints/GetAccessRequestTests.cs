@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text.Json;
 using Scpp.Foundation.Access.Api.UnitTests.Testing;
 using Scpp.Foundation.Access.Contracts;
 
@@ -19,8 +18,8 @@ public sealed class GetAccessRequestTests
         using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests/" + AccessRequests.Id, TestTokens.Karin());
 
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        var root = body.RootElement;
+        var body = await ApiBody.DataAsync(response);
+        var root = body;
         Assert.AreEqual(AccessRequests.Id, root.GetProperty("id").GetString());
         Assert.AreEqual("mila@scpp.nl", root.GetProperty("requester").GetProperty("email").GetString());
         Assert.AreEqual("Mila Koster", root.GetProperty("requester").GetProperty("name").GetString());
@@ -46,9 +45,9 @@ public sealed class GetAccessRequestTests
 
         using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests/" + AccessRequests.Id, TestTokens.Karin());
 
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.AreEqual("rejected", body.RootElement.GetProperty("status").GetString());
-        Assert.AreEqual("Dan is het gebouw verhuurd.", body.RootElement.GetProperty("decision").GetProperty("comment").GetString());
+        var body = await ApiBody.DataAsync(response);
+        Assert.AreEqual("rejected", body.GetProperty("status").GetString());
+        Assert.AreEqual("Dan is het gebouw verhuurd.", body.GetProperty("decision").GetProperty("comment").GetString());
     }
 
     [TestMethod]
@@ -73,6 +72,9 @@ public sealed class GetAccessRequestTests
         using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests/" + AccessRequests.Id, TestTokens.Karin());
 
         Assert.AreEqual(HttpStatusCode.NotFound, response.StatusCode);
+        var error = await ApiBody.ErrorAsync(response);
+        Assert.AreEqual("not-found", error.GetProperty("code").GetString());
+        Assert.AreEqual(404, error.GetProperty("status").GetInt32());
     }
 
     [TestMethod]

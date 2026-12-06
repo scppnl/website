@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { AUTH_API_BASE_URL } from '../../auth/auth-api-config';
 import { routes } from '../../app.routes';
+import { apiBody, apiErrorBody } from '../../api/api-response-testing';
 
 const sessionUrl = 'https://auth.example.nl/auth/session';
 const signedIn = {
@@ -37,7 +38,7 @@ describe('foundation /inloggen page', () => {
     const http = TestBed.inject(HttpTestingController);
     if (authApi) {
       const request = http.expectOne(sessionUrl);
-      if (session) request.flush(session);
+      if (session) request.flush(apiBody(session));
       else request.flush(null, { status: 401, statusText: 'Unauthorized' });
       await settle(harness);
     }
@@ -170,7 +171,7 @@ describe('foundation /inloggen page', () => {
     expect(element.querySelector('a.google-btn')).toBeTruthy();
 
     (element.querySelector('.login__retry') as HTMLButtonElement).click();
-    TestBed.inject(HttpTestingController).expectOne(sessionUrl).flush(signedIn);
+    TestBed.inject(HttpTestingController).expectOne(sessionUrl).flush(apiBody(signedIn));
     await settle(harness);
     expect(element.querySelector('h1')?.textContent).toContain('Je bent ingelogd');
   });
@@ -212,7 +213,7 @@ describe('foundation /inloggen page', () => {
       const request = http.expectOne(sessionUrl);
       expect(request.request.method).toBe('DELETE');
       expect(request.request.withCredentials).toBe(true);
-      request.flush(null, { status: 204, statusText: 'No Content' });
+      request.flush(apiBody(), { status: 200, statusText: 'OK' });
       await settle(harness);
 
       expect(element.querySelector('h1')?.textContent).toContain('Welkom terug');

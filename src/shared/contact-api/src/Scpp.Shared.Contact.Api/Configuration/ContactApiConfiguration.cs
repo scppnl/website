@@ -1,3 +1,4 @@
+using Scpp.Shared.Api.Hosting.Tracing;
 using Scpp.Shared.Contact.Api.Serialization;
 using Scpp.Shared.Contact.Api.Interfaces;
 using Scpp.Shared.Contact.Api.Services;
@@ -31,7 +32,7 @@ internal static class ContactApiConfiguration
             var origins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
             if (origins.Length > 0)
             {
-                policy.WithOrigins(origins).WithMethods("POST").WithHeaders("Content-Type");
+                policy.WithOrigins(origins).WithMethods("POST").WithHeaders("Content-Type").WithExposedHeaders(ApiHeaders.TraceId);
             }
         }));
     }

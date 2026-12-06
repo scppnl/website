@@ -16,5 +16,6 @@ public sealed class RootTests
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
         Assert.AreEqual("text/plain", response.Content.Headers.ContentType!.MediaType);
         Assert.AreEqual("Auth API", await response.Content.ReadAsStringAsync());
+        Assert.HasCount(1, response.Headers.GetValues("X-Trace-Id"));
     }
 }

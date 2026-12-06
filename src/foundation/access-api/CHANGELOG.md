@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.4] - 2026-12-06
+
+### Added
+
+- Every request has a W3C trace id, sent as the `X-Trace-Id` response header (exposed through CORS)
+  and as `trace.traceId` in the body. Traces of incoming requests and outgoing HTTP calls are
+  exported to Google Cloud Trace when `Telemetry:Enabled` and `Telemetry:ProjectId` are set; the
+  console log shows `TraceId` and `SpanId`.
+- Every JSON response uses the shared envelope `{ "data", "error", "trace" }` from
+  `Scpp.Shared.Api.Hosting`. Errors, including `401` and `403` from bearer authentication (which keep
+  `WWW-Authenticate`), unknown paths, wrong methods and unexpected failures, have the same shape with a
+  stable `error.code` (`unauthorized`, `forbidden`, `not-found`, `conflict`, `unavailable`, …).
+
+### Changed
+
+- **Breaking:** the request and list payloads moved under `data`, and problems are no longer
+  `application/problem+json`: validation errors are `error.fields` (was `errors`), and the bare `404`
+  of `GET /access-requests/{id}` and the decision endpoints now has an envelope body.
+- **Breaking:** `DELETE /access-requests/{id}/decision` answers `200` with an empty envelope instead of `204`.
+- Logging setup moved to `Scpp.Shared.Api.Hosting`; the output is otherwise unchanged.
+
 ## [0.0.3] - 2026-12-06
 
 ### Added

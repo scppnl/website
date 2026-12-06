@@ -11,6 +11,12 @@ a decision back.
 All paths are lowercase with no `/api` segment. The gateway forwards `/access-requests` to
 this API (`https://api.blokhutdewildert.nl/access-requests`).
 
+Every JSON response uses the shared envelope `{"data": …, "error": null, "trace": {"traceId": "…"}}`:
+the DTOs named below are the `data` value, an error has `"data": null` and
+`"error": {"status", "code", "message", "fields"?}`, and `trace.traceId` equals the `X-Trace-Id` header
+(which CORS exposes to the frontend). See the [api-hosting README](../../shared/api-hosting/README.md)
+for the contract and the tracing setup. `GET /` is plain text.
+
 | Method and path | Who | Behaviour |
 | --- | --- | --- |
 | `GET /` | anyone | plain text `Access API` (deployment smoke check) |
@@ -18,7 +24,7 @@ this API (`https://api.blokhutdewildert.nl/access-requests`).
 | `GET /access-requests?status=` | managers | the requests, optionally filtered by `pending`, `approved` or `rejected`, soonest `start` first; `400` for another status; `503` |
 | `GET /access-requests/{id}` | managers | one request; `404` when unknown; `503` |
 | `PUT /access-requests/{id}/decision` | managers | sets or replaces the decision (`AccessRequestDecisionDto`: `outcome`, `comment`, `notify`); idempotent; `200` with the updated request; `400` for an invalid body; `403` for the manager's own request; `404`; `409`; `503` |
-| `DELETE /access-requests/{id}/decision` | managers | withdraws the decision, so the request is pending again; `204`; `403` for the manager's own request; `404` when there is no request or no decision; `409`; `503` |
+| `DELETE /access-requests/{id}/decision` | managers | withdraws the decision, so the request is pending again; `200` with an empty envelope (`"data": null`); `403` for the manager's own request; `404` when there is no request or no decision; `409`; `503` |
 
 ### Submitting a request
 
@@ -106,7 +112,9 @@ is logged.
 A missing, invalid or expired token is `401` with `WWW-Authenticate: Bearer`; a valid token
 without the manager permission is `403`. Unsupported methods on a route are `405`. An
 anonymous request to an unknown path is also `401`, because the fallback policy requires a
-signed-in user. Problems are `application/problem+json`. The contracts
+signed-in user. Every one of these is an envelope with the codes `unauthorized`, `forbidden`,
+`method-not-allowed` and `not-found` (a `401` keeps its `WWW-Authenticate` header), and an unexpected
+failure is a `500` `internal-error` without details. The contracts
 (`Scpp.Foundation.Access.Contracts`) use strict string enums (integers are rejected) and
 follow the frontend's `lock-access-request.ts` and `access-request.ts`. A request's history
 records `submitted`, `approved`, `rejected` and `withdrawn` events, so undoing a decision in

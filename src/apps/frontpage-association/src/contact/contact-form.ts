@@ -1,6 +1,6 @@
 import { TurnstileWidget } from "./turnstile-widget";
 import { Component, inject, signal, viewChild } from "@angular/core";
-import { HttpErrorResponse } from "@angular/common/http";
+import { apiFieldErrors } from "../api/api-response";
 import { NonNullableFormBuilder, ReactiveFormsModule } from "@angular/forms";
 import { ContactMessageService } from "./contact-message.service";
 import {
@@ -60,12 +60,10 @@ export class ContactForm {
             this.status.set("success");
         } catch (error) {
             this.form.enable();
-            if (error instanceof HttpErrorResponse && error.status === 400) {
-                for (const key of Object.keys(error.error?.errors ?? {})) {
-                    const control = this.form.get(key);
-                    control?.setErrors({ server: true });
-                    control?.markAsTouched();
-                }
+            for (const key of Object.keys(apiFieldErrors(error))) {
+                const control = this.form.get(key);
+                control?.setErrors({ server: true });
+                control?.markAsTouched();
             }
             this.status.set("error");
         } finally {

@@ -4,12 +4,13 @@ using Scpp.Foundation.Auth.Api.Google;
 using Scpp.Foundation.Auth.Api.Sessions;
 using Scpp.Foundation.Auth.Api.Tokens;
 using Scpp.Foundation.Auth.Contracts;
+using Scpp.Shared.Api.Hosting.Responses;
 
 namespace Scpp.Foundation.Auth.Api.Serialization;
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
-[JsonSerializable(typeof(SessionResponseDto))]
-[JsonSerializable(typeof(TokenResponseDto))]
+[JsonSerializable(typeof(ApiResponse<SessionResponseDto>))]
+[JsonSerializable(typeof(ApiResponse<TokenResponseDto>))]
 [JsonSerializable(typeof(JwksDto))]
 [JsonSerializable(typeof(GoogleTokenResponse))]
 [JsonSerializable(typeof(MetadataTokenResponse))]

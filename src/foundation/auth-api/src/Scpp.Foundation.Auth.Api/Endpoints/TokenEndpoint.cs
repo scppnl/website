@@ -2,9 +2,11 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Scpp.Foundation.Auth.Api.Access;
 using Scpp.Foundation.Auth.Api.Configuration;
 using Scpp.Foundation.Auth.Api.Google;
+using Scpp.Foundation.Auth.Api.Serialization;
 using Scpp.Foundation.Auth.Api.Sessions;
 using Scpp.Foundation.Auth.Api.Tokens;
 using Scpp.Foundation.Auth.Contracts;
+using Scpp.Shared.Api.Hosting.Results;
 
 namespace Scpp.Foundation.Auth.Api.Endpoints;
 
@@ -23,27 +25,26 @@ internal sealed class TokenEndpoint(
 {
     internal static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(5);
 
-    internal async Task<Results<Ok<TokenResponseDto>, UnauthorizedHttpResult, StatusCodeHttpResult, ContentHttpResult>> PostAsync(
+    internal async Task<Results<ApiResult<TokenResponseDto>, ApiErrorResult>> PostAsync(
         HttpContext context, CancellationToken cancellationToken)
     {
         var origin = context.Request.Headers.Origin.ToString();
         if (!string.Equals(origin, settings.FrontendOrigin.GetLeftPart(UriPartial.Authority), StringComparison.Ordinal)) {
-            return TypedResults.StatusCode(StatusCodes.Status403Forbidden);
+            return ApiResults.Forbidden("This request is not allowed from this origin.");
         }
 
         var session = sessions.ReadValid(context.Request);
         if (session is null) {
-            return TypedResults.Unauthorized();
+            return ApiResults.Unauthorized();
         }
 
         try {
             var granted = await permissions.ResolveAsync(session.Email, cancellationToken);
-            return TypedResults.Ok(Issue(session, granted));
+            return ApiResults.Ok(Issue(session, granted), AuthJsonContext.Default.ApiResponseTokenResponseDto);
         } catch (GoogleUnavailableException exception) {
             // Fail closed: a token with permissions we could not confirm would outlive the lookup.
             logger.LogWarning(exception, "Access token permissions lookup failed with {FailureCategory}", exception.Category);
-            return TypedResults.Text("Permissions are temporarily unavailable. Please try again.", "text/plain",
-                statusCode: StatusCodes.Status503ServiceUnavailable);
+            return ApiResults.Unavailable(SessionEndpoint.PermissionsUnavailableMessage);
         }
     }
 

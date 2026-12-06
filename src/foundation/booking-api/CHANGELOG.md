@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.9] - 2026-12-06
+
+### Added
+
+- Every request has a W3C trace id, sent as the `X-Trace-Id` response header (exposed through CORS)
+  and as `trace.traceId` in the body. Traces of incoming requests and outgoing HTTP calls are
+  exported to Google Cloud Trace when `Telemetry:Enabled` and `Telemetry:ProjectId` are set; the
+  console log shows `TraceId` and `SpanId`.
+- Every response, including errors, uses the shared envelope `{ "data", "error", "trace" }` from
+  `Scpp.Shared.Api.Hosting`.
+
+### Changed
+
+- **Breaking:** `POST /bookings` answers `200` with an empty envelope instead of `204`. Problems are no
+  longer `application/problem+json`: `400` is `validation-failed` with `error.fields`, a rejected
+  verification is `403` `verification-failed`, and an unavailable verification or failed email is
+  `503` `unavailable`.
+- Logging setup moved to `Scpp.Shared.Api.Hosting`; the output is otherwise unchanged.
+
 ## [0.0.8] - 2026-12-05
 
 ### Changed

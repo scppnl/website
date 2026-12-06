@@ -5,6 +5,7 @@ import { ACCESS_API_BASE_URL } from './access-api-config';
 import { HttpLockAccessRequestService } from './http-lock-access-request.service';
 import { LockAccessRequest } from './lock-access-request';
 import { SessionExpiredError } from './lock-access-request.service';
+import { apiBody, apiErrorBody } from '../api/api-response-testing';
 
 describe('HttpLockAccessRequestService', () => {
   const request: LockAccessRequest = {
@@ -44,7 +45,7 @@ describe('HttpLockAccessRequestService', () => {
       'reason',
       'start',
     ]);
-    call.flush({ id: 'abc' }, { status: 201, statusText: 'Created' });
+    call.flush(apiBody({ id: 'abc' }), { status: 201, statusText: 'Created' });
 
     await expect(result).resolves.toBeUndefined();
   });
@@ -56,7 +57,7 @@ describe('HttpLockAccessRequestService', () => {
     http
       .expectOne('https://api.example.org/access-requests')
       .flush(
-        { errors: { start: ['The start cannot be in the past.'] } },
+        apiErrorBody(400, 'validation-failed', { start: ['The start cannot be in the past.'] }),
         { status: 400, statusText: 'Bad Request' },
       );
 

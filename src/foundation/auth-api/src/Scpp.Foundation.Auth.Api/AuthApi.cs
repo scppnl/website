@@ -5,10 +5,13 @@ using Scpp.Foundation.Auth.Api.Configuration;
 using Scpp.Foundation.Auth.Api.Endpoints;
 using Scpp.Foundation.Auth.Api.Google;
 using Scpp.Foundation.Auth.Api.Http;
-using Scpp.Foundation.Auth.Api.Logging;
 using Scpp.Foundation.Auth.Api.Serialization;
 using Scpp.Foundation.Auth.Api.Sessions;
 using Scpp.Foundation.Auth.Api.Tokens;
+using Scpp.Shared.Api.Hosting.Hosting;
+using Scpp.Shared.Api.Hosting.Logging;
+using Scpp.Shared.Api.Hosting.Telemetry;
+using Scpp.Shared.Api.Hosting.Tracing;
 
 namespace Scpp.Foundation.Auth.Api;
 
@@ -20,17 +23,24 @@ internal static class AuthApi
         builder.AddApiLogging();
         AddServices(builder);
         configure?.Invoke(builder);
+        builder.AddApiTelemetry("auth-api", typeof(AuthApi).Assembly);
         var settings = AuthSettings.Load(builder.Configuration, builder.Environment);
         builder.Services.AddSingleton(settings);
         AddStartupSecrets(builder);
         AddCors(builder, settings);
 
         var app = builder.Build();
-        app.UseApiRequestLogging();
-        app.UseCors();
-        app.UseAuthNoStore();
+        UsePipeline(app);
         MapEndpoints(app);
         return app;
+    }
+
+    private static void UsePipeline(WebApplication app)
+    {
+        app.UseApiRequestLogging();
+        app.UseApiHosting();
+        app.UseCors();
+        app.UseAuthNoStore();
     }
 
     private static void MapEndpoints(WebApplication app)
@@ -114,6 +124,6 @@ internal static class AuthApi
         }
 
         builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
-            policy.WithOrigins(allowedOrigins).WithMethods("GET", "POST", "DELETE").AllowCredentials()));
+            policy.WithOrigins(allowedOrigins).WithMethods("GET", "POST", "DELETE").WithExposedHeaders(ApiHeaders.TraceId).AllowCredentials()));
     }
 }
