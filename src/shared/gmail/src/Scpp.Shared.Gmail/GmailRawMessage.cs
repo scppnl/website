@@ -6,7 +6,17 @@ namespace Scpp.Shared.Gmail;
 /// <summary>Builds the <c>raw</c> value of Gmail's send call: a plain-text UTF-8 message, base64url encoded.</summary>
 public static class GmailRawMessage
 {
-    /// <summary>The most bytes of subject that fit one encoded word of at most 75 characters (RFC 2047): 45 bytes are 60 base64 characters.</summary>
+    /// <summary>
+    /// The most bytes of subject in the first encoded word. RFC 2047 allows at most 76 characters on a line that holds an
+    /// encoded word, and that line starts with the nine characters of <c>Subject: </c>: 39 bytes are 52 base64 characters,
+    /// so the line is 9 + 12 + 52 = 73 characters long.
+    /// </summary>
+    private const int FirstSubjectBytes = 39;
+
+    /// <summary>
+    /// The most bytes of subject in each further encoded word, on a folded line that starts with one space: 45 bytes are
+    /// 60 base64 characters, so the word is 72 characters (at most 75) and the line 73 (at most 76).
+    /// </summary>
     private const int SubjectBytesPerWord = 45;
 
     /// <summary>
@@ -38,7 +48,7 @@ public static class GmailRawMessage
         Span<byte> buffer = stackalloc byte[4];
         foreach (var rune in subject.EnumerateRunes()) {
             var length = rune.EncodeToUtf8(buffer);
-            if (bytes.Count + length > SubjectBytesPerWord) {
+            if (bytes.Count + length > (words.Count == 0 ? FirstSubjectBytes : SubjectBytesPerWord)) {
                 words.Add(Word(bytes));
                 bytes.Clear();
             }

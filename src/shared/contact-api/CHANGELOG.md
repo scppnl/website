@@ -11,8 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Internal: the Gmail sending code (OAuth token cache, sending, address check, message encoding) moved to
   the shared `Scpp.Shared.Gmail` library, which the access API now uses as well. The mail that is sent,
-  the log messages and the `503` on a delivery failure are unchanged. A subject too long for one encoded
-  word (RFC 2047) is now folded over several lines; today's subjects are short, so the mail does not change.
+  the log messages and the `503` on a delivery failure are unchanged, except that a subject too long for
+  one encoded word, such as a long subject from the foundation's contact form, is now folded over several
+  lines so that no header line exceeds RFC 2047's 76 characters.
 
 ## [0.0.9] - 2026-12-06
 

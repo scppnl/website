@@ -17,5 +17,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `AddGmail` registers all of it, with the HTTP clients `gmail-oauth` and `gmail-send`
   (`GmailClients`) so tests can replace Google.
 - `GmailRawMessage.Create` takes the Message-ID domain from the sender address, and continues a subject
-  that does not fit one encoded word (RFC 2047, 75 characters) on folded lines instead of writing
-  one over-long header.
+  that does not fit one encoded word on folded lines instead of writing one over-long header. Every
+  line of the header, the first with its `Subject: ` prefix included, stays within RFC 2047's 76
+  characters: the first word holds at most 39 bytes of subject, each further word at most 45.
