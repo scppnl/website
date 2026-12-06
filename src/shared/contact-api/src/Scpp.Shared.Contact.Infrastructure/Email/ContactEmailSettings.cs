@@ -1,7 +1,9 @@
+using Scpp.Shared.Gmail;
+
 namespace Scpp.Shared.Contact.Infrastructure.Email;
 
 internal sealed record ContactEmailSettings(
-    string From, string FoundationTo, string AssociationTo, GmailOAuthCredentials Credentials)
+    string From, string FoundationTo, string AssociationTo, GmailCredentials Credentials)
 {
     internal string Recipient(string source) => source switch
     {

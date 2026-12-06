@@ -303,6 +303,9 @@ References: [server verification](https://developers.cloudflare.com/turnstile/ge
 
 ## Gmail configuration and rollout
 
+Sending goes through the shared [Gmail library](../gmail/README.md), which holds the OAuth token
+cache, the send call and the message encoding; this API builds the text and logs the outcome.
+
 Terraform already manages `contact-gmail-oauth`, its attachment as
 `CONTACT_GMAIL_OAUTH_JSON`, and secret-specific accessor access for
 `contact-api-runtime@websites-514515.iam.gserviceaccount.com`. It also configures:

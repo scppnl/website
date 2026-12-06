@@ -1,10 +1,11 @@
 using System.Net.Mail;
 
-namespace Scpp.Shared.Contact.Infrastructure.Email;
+namespace Scpp.Shared.Gmail;
 
-internal static class MailboxAddress
+/// <summary>A single plain mailbox address, the only kind that is allowed into a header.</summary>
+public static class MailboxAddress
 {
-    internal static bool IsValid(string? value) =>
+    public static bool IsValid(string? value) =>
         !string.IsNullOrWhiteSpace(value) && value.Length <= 254 &&
         !value.Any(character => char.IsControl(character) || char.IsWhiteSpace(character)) &&
         MailAddress.TryCreate(value, out var address) && address.DisplayName.Length == 0 &&
