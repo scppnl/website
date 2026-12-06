@@ -204,6 +204,7 @@ export class FakeAccessRequestService extends AccessRequestService {
   /** Every call, as `list`, `decide:<id>` or `withdraw:<id>`. */
   readonly calls: string[] = [];
   private readonly failures = new Map<string, { error: Error; before?: () => void }[]>();
+  private readonly mailFailures = new Set<string>();
 
   constructor(
     private requests: readonly AccessRequest[] = sampleAccessRequests(),
@@ -217,6 +218,14 @@ export class FakeAccessRequestService extends AccessRequestService {
   fail(key: string, error: Error, before?: () => void): void {
     this.failures.set(key, [...(this.failures.get(key) ?? []), { error, before }]);
   }
+
+  /** The mail of the next decision on this request fails, as when Gmail is down: the decision stands. */
+  failMail(id: string): void {
+    this.mailFailures.add(id);
+  }
+
+  /** The `notify` of every decision that was sent, in order. */
+  readonly notifies: boolean[] = [];
 
   /** Changes the stored requests, as somebody else would. */
   replace(requests: readonly AccessRequest[]): void {
@@ -234,18 +243,21 @@ export class FakeAccessRequestService extends AccessRequestService {
 
   async decide(id: string, decision: AccessRequestDecision): Promise<AccessRequest> {
     this.begin(`decide:${id}`);
+    this.notifies.push(decision.notify);
     const request = this.find(id);
     const comment = decision.comment.trim();
     if (request.status === decision.outcome && (request.comment ?? '') === comment) return request;
 
     const at = new Date().toISOString();
+    // Like the API: a mail that was asked for and could not be sent leaves `notified` false.
+    const notified = decision.notify && !this.mailFailures.delete(id);
     return this.save({
       ...request,
       status: decision.outcome,
       decidedBy: this.manager.name,
       decidedAt: at,
       comment,
-      notified: false,
+      notified,
       history: [
         ...request.history,
         {
@@ -253,7 +265,7 @@ export class FakeAccessRequestService extends AccessRequestService {
           at,
           revised: request.status !== 'pending',
           by: this.manager.name,
-          notified: false,
+          notified,
         },
       ],
     });

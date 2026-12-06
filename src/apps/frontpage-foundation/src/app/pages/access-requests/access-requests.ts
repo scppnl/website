@@ -244,17 +244,19 @@ export class AccessRequests {
     this.saving.set(true);
 
     const saved: AccessRequest[] = [];
+    const mailed: boolean[] = [];
     const errors: unknown[] = [];
     try {
       for (const target of targets) {
         try {
-          this.replace(
-            await this.service.decide(target.id, {
-              outcome: draft.outcome,
-              comment: draft.comment,
-            }),
-          );
+          const decided = await this.service.decide(target.id, {
+            outcome: draft.outcome,
+            comment: draft.comment,
+            notify: draft.notify,
+          });
+          this.replace(decided);
           saved.push(target);
+          mailed.push(decided.notified === true);
         } catch (error) {
           errors.push(error);
           if (error instanceof SessionExpiredError) break;
@@ -280,7 +282,7 @@ export class AccessRequests {
         kind: 'success',
         previous: saved,
         text: `${count > 1 ? `${count} aanvragen van ${who}` : `Aanvraag van ${who}`} ${result}.`,
-        detail: `${this.content.noMail}: laat ${firstName(request)} het besluit zelf weten.`,
+        detail: this.mailDetail(draft.notify, mailed, firstName(request)),
         failed: [],
       });
     } else if (saved.length > 0) {
@@ -291,7 +293,7 @@ export class AccessRequests {
         kind: 'partial',
         previous: saved,
         text: `${saved.length} van ${targets.length} aanvragen van ${who} ${result}.`,
-        detail: `${this.content.errors.partialRetry} ${this.content.noMail}.`,
+        detail: `${this.content.errors.partialRetry} ${this.mailDetail(draft.notify, mailed, firstName(request))}`,
         failed,
       });
     } else if (changed) {
@@ -331,6 +333,8 @@ export class AccessRequests {
               : await this.service.decide(before.id, {
                   outcome: before.status,
                   comment: before.comment ?? '',
+                  // Undoing is a correction: nobody is mailed about it.
+                  notify: false,
                 }),
           );
         } catch (error) {
@@ -370,6 +374,21 @@ export class AccessRequests {
       // Keep whether this entry was opened from the list, for the panel's back link.
       state: { fromList: openedFromList(this.location) },
     });
+  }
+
+  /**
+   * What the toast says about the e-mail: nothing was asked for, all went out, or the manager has to
+   * tell the requester about the ones that did not. A mail that went out stays out when undone.
+   */
+  private mailDetail(asked: boolean, mailed: readonly boolean[], first: string): string {
+    const { mail, noMail } = this.content;
+    const tellThem = mail.tellThem.replace('{name}', first);
+    if (!asked) return `${noMail}: ${tellThem}.`;
+    const sent = mailed.filter(Boolean).length;
+    if (sent === 0) return `${mail.failed}: ${tellThem}.`;
+    if (sent < mailed.length)
+      return `${mail.someFailed} (${sent} van ${mailed.length}): ${tellThem}. ${mail.cannotRecall}`;
+    return `${mail.sent} ${first}. ${mail.cannotRecall}`;
   }
 
   private replace(updated: AccessRequest): void {

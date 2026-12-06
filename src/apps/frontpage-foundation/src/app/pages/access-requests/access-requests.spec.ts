@@ -260,12 +260,11 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     await submit();
 
     expect(text($('.toast'))).toContain('3 aanvragen van Mila Koster afgewezen.');
-    // The API e-mails nobody, and the page must not claim otherwise.
-    expect(text($('.toast'))).toContain(
-      'Er is geen e-mail verstuurd: laat Mila het besluit zelf weten.',
-    );
-    expect(text($('.toast'))).not.toContain('krijgt');
-    expect(text($('app-access-request-panel'))).not.toContain('e-mail verstuurd');
+    // One mail per request, and the page only says so because every answer said it was sent.
+    expect(service.notifies).toEqual([true, true, true]);
+    expect(text($('.toast'))).toContain('E-mail verstuurd naar Mila.');
+    expect(text($('.toast'))).toContain('haal je met ongedaan maken niet terug');
+    expect(text($('app-access-request-panel'))).toContain('e-mail verstuurd');
     expect(service.calls).toEqual(['list', 'decide:m2', 'decide:m1', 'decide:m3']);
     expect(tabCount('Openstaand')).toBe('3');
     expect(tabCount('Afgewezen')).toBe('4');
@@ -274,28 +273,102 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
 
     await click(button('Ongedaan maken'));
     expect(service.calls.slice(4)).toEqual(['withdraw:m2', 'withdraw:m1', 'withdraw:m3']);
+    // Withdrawing sends nothing.
+    expect(service.notifies).toEqual([true, true, true]);
     expect($('.toast')).toBeNull();
     expect(tabCount('Openstaand')).toBe('6');
     expect(tabCount('Afgewezen')).toBe('1');
     expect(url()).toContain('aanvraag=m2');
   });
 
-  it('offers no e-mail: the box is off and disabled, and says why', async () => {
+  it('offers the e-mail, ticked, and says what happens', async () => {
     await render('/beheer/toegangsaanvragen?aanvraag=d1');
     const box = $<HTMLInputElement>('.check--plain input')!;
 
-    expect(box.disabled).toBe(true);
-    expect(box.checked).toBe(false);
-    expect(text($(`#${box.getAttribute('aria-describedby')}`))).toBe(
-      'E-mail versturen kan nog niet. Laat Daan het besluit zelf weten.',
+    expect(box.disabled).toBe(false);
+    expect(box.checked).toBe(true);
+    expect(text($(`#${box.getAttribute('aria-describedby')}`))).toContain(
+      'Daan krijgt direct een e-mail.',
     );
+    expect(text($('#decision-comment-hint'))).toContain('De aanvrager krijgt dit in de e-mail.');
 
     await click(button('Goedkeuren'));
     await submit();
+    expect(service.notifies).toEqual([true]);
     expect(text($('.toast'))).toContain('Aanvraag van Daan Smit goedgekeurd.');
+    expect(text($('.toast'))).toContain('E-mail verstuurd naar Daan.');
+    expect(text($('app-access-request-panel'))).toContain(
+      'Goedgekeurd door Jan Jansen · e-mail verstuurd',
+    );
+  });
+
+  it('sends no e-mail when the box is turned off, and says the manager has to tell them', async () => {
+    await render('/beheer/toegangsaanvragen?aanvraag=d1');
+    const box = $<HTMLInputElement>('.check--plain input')!;
+
+    box.click();
+    await settle(harness);
+    expect(box.checked).toBe(false);
+    expect(text($(`#${box.getAttribute('aria-describedby')}`))).toBe(
+      'Er wordt geen e-mail verstuurd. Laat Daan het besluit zelf weten.',
+    );
+    expect(text($('#decision-comment-hint'))).toContain('De aanvrager ziet dit niet vanzelf');
+
+    await click(button('Goedkeuren'));
+    await submit();
+    expect(service.notifies).toEqual([false]);
     expect(text($('.toast'))).toContain(
       'Er is geen e-mail verstuurd: laat Daan het besluit zelf weten.',
     );
+    expect(text($('.toast'))).not.toContain('haal je');
+    expect(text($('app-access-request-panel'))).not.toContain('e-mail verstuurd');
+  });
+
+  it('says when the e-mail could not be sent, because the decision is saved all the same', async () => {
+    await render('/beheer/toegangsaanvragen?aanvraag=d1');
+    service.failMail('d1');
+
+    await click(button('Goedkeuren'));
+    await submit();
+
+    expect(text($('.toast'))).toContain('Aanvraag van Daan Smit goedgekeurd.');
+    expect(text($('.toast'))).toContain(
+      'De e-mail kon niet worden verstuurd: laat Daan het besluit zelf weten.',
+    );
+    expect(text($('.toast'))).not.toContain('E-mail verstuurd naar');
+    expect(text($('app-access-request-panel'))).not.toContain('e-mail verstuurd');
+  });
+
+  it('says how many e-mails of a series went out when some did not', async () => {
+    await render('/beheer/toegangsaanvragen?aanvraag=m2');
+    service.failMail('m1');
+
+    await click(button('Goedkeuren'));
+    $<HTMLInputElement>('.series input[type="checkbox"]')!.click();
+    await settle(harness);
+    expect(text($('#decision-mail-note'))).toBe(
+      'Mila krijgt per aanvraag een e-mail: 3 in totaal.',
+    );
+    await submit();
+
+    expect(text($('.toast'))).toContain('3 aanvragen van Mila Koster goedgekeurd.');
+    expect(text($('.toast'))).toContain(
+      'Niet alle e-mails konden worden verstuurd (2 van 3): laat Mila het besluit zelf weten.',
+    );
+  });
+
+  it('never mails an undo, and says what an undo cannot take back', async () => {
+    await render('/beheer/toegangsaanvragen?aanvraag=a1');
+    await click(button('Besluit herzien'));
+    await click(button('Afwijzen'));
+    await type('#decision-comment', 'Toch niet.');
+    await submit();
+    expect(service.notifies).toEqual([true]);
+
+    await click(button('Ongedaan maken'));
+
+    // The earlier decision is put back by deciding again, which sends no mail.
+    expect(service.notifies).toEqual([true, false]);
   });
 
   it('asks nothing about a name it does not have', async () => {
