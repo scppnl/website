@@ -3,7 +3,7 @@ using Scpp.Foundation.Access.Api.UnitTests.Testing;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Endpoints;
 
-/// <summary>The request bodies are the final contract already: malformed ones are refused before the logic is reached.</summary>
+/// <summary>The request bodies are the final contract: malformed ones are refused before the logic is reached.</summary>
 [TestClass]
 public sealed class ContractTests
 {
@@ -42,7 +42,7 @@ public sealed class ContractTests
     {
         await using var host = await AccessTestHost.StartAsync();
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Put, "/access-requests/abc123/decision", TestTokens.Manager(), body);
+        using var response = await host.SendWithTokenAsync(HttpMethod.Put, "/access-requests/" + AccessRequests.Id + "/decision", TestTokens.Manager(), body);
 
         Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -53,22 +53,26 @@ public sealed class ContractTests
     public async Task DecisionWithOnlyTheOutcomeOrAllFieldsIsAccepted(string body)
     {
         await using var host = await AccessTestHost.StartAsync();
+        host.Cloud.Seed(AccessRequests.Pending());
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Put, "/access-requests/abc123/decision", TestTokens.Manager(), body);
+        using var response = await host.SendWithTokenAsync(HttpMethod.Put, "/access-requests/" + AccessRequests.Id + "/decision", TestTokens.Manager(), body);
 
-        Assert.AreEqual(HttpStatusCode.NotImplemented, response.StatusCode);
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
     }
 
     [TestMethod]
-    [DataRow("status=pending")]
-    [DataRow("status=nonsense")]
-    [DataRow("")]
-    public async Task ListAcceptsAStatusFilter(string query)
+    [DataRow("status=pending", HttpStatusCode.OK)]
+    [DataRow("status=approved", HttpStatusCode.OK)]
+    [DataRow("status=nonsense", HttpStatusCode.BadRequest)]
+    [DataRow("status=Pending", HttpStatusCode.BadRequest)]
+    [DataRow("status=", HttpStatusCode.BadRequest)]
+    [DataRow("", HttpStatusCode.OK)]
+    public async Task ListAcceptsAStatusFilter(string query, HttpStatusCode expected)
     {
         await using var host = await AccessTestHost.StartAsync();
 
         using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests?" + query, TestTokens.Manager());
 
-        Assert.AreEqual(HttpStatusCode.NotImplemented, response.StatusCode);
+        Assert.AreEqual(expected, response.StatusCode);
     }
 }

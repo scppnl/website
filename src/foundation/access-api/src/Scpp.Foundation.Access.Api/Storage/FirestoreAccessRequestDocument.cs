@@ -3,7 +3,6 @@ using System.Globalization;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using Scpp.Foundation.Access.Api.Serialization;
-using Scpp.Foundation.Access.Contracts;
 
 namespace Scpp.Foundation.Access.Api.Storage;
 
@@ -13,20 +12,32 @@ namespace Scpp.Foundation.Access.Api.Storage;
 /// </summary>
 internal static class FirestoreAccessRequestDocument
 {
-    internal static HttpContent ToContent(AccessRequestRecord request)
+    /// <summary>The names of the fields a decision changes, which is what an update writes and nothing else.</summary>
+    internal static readonly string[] DecisionFields = ["status", "decision", "history"];
+
+    /// <summary>The whole document, for a new request.</summary>
+    internal static HttpContent ToContent(AccessRequestRecord request) => Content(request, WriteFields);
+
+    /// <summary>
+    /// Only the <see cref="DecisionFields"/>. Sent with an update mask naming all of them, so a pending request (which has no
+    /// <c>decision</c>) removes the field.
+    /// </summary>
+    internal static HttpContent ToDecisionContent(AccessRequestRecord request) => Content(request, WriteDecisionFields);
+
+    private static ByteArrayContent Content(AccessRequestRecord request, Action<Utf8JsonWriter, AccessRequestRecord> fields)
     {
-        var content = new ByteArrayContent(Write(request));
+        var content = new ByteArrayContent(Write(request, fields));
         content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
         return content;
     }
 
-    private static byte[] Write(AccessRequestRecord request)
+    private static byte[] Write(AccessRequestRecord request, Action<Utf8JsonWriter, AccessRequestRecord> fields)
     {
         var buffer = new ArrayBufferWriter<byte>();
         using (var writer = new Utf8JsonWriter(buffer)) {
             writer.WriteStartObject();
             writer.WriteStartObject("fields");
-            WriteFields(writer, request);
+            fields(writer, request);
             writer.WriteEndObject();
             writer.WriteEndObject();
         }
@@ -45,14 +56,32 @@ internal static class FirestoreAccessRequestDocument
         Instant(writer, "start", request.Start);
         Instant(writer, "end", request.End);
         Text(writer, "reason", request.Reason);
-        Text(writer, "status", EnumWireName.Of(AccessRequestStatus.Pending, AccessJsonContext.Default.AccessRequestStatus));
         Instant(writer, "submittedAt", request.SubmittedAt);
+        WriteDecisionFields(writer, request);
+        Instant(writer, "expiresAt", request.ExpiresAt);
+    }
+
+    private static void WriteDecisionFields(Utf8JsonWriter writer, AccessRequestRecord request)
+    {
+        Text(writer, "status", EnumWireName.Of(request.Status, AccessJsonContext.Default.AccessRequestStatus));
+        if (request.Decision is { } decision) {
+            Map(writer, "decision", fields => WriteDecision(fields, decision));
+        }
+
         Array(writer, "history", values => {
             foreach (var entry in request.History) {
                 MapElement(values, fields => WriteHistoryEntry(fields, entry));
             }
         });
-        Instant(writer, "expiresAt", request.ExpiresAt);
+    }
+
+    private static void WriteDecision(Utf8JsonWriter fields, AccessRequestDecisionRecord decision)
+    {
+        Text(fields, "outcome", EnumWireName.Of(decision.Outcome, AccessJsonContext.Default.AccessDecisionOutcome));
+        Map(fields, "by", person => WritePerson(person, decision.By));
+        Instant(fields, "at", decision.At);
+        Text(fields, "comment", decision.Comment);
+        Flag(fields, "notified", decision.Notified);
     }
 
     private static void WritePerson(Utf8JsonWriter fields, AccessRequestPerson person)
@@ -69,9 +98,21 @@ internal static class FirestoreAccessRequestDocument
     {
         Text(fields, "event", EnumWireName.Of(entry.Event, AccessJsonContext.Default.AccessHistoryEvent));
         Instant(fields, "at", entry.At);
-        fields.WriteStartObject("revised");
-        fields.WriteBoolean("booleanValue", entry.Revised);
-        fields.WriteEndObject();
+        Flag(fields, "revised", entry.Revised);
+        if (entry.By is { } by) {
+            Map(fields, "by", person => WritePerson(person, by));
+        }
+
+        if (entry.Notified is { } notified) {
+            Flag(fields, "notified", notified);
+        }
+    }
+
+    private static void Flag(Utf8JsonWriter writer, string name, bool value)
+    {
+        writer.WriteStartObject(name);
+        writer.WriteBoolean("booleanValue", value);
+        writer.WriteEndObject();
     }
 
     /// <summary>An array element: <c>{ "stringValue": ... }</c>.</summary>

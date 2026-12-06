@@ -44,14 +44,14 @@ internal static class AccessApi
             endpoint.PostAsync(request, user, cancellationToken));
 
         var managed = requests.MapGroup("").RequireAuthorization(AccessPolicies.Manage);
-        managed.MapGet("/", (string? status, CancellationToken cancellationToken) =>
-            AccessRequestsEndpoint.ListAsync(status, cancellationToken));
-        managed.MapGet("/{id}", (string id, CancellationToken cancellationToken) =>
-            AccessRequestsEndpoint.GetAsync(id, cancellationToken));
-        managed.MapPut("/{id}/decision", (string id, AccessRequestDecisionDto decision, ClaimsPrincipal user, CancellationToken cancellationToken) =>
-            AccessRequestDecisionEndpoint.PutAsync(id, decision, user, cancellationToken));
-        managed.MapDelete("/{id}/decision", (string id, ClaimsPrincipal user, CancellationToken cancellationToken) =>
-            AccessRequestDecisionEndpoint.DeleteAsync(id, user, cancellationToken));
+        managed.MapGet("/", (string? status, AccessRequestsEndpoint endpoint, CancellationToken cancellationToken) =>
+            endpoint.ListAsync(status, cancellationToken));
+        managed.MapGet("/{id}", (string id, AccessRequestsEndpoint endpoint, CancellationToken cancellationToken) =>
+            endpoint.GetAsync(id, cancellationToken));
+        managed.MapPut("/{id}/decision", (string id, AccessRequestDecisionDto decision, ClaimsPrincipal user, AccessRequestDecisionEndpoint endpoint, CancellationToken cancellationToken) =>
+            endpoint.PutAsync(id, decision, user, cancellationToken));
+        managed.MapDelete("/{id}/decision", (string id, ClaimsPrincipal user, AccessRequestDecisionEndpoint endpoint, CancellationToken cancellationToken) =>
+            endpoint.DeleteAsync(id, user, cancellationToken));
     }
 
     private static void AddSettings(WebApplicationBuilder builder)
@@ -73,6 +73,7 @@ internal static class AccessApi
         builder.Services.AddSingleton<IAccessRequestStore, FirestoreAccessRequestStore>();
         builder.Services.AddSingleton<AccessRequestValidator>();
         builder.Services.AddScoped<AccessRequestsEndpoint>();
+        builder.Services.AddScoped<AccessRequestDecisionEndpoint>();
     }
 
     private static void AddCors(WebApplicationBuilder builder)

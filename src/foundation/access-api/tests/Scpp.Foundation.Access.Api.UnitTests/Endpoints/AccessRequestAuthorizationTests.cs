@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text.Json;
 using Scpp.Foundation.Access.Api.UnitTests.Testing;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Endpoints;
@@ -69,7 +68,7 @@ public sealed class AccessRequestAuthorizationTests
         using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests",
             TestTokens.WithPermissions("bookings.manage", AccessTestHost.ManagePermission, "contact.read"));
 
-        Assert.AreEqual(HttpStatusCode.NotImplemented, response.StatusCode);
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
     }
 
     [TestMethod]
@@ -81,7 +80,7 @@ public sealed class AccessRequestAuthorizationTests
         using var newPermission = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests", TestTokens.WithPermissions("toegang.beheer"));
 
         Assert.AreEqual(HttpStatusCode.Forbidden, oldPermission.StatusCode);
-        Assert.AreEqual(HttpStatusCode.NotImplemented, newPermission.StatusCode);
+        Assert.AreEqual(HttpStatusCode.OK, newPermission.StatusCode);
     }
 
     [TestMethod]
@@ -95,19 +94,5 @@ public sealed class AccessRequestAuthorizationTests
 
         Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.IsEmpty(host.Cloud.FirestoreCalls);
-    }
-
-    [TestMethod]
-    public async Task UnfinishedRoutesAnswerWithAProblemDocument()
-    {
-        await using var host = await AccessTestHost.StartAsync();
-
-        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests", TestTokens.Manager());
-
-        Assert.AreEqual(HttpStatusCode.NotImplemented, response.StatusCode);
-        Assert.AreEqual("application/problem+json", response.Content.Headers.ContentType!.MediaType);
-        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.AreEqual(501, body.RootElement.GetProperty("status").GetInt32());
-        Assert.AreEqual("Not implemented", body.RootElement.GetProperty("title").GetString());
     }
 }

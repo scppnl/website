@@ -16,7 +16,7 @@ public sealed class BearerTokenTests
 
         using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests", TestTokens.Create(Manager));
 
-        Assert.AreEqual(HttpStatusCode.NotImplemented, response.StatusCode);
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
         Assert.AreEqual("https://auth.example.org/auth/jwks", host.Jwks.LastRequestUri);
     }
 
@@ -28,7 +28,7 @@ public sealed class BearerTokenTests
 
         using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests", token);
 
-        Assert.AreEqual(HttpStatusCode.NotImplemented, response.StatusCode);
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
     }
 
     [TestMethod]
@@ -66,6 +66,76 @@ public sealed class BearerTokenTests
     [TestMethod]
     public async Task TokenWithChangedClaimsIsRejected() =>
         await AssertRejectedAsync(TestTokens.TamperedPayload());
+
+    [TestMethod]
+    public async Task TokenWithoutAKeyIdIsRejected() =>
+        await AssertRejectedAsync(TestTokens.Create(Manager with { KeyId = null }));
+
+    [TestMethod]
+    public async Task TokenWithAnUnknownKeyIdIsRejected() =>
+        await AssertRejectedAsync(TestTokens.Create(Manager with { KeyId = "rotated-away" }));
+
+    [TestMethod]
+    public async Task TokenThatBringsItsOwnKeyIsRejected() =>
+        await AssertRejectedAsync(TestTokens.Create(Manager with { SignedWithPublishedKey = false, KeyId = "attacker", EmbedsItsOwnKey = true }));
+
+    [TestMethod]
+    public async Task TokenForTwoAudiencesIsRejected() =>
+        await AssertRejectedAsync(TestTokens.Create(Manager with { ExtraAudience = "https://other.example.org" }));
+
+    [TestMethod]
+    public async Task TokenWithoutASubjectIsRejected() =>
+        await AssertRejectedAsync(TestTokens.Create(Manager with { Subject = null }));
+
+    [TestMethod]
+    public async Task TokenWithoutATokenIdIsRejected() =>
+        await AssertRejectedAsync(TestTokens.Create(Manager with { TokenId = null }));
+
+    [TestMethod]
+    public async Task TokenIssuedInTheFutureIsRejected() =>
+        await AssertRejectedAsync(TestTokens.Create(Manager with { IssuedAt = TimeSpan.FromMinutes(10), Lifetime = TimeSpan.FromMinutes(30) }));
+
+    [TestMethod]
+    public async Task TokenThatLivesLongerThanTheAuthApiIssuesIsRejected() =>
+        await AssertRejectedAsync(TestTokens.Create(Manager with { Lifetime = TimeSpan.FromMinutes(5) + TimeSpan.FromSeconds(1) }));
+
+    [TestMethod]
+    [DataRow("\"kty\":\"EC\",\"crv\":\"P-256\",\"use\":\"enc\"")]
+    [DataRow("\"kty\":\"EC\",\"crv\":\"P-256\",\"alg\":\"ES384\"")]
+    [DataRow("\"kty\":\"EC\",\"crv\":\"P-384\"")]
+    [DataRow("\"kty\":\"oct\",\"k\":\"c2VjcmV0\"")]
+    public async Task KeyOfAnotherKindInTheKeySetNeverVerifiesATokenOfTheAuthApi(string members)
+    {
+        await using var host = await AccessTestHost.StartAsync();
+        host.Jwks.OtherKeyMembers = members;
+
+        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests",
+            TestTokens.Create(Manager with { SignedWithPublishedKey = false }));
+
+        Assert.AreEqual(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [TestMethod]
+    public async Task TheSameKeyIsAcceptedWhenItIsAnEs256SigningKey()
+    {
+        await using var host = await AccessTestHost.StartAsync();
+        host.Jwks.OtherKeyMembers = "\"kty\":\"EC\",\"crv\":\"P-256\",\"use\":\"sig\",\"alg\":\"ES256\"";
+
+        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests",
+            TestTokens.Create(Manager with { SignedWithPublishedKey = false }));
+
+        Assert.AreNotEqual(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [TestMethod]
+    public async Task TokenWithAnEmptyEmailIsForbidden()
+    {
+        await using var host = await AccessTestHost.StartAsync();
+
+        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests", TestTokens.Create(Manager with { Email = "" }));
+
+        Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode);
+    }
 
     [TestMethod]
     [DataRow("")]
@@ -106,7 +176,7 @@ public sealed class BearerTokenTests
 
         for (var attempt = 0; attempt < 3; attempt++) {
             using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests", TestTokens.Create(Manager));
-            Assert.AreEqual(HttpStatusCode.NotImplemented, response.StatusCode);
+            Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
         }
 
         Assert.AreEqual(1, host.Jwks.Requests);

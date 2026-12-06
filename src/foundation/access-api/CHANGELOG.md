@@ -5,6 +5,40 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.3] - 2026-12-06
+
+### Added
+
+- `GET /access-requests?status=` lists the requests, soonest `start` first, optionally of one status
+  (`pending`, `approved`, `rejected`; another value is a `400` keyed `status`). `GET /access-requests/{id}`
+  returns one request, or `404`. Managers only.
+- `PUT /access-requests/{id}/decision` approves or rejects a request and `DELETE` takes the
+  decision back (the request is pending again). The decision, its `history` entry (`revised` when it
+  replaces an earlier decision, `withdrawn` for a withdrawal) and the status are stored; who
+  decided comes from the token. Repeating the same decision is a no-op, a comment is at most 1000
+  characters, and `notify` is accepted but nothing is sent yet, so `notified` is `false`.
+- Authorization: a manager cannot decide on, or withdraw the decision on, their own request (`403`),
+  and only members of the group behind the `access-requests.manage` permission
+  (`stichting@scpp.nl`) can manage. An id that is not one the API generates is a `404` without a
+  Firestore call, and a request whose retention has ended counts as gone.
+- Decisions are written with Firestore's `updateTime` precondition, so two managers deciding at once
+  cannot overwrite each other: the API reads again and retries, then answers `409`.
+- A test walks the routing table and fails for any route that is neither the smoke check nor
+  `POST /access-requests` and lacks the manage policy.
+
+### Security
+
+- Tokens are checked more strictly: they must name a `kid` of a published key (no trying every key),
+  have exactly one audience, `sub`, `jti` and `iat` (not in the future), and live at most five
+  minutes, like the auth API's. A refused token is `401` and only the reason category is logged.
+- Only P-256 ES256 signing keys with a `kid` are taken from the auth API's key set.
+- An empty `email` claim no longer counts as an e-mail address (`403`).
+
+### Changed
+
+- `501` is gone: every route is written. Firestore failures are `503`, and a document that does not
+  have the stored shape is a `503` (`invalid-response`) rather than read leniently.
+
 ## [0.0.2] - 2026-12-05
 
 ### Added

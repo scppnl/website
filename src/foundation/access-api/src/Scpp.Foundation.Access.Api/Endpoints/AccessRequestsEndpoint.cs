@@ -1,7 +1,8 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Scpp.Foundation.Access.Api.Authentication;
 using Scpp.Foundation.Access.Api.Google;
+using Scpp.Foundation.Access.Api.Serialization;
 using Scpp.Foundation.Access.Api.Storage;
 using Scpp.Foundation.Access.Api.Validation;
 using Scpp.Foundation.Access.Contracts;
@@ -9,8 +10,7 @@ using Scpp.Foundation.Access.Contracts;
 namespace Scpp.Foundation.Access.Api.Endpoints;
 
 /// <summary>
-/// The collection of access requests. Submitting is open to every signed-in user; reading is for managers. Submitting is
-/// written; the reads answer <c>501</c> until their logic is.
+/// The collection of access requests. Submitting is open to every signed-in user; reading is for managers.
 /// </summary>
 internal sealed class AccessRequestsEndpoint(
     AccessRequestValidator validator, IAccessRequestStore store, TimeProvider clock, ILogger<AccessRequestsEndpoint> logger)
@@ -22,7 +22,7 @@ internal sealed class AccessRequestsEndpoint(
     internal async Task<Results<Created<AccessRequestDto>, ValidationProblem, ProblemHttpResult>> PostAsync(
         SubmitAccessRequestDto request, ClaimsPrincipal user, CancellationToken cancellationToken)
     {
-        if (user.FindFirstValue("email") is not { Length: > 0 } email) {
+        if (user.ToPerson() is not { } requester) {
             return TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden, title: "The session has no e-mail address");
         }
 
@@ -37,7 +37,7 @@ internal sealed class AccessRequestsEndpoint(
         var stored = new AccessRequestRecord
         {
             Id = AccessRequestId.New(),
-            Requester = new AccessRequestPerson(email.ToLowerInvariant(), user.FindFirstValue("name") is { Length: > 0 } name ? name : null),
+            Requester = requester,
             Locks = request.Locks,
             Start = request.Start.ToUniversalTime(),
             End = end,
@@ -58,17 +58,48 @@ internal sealed class AccessRequestsEndpoint(
         return TypedResults.Created($"/access-requests/{stored.Id}", stored.ToDto());
     }
 
-    /// <summary><c>GET /access-requests?status=</c>: 200 with the requests, optionally of one status, or 400 for an unknown status. Not written yet.</summary>
-    [SuppressMessage("Style", "IDE0060:Remove unused parameter", Justification = "The parameters are the final contract; the logic that uses them is not written yet.")]
-    [SuppressMessage("Major Code Smell", "S1172:Unused method parameters should be removed", Justification = "The parameters are the final contract; the logic that uses them is not written yet.")]
-    internal static Task<Results<Ok<AccessRequestDto[]>, ValidationProblem, ProblemHttpResult>> ListAsync(
-        string? status, CancellationToken cancellationToken) =>
-        Task.FromResult<Results<Ok<AccessRequestDto[]>, ValidationProblem, ProblemHttpResult>>(NotImplementedResult.Create());
+    /// <summary>
+    /// <c>GET /access-requests?status=</c>: 200 with the requests, the ones that start first first, optionally only those of
+    /// one status; 400 for any other status; or 503 when they could not be read.
+    /// </summary>
+    internal async Task<Results<Ok<AccessRequestDto[]>, ValidationProblem, ProblemHttpResult>> ListAsync(
+        string? status, CancellationToken cancellationToken)
+    {
+        AccessRequestStatus? wanted = null;
+        if (status is not null) {
+            if (!EnumWireName.TryParse(status, AccessJsonContext.Default.AccessRequestStatus, out var parsed)) {
+                return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["status"] = ["Use pending, approved or rejected."] });
+            }
 
-    /// <summary><c>GET /access-requests/{id}</c>: 200 with the request, or 404. Not written yet.</summary>
-    [SuppressMessage("Style", "IDE0060:Remove unused parameter", Justification = "The parameters are the final contract; the logic that uses them is not written yet.")]
-    [SuppressMessage("Major Code Smell", "S1172:Unused method parameters should be removed", Justification = "The parameters are the final contract; the logic that uses them is not written yet.")]
-    internal static Task<Results<Ok<AccessRequestDto>, NotFound, ProblemHttpResult>> GetAsync(
-        string id, CancellationToken cancellationToken) =>
-        Task.FromResult<Results<Ok<AccessRequestDto>, NotFound, ProblemHttpResult>>(NotImplementedResult.Create());
+            wanted = parsed;
+        }
+
+        try {
+            var requests = await store.ListAsync(wanted, cancellationToken);
+            var ordered = requests
+                .OrderBy(request => request.Start)
+                .ThenBy(request => request.SubmittedAt)
+                .ThenBy(request => request.Id, StringComparer.Ordinal)
+                .Select(request => request.ToDto())
+                .ToArray();
+            logger.LogInformation("Listed {RequestCount} access requests", ordered.Length);
+            return TypedResults.Ok(ordered);
+        } catch (GoogleUnavailableException exception) {
+            logger.LogError(exception, "Access requests could not be read: {FailureCategory}", exception.Category);
+            return TypedResults.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "The requests could not be read");
+        }
+    }
+
+    /// <summary><c>GET /access-requests/{id}</c>: 200 with the request, 404, or 503 when it could not be read.</summary>
+    internal async Task<Results<Ok<AccessRequestDto>, NotFound, ProblemHttpResult>> GetAsync(string id, CancellationToken cancellationToken)
+    {
+        try {
+            return await store.GetAsync(id, cancellationToken) is { } stored
+                ? TypedResults.Ok(stored.Request.ToDto())
+                : TypedResults.NotFound();
+        } catch (GoogleUnavailableException exception) {
+            logger.LogError(exception, "Access request {AccessRequestId} could not be read: {FailureCategory}", id, exception.Category);
+            return TypedResults.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "The request could not be read");
+        }
+    }
 }

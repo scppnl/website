@@ -68,7 +68,8 @@ locals {
         # Tokens come from the auth API, which publishes the keys that verify them.
         Access__Auth__Issuer   = "https://auth.blokhutdewildert.nl"
         Access__Auth__Audience = "https://api.blokhutdewildert.nl"
-        # The permission (granted through a Workspace group in the auth API) that lets a user manage requests.
+        # The permission that lets a user manage requests. Who holds it is the auth API's Auth__Permissions__0__Groups__n
+        # (stichting@scpp.nl today): add another group there, not here.
         Access__ManagePermission = "access-requests.manage"
         # The project whose Firestore database holds the requests (the `access-requests` collection).
         Access__Firestore__ProjectId = local.project_id

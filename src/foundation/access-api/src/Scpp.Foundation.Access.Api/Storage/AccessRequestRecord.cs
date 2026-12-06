@@ -3,7 +3,8 @@ using Scpp.Foundation.Access.Contracts;
 namespace Scpp.Foundation.Access.Api.Storage;
 
 /// <summary>
-/// A newly received request as it is stored. A new request is always pending, so it has no decision yet.
+/// A request as it is stored. A new request is pending and has no decision; a manager's decision changes the status and
+/// holds the latest decision.
 /// </summary>
 internal sealed record AccessRequestRecord
 {
@@ -24,6 +25,12 @@ internal sealed record AccessRequestRecord
 
     /// <summary>What access is needed for, trimmed.</summary>
     public required string Reason { get; init; }
+
+    /// <summary>Pending until a manager decides.</summary>
+    public AccessRequestStatus Status { get; init; } = AccessRequestStatus.Pending;
+
+    /// <summary>The latest decision; null while the request is pending.</summary>
+    public AccessRequestDecisionRecord? Decision { get; init; }
 
     /// <summary>When the API received the request (UTC).</summary>
     public required DateTimeOffset SubmittedAt { get; init; }
