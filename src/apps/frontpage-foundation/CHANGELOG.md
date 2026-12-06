@@ -5,11 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.2] - 2026-12-06
+## [1.0.3] - 2026-12-06
 
 ### Changed
 
 - Document the board address for foundation contact submissions.
+
+## [1.0.2] - 2026-12-06
+
+### Fixed
+
+- A stale screen can no longer overwrite a colleague's decision, and an old "Ongedaan maken" can no
+  longer take back a later one. Every request carries the `revision` the access API gave it, and saving
+  a decision or undoing one names it (`If-Match`). When the request changed since, the API refuses
+  (`412`), the list is read again and a message says so. Undo uses the revision the saved decision left.
+  Needs access API 1.0.3.
+- Undoing a withdrawal no longer reads the request in a second call: the answer of the `DELETE` is the
+  request, so a failing second call cannot make "Ongedaan maken" offer to withdraw again.
+- An explanation longer than 1,000 characters (counted trimmed) is stopped in the form, with a character
+  count and how much has to go, and a comment the API still refuses is shown beside the explanation
+  instead of as a temporary outage.
+- When "Ongedaan maken" is met by somebody else's change or a removed request, the message says which
+  requests were left alone instead of silently clearing, with a link to each one that still exists.
+- When the list cannot be read again after somebody else changed something, the page says so, no longer
+  claims "De lijst is bijgewerkt", blocks new decisions on the old list and offers "Lijst bijwerken".
+- In a partly saved series, a request that has been removed meanwhile is marked "(verwijderd)" and has no
+  link, instead of a link to a page with no request selected.
+- The footer shows "Naar beheer" only to people with `access-requests.manage`, like the account menu.
 
 ## [1.0.1] - 2026-12-06
 

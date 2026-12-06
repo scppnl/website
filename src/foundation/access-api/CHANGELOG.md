@@ -5,12 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.3] - 2026-12-06
+## [1.0.4] - 2026-12-06
 
 ### Changed
 
 - Send production new-request notifications to `bestuur@blokhutdewildert.nl` and use it as the
   reply address for decision emails.
+
+## [1.0.3] - 2026-12-06
+
+### Added
+
+- Every `AccessRequestDto` carries a `revision`: the version of the request the answer shows.
+
+### Changed
+
+- **Breaking:** `PUT` and `DELETE /access-requests/{id}/decision` need the `revision` the manager saw in
+  `If-Match` (one quoted strong entity tag). Without it they answer `428` `precondition-required`; when the
+  request changed since they answer `412` `precondition-failed` and write nothing. Before, a stale screen
+  could overwrite a colleague's decision, and an old Undo could withdraw a later one. The foundation site
+  is updated in the same release.
+- **Breaking:** `DELETE /access-requests/{id}/decision` answers with the updated request (and its new
+  `revision`) instead of an empty envelope, so a caller does not have to read the request again.
+- A change that Firestore refuses because the request was written in between is a `412` at once, where it
+  was read again and retried up to three times and then answered with `409`. A `409` after saving still means
+  the email notifier could not confirm the final decision.
+- CORS allows the `If-Match` header.
+- Rebuild with `Scpp.Shared.Api.Hosting` 0.0.2: the last spans are sent when the host stops.
 
 ## [1.0.2] - 2026-12-06
 

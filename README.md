@@ -346,6 +346,8 @@ through the gateway at `https://api.blokhutdewildert.nl/access-requests` and aut
 the bearer token the auth API hands out (`POST /auth/token`). Submitting (`POST /access-requests`)
 validates the request and stores it in Firestore with the requester from the token; managers list,
 read, decide and withdraw decisions, which the foundation site's `/beheer/toegangsaanvragen` page uses.
+Changing a decision names the request's `revision` in `If-Match` and is refused (`412`) when the request
+changed since.
 See the
 [access API guide](src/foundation/access-api/README.md). Run it locally on port 5083 (it needs a
 Firestore emulator on port 8085, see the guide):

@@ -22,6 +22,7 @@ import {
   AccessDecisionDraft,
   AccessOutcome,
   AccessRequest,
+  MAX_COMMENT_LENGTH,
 } from '../../access-requests/access-request';
 import { formatPeriod } from '../../access-requests/access-request-format';
 import {
@@ -38,13 +39,24 @@ import { Icon } from '../../shared/icon/icon';
 export const CHOOSE_OUTCOME_ERROR = 'Kies eerst of je de aanvraag goedkeurt of afwijst.';
 export const COMMENT_REQUIRED_ERROR = 'Geef een toelichting bij een afwijzing.';
 
+/** The explanation is longer than the API accepts: said beside it, with how much has to go. */
+export function commentTooLongError(length: number): string {
+  const over = length - MAX_COMMENT_LENGTH;
+  return over > 0
+    ? `De toelichting is ${over} ${over === 1 ? 'teken' : 'tekens'} te lang: maak hem korter dan ${MAX_COMMENT_LENGTH} tekens.`
+    : `De toelichting is te lang: maak hem korter dan ${MAX_COMMENT_LENGTH} tekens.`;
+}
+
 /** Without the e-mail nothing delivers the comment, so the manager has to pass it on. */
 const NOT_SEEN_HINT =
   'De aanvrager ziet dit niet vanzelf: geef het door als je het besluit laat weten.';
 const SEEN_HINT = 'De aanvrager krijgt dit in de e-mail.';
 
-/** Why the decision could not be saved, while the form stays as it is. */
-export type DecisionError = 'unavailable' | 'session-expired' | 'forbidden';
+/**
+ * Why the decision could not be saved, while the form stays as it is. `comment`: the API refused the
+ * explanation, which is shown beside it and not as a failure to save.
+ */
+export type DecisionError = 'unavailable' | 'session-expired' | 'forbidden' | 'comment';
 
 interface DecisionFormValue {
   readonly outcome: AccessOutcome | '';
@@ -52,9 +64,20 @@ interface DecisionFormValue {
   readonly notify: boolean;
 }
 
-/** What is still missing before a decision can be saved. A rejection needs an explanation. */
-export function decisionProblem(value: DecisionFormValue): 'outcome' | 'comment' | null {
+/** Whether the explanation is longer than the API accepts, which counts it trimmed, as it is sent. */
+export function commentTooLong(comment: string): boolean {
+  return comment.trim().length > MAX_COMMENT_LENGTH;
+}
+
+/**
+ * What is still wrong before a decision can be saved. A rejection needs an explanation, and an
+ * explanation has a maximum length.
+ */
+export function decisionProblem(
+  value: DecisionFormValue,
+): 'outcome' | 'comment' | 'comment-length' | null {
   if (!value.outcome) return 'outcome';
+  if (commentTooLong(value.comment)) return 'comment-length';
   if (value.outcome === 'rejected' && !value.comment.trim()) return 'comment';
   return null;
 }
@@ -108,17 +131,24 @@ function decisionRules(group: AbstractControl): ValidationErrors | null {
           id="decision-comment"
           rows="4"
           formControlName="comment"
-          [attr.aria-invalid]="shownProblem() === 'comment'"
+          [attr.aria-invalid]="!!commentError()"
           [attr.aria-describedby]="
-            shownProblem() === 'comment'
-              ? 'decision-comment-hint decision-comment-error'
-              : 'decision-comment-hint'
+            commentError()
+              ? 'decision-comment-hint decision-comment-count decision-comment-error'
+              : 'decision-comment-hint decision-comment-count'
           "
         ></textarea>
-        @if (shownProblem() === 'comment') {
+        <p
+          id="decision-comment-count"
+          class="hint count"
+          [class.count--over]="commentLength() > maxComment"
+        >
+          {{ commentLength() }} van maximaal {{ maxComment }} tekens
+        </p>
+        @if (commentError(); as message) {
           <p id="decision-comment-error" class="error" role="alert">
             <app-icon name="alert-circle" [size]="18" [strokeWidth]="2.2" />
-            {{ commentRequiredError }}
+            {{ message }}
           </p>
         }
       </div>
@@ -168,22 +198,28 @@ function decisionRules(group: AbstractControl): ValidationErrors | null {
       }
 
       @if (error(); as problem) {
-        <p class="alert alert--error decision__alert" role="alert">
-          @switch (problem) {
-            @case ('session-expired') {
-              {{ errors.sessionExpired }}
-              @if (signInHref; as href) {
-                <a [href]="href" target="_blank" rel="noopener">{{ errors.signInAgain }}</a>
+        @if (problem !== 'comment') {
+          <p class="alert alert--error decision__alert" role="alert">
+            @switch (problem) {
+              @case ('session-expired') {
+                {{ errors.sessionExpired }}
+                @if (signInHref; as href) {
+                  <a [href]="href" target="_blank" rel="noopener">{{ errors.signInAgain }}</a>
+                }
+              }
+              @case ('forbidden') {
+                {{ errors.forbidden }}
+              }
+              @default {
+                {{ errors.unavailable }}
               }
             }
-            @case ('forbidden') {
-              {{ errors.forbidden }}
-            }
-            @default {
-              {{ errors.unavailable }}
-            }
-          }
-        </p>
+          </p>
+        }
+      }
+
+      @if (blocked()) {
+        <p id="decision-blocked" class="hint">{{ errors.blocked }}</p>
       }
 
       <div class="decision__actions">
@@ -191,7 +227,8 @@ function decisionRules(group: AbstractControl): ValidationErrors | null {
           type="submit"
           class="btn decision__submit"
           [class.decision__submit--rejected]="outcome() === 'rejected'"
-          [attr.aria-disabled]="saving()"
+          [attr.aria-disabled]="saving() || blocked()"
+          [attr.aria-describedby]="blocked() ? 'decision-blocked' : null"
         >
           {{ submitLabel() }}
         </button>
@@ -215,12 +252,14 @@ export class AccessDecisionForm {
   readonly saving = input(false);
   /** Why the last attempt to save failed. */
   readonly error = input<DecisionError | null>(null);
+  /** The list on screen may be out of date, so nothing is saved until it was read again. */
+  readonly blocked = input(false);
 
   readonly decided = output<AccessDecisionDraft>();
   readonly cancelled = output<void>();
 
   protected readonly chooseOutcomeError = CHOOSE_OUTCOME_ERROR;
-  protected readonly commentRequiredError = COMMENT_REQUIRED_ERROR;
+  protected readonly maxComment = MAX_COMMENT_LENGTH;
   protected readonly errors = accessRequestsPage.errors;
   /** Opens in a new tab, so the filled-in form stays. `null` while no auth API is configured. */
   protected readonly signInHref = signInUrl(inject(AUTH_API_BASE_URL), {
@@ -259,6 +298,19 @@ export class AccessDecisionForm {
   protected readonly shownProblem = computed(() =>
     this.attempted() ? decisionProblem(this.value()) : null,
   );
+
+  protected readonly commentLength = computed(() => this.value().comment.trim().length);
+  /**
+   * A comment that is too long is shown as soon as it is typed, because only the person typing can
+   * shorten it. The API refusing the comment (`error`) shows the same. A missing explanation waits
+   * until the manager tried to save.
+   */
+  protected readonly commentError = computed(() => {
+    if (commentTooLong(this.value().comment) || this.error() === 'comment') {
+      return commentTooLongError(this.commentLength());
+    }
+    return this.shownProblem() === 'comment' ? COMMENT_REQUIRED_ERROR : null;
+  });
 
   protected readonly commentTag = computed(() =>
     this.outcome() === 'rejected'
@@ -314,8 +366,10 @@ export class AccessDecisionForm {
 
     // A fresh form for every request, and the earlier decision filled in when it is reconsidered.
     const requestId = computed(() => this.request().id);
+    const revision = computed(() => this.request().revision);
     effect(() => {
       requestId();
+      revision();
       const reconsidering = this.reconsidering();
       untracked(() => {
         const { status, comment } = this.request();
@@ -335,12 +389,12 @@ export class AccessDecisionForm {
   }
 
   protected submit(): void {
-    if (this.saving()) return;
+    if (this.saving() || this.blocked()) return;
     this.attempted.set(true);
     const value = this.form.getRawValue();
     const problem = decisionProblem(value);
     if (problem) {
-      if (problem === 'comment') this.commentField()?.nativeElement.focus();
+      if (problem !== 'outcome') this.commentField()?.nativeElement.focus();
       return;
     }
     this.decided.emit({

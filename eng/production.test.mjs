@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { accountId, selectedSites, siteFor, sites, validateDeployment, writeSelection } from './production.mjs';
+import { accountId, checkAccessApi, selectedSites, siteFor, sites, validateDeployment, writeSelection } from './production.mjs';
 import { smoke } from './smoke-hosting.mjs';
 
 test('production selection allows only registered websites and deduplicates projects', () => {
@@ -31,6 +31,24 @@ test('deployment rejects absent credentials, wrong account and invalid commit be
   assert.throws(() => validateDeployment(sites[0], { ...env, CLOUDFLARE_ACCOUNT_ID: 'other' }), /CLOUDFLARE_ACCOUNT_ID/);
   assert.throws(() => validateDeployment(sites[0], { ...env, GITHUB_SHA: '' }), /commit SHA/);
   assert.throws(() => validateDeployment({ ...sites[0], worker: sites[1].worker }, env), /does not match/);
+});
+
+test('foundation publication requires the live gateway to allow conditional decisions', async () => {
+  const methods = [];
+  const preflight = allowHeaders => (url, options) => {
+    assert.equal(url.href, 'https://gateway.example/access-requests/preflight/decision');
+    assert.equal(options.method, 'OPTIONS');
+    const method = options.headers['Access-Control-Request-Method'];
+    methods.push(method);
+    return new Response(null, { status: 204, headers: {
+      'access-control-allow-origin': options.headers.Origin,
+      'access-control-allow-methods': method,
+      'access-control-allow-headers': allowHeaders,
+    } });
+  };
+  await checkAccessApi('https://gateway.example/', preflight('Authorization,Content-Type,If-Match'));
+  assert.deepEqual(methods, ['PUT', 'DELETE']);
+  await assert.rejects(checkAccessApi('https://gateway.example', preflight('Authorization,Content-Type')), /If-Match/);
 });
 
 function fixture(site) {

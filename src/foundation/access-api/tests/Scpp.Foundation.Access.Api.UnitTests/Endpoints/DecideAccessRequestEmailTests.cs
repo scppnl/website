@@ -17,6 +17,23 @@ public sealed class DecideAccessRequestEmailTests
         host.SendWithTokenAsync(HttpMethod.Put, Path, token ?? TestTokens.Karin(), json);
 
     [TestMethod]
+    public async Task UndoAcceptsTheRevisionReturnedAfterMailDelivery()
+    {
+        await using var host = await AccessTestHost.StartAsync();
+        host.Cloud.Seed(AccessRequests.Pending());
+
+        using var approved = await PutAsync(host, Approve);
+        var decision = await ApiBody.DataAsync(approved);
+        Assert.IsTrue(decision.GetProperty("decision").GetProperty("notified").GetBoolean());
+        var revision = decision.GetProperty("revision").GetString()!;
+        Assert.AreEqual(host.Cloud.Revision(AccessRequests.Id), revision);
+
+        using var undo = await host.SendWithTokenAsync(HttpMethod.Delete, Path, TestTokens.Karin(), ifMatch: AccessTestHost.Quoted(revision));
+        Assert.AreEqual(HttpStatusCode.OK, undo.StatusCode);
+        Assert.AreEqual(AccessRequestStatus.Pending, host.Cloud.Stored(AccessRequests.Id)!.Status);
+    }
+
+    [TestMethod]
     public async Task NotifyMailsTheRequesterTheDecisionAndRecordsIt()
     {
         await using var host = await AccessTestHost.StartAsync();
@@ -246,7 +263,7 @@ public sealed class DecideAccessRequestEmailTests
 
         using var response = await PutAsync(host, Approve);
 
-        Assert.AreEqual(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.AreEqual(HttpStatusCode.PreconditionFailed, response.StatusCode);
         Assert.IsEmpty(host.Gmail.Mail, "A decision that was not stored is not told to anyone.");
     }
 

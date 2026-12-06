@@ -64,6 +64,16 @@
   margin: 0;
 }
 
+/* How much of the explanation is used. Over the maximum it turns into the error colour. */
+.count {
+  text-align: right;
+}
+
+.count--over {
+  color: var(--color-error);
+  font-weight: 700;
+}
+
 .error {
   display: flex;
   align-items: flex-start;

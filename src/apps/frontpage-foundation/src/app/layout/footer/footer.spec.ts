@@ -1,14 +1,15 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { provideSessionStatus } from '../../auth/auth-session-testing';
+import { AuthSession } from '../../auth/auth-session';
+import { managerSession, provideSessionStatus, testSession } from '../../auth/auth-session-testing';
 import { foundation, navItems } from '../../content/site-content';
 import { Footer } from './footer';
 
 describe('Footer', () => {
-  async function render(status: 'signed-in' | 'signed-out' = 'signed-out') {
+  async function render(status: 'signed-in' | 'signed-out' = 'signed-out', session?: AuthSession) {
     await TestBed.configureTestingModule({
       imports: [Footer],
-      providers: [provideRouter([]), provideSessionStatus(status)],
+      providers: [provideRouter([]), provideSessionStatus(status, session)],
     }).compileComponents();
     const fixture = TestBed.createComponent(Footer);
     await fixture.whenStable();
@@ -38,12 +39,20 @@ describe('Footer', () => {
     expect(link?.closest('nav')).toBeNull();
   });
 
-  it('links to beheer instead of sign-in while signed in', async () => {
-    const element = await render('signed-in');
+  it('links to beheer instead of sign-in while signed in as a manager', async () => {
+    const element = await render('signed-in', managerSession);
     const link = element.querySelector('.footer__login');
 
     expect(link?.textContent?.trim()).toBe('Naar beheer');
     expect(link?.getAttribute('href')).toBe('/beheer');
+    expect(element.querySelector('a[href="/inloggen"]')).toBeNull();
+  });
+
+  it('offers a signed-in member without the permission neither beheer nor sign-in', async () => {
+    const element = await render('signed-in', testSession);
+
+    expect(element.querySelector('a[href="/beheer"]')).toBeNull();
+    expect(element.textContent).not.toContain('Naar beheer');
     expect(element.querySelector('a[href="/inloggen"]')).toBeNull();
   });
 });

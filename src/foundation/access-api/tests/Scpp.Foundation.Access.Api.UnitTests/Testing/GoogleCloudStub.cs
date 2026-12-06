@@ -83,6 +83,14 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
         }
     }
 
+    /// <summary>The version (Firestore's <c>updateTime</c>) of the stored request, as a manager who just loaded it would have it; null when there is none.</summary>
+    internal string? Revision(string id)
+    {
+        lock (gate) {
+            return documents.TryGetValue(id, out var document) ? document.UpdateTime : null;
+        }
+    }
+
     /// <summary>The fields of a stored document as the REST API shows them, for tests of the stored shape.</summary>
     internal JsonObject? StoredFields(string id)
     {
@@ -143,7 +151,7 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
                 }
 
                 return boardNotificationClaims.Add(query["documentId"].ToString())
-                    ? Json(HttpStatusCode.OK, "{}")
+                    ? Json(HttpStatusCode.OK, """{"updateTime":"2026-12-06T10:00:00Z"}""")
                     : Json(HttpStatusCode.Conflict, """{"error":{"code":409,"status":"ALREADY_EXISTS"}}""");
             }
         }
@@ -184,9 +192,10 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
             return Json(HttpStatusCode.Conflict, """{"error":{"code":409,"status":"ALREADY_EXISTS"}}""");
         }
 
-        documents[id] = new(JsonNode.Parse(body)!["fields"]!.AsObject(), NextVersion());
+        var created = new StubFirestoreDocument(JsonNode.Parse(body)!["fields"]!.AsObject(), NextVersion());
+        documents[id] = created;
         Interlocked.Increment(ref writes);
-        return Json(HttpStatusCode.OK, "{}");
+        return Json(HttpStatusCode.OK, Wire(id, created).ToJsonString());
     }
 
     private HttpResponseMessage Read(string id) =>

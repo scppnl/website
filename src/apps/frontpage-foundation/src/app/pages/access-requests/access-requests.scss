@@ -159,7 +159,8 @@
   }
 }
 
-.toast--undo-failed {
+.toast--undo-failed,
+.toast--undo-conflict {
   border: 1px solid var(--color-error);
   background: #fbe9e7;
   color: var(--color-text);
@@ -171,6 +172,15 @@
 
 .alert {
   margin-bottom: 1.25rem;
+}
+
+/* A notice with something to do about it: the text, and the button that does it. */
+.page-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
 }
 
 /* The list could not be loaded, or may not be seen. */

@@ -21,6 +21,9 @@ internal sealed class AccessTestHost : IAsyncDisposable
     internal const string ProjectId = "test-project";
     internal const string Reason = "Opruimen na de kerstmarkt";
 
+    /// <summary>Passed as <c>ifMatch</c> to send no <c>If-Match</c> header at all.</summary>
+    internal const string NoIfMatch = "<none>";
+
     internal const string From = "noreply@blokhutdewildert.nl";
     internal const string ReplyTo = "bestuur@blokhutdewildert.nl";
     internal const string BoardTo = "bestuur@blokhutdewildert.nl";
@@ -98,11 +101,16 @@ internal sealed class AccessTestHost : IAsyncDisposable
     }
 
     /// <summary>Sends a request. A JSON body is sent as given; <paramref name="authorization"/> is the whole header value.</summary>
-    internal async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, string? authorization = null, string? json = null, string? origin = null)
+    internal async Task<HttpResponseMessage> SendAsync(
+        HttpMethod method, string path, string? authorization = null, string? json = null, string? origin = null, string? ifMatch = null)
     {
         using var request = new HttpRequestMessage(method, path);
         if (authorization is not null) {
             request.Headers.TryAddWithoutValidation("Authorization", authorization);
+        }
+
+        if (ifMatch is not null && ifMatch != NoIfMatch) {
+            request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
         }
 
         if (origin is not null) {
@@ -116,9 +124,28 @@ internal sealed class AccessTestHost : IAsyncDisposable
         return await client.SendAsync(request);
     }
 
-    /// <summary>Sends a request with a bearer token, and a valid body when the route takes one.</summary>
-    internal Task<HttpResponseMessage> SendWithTokenAsync(HttpMethod method, string path, string token, string? json = null, string? origin = null) =>
-        SendAsync(method, path, "Bearer " + token, json ?? BodyFor(method, path), origin);
+    /// <summary>
+    /// Sends a request with a bearer token, and a valid body when the route takes one. A change to a decision names the version
+    /// the stored request has now, like a manager who has just loaded it, unless <paramref name="ifMatch"/> says otherwise (a
+    /// header value as it is sent, or <see cref="NoIfMatch"/> to leave it out).
+    /// </summary>
+    internal Task<HttpResponseMessage> SendWithTokenAsync(
+        HttpMethod method, string path, string token, string? json = null, string? origin = null, string? ifMatch = null) =>
+        SendAsync(method, path, "Bearer " + token, json ?? BodyFor(method, path), origin, ifMatch ?? CurrentIfMatch(method, path));
+
+    /// <summary>The <c>If-Match</c> of a manager who has the request as it is stored now; null for requests that take none.</summary>
+    internal string? CurrentIfMatch(HttpMethod method, string path)
+    {
+        if ((method != HttpMethod.Put && method != HttpMethod.Delete) || !path.EndsWith("/decision", StringComparison.Ordinal)) {
+            return null;
+        }
+
+        var id = path.Split('/')[2];
+        return Quoted(Cloud.Revision(id) ?? "unknown");
+    }
+
+    /// <summary>A revision as an <c>If-Match</c> header carries it: one strong entity tag.</summary>
+    internal static string Quoted(string revision) => $"\"{revision}\"";
 
     /// <summary>A CORS preflight, as a browser sends it before a cross-origin request that carries an Authorization header.</summary>
     internal async Task<HttpResponseMessage> PreflightAsync(string path, string origin, string method)
@@ -126,7 +153,7 @@ internal sealed class AccessTestHost : IAsyncDisposable
         using var request = new HttpRequestMessage(HttpMethod.Options, path);
         request.Headers.Add("Origin", origin);
         request.Headers.Add("Access-Control-Request-Method", method);
-        request.Headers.Add("Access-Control-Request-Headers", "authorization,content-type");
+        request.Headers.Add("Access-Control-Request-Headers", "authorization,content-type,if-match");
         return await client.SendAsync(request);
     }
 

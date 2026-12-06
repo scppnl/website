@@ -26,8 +26,16 @@ export interface AccessRequestHistoryEntry {
   readonly notified?: boolean;
 }
 
+/** The longest explanation the access API accepts, after trimming. */
+export const MAX_COMMENT_LENGTH = 1000;
+
 export interface AccessRequest {
   readonly id: string;
+  /**
+   * The version of the request this was read at. Saving a decision (or undoing one) names it, and the API refuses
+   * the change when somebody changed the request since: a stale screen never overwrites a colleague's decision.
+   */
+  readonly revision: string;
   /** Null when the e-mail address has no known name. */
   readonly name: string | null;
   readonly email: string;
