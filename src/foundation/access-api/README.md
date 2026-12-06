@@ -193,6 +193,6 @@ for the rollout order. The auth API 0.0.5 must be deployed before tokens can be 
 
 ## Next
 
-E-mailing the requester (`notify`; `notified` stays `false` until then) and a manager page that
-uses this API instead of sample data are not implemented. The list is unpaged; add paging if the
-number of requests ever outgrows that.
+E-mailing the requester (`notify`; `notified` stays `false` until then) is not implemented, so the
+manager page of the foundation site shows its e-mail checkbox disabled and asks the manager to tell the
+requester. The list is unpaged; add paging if the number of requests ever outgrows that.
