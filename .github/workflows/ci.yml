@@ -277,8 +277,6 @@ jobs:
       - name: Check access API decision support
         if: matrix.project == 'frontpage-foundation' && vars.ACCESS_API_BASE_URL != ''
         run: node eng/production.mjs check-access
-        env:
-          ACCESS_API_BASE_URL: ${{ vars.ACCESS_API_BASE_URL }}
       - name: Publish existing Worker
         id: publish
         run: node eng/production.mjs deploy "$PROJECT"

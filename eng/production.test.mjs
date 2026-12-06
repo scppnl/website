@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { preflightOrigin } from './gateway.mjs';
 import { accountId, checkAccessApi, selectedSites, siteFor, sites, validateDeployment, writeSelection } from './production.mjs';
 import { smoke } from './smoke-hosting.mjs';
 
@@ -94,12 +95,26 @@ test('access API check fails after its attempts and reports what the API sent', 
   try {
     await assert.rejects(checkAccessApi('https://gateway.example', {
       fetchImpl: preflight('Authorization,Content-Type'), attempts: 3, pause: async () => { pauses++; },
-    }), /PUT decisions with If-Match.*HTTP 204.*allow-headers: Authorization,Content-Type\)/);
+    }), /PUT decisions with If-Match.*HTTP 204.*allow-headers: Authorization,Content-Type;/);
     await assert.rejects(checkAccessApi('https://gateway.example', {
       fetchImpl: () => { throw new TypeError('fetch failed'); }, attempts: 2, pause: async () => { pauses++; },
     }), /preflight failed: fetch failed/);
   } finally { console.warn = warn; }
   assert.equal(pauses, 3);
+});
+
+test('access API check names who refused the preflight', async () => {
+  const blocked = (url, options) => {
+    assert.equal(options.headers.Origin, preflightOrigin);
+    return new Response('<!DOCTYPE html>\n<html>\n  <title>Just a moment...</title>', { status: 403, headers: {
+      server: 'cloudflare', 'cf-ray': 'a65e6487aa178256-IAD', 'cf-mitigated': 'challenge',
+    } });
+  };
+  await assert.rejects(checkAccessApi('https://gateway.example', { fetchImpl: blocked, attempts: 1 }), {
+    message: `The access API does not allow PUT decisions with If-Match from ${preflightOrigin} (HTTP 403; ` +
+      'allow-origin: -; allow-methods: -; allow-headers: -; server: cloudflare; cf-ray: a65e6487aa178256-IAD; ' +
+      'cf-mitigated: challenge; body: <!DOCTYPE html> <html> <title>Just a moment...</title>)',
+  });
 });
 
 function fixture(site) {

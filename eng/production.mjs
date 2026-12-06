@@ -1,7 +1,7 @@
 import { appendFileSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
-import { accessApiUrl } from './frontend.mjs';
+import { gateway, preflightOrigin } from './gateway.mjs';
 import { isMain, main, npm, root } from './process.mjs';
 
 export const accountId = '92f5552d0543ddca6c17f012ab294a9f';
@@ -47,18 +47,29 @@ async function preflightProblem(url, origin, method, fetchImpl) {
   const allowed = name => received(name).toLowerCase().split(',').map(value => value.trim());
   if (response.ok && received('access-control-allow-origin') === origin &&
     allowed('access-control-allow-methods').includes(method.toLowerCase()) &&
-    headers.every(header => allowed('access-control-allow-headers').includes(header))) return undefined;
-  return `The access API does not allow ${method} decisions with If-Match from ${origin} ` +
-    `(HTTP ${response.status}; allow-origin: ${received('access-control-allow-origin') || '-'}; ` +
-    `allow-methods: ${received('access-control-allow-methods') || '-'}; ` +
-    `allow-headers: ${received('access-control-allow-headers') || '-'})`;
+    headers.every(header => allowed('access-control-allow-headers').includes(header))) {
+    await response.body?.cancel();
+    return undefined;
+  }
+  // Who answered: Cloudflare's own blocks carry server, cf-ray and cf-mitigated, and an HTML page.
+  const body = (await response.text().catch(() => '')).replace(/\s+/g, ' ').trim().slice(0, 120);
+  const shown = (label, name = label) => `${label}: ${received(name) || '-'}`;
+  return `The access API does not allow ${method} decisions with If-Match from ${origin} (HTTP ${response.status}; ` + [
+    shown('allow-origin', 'access-control-allow-origin'),
+    shown('allow-methods', 'access-control-allow-methods'),
+    shown('allow-headers', 'access-control-allow-headers'),
+    shown('server'), shown('cf-ray'), shown('cf-mitigated'),
+    `body: ${body || '-'}`,
+  ].join('; ') + ')';
 }
 
-// Use the same gateway and origin as a manager's browser. This also covers sites-only releases.
+// Ask through the gateway Worker's workers.dev URL: the same Worker and access API a manager's browser reaches through
+// https://api.blokhutdewildert.nl, so this also covers sites-only releases. The custom domain is not used because the
+// blokhutdewildert.nl zone's bot protection answers GitHub-hosted runners with 403 before the Worker runs.
 // Cloud Run can keep serving the previous revision for a short while after deploy-api reports the new one ready,
 // so a mismatch is retried before it fails the publication.
 export async function checkAccessApi(baseUrl, { fetchImpl = fetch, attempts = 12, pause = setTimeout } = {}) {
-  const origin = 'https://blokhutdewildert.nl';
+  const origin = preflightOrigin;
   const url = new URL('access-requests/preflight/decision', baseUrl.replace(/\/+$/, '') + '/');
   for (let attempt = 1; ; attempt++) {
     let problem;
@@ -79,7 +90,7 @@ export async function checkAccessApi(baseUrl, { fetchImpl = fetch, attempts = 12
 
 if (isMain(import.meta.url)) main(() => {
   const [command, project] = process.argv.slice(2);
-  if (command === 'check-access') return checkAccessApi(accessApiUrl());
+  if (command === 'check-access') return checkAccessApi(gateway.url);
   const site = siteFor(project);
   if (command === 'site') {
     if (!process.env.GITHUB_OUTPUT) throw new Error('Expected GITHUB_OUTPUT');
