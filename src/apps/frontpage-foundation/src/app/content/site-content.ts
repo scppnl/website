@@ -775,4 +775,12 @@ export const accessRequestsPage = {
     partialRetry: 'Open die aanvraag en probeer het opnieuw.',
   },
   noMail: 'Er is geen e-mail verstuurd',
+  /** What the toast says about the e-mail the manager asked for. */
+  mail: {
+    sent: 'E-mail verstuurd naar',
+    failed: 'De e-mail kon niet worden verstuurd',
+    someFailed: 'Niet alle e-mails konden worden verstuurd',
+    tellThem: 'laat {name} het besluit zelf weten',
+    cannotRecall: 'Een verstuurde e-mail haal je met ongedaan maken niet terug.',
+  },
 };
