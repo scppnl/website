@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { AccessRequest } from '../../access-requests/access-request';
 import { formatLength, formatPeriod } from '../../access-requests/access-request-format';
 import { displayName, firstName, hasAllLocks } from '../../access-requests/access-request-queries';
+import { accessRequestsPage } from '../../content/site-content';
 import { Icon } from '../../shared/icon/icon';
 import { AccessStatusBadge } from './access-status-badge';
 import { FROM_LIST_STATE, openedFromList } from './list-navigation';
@@ -24,7 +25,12 @@ import { FROM_LIST_STATE, openedFromList } from './list-navigation';
       [attr.aria-current]="selected() ? 'true' : null"
     >
       <span class="row__who">
-        <span class="row__name">{{ name() }}</span>
+        <span class="row__name"
+          >{{ name() }}
+          @if (own()) {
+            <span class="row__own">{{ ownTag }}</span>
+          }
+        </span>
         <span class="row__sub">{{ request().name ? request().email : 'Naam niet gevonden' }}</span>
       </span>
       <span class="row__when">
@@ -61,6 +67,9 @@ export class AccessRequestRow {
   /** Requests from the same person that are still open, this one included. */
   readonly seriesSize = input(1);
   readonly now = input.required<Date>();
+  /** The signed-in manager made this request. */
+  readonly own = input(false);
+  protected readonly ownTag = accessRequestsPage.own.tag;
   /** Switching between requests should not fill the browser history. */
   readonly replaceUrl = input(false);
 
@@ -76,7 +85,9 @@ export class AccessRequestRow {
 
   protected readonly name = computed(() => displayName(this.request()));
   protected readonly first = computed(() => firstName(this.request()));
-  protected readonly period = computed(() => formatPeriod(this.request().start, this.request().end));
+  protected readonly period = computed(() =>
+    formatPeriod(this.request().start, this.request().end),
+  );
   protected readonly locks = computed(() =>
     hasAllLocks(this.request()) ? ['Alle sloten'] : this.request().locks,
   );

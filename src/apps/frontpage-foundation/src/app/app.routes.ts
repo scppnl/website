@@ -3,6 +3,8 @@ import { authGuard } from './auth/auth.guard';
 import { requireSession } from './auth/require-session.guard';
 import { AdminLayout } from './layout/admin-layout/admin-layout';
 import { SiteLayout } from './layout/site-layout/site-layout';
+import { AccessRequestService } from './access-requests/access-request.service';
+import { HttpAccessRequestService } from './access-requests/http-access-request.service';
 import { HttpLockAccessRequestService } from './lock-access/http-lock-access-request.service';
 import { LockAccessRequestService } from './lock-access/lock-access-request.service';
 
@@ -45,6 +47,7 @@ export const routes: Routes = [
         path: 'toegangsaanvragen',
         title: 'Toegangsaanvragen',
         data: { robots: 'noindex' },
+        providers: [{ provide: AccessRequestService, useClass: HttpAccessRequestService }],
         loadComponent: () =>
           import('./pages/access-requests/access-requests').then((m) => m.AccessRequests),
       },

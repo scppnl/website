@@ -17,15 +17,13 @@ export type AccessOutcome = Exclude<AccessRequestStatus, 'pending'>;
 export type StatusTab = AccessRequestStatus | 'all';
 
 export interface AccessRequestHistoryEntry {
-  readonly event: 'submitted' | AccessOutcome;
+  readonly event: 'submitted' | AccessOutcome | 'withdrawn';
   /** ISO 8601 instant. */
   readonly at: string;
   /** True when an earlier decision was changed. */
   readonly revised: boolean;
   readonly by?: string;
   readonly notified?: boolean;
-  /** The e-mail was asked for but not sent, because no real API is connected yet. */
-  readonly simulated?: boolean;
 }
 
 export interface AccessRequest {
@@ -49,18 +47,13 @@ export interface AccessRequest {
   readonly history: readonly AccessRequestHistoryEntry[];
 }
 
-/** One decision, applied to a request and optionally to the rest of its series. */
+/** One decision on one request. No e-mail is asked for: the API cannot send one yet. */
 export interface AccessRequestDecision {
-  readonly ids: readonly string[];
   readonly outcome: AccessOutcome;
   readonly comment: string;
-  readonly notify: boolean;
 }
 
-/** What the decision form hands to the page. */
-export interface AccessDecisionDraft {
-  readonly outcome: AccessOutcome;
-  readonly comment: string;
-  readonly notify: boolean;
+/** What the decision form hands to the page: a decision, applied to the rest of the series or not. */
+export interface AccessDecisionDraft extends AccessRequestDecision {
   readonly applyAll: boolean;
 }

@@ -5,11 +5,12 @@ import {
   filterRequests,
   firstName,
   hasAllLocks,
+  isOwnRequest,
   nextPending,
   overlapsOf,
   seriesOf,
 } from './access-request-queries';
-import { sampleAccessRequests } from './sample-access-requests';
+import { sampleAccessRequests } from './access-request-testing';
 
 describe('access request queries', () => {
   const requests = sampleAccessRequests(new Date('2026-11-20T12:00:00Z'));
@@ -66,6 +67,19 @@ describe('access request queries', () => {
   it('picks the next open request, not the current one', () => {
     expect(nextPending(requests)?.id).toBe('d1');
     expect(nextPending(requests, 'd1')?.id).toBe('d2');
+  });
+
+  it('knows your own request by e-mail address, ignoring case', () => {
+    expect(isOwnRequest(byId('d1'), 'DAAN@scpp.nl')).toBe(true);
+    expect(isOwnRequest(byId('d1'), 'fenna@scpp.nl')).toBe(false);
+    expect(isOwnRequest(byId('d1'), undefined)).toBe(false);
+  });
+
+  it('does not pick your own request as the next one to decide', () => {
+    expect(nextPending(requests, undefined, 'daan@scpp.nl')?.id).toBe('d2');
+    expect(nextPending(requests, 'd2', 'daan@scpp.nl')?.id).toBe('d3');
+    const mila = requests.filter((request) => request.email === 'mila@scpp.nl');
+    expect(nextPending(mila, undefined, 'mila@scpp.nl')).toBeUndefined();
   });
 
   it('names the requester by name, or by e-mail address when the name is unknown', () => {

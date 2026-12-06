@@ -1,6 +1,6 @@
 {
   "name": "frontpage-foundation",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "scripts": {
     "ng": "ng",
     "start": "node ../../../eng/frontend.mjs serve --booking-turnstile",

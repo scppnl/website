@@ -2,6 +2,7 @@ import { afterNextRender, Component, computed, inject, signal } from '@angular/c
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AUTH_API_BASE_URL } from '../../auth/auth-api-config';
 import { AuthSessionService } from '../../auth/auth-session.service';
+import { canManageAccessRequests } from '../../auth/permissions';
 import { isReturnPath, LOCK_ACCESS_PATH, ReturnPath } from '../../auth/return-paths';
 import { signInUrl } from '../../auth/sign-in-url';
 import { foundation, home, workspaceDomainsText } from '../../content/site-content';
@@ -30,6 +31,10 @@ export class Login {
    */
   protected readonly returnTo = signal<ReturnPath | null>(null);
   /** The sign-in prompt is worded for the lock access form when that is where the visitor is headed. */
+  /** Only managers have anything to see at `/beheer`. */
+  protected readonly canManage = computed(() =>
+    canManageAccessRequests(this.authSession.session()),
+  );
   protected readonly forLockAccess = computed(() => this.returnTo() === LOCK_ACCESS_PATH);
   protected readonly signInUrl = computed(() =>
     signInUrl(this.authApiBaseUrl, { returnTo: this.returnTo() ?? undefined }),

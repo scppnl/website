@@ -90,16 +90,12 @@ export function formatLength(
 
 /**
  * "Goedgekeurd door Karin Willems · e-mail verstuurd", or the matching line for the other events.
- * An e-mail that was only simulated says so.
+ * The API sends no e-mail yet, so `notified` is false until it does.
  */
 export function historyLabel(entry: AccessRequestHistoryEntry): string {
   if (entry.event === 'submitted') return 'Ingediend via het formulier';
+  if (entry.event === 'withdrawn') return `Besluit ingetrokken door ${entry.by}`;
   const verb = entry.event === 'approved' ? 'goedgekeurd' : 'afgewezen';
   const lead = entry.revised ? `Herzien naar ${verb}` : verb.replace(/^./, (c) => c.toUpperCase());
-  const mail = !entry.notified
-    ? ''
-    : entry.simulated
-      ? ' · e-mail niet verstuurd (voorbeeld)'
-      : ' · e-mail verstuurd';
-  return `${lead} door ${entry.by}${mail}`;
+  return `${lead} door ${entry.by}${entry.notified ? ' · e-mail verstuurd' : ''}`;
 }

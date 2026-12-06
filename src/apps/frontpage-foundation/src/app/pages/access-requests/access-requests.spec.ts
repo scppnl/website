@@ -2,11 +2,44 @@ import { Location } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { Meta } from '@angular/platform-browser';
-import { provideRouter, Router, TitleStrategy, withComponentInputBinding } from '@angular/router';
+import {
+  provideRouter,
+  Router,
+  Routes,
+  TitleStrategy,
+  withComponentInputBinding,
+} from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../../app.routes';
-import { provideSessionStatus } from '../../auth/auth-session-testing';
+import { AccessRequest } from '../../access-requests/access-request';
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  UnavailableError,
+} from '../../access-requests/access-request-errors';
+import { FakeAccessRequestService } from '../../access-requests/access-request-testing';
+import { AccessRequestService } from '../../access-requests/access-request.service';
+import { AUTH_API_BASE_URL } from '../../auth/auth-api-config';
+import { AuthSession } from '../../auth/auth-session';
+import { managerSession, provideSessionStatus, testSession } from '../../auth/auth-session-testing';
+import { SessionExpiredError } from '../../lock-access/lock-access-request.service';
 import { SeoTitleStrategy } from '../../seo-title-strategy';
+
+/** The real routes, with the in-memory service where the page asks for the access API. */
+function routesWith(service: () => AccessRequestService): Routes {
+  const beheer = routes.find((route) => route.path === 'beheer')!;
+  return [
+    {
+      ...beheer,
+      children: beheer.children!.map((child) =>
+        child.path === 'toegangsaanvragen'
+          ? { ...child, providers: [{ provide: AccessRequestService, useFactory: service }] }
+          : child,
+      ),
+    },
+  ];
+}
 
 /** Lets the service's promises finish, then renders what they changed. */
 async function settle(harness: RouterTestingHarness) {
@@ -18,13 +51,27 @@ async function settle(harness: RouterTestingHarness) {
 describe('foundation /beheer/toegangsaanvragen page', () => {
   let harness: RouterTestingHarness;
   let page: HTMLElement;
+  let service: FakeAccessRequestService;
 
-  async function render(url = '/beheer/toegangsaanvragen') {
+  interface RenderOptions {
+    /** Runs before the page asks for the requests: make something fail, or change the data. */
+    readonly configure?: (service: FakeAccessRequestService) => void;
+    /** Who is signed in. The manager `jan@scpp.nl` by default. */
+    readonly session?: AuthSession;
+  }
+
+  async function render(url = '/beheer/toegangsaanvragen', options: RenderOptions = {}) {
+    service = new FakeAccessRequestService();
+    options.configure?.(service);
     TestBed.configureTestingModule({
       providers: [
-        provideRouter(routes, withComponentInputBinding()),
+        provideRouter(
+          routesWith(() => service),
+          withComponentInputBinding(),
+        ),
         { provide: TitleStrategy, useClass: SeoTitleStrategy },
-        provideSessionStatus(),
+        { provide: AUTH_API_BASE_URL, useValue: 'https://auth.example.nl' },
+        provideSessionStatus('signed-in', options.session ?? managerSession),
       ],
     });
     harness = await RouterTestingHarness.create(url);
@@ -32,7 +79,8 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     page = harness.routeNativeElement as HTMLElement;
   }
 
-  const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const text = (el: Element | null | undefined) =>
+    (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
   const $ = <T extends HTMLElement>(selector: string) => page.querySelector<T>(selector);
   const rows = () => Array.from(page.querySelectorAll<HTMLElement>('app-access-request-row'));
   const caption = () => text($('.list__caption'));
@@ -171,7 +219,9 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     await render('/beheer/toegangsaanvragen?aanvraag=d1');
     await submit();
 
-    expect(text($('[role="alert"]'))).toContain('Kies eerst of je de aanvraag goedkeurt of afwijst.');
+    expect(text($('[role="alert"]'))).toContain(
+      'Kies eerst of je de aanvraag goedkeurt of afwijst.',
+    );
     expect($('.toast')).toBeNull();
   });
 
@@ -210,40 +260,54 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     await submit();
 
     expect(text($('.toast'))).toContain('3 aanvragen van Mila Koster afgewezen.');
-    // The example data e-mails nobody, and the page must not claim otherwise.
-    expect(text($('.toast'))).toContain('Er is geen e-mail verstuurd: dit zijn voorbeeldgegevens.');
+    // The API e-mails nobody, and the page must not claim otherwise.
+    expect(text($('.toast'))).toContain(
+      'Er is geen e-mail verstuurd: laat Mila het besluit zelf weten.',
+    );
     expect(text($('.toast'))).not.toContain('krijgt');
-    expect(text($('app-access-request-panel'))).toContain('e-mail niet verstuurd (voorbeeld)');
-    expect(text($('app-access-request-panel'))).not.toContain('e-mail verstuurd ');
+    expect(text($('app-access-request-panel'))).not.toContain('e-mail verstuurd');
+    expect(service.calls).toEqual(['list', 'decide:m2', 'decide:m1', 'decide:m3']);
     expect(tabCount('Openstaand')).toBe('3');
     expect(tabCount('Afgewezen')).toBe('4');
-    expect(text($('app-access-request-panel'))).toContain('Afgewezen door');
+    expect(text($('app-access-request-panel'))).toContain('Afgewezen door Jan Jansen');
     expect(text($('app-access-request-panel'))).toContain('Het hele weekend is verhuurd.');
 
     await click(button('Ongedaan maken'));
+    expect(service.calls.slice(4)).toEqual(['withdraw:m2', 'withdraw:m1', 'withdraw:m3']);
     expect($('.toast')).toBeNull();
     expect(tabCount('Openstaand')).toBe('6');
     expect(tabCount('Afgewezen')).toBe('1');
     expect(url()).toContain('aanvraag=m2');
   });
 
-  it('keeps the e-mail out of the toast when none is sent', async () => {
+  it('offers no e-mail: the box is off and disabled, and says why', async () => {
     await render('/beheer/toegangsaanvragen?aanvraag=d1');
-    await click(button('Goedkeuren'));
-    $<HTMLInputElement>('.check--plain input')!.click();
-    await settle(harness);
-    await submit();
+    const box = $<HTMLInputElement>('.check--plain input')!;
 
+    expect(box.disabled).toBe(true);
+    expect(box.checked).toBe(false);
+    expect(text($(`#${box.getAttribute('aria-describedby')}`))).toBe(
+      'E-mail versturen kan nog niet. Laat Daan het besluit zelf weten.',
+    );
+
+    await click(button('Goedkeuren'));
+    await submit();
     expect(text($('.toast'))).toContain('Aanvraag van Daan Smit goedgekeurd.');
-    expect(text($('.toast'))).toContain('Er is geen e-mail verstuurd.');
+    expect(text($('.toast'))).toContain(
+      'Er is geen e-mail verstuurd: laat Daan het besluit zelf weten.',
+    );
   });
 
   it('asks nothing about a name it does not have', async () => {
     await render('/beheer/toegangsaanvragen?aanvraag=d3');
 
     expect(text($('app-access-request-panel h2'))).toBe('materiaalmeester@scpp.nl');
-    expect(text($('app-access-request-panel'))).toContain('Bij dit e-mailadres is geen naam gevonden.');
-    expect(text($('.check--plain'))).toBe('Stuur de aanvrager een e-mail met het besluit en de toelichting');
+    expect(text($('app-access-request-panel'))).toContain(
+      'Bij dit e-mailadres is geen naam gevonden.',
+    );
+    expect(text($('.check--plain'))).toBe(
+      'Stuur de aanvrager een e-mail met het besluit en de toelichting',
+    );
   });
 
   it('shows a decided request as a record, and lets the decision be reconsidered', async () => {
@@ -267,8 +331,8 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     await click(button('Afwijzen'));
     await type('#decision-comment', 'De vergadering is verplaatst.');
     await submit();
-    expect(panel()).toContain('Afgewezen door');
-    expect(panel()).toContain('Herzien naar afgewezen door');
+    expect(panel()).toContain('Afgewezen door Jan Jansen');
+    expect(panel()).toContain('Herzien naar afgewezen door Jan Jansen');
   });
 
   it('says so when a decision came without explanation', async () => {
@@ -303,9 +367,10 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     expect(series).toContain('Voordeur kleine gebouw, Magazijn buitendeur');
   });
 
-  it('keeps the sample-data notice in view on the details screen', async () => {
+  it('no longer says it shows example data', async () => {
     await render('/beheer/toegangsaanvragen?aanvraag=d1');
-    expect(text($('.notice--detail'))).toBe('Voorbeeldgegevens: besluiten worden nog niet opgeslagen.');
+    expect(text(page)).not.toContain('Voorbeeldgegevens');
+    expect($('.notice')).toBeNull();
   });
 
   it('goes back in history to the list it came from, so Back does not reopen the details', async () => {
@@ -332,5 +397,282 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
 
     expect(back).not.toHaveBeenCalled();
     expect(url()).toBe('/beheer/toegangsaanvragen');
+  });
+  describe('your own requests', () => {
+    /** Earlier than every example, so it is the first open request. */
+    const ownRequest = (patch: Partial<AccessRequest> = {}): AccessRequest => ({
+      id: 'own1',
+      name: 'Jan Jansen',
+      email: 'jan@scpp.nl',
+      locks: ['Voordeur grote gebouw'],
+      start: '2000-01-01T10:00:00.000Z',
+      end: '2000-01-01T11:00:00.000Z',
+      submittedAt: '1999-12-31T10:00:00.000Z',
+      reason: 'Opbouw van het bestuursweekend.',
+      status: 'pending',
+      history: [{ event: 'submitted', at: '1999-12-31T10:00:00.000Z', revised: false }],
+      ...patch,
+    });
+    const withOwn =
+      (...own: AccessRequest[]) =>
+      (fake: FakeAccessRequestService) =>
+        fake.replace([...fake.stored, ...own]);
+
+    it('marks the request and gives nobody a form to decide it', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=own1', { configure: withOwn(ownRequest()) });
+
+      expect(text(rows()[0])).toContain('Eigen aanvraag');
+      expect(text(rows()[1])).not.toContain('Eigen aanvraag');
+      const panel = text($('app-access-request-panel'));
+      expect(panel).toContain(
+        'Dit is je eigen aanvraag. Een ander bestuurslid moet hierover beslissen.',
+      );
+      expect($('form')).toBeNull();
+      expect(panel).not.toContain('Besluit herzien');
+    });
+
+    it('does not let a decided request of your own be reconsidered either', async () => {
+      const decided = ownRequest({
+        id: 'own2',
+        status: 'approved',
+        decidedBy: 'Karin Willems',
+        decidedAt: '1999-12-31T12:00:00.000Z',
+        comment: '',
+        notified: false,
+      });
+      await render('/beheer/toegangsaanvragen?aanvraag=own2', { configure: withOwn(decided) });
+      const panel = text($('app-access-request-panel'));
+
+      expect(panel).toContain('Dit is je eigen aanvraag.');
+      expect(panel).toContain('Goedgekeurd door Karin Willems');
+      expect(panel).not.toContain('Besluit herzien');
+      expect($('form')).toBeNull();
+    });
+
+    it('skips it when continuing with the next open request', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=x1', { configure: withOwn(ownRequest()) });
+      await click(button('Volgende openstaande'));
+
+      expect(url()).toContain('aanvraag=d1');
+    });
+  });
+
+  describe('without the permission, or without the API', () => {
+    it('refuses someone who may not manage requests, without asking the API', async () => {
+      await render('/beheer/toegangsaanvragen', { session: testSession });
+
+      expect(text($('h1'))).toBe('Toegangsaanvragen');
+      expect(text($('.state'))).toContain('Je mag geen toegangsaanvragen beheren');
+      expect(text($('.state'))).toContain('jan@scpp.nl');
+      expect(service.calls).toEqual([]);
+      expect($('.tabs')).toBeNull();
+      expect(rows()).toHaveLength(0);
+    });
+
+    it('shows the same when the API refuses the list', async () => {
+      await render('/beheer/toegangsaanvragen', {
+        configure: (fake) => fake.fail('list', new ForbiddenError()),
+      });
+
+      expect(text($('.state'))).toContain('Je mag geen toegangsaanvragen beheren');
+      expect($('.tabs')).toBeNull();
+    });
+
+    it('says the list could not be loaded, quotes the trace id and tries again', async () => {
+      await render('/beheer/toegangsaanvragen', {
+        configure: (fake) => fake.fail('list', new UnavailableError('4bf6a1c2')),
+      });
+
+      expect(text($('.state'))).toContain('De aanvragen konden niet worden geladen');
+      expect(text($('.state'))).toContain('geef dan deze code door');
+      expect(text($('.state__code'))).toBe('Code: 4bf6a1c2');
+      expect($('.tabs')).toBeNull();
+      expect($('input[type="search"]')).toBeNull();
+
+      await click(button('Opnieuw proberen'));
+      expect($('.state')).toBeNull();
+      expect(rows()).toHaveLength(6);
+      expect($('.tabs')).toBeTruthy();
+    });
+
+    it('does not ask for a code it does not have', async () => {
+      await render('/beheer/toegangsaanvragen', {
+        configure: (fake) => fake.fail('list', new UnavailableError(null)),
+      });
+
+      expect(text($('.state'))).toContain('De aanvragen konden niet worden geladen');
+      expect(text($('.state'))).not.toContain('code');
+      expect($('.state__code')).toBeNull();
+    });
+  });
+
+  describe('when saving a decision goes wrong', () => {
+    const decideD1 = async () => {
+      await click(button('Goedkeuren'));
+      await submit();
+    };
+
+    it('refreshes the list and says so when somebody else decided first', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=d1', {
+        configure: (fake) =>
+          fake.fail('decide:d1', new ConflictError(), () =>
+            fake.replace(
+              fake.stored.map((request) =>
+                request.id === 'd1'
+                  ? {
+                      ...request,
+                      status: 'approved',
+                      decidedBy: 'Karin Willems',
+                      decidedAt: '2026-11-20T10:00:00.000Z',
+                      comment: '',
+                      notified: false,
+                    }
+                  : request,
+              ),
+            ),
+          ),
+      });
+      await decideD1();
+
+      expect(text($('.alert'))).toBe(
+        'Deze aanvraag is net door iemand anders gewijzigd. De lijst is bijgewerkt: bekijk de aanvraag en neem zo nodig opnieuw een besluit.',
+      );
+      expect(tabCount('Openstaand')).toBe('5');
+      expect(text($('app-access-request-panel'))).toContain('Goedgekeurd door Karin Willems');
+      expect($('form')).toBeNull();
+      expect($('.toast')).toBeNull();
+    });
+
+    it('refreshes the list and says so when the request is gone', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=d1', {
+        configure: (fake) =>
+          fake.fail('decide:d1', new NotFoundError(), () =>
+            fake.replace(fake.stored.filter((request) => request.id !== 'd1')),
+          ),
+      });
+      await decideD1();
+
+      expect(text($('.alert'))).toBe('Deze aanvraag bestaat niet meer. De lijst is bijgewerkt.');
+      expect(rows()).toHaveLength(5);
+      expect($('.detail__empty')).toBeTruthy();
+    });
+
+    it('keeps the form and nothing saved when the API is down, and saves on a second try', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=d1', {
+        configure: (fake) => fake.fail('decide:d1', new UnavailableError('t1')),
+      });
+      await decideD1();
+
+      expect(text($('.decision__alert'))).toBe(
+        'Het opslaan is niet gelukt. Er is niets gewijzigd. Probeer het zo nog eens.',
+      );
+      expect($('form')).toBeTruthy();
+      expect($('.toast')).toBeNull();
+      expect(tabCount('Openstaand')).toBe('6');
+
+      await submit();
+      expect($('.toast')).toBeTruthy();
+      expect(tabCount('Openstaand')).toBe('5');
+    });
+
+    it('offers to sign in again in a new tab when the session has ended', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=d1', {
+        configure: (fake) => fake.fail('decide:d1', new SessionExpiredError()),
+      });
+      await decideD1();
+
+      expect(text($('.decision__alert'))).toContain('Je bent niet meer ingelogd');
+      const link = $<HTMLAnchorElement>('.decision__alert a')!;
+      expect(link.getAttribute('href')).toBe(
+        'https://auth.example.nl/auth/google?return=%2Fbeheer%2Ftoegangsaanvragen',
+      );
+      expect(link.getAttribute('target')).toBe('_blank');
+      expect($('form')).toBeTruthy();
+    });
+
+    it('says so when the API refuses the decision', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=d1', {
+        configure: (fake) => fake.fail('decide:d1', new ForbiddenError()),
+      });
+      await decideD1();
+
+      expect(text($('.decision__alert'))).toContain('Je mag dit besluit niet nemen.');
+      expect($('form')).toBeTruthy();
+    });
+
+    it('reports a series that was only partly saved, with a link to the one that was not', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=m2', {
+        configure: (fake) => fake.fail('decide:m3', new UnavailableError(null)),
+      });
+      await click(button('Afwijzen'));
+      $<HTMLInputElement>('.series input[type="checkbox"]')!.click();
+      await settle(harness);
+      await type('#decision-comment', 'Het hele weekend is verhuurd.');
+      await submit();
+
+      const toast = $('.toast')!;
+      expect(toast.classList).toContain('toast--partial');
+      expect(text(toast)).toContain('2 van 3 aanvragen van Mila Koster afgewezen.');
+      expect(text(toast)).toContain('Niet opgeslagen:');
+      expect(toast.querySelector('a')!.getAttribute('href')).toContain('aanvraag=m3');
+      expect(tabCount('Openstaand')).toBe('4');
+      expect(tabCount('Afgewezen')).toBe('3');
+
+      // What was saved can still be undone.
+      await click(button('Ongedaan maken'));
+      expect(tabCount('Openstaand')).toBe('6');
+      expect(service.calls.slice(-2)).toEqual(['withdraw:m2', 'withdraw:m1']);
+    });
+  });
+
+  describe('undoing a decision', () => {
+    it('withdraws a first decision', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await click(button('Goedkeuren'));
+      await submit();
+      await click(button('Ongedaan maken'));
+
+      expect(service.calls).toEqual(['list', 'decide:d1', 'withdraw:d1']);
+      expect($('.toast')).toBeNull();
+      expect(tabCount('Openstaand')).toBe('6');
+      expect($('form')).toBeTruthy();
+      expect(url()).toContain('aanvraag=d1');
+    });
+
+    it('puts the earlier decision back when it undoes a revision', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=a1');
+      await click(button('Besluit herzien'));
+      await click(button('Afwijzen'));
+      await type('#decision-comment', 'De vergadering is verplaatst.');
+      await submit();
+      expect(text($('app-access-request-panel'))).toContain('Afgewezen door Jan Jansen');
+
+      await click(button('Ongedaan maken'));
+
+      expect(service.calls).toEqual(['list', 'decide:a1', 'decide:a1']);
+      const panel = text($('app-access-request-panel'));
+      expect(panel).toContain('Goedgekeurd door Jan Jansen');
+      expect(panel).toContain('Akkoord. Wil je na afloop de verwarming terugzetten');
+    });
+
+    it('keeps what it could not undo in view, to try again', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=d1', {
+        configure: (fake) => fake.fail('withdraw:d1', new UnavailableError(null)),
+      });
+      await click(button('Goedkeuren'));
+      await submit();
+      await click(button('Ongedaan maken'));
+
+      const toast = $('.toast')!;
+      expect(toast.getAttribute('role')).toBe('alert');
+      expect(text(toast)).toContain(
+        'Ongedaan maken is niet gelukt. Het besluit is nog van kracht.',
+      );
+      expect(tabCount('Openstaand')).toBe('5');
+
+      await click(button('Opnieuw proberen'));
+      expect($('.toast')).toBeNull();
+      expect(tabCount('Openstaand')).toBe('6');
+    });
   });
 });

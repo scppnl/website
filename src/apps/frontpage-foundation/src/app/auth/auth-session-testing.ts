@@ -9,6 +9,12 @@ export const testSession: AuthSession = {
   permissions: [],
 };
 
+/** The same person, in the group that may manage access requests. */
+export const managerSession: AuthSession = {
+  ...testSession,
+  permissions: ['access-requests.manage'],
+};
+
 /** An already answered session, for tests of pages that sit behind the sign-in. */
 export function provideSessionStatus(
   status: AuthStatus = 'signed-in',

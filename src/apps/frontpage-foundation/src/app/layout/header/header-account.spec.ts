@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { provideSessionStatus } from '../../auth/auth-session-testing';
+import { managerSession, provideSessionStatus } from '../../auth/auth-session-testing';
+import { AuthSession } from '../../auth/auth-session';
 import { AuthStatus } from '../../auth/auth-session.service';
 import { Header } from './header';
 import { HeaderAccount } from './header-account';
@@ -13,12 +14,13 @@ describe('HeaderAccount', () => {
     variant: 'chip' | 'card',
     status: AuthStatus = 'signed-in',
     signOut?: () => Promise<void>,
+    session?: AuthSession,
   ) {
     await TestBed.configureTestingModule({
       imports: [HeaderAccount],
       providers: [
         provideRouter([{ path: 'beheer', component: HeaderAccount }]),
-        provideSessionStatus(status, undefined, signOut),
+        provideSessionStatus(status, session, signOut),
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(HeaderAccount);
@@ -52,7 +54,7 @@ describe('HeaderAccount', () => {
     });
 
     it('opens to who is signed in, a link to beheer and a sign-out button', async () => {
-      await render('chip');
+      await render('chip', 'signed-in', undefined, managerSession);
       chip().click();
       await fixture.whenStable();
 
@@ -65,7 +67,7 @@ describe('HeaderAccount', () => {
     });
 
     it('closes on Escape and returns focus to the button', async () => {
-      await render('chip');
+      await render('chip', 'signed-in', undefined, managerSession);
       chip().click();
       await fixture.whenStable();
       (root.querySelector('.panel a') as HTMLElement).focus();
@@ -119,9 +121,28 @@ describe('HeaderAccount', () => {
     });
   });
 
+  describe('without the permission to manage access requests', () => {
+    it('offers no link to beheer in the menu', async () => {
+      await render('chip');
+      (root.querySelector('.chip') as HTMLButtonElement).click();
+      await fixture.whenStable();
+
+      const panel = root.querySelector('.panel') as HTMLElement;
+      expect(panel.querySelector('a[href="/beheer"]')).toBeNull();
+      expect(panel.querySelector('button')?.textContent).toContain('Uitloggen');
+    });
+
+    it('offers no link to beheer in the card either', async () => {
+      await render('card');
+
+      expect(root.querySelector('.card a[href="/beheer"]')).toBeNull();
+      expect(root.querySelector('.card button')?.textContent).toContain('Uitloggen');
+    });
+  });
+
   describe('as a card in the menu', () => {
     it('shows who is signed in with both actions, always visible', async () => {
-      await render('card');
+      await render('card', 'signed-in', undefined, managerSession);
 
       expect(root.querySelector('.panel')).toBeNull();
       expect(root.querySelector('.card')?.textContent).toContain('Jan Jansen');
