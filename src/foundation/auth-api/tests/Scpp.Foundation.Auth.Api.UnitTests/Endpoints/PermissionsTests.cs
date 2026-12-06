@@ -67,7 +67,7 @@ public sealed class PermissionsTests
     }
 
     [TestMethod]
-    public async Task UnknownMemberHasNoPermissions()
+    public async Task GroupsThatDoNotExistGrantNothing()
     {
         await using var host = await PermissionHost.StartAsync(PermissionHost.BookingsGroup);
         host.Google.GroupsStatus = HttpStatusCode.NotFound;
@@ -77,7 +77,83 @@ public sealed class PermissionsTests
     }
 
     [TestMethod]
-    public async Task LookupAsksForTheSecurityGroupsOfTheSignedInEmailWithTheServiceAccountToken()
+    public async Task UserWhoIsNotAMemberHasNoPermissions()
+    {
+        await using var host = await PermissionHost.StartAsync();
+        host.Google.Directory[PermissionHost.BookingsGroup] = new(true, [StubMember.User("someone.else@scpp.nl")]);
+        var cookie = await PermissionHost.SignInAsync(host);
+
+        Assert.IsEmpty(await PermissionHost.PermissionsAsync(host, cookie));
+    }
+
+    [TestMethod]
+    public async Task MembersAreMatchedWithoutRegardToCase()
+    {
+        await using var host = await PermissionHost.StartAsync();
+        host.Google.Directory[PermissionHost.ContactGroup] = new(true, [StubMember.User("MEMBER@SCPP.NL")]);
+        var cookie = await PermissionHost.SignInAsync(host);
+
+        CollectionAssert.AreEqual(new[] { "contact.read" }, await PermissionHost.PermissionsAsync(host, cookie));
+    }
+
+    [TestMethod]
+    public async Task MemberOfANestedGroupHoldsThePermissionsOfTheOuterGroup()
+    {
+        await using var host = await PermissionHost.StartAsync();
+        host.Google.Directory[PermissionHost.BookingsGroup] = new(true, [StubMember.Group("team@scpp.nl")]);
+        host.Google.Directory["team@scpp.nl"] = new(false, [StubMember.Group("board@scpp.nl")]);
+        host.Google.Directory["board@scpp.nl"] = new(false, [StubMember.User("member@scpp.nl")]);
+        var cookie = await PermissionHost.SignInAsync(host);
+
+        CollectionAssert.AreEqual(new[] { "bookings.manage", "contact.read" }, await PermissionHost.PermissionsAsync(host, cookie));
+    }
+
+    [TestMethod]
+    public async Task GroupsThatContainEachOtherAreReadOnce()
+    {
+        await using var host = await PermissionHost.StartAsync();
+        host.Google.Directory[PermissionHost.BookingsGroup] = new(true, [StubMember.Group("team@scpp.nl")]);
+        host.Google.Directory["team@scpp.nl"] = new(false, [StubMember.Group(PermissionHost.BookingsGroup), StubMember.User("member@scpp.nl")]);
+        var cookie = await PermissionHost.SignInAsync(host);
+
+        CollectionAssert.AreEqual(new[] { "bookings.manage", "contact.read" }, await PermissionHost.PermissionsAsync(host, cookie));
+        Assert.AreEqual(2, host.Google.GroupRequests.Count(request => request.Call == CloudIdentityCall.List));
+    }
+
+    [TestMethod]
+    public async Task ConfiguredGroupWithoutTheSecurityLabelGrantsNothing()
+    {
+        await using var host = await PermissionHost.StartAsync();
+        host.Google.Directory[PermissionHost.BookingsGroup] = new(false, [StubMember.User("member@scpp.nl")]);
+        var cookie = await PermissionHost.SignInAsync(host);
+
+        Assert.IsEmpty(await PermissionHost.PermissionsAsync(host, cookie));
+        Assert.IsEmpty(host.Google.GroupRequests.Where(request => request.Call == CloudIdentityCall.List));
+    }
+
+    [TestMethod]
+    public async Task NestedGroupsDoNotNeedTheSecurityLabel()
+    {
+        await using var host = await PermissionHost.StartAsync();
+        host.Google.Directory[PermissionHost.ContactGroup] = new(true, [StubMember.Group("mailing-list@scpp.nl")]);
+        host.Google.Directory["mailing-list@scpp.nl"] = new(false, [StubMember.User("member@scpp.nl")]);
+        var cookie = await PermissionHost.SignInAsync(host);
+
+        CollectionAssert.AreEqual(new[] { "contact.read" }, await PermissionHost.PermissionsAsync(host, cookie));
+    }
+
+    [TestMethod]
+    public async Task NestedGroupThatIsUnknownToGoogleIsSkipped()
+    {
+        await using var host = await PermissionHost.StartAsync();
+        host.Google.Directory[PermissionHost.ContactGroup] = new(true, [StubMember.Group("elsewhere@other.example"), StubMember.User("member@scpp.nl")]);
+        var cookie = await PermissionHost.SignInAsync(host);
+
+        CollectionAssert.AreEqual(new[] { "contact.read" }, await PermissionHost.PermissionsAsync(host, cookie));
+    }
+
+    [TestMethod]
+    public async Task LookupReadsTheConfiguredGroupsWithTheServiceAccountToken()
     {
         await using var host = await PermissionHost.StartAsync(PermissionHost.BookingsGroup);
 
@@ -86,34 +162,43 @@ public sealed class PermissionsTests
         var metadata = host.Google.MetadataRequests.Single();
         Assert.AreEqual("https://www.googleapis.com/auth/cloud-identity.groups.readonly", metadata.Scopes);
         Assert.AreEqual("Google", metadata.MetadataFlavor);
-        var groups = host.Google.GroupRequests.Single();
-        Assert.AreEqual("member_key_id == 'member@scpp.nl' && 'cloudidentity.googleapis.com/groups.security' in labels", groups.Query);
-        Assert.AreEqual("Bearer test-access-token", groups.Authorization);
+        var requests = host.Google.GroupRequests.ToArray();
+        CollectionAssert.AreEquivalent(
+            new[] { PermissionHost.BookingsGroup, PermissionHost.ContactGroup },
+            requests.Where(request => request.Call == CloudIdentityCall.Lookup).Select(request => request.Target).ToArray());
+        Assert.IsTrue(requests.All(request => request.Authorization == "Bearer test-access-token"));
+        Assert.IsTrue(requests.Any(request => request.Call == CloudIdentityCall.Get && request.Target == "groups/website-bookings-scpp-nl"));
+        Assert.IsTrue(requests.Any(request => request.Call == CloudIdentityCall.List && request.Target == "groups/website-bookings-scpp-nl"));
     }
 
     [TestMethod]
-    [DataRow("o'brien@scpp.nl", "o\\'brien@scpp.nl")]
-    [DataRow("back\\slash@scpp.nl", "back\\\\slash@scpp.nl")]
-    public async Task QuotesAndBackslashesInTheEmailCannotLeaveTheQueryLiteral(string email, string escaped)
+    [DataRow("o'brien@scpp.nl")]
+    [DataRow("back\\slash@scpp.nl")]
+    public async Task TheEmailIsNeverSentToGoogle(string email)
+    {
+        await using var host = await PermissionHost.StartAsync(PermissionHost.BookingsGroup);
+
+        var cookie = await PermissionHost.SignInAsync(host, email);
+
+        CollectionAssert.AreEqual(new[] { "bookings.manage", "contact.read" }, await PermissionHost.PermissionsAsync(host, cookie));
+        Assert.IsFalse(host.Google.GroupRequests.Any(request => request.Url.Contains("brien", StringComparison.Ordinal) || request.Url.Contains("slash", StringComparison.Ordinal)));
+    }
+
+    [TestMethod]
+    public async Task EveryPageOfMembersIsRead()
     {
         await using var host = await PermissionHost.StartAsync();
-
-        await PermissionHost.SignInAsync(host, email);
-
-        Assert.AreEqual($"member_key_id == '{escaped}' && 'cloudidentity.googleapis.com/groups.security' in labels",
-            host.Google.GroupRequests.Single().Query);
-    }
-
-    [TestMethod]
-    public async Task EveryPageOfGroupsIsRead()
-    {
-        await using var host = await PermissionHost.StartAsync("one@scpp.nl", "two@scpp.nl", PermissionHost.ContactGroup);
+        host.Google.Directory[PermissionHost.ContactGroup] = new(true,
+            [StubMember.User("one@scpp.nl"), StubMember.User("two@scpp.nl"), StubMember.User("member@scpp.nl")]);
         host.Google.GroupsPageSize = 1;
 
         var cookie = await PermissionHost.SignInAsync(host);
 
         CollectionAssert.AreEqual(new[] { "contact.read" }, await PermissionHost.PermissionsAsync(host, cookie));
-        CollectionAssert.AreEqual(new string?[] { null, "1", "2" }, host.Google.GroupRequests.Select(request => request.PageToken).ToArray());
+        CollectionAssert.AreEqual(
+            new string?[] { null, "1", "2" },
+            host.Google.GroupRequests.Where(request => request is { Call: CloudIdentityCall.List, Target: "groups/website-contact-scpp-nl" })
+                .Select(request => request.PageToken).ToArray());
     }
 
     [TestMethod]
@@ -125,11 +210,11 @@ public sealed class PermissionsTests
         await PermissionHost.PermissionsAsync(host, cookie);
         host.Clock.Advance(Lifetime - TimeSpan.FromSeconds(1));
         await PermissionHost.PermissionsAsync(host, cookie);
-        Assert.HasCount(1, host.Google.GroupRequests);
+        Assert.AreEqual(1, host.Google.LookupsOf(PermissionHost.BookingsGroup));
 
         host.Clock.Advance(TimeSpan.FromSeconds(1));
         await PermissionHost.PermissionsAsync(host, cookie);
-        Assert.HasCount(2, host.Google.GroupRequests);
+        Assert.AreEqual(2, host.Google.LookupsOf(PermissionHost.BookingsGroup));
     }
 
     [TestMethod]
@@ -155,7 +240,7 @@ public sealed class PermissionsTests
         var cookie = await PermissionHost.SignInAsync(host);
 
         CollectionAssert.AreEqual(new[] { "contact.read" }, await PermissionHost.PermissionsAsync(host, cookie));
-        Assert.HasCount(2, host.Google.GroupRequests);
+        Assert.AreEqual(2, host.Google.LookupsOf(PermissionHost.ContactGroup));
     }
 
     [TestMethod]
@@ -167,7 +252,7 @@ public sealed class PermissionsTests
 
         await PermissionHost.PermissionsAsync(host, cookie);
 
-        Assert.HasCount(2, host.Google.GroupRequests);
+        Assert.AreEqual(2, host.Google.LookupsOf(PermissionHost.BookingsGroup));
         Assert.HasCount(1, host.Google.MetadataRequests);
     }
 

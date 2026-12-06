@@ -43,7 +43,9 @@ internal sealed class TokenEndpoint(
             return ApiResults.Ok(Issue(session, granted), AuthJsonContext.Default.ApiResponseTokenResponseDto);
         } catch (GoogleUnavailableException exception) {
             // Fail closed: a token with permissions we could not confirm would outlive the lookup.
-            logger.LogWarning(exception, "Access token permissions lookup failed with {FailureCategory}", exception.Category);
+            logger.LogWarning(exception,
+                "Access token permissions lookup failed with {FailureCategory} in {GoogleOperation} with status {GoogleStatus} {GoogleErrorStatus}",
+                exception.Category, exception.Operation, exception.StatusCode, exception.ErrorStatus);
             return ApiResults.Unavailable(SessionEndpoint.PermissionsUnavailableMessage);
         }
     }

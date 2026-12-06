@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.7] - 2026-12-06
+
+### Fixed
+
+- Sign-in answered `503` ("Sign-in is temporarily unavailable") for Workspace accounts that are
+  not on an Enterprise or Cloud Identity Premium edition, because the group lookup used
+  `memberships:searchTransitiveGroups`, which Google only allows for those editions. The API now
+  reads each configured group with `groups:lookup`, `groups.get` and `memberships.list`, which work
+  on every edition. Nested groups still count. A configured group that does not exist, or that has
+  no Security label, grants nothing; the nested groups do not need the label.
+- The group lookup stops with a `503` when it reads more than 10 pages of members of one group,
+  more than 25 groups, or groups nested more than 5 deep, instead of granting or denying on
+  partial data.
+
+### Added
+
+- The warning for a failed Google call (sign-in, `GET /auth/session`, `POST /auth/token`) names
+  the call as `GoogleOperation` (`TokenExchange`, `OidcConfiguration`, `MetadataToken`,
+  `GroupsLookup`, `GroupsGet` or `MembershipsList`), its HTTP status as `GoogleStatus`, and
+  Google's status word, such as `PERMISSION_DENIED`, as `GoogleErrorStatus`. The body of the
+  answer, emails and group names are still not logged.
+
 ## [0.0.6] - 2026-12-06
 
 ### Added

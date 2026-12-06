@@ -30,19 +30,19 @@ internal sealed class GoogleOidcClient(HttpClient client, AuthSettings settings)
             }
 
             if (!response.IsSuccessStatusCode) {
-                throw new GoogleUnavailableException(GoogleFailureCategory.ProviderError);
+                throw new GoogleUnavailableException(GoogleOperation.TokenExchange, (int)response.StatusCode, null);
             }
 
             var token = await response.Content.ReadFromJsonAsync(AuthJsonContext.Default.GoogleTokenResponse, cancellationToken);
             return string.IsNullOrEmpty(token?.IdToken)
-                ? throw new GoogleUnavailableException(GoogleFailureCategory.InvalidResponse)
+                ? throw new GoogleUnavailableException(GoogleFailureCategory.InvalidResponse, GoogleOperation.TokenExchange)
                 : token.IdToken;
         } catch (HttpRequestException exception) {
-            throw new GoogleUnavailableException(GoogleFailureCategory.Network, exception);
+            throw new GoogleUnavailableException(GoogleFailureCategory.Network, GoogleOperation.TokenExchange, exception);
         } catch (TaskCanceledException exception) when (!cancellationToken.IsCancellationRequested) {
-            throw new GoogleUnavailableException(GoogleFailureCategory.Timeout, exception);
+            throw new GoogleUnavailableException(GoogleFailureCategory.Timeout, GoogleOperation.TokenExchange, exception);
         } catch (JsonException exception) {
-            throw new GoogleUnavailableException(GoogleFailureCategory.InvalidResponse, exception);
+            throw new GoogleUnavailableException(GoogleFailureCategory.InvalidResponse, GoogleOperation.TokenExchange, exception);
         }
     }
 }

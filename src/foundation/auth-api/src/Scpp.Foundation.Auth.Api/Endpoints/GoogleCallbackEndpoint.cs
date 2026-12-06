@@ -87,7 +87,9 @@ internal sealed class GoogleCallbackEndpoint(
 
             return (outcome, validation.Identity);
         } catch (GoogleUnavailableException exception) {
-            logger.LogWarning(exception, "Google sign-in provider failure {FailureCategory}", exception.Category);
+            logger.LogWarning(exception,
+                "Google sign-in provider failure {FailureCategory} in {GoogleOperation} with status {GoogleStatus} {GoogleErrorStatus}",
+                exception.Category, exception.Operation, exception.StatusCode, exception.ErrorStatus);
             return (SignInOutcome.ProviderUnavailable, null);
         }
     }

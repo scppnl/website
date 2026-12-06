@@ -129,7 +129,9 @@ internal sealed class AuthTestHost : IAsyncDisposable
     internal Task<HttpResponseMessage> CompleteAsync(SignInAttempt attempt, IdTokenClaims? claims = null,
         string? state = null, string? flowCookie = null, bool sendFlowCookie = true)
     {
-        Google.IdToken = TestIdTokens.Create(claims ?? new IdTokenClaims(), attempt.Nonce, Clock.GetUtcNow());
+        claims ??= new IdTokenClaims();
+        Google.SignedInEmail = claims.Email;
+        Google.IdToken = TestIdTokens.Create(claims, attempt.Nonce, Clock.GetUtcNow());
         return GetAsync($"/auth/google/callback?code={AuthorizationCode}&state={Uri.EscapeDataString(state ?? attempt.State)}",
             sendFlowCookie ? flowCookie ?? attempt.FlowCookie : null);
     }

@@ -19,16 +19,33 @@ internal sealed class GoogleHttpStub : HttpMessageHandler
     internal HttpStatusCode MetadataStatus { get; set; } = HttpStatusCode.OK;
     internal int MetadataExpiresIn { get; set; } = 3600;
 
-    /// <summary>Requests to the Cloud Identity <c>searchTransitiveGroups</c> endpoint.</summary>
-    internal ConcurrentQueue<RecordedRequest> GroupRequests { get; } = new();
+    /// <summary>Requests to the Cloud Identity API: <c>groups:lookup</c>, <c>groups.get</c> and <c>memberships.list</c>.</summary>
+    internal ConcurrentQueue<CloudIdentityRequest> GroupRequests { get; } = new();
+
+    /// <summary>The status every Cloud Identity call answers with, unless <see cref="CallStatuses"/> names one for the call.</summary>
     internal HttpStatusCode GroupsStatus { get; set; } = HttpStatusCode.OK;
+
+    internal Dictionary<CloudIdentityCall, HttpStatusCode> CallStatuses { get; } = [];
     internal Exception? GroupsFailure { get; set; }
 
-    /// <summary>The addresses of the groups the signed-in user belongs to.</summary>
+    /// <summary>Replaces the resource name that <c>groups:lookup</c> answers with.</summary>
+    internal string? LookupNameOverride { get; set; }
+
+    /// <summary>The email of the user who signed in last; the user that <see cref="Groups"/> puts into groups.</summary>
+    internal string SignedInEmail { get; set; } = "member@scpp.nl";
+
+    /// <summary>Security groups, by address, that have the signed-in user as a direct member.</summary>
     internal IReadOnlyList<string> Groups { get; set; } = [];
 
-    /// <summary>How many groups one page holds; 0 puts everything on one page.</summary>
+    /// <summary>Other groups of the directory, by address, next to the ones <see cref="Groups"/> describes.</summary>
+    internal Dictionary<string, StubGroup> Directory { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>How many members one page holds; 0 puts everything on one page.</summary>
     internal int GroupsPageSize { get; set; }
+
+    /// <summary>How many times the API looked up the given group, which is once for every refresh of the memberships.</summary>
+    internal int LookupsOf(string address) =>
+        GroupRequests.Count(request => request.Call == CloudIdentityCall.Lookup && string.Equals(request.Target, address, StringComparison.OrdinalIgnoreCase));
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -46,10 +63,8 @@ internal sealed class GoogleHttpStub : HttpMessageHandler
             return Json(MetadataStatus, $"{{\"access_token\":\"test-access-token\",\"expires_in\":{MetadataExpiresIn},\"token_type\":\"Bearer\"}}");
         }
 
-        if (uri is { Host: "cloudidentity.googleapis.com", AbsolutePath: "/v1/groups/-/memberships:searchTransitiveGroups" }) {
-            var recorded = Record(request);
-            GroupRequests.Enqueue(recorded);
-            return GroupsFailure is not null ? throw GroupsFailure : Json(GroupsStatus, GroupsPage(recorded.PageToken));
+        if (uri.Host == "cloudidentity.googleapis.com") {
+            return CloudIdentity(request);
         }
 
         if (uri is { Host: "accounts.google.com", AbsolutePath: "/.well-known/openid-configuration" }) {
@@ -70,21 +85,86 @@ internal sealed class GoogleHttpStub : HttpMessageHandler
     {
         var query = QueryHelpers.ParseQuery(request.RequestUri!.Query);
         return new(
-            query.TryGetValue("query", out var searchQuery) ? searchQuery.ToString() : null,
-            query.TryGetValue("pageToken", out var pageToken) ? pageToken.ToString() : null,
             query.TryGetValue("scopes", out var scopes) ? scopes.ToString() : null,
-            request.Headers.Authorization?.ToString(),
             request.Headers.TryGetValues("Metadata-Flavor", out var flavor) ? flavor.Single() : null);
     }
 
-    /// <summary>The page the given token asks for. A token is the index of the first group on that page.</summary>
-    private string GroupsPage(string? pageToken)
+    private HttpResponseMessage CloudIdentity(HttpRequestMessage request)
+    {
+        var uri = request.RequestUri!;
+        var query = QueryHelpers.ParseQuery(uri.Query);
+        var pageToken = query.TryGetValue("pageToken", out var token) ? token.ToString() : null;
+        var path = uri.AbsolutePath;
+        var (call, target) = path switch
+        {
+            "/v1/groups:lookup" => (CloudIdentityCall.Lookup, query["groupKey.id"].ToString()),
+            _ when path.EndsWith("/memberships", StringComparison.Ordinal) => (CloudIdentityCall.List, path["/v1/".Length..^"/memberships".Length]),
+            _ => (CloudIdentityCall.Get, path["/v1/".Length..]),
+        };
+        GroupRequests.Enqueue(new(call, target, pageToken, request.Headers.Authorization?.ToString(), uri.PathAndQuery));
+        if (GroupsFailure is not null) {
+            throw GroupsFailure;
+        }
+
+        var status = CallStatuses.TryGetValue(call, out var forced) ? forced : GroupsStatus;
+        if (status != HttpStatusCode.OK) {
+            return Json(status, ErrorBody(status));
+        }
+
+        var directory = EffectiveDirectory();
+        return call switch
+        {
+            CloudIdentityCall.Lookup => directory.ContainsKey(target)
+                ? Json(HttpStatusCode.OK, $"{{\"name\":\"{LookupNameOverride ?? ResourceName(target)}\"}}")
+                : new HttpResponseMessage(HttpStatusCode.NotFound),
+            _ => Find(directory, target) is { } group
+                ? Json(HttpStatusCode.OK, call == CloudIdentityCall.Get ? GroupBody(target, group) : MembersPage(group, pageToken))
+                : new HttpResponseMessage(HttpStatusCode.NotFound),
+        };
+    }
+
+    /// <summary>The explicit directory, plus a security group for every address in <see cref="Groups"/> that has the signed-in user as a member.</summary>
+    private Dictionary<string, StubGroup> EffectiveDirectory()
+    {
+        var directory = new Dictionary<string, StubGroup>(Directory, StringComparer.OrdinalIgnoreCase);
+        foreach (var address in Groups) {
+            directory.TryAdd(address, new(true, [StubMember.User(SignedInEmail)]));
+        }
+
+        return directory;
+    }
+
+    private static StubGroup? Find(Dictionary<string, StubGroup> directory, string resourceName) =>
+        directory.FirstOrDefault(pair => ResourceName(pair.Key) == resourceName).Value;
+
+    /// <summary>The Google-style resource name of a group; only letters, digits and hyphens, like the real ones.</summary>
+    private static string ResourceName(string address) =>
+        "groups/" + address.ToLowerInvariant().Replace('@', '-').Replace('.', '-');
+
+    private static string GroupBody(string name, StubGroup group) =>
+        "{\"name\":\"" + name + "\",\"labels\":{\"cloudidentity.googleapis.com/groups.discussion_forum\":\"\"" +
+        (group.Security ? ",\"cloudidentity.googleapis.com/groups.security\":\"\"" : "") + "}}";
+
+    /// <summary>The page the given token asks for. A token is the index of the first member on that page.</summary>
+    private string MembersPage(StubGroup group, string? pageToken)
     {
         var start = pageToken is null ? 0 : int.Parse(pageToken, System.Globalization.CultureInfo.InvariantCulture);
-        var size = GroupsPageSize == 0 ? Groups.Count : GroupsPageSize;
-        var page = Groups.Skip(start).Take(size).Select(address => $"{{\"groupKey\":{{\"id\":\"{address}\"}}}}");
-        var next = start + size < Groups.Count ? $",\"nextPageToken\":\"{start + size}\"" : "";
+        var size = GroupsPageSize == 0 ? group.Members.Count : GroupsPageSize;
+        var page = group.Members.Skip(start).Take(size)
+            .Select(member => $"{{\"preferredMemberKey\":{{\"id\":\"{System.Text.Json.JsonEncodedText.Encode(member.Id)}\"}},\"type\":\"{member.Type}\"}}");
+        var next = start + size < group.Members.Count ? $",\"nextPageToken\":\"{start + size}\"" : "";
         return $"{{\"memberships\":[{string.Join(',', page)}]{next}}}";
+    }
+
+    private static string ErrorBody(HttpStatusCode status)
+    {
+        var word = status switch
+        {
+            HttpStatusCode.Forbidden => "PERMISSION_DENIED",
+            HttpStatusCode.TooManyRequests => "RESOURCE_EXHAUSTED",
+            _ => "INTERNAL",
+        };
+        return $"{{\"error\":{{\"code\":{(int)status},\"message\":\"private text that is never logged\",\"status\":\"{word}\"}}}}";
     }
 
     private static HttpResponseMessage Json(HttpStatusCode status, string body) =>

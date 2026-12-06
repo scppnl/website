@@ -13,7 +13,10 @@ internal static class GoogleEndpoints
     /// <summary>The only scope the service account asks for: reading group memberships.</summary>
     internal const string GroupsScope = "https://www.googleapis.com/auth/cloud-identity.groups.readonly";
 
-    internal const string TransitiveGroups = "https://cloudidentity.googleapis.com/v1/groups/-/memberships:searchTransitiveGroups";
+    internal const string CloudIdentityBase = "https://cloudidentity.googleapis.com/v1";
+
+    /// <summary>Finds a group's resource name from its address. Unlike the transitive search, it works on every Workspace edition.</summary>
+    internal const string GroupsLookup = CloudIdentityBase + "/groups:lookup";
 
     /// <summary>The label that Workspace puts on security groups, and only on those.</summary>
     internal const string SecurityGroupLabel = "cloudidentity.googleapis.com/groups.security";

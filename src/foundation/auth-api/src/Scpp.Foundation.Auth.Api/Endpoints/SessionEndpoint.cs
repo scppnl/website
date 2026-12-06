@@ -37,7 +37,9 @@ internal sealed class SessionEndpoint(
             }, AuthJsonContext.Default.ApiResponseSessionResponseDto);
         } catch (GoogleUnavailableException exception) {
             // Fail closed: without a trustworthy answer nobody is told which permissions they hold.
-            logger.LogWarning(exception, "Session permissions lookup failed with {FailureCategory}", exception.Category);
+            logger.LogWarning(exception,
+                "Session permissions lookup failed with {FailureCategory} in {GoogleOperation} with status {GoogleStatus} {GoogleErrorStatus}",
+                exception.Category, exception.Operation, exception.StatusCode, exception.ErrorStatus);
             return ApiResults.Unavailable(PermissionsUnavailableMessage);
         }
     }
