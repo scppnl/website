@@ -21,13 +21,21 @@ public sealed class GmailRawMessageTests
         return (parts[0], Encoding.UTF8.GetString(Convert.FromBase64String(parts[1])));
     }
 
-    /// <summary>The subject after unfolding and decoding its encoded words.</summary>
-    private static string Subject(string headers)
+    /// <summary>The physical lines of the Subject header: the <c>Subject: </c> line and the folded lines after it.</summary>
+    private static string[] SubjectLines(string headers)
     {
         var lines = headers.Split("\r\n");
         var start = Array.FindIndex(lines, line => line.StartsWith("Subject: ", StringComparison.Ordinal));
-        var folded = new List<string> { lines[start]["Subject: ".Length..] };
-        folded.AddRange(lines[(start + 1)..].TakeWhile(line => line.StartsWith(' ')).Select(line => line.TrimStart()));
+        return [lines[start], .. lines[(start + 1)..].TakeWhile(line => line.StartsWith(' '))];
+    }
+
+    /// <summary>The subject after unfolding and decoding its encoded words.</summary>
+    private static string Subject(string headers)
+    {
+        var lines = SubjectLines(headers);
+        Assert.IsTrue(lines.All(line => line.Length <= 76), "A line that holds an encoded word is at most 76 characters.");
+        var folded = new List<string> { lines[0]["Subject: ".Length..] };
+        folded.AddRange(lines[1..].Select(line => line.TrimStart()));
         Assert.IsTrue(folded.All(word => word.Length <= 75), "An encoded word is at most 75 characters.");
         return string.Concat(folded.Select(word => Encoding.UTF8.GetString(Convert.FromBase64String(word["=?utf-8?B?".Length..^"?=".Length]))));
     }
@@ -64,6 +72,20 @@ public sealed class GmailRawMessageTests
         var (headers, _) = Decode(GmailRawMessage.Create(Message(subject), Now));
         Assert.AreEqual(subject, Subject(headers));
         Assert.IsTrue(headers.Split("\r\n").Count(line => line.StartsWith(' ')) >= 2);
+    }
+
+    [TestMethod]
+    [DataRow(39, 1)]
+    [DataRow(40, 2)]
+    [DataRow(45, 2)]
+    [DataRow(84, 2)]
+    [DataRow(85, 3)]
+    public void EveryLineOfAnAsciiSubjectFitsTheLineLimit(int length, int lines)
+    {
+        var subject = new string('a', length);
+        var (headers, _) = Decode(GmailRawMessage.Create(Message(subject), Now));
+        Assert.AreEqual(subject, Subject(headers));
+        Assert.HasCount(lines, SubjectLines(headers));
     }
 
     [TestMethod]

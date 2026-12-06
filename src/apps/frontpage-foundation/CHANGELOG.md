@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The manager page can e-mail the requester the decision. The checkbox "Stuur … een e-mail met het
   besluit en de toelichting" is on by default, because the request page promises an e-mail, and
   its note says what happens either way. The decision sends `notify` to the access API (access API
-  1.0.1 or later does the sending).
+  1.0.2 or later does the sending).
 - What the message after saving says follows the API's answer (`notified`), not the checkbox:
   - "E-mail verstuurd naar {voornaam}" when every mail went out, with the reminder that "Ongedaan
     maken" does not take a sent e-mail back;
