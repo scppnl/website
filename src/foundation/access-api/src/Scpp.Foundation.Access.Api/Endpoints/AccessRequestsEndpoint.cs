@@ -48,15 +48,16 @@ internal sealed class AccessRequestsEndpoint(
             History = [new AccessRequestHistoryRecord { Event = AccessHistoryEvent.Submitted, At = submittedAt }],
         };
 
+        StoredAccessRequest created;
         try {
-            stored = await store.CreateAsync(stored, cancellationToken);
+            created = await store.CreateAsync(stored, cancellationToken);
         } catch (GoogleUnavailableException exception) {
             logger.LogError(exception, "Access request could not be stored: {FailureCategory}", exception.Category);
             return ApiResults.Unavailable("The request could not be saved");
         }
 
-        logger.LogInformation("Access request {AccessRequestId} submitted for {LockCount} locks", stored.Id, stored.Locks.Count);
-        return ApiResults.Created($"/access-requests/{stored.Id}", stored.ToDto(), AccessJsonContext.Default.ApiResponseAccessRequestDto);
+        logger.LogInformation("Access request {AccessRequestId} submitted for {LockCount} locks", created.Request.Id, created.Request.Locks.Count);
+        return ApiResults.Created($"/access-requests/{created.Request.Id}", created.ToDto(), AccessJsonContext.Default.ApiResponseAccessRequestDto);
     }
 
     /// <summary>
@@ -78,10 +79,10 @@ internal sealed class AccessRequestsEndpoint(
         try {
             var requests = await store.ListAsync(wanted, cancellationToken);
             var ordered = requests
-                .OrderBy(request => request.Start)
-                .ThenBy(request => request.SubmittedAt)
-                .ThenBy(request => request.Id, StringComparer.Ordinal)
-                .Select(request => request.ToDto())
+                .OrderBy(stored => stored.Request.Start)
+                .ThenBy(stored => stored.Request.SubmittedAt)
+                .ThenBy(stored => stored.Request.Id, StringComparer.Ordinal)
+                .Select(stored => stored.ToDto())
                 .ToArray();
             logger.LogInformation("Listed {RequestCount} access requests", ordered.Length);
             return ApiResults.Ok(ordered, AccessJsonContext.Default.ApiResponseAccessRequestDtoArray);
@@ -96,7 +97,7 @@ internal sealed class AccessRequestsEndpoint(
     {
         try {
             return await store.GetAsync(id, cancellationToken) is { } stored
-                ? ApiResults.Ok(stored.Request.ToDto(), AccessJsonContext.Default.ApiResponseAccessRequestDto)
+                ? ApiResults.Ok(stored.ToDto(), AccessJsonContext.Default.ApiResponseAccessRequestDto)
                 : ApiResults.NotFound();
         } catch (GoogleUnavailableException exception) {
             logger.LogError(exception, "Access request {AccessRequestId} could not be read: {FailureCategory}", id, exception.Category);

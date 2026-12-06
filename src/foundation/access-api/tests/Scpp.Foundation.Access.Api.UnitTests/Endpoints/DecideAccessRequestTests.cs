@@ -285,35 +285,104 @@ public sealed class DecideAccessRequestTests
     }
 
     [TestMethod]
-    public async Task AChangeByAnotherManagerInBetweenIsReadAgainAndThenApplied()
+    public async Task AnAnswerCarriesTheNewRevisionAndOnlyThatOneIsAcceptedNext()
     {
         await using var host = await AccessTestHost.StartAsync();
         host.Cloud.Seed(AccessRequests.Pending());
-        host.Cloud.ChangeBehindTheApi(2);
+        var seen = host.Cloud.Revision(AccessRequests.Id);
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Put, Path, TestTokens.Karin(), """{"outcome":"approved"}""");
+        using var approved = await host.SendWithTokenAsync(HttpMethod.Put, Path, TestTokens.Karin(), """{"outcome":"approved"}""");
+        var returned = (await ApiBody.DataAsync(approved)).GetProperty("revision").GetString();
+        using var withTheOldOne = await host.SendWithTokenAsync(HttpMethod.Put, Path, TestTokens.Karin(), """{"outcome":"rejected","comment":"Toch niet."}""",
+            ifMatch: AccessTestHost.Quoted(seen!));
+        using var withTheReturnedOne = await host.SendWithTokenAsync(HttpMethod.Put, Path, TestTokens.Karin(), """{"outcome":"rejected","comment":"Toch niet."}""",
+            ifMatch: AccessTestHost.Quoted(returned!));
 
-        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
-        CollectionAssert.AreEqual(
-            new[] { "GET", "PATCH", "GET", "PATCH", "GET", "PATCH" },
-            host.Cloud.FirestoreCalls.Select(call => call.Method).ToArray());
-        Assert.AreEqual(1, host.Cloud.Writes);
-        Assert.AreEqual(AccessRequestStatus.Approved, host.Cloud.Stored(AccessRequests.Id)!.Status);
+        Assert.AreNotEqual(seen, returned);
+        Assert.AreEqual(host.Cloud.Revision(AccessRequests.Id), (await ApiBody.DataAsync(withTheReturnedOne)).GetProperty("revision").GetString());
+        Assert.AreEqual(HttpStatusCode.PreconditionFailed, withTheOldOne.StatusCode);
+        Assert.AreEqual(HttpStatusCode.OK, withTheReturnedOne.StatusCode);
     }
 
     [TestMethod]
-    public async Task ARequestThatKeepsChangingIsAConflictAndNothingIsWritten()
+    public async Task ADecisionBasedOnAnOlderVersionIsRefusedAndNothingIsWritten()
     {
         await using var host = await AccessTestHost.StartAsync();
         host.Cloud.Seed(AccessRequests.Pending());
-        host.Cloud.ChangeBehindTheApi(3);
+        var bothSaw = AccessTestHost.Quoted(host.Cloud.Revision(AccessRequests.Id)!);
+
+        using var rejected = await host.SendWithTokenAsync(HttpMethod.Put, Path, TestTokens.Karin(), """{"outcome":"rejected","comment":"Geen ruimte."}""", ifMatch: bothSaw);
+        using var approved = await host.SendWithTokenAsync(HttpMethod.Put, Path, TestTokens.ManagerNamed("jan@scpp.nl", "Jan de Vries"), """{"outcome":"approved"}""", ifMatch: bothSaw);
+
+        Assert.AreEqual(HttpStatusCode.OK, rejected.StatusCode);
+        Assert.AreEqual(HttpStatusCode.PreconditionFailed, approved.StatusCode);
+        Assert.AreEqual("precondition-failed", (await ApiBody.ErrorAsync(approved)).GetProperty("code").GetString());
+        var stored = host.Cloud.Stored(AccessRequests.Id)!;
+        Assert.AreEqual(AccessRequestStatus.Rejected, stored.Status, "the colleague's decision stays");
+        Assert.AreEqual("karin@scpp.nl", stored.Decision!.By.Email);
+        Assert.AreEqual(1, host.Cloud.Writes);
+        Assert.AreEqual(1, host.Cloud.FirestoreCalls.Count(call => call.Method == "PATCH"), "the refused change never reached Firestore");
+    }
+
+    [TestMethod]
+    public async Task AChangeBetweenReadingAndWritingIsRefusedByFirestoreAndNotTriedAgain()
+    {
+        await using var host = await AccessTestHost.StartAsync();
+        host.Cloud.Seed(AccessRequests.Pending());
+        host.Cloud.ChangeBehindTheApi(1);
 
         using var response = await host.SendWithTokenAsync(HttpMethod.Put, Path, TestTokens.Karin(), """{"outcome":"approved"}""");
 
-        Assert.AreEqual(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.AreEqual(3, host.Cloud.FirestoreCalls.Count(call => call.Method == "PATCH"));
+        Assert.AreEqual(HttpStatusCode.PreconditionFailed, response.StatusCode);
+        Assert.AreEqual("precondition-failed", (await ApiBody.ErrorAsync(response)).GetProperty("code").GetString());
+        CollectionAssert.AreEqual(new[] { "GET", "PATCH" }, host.Cloud.FirestoreCalls.Select(call => call.Method).ToArray());
         Assert.AreEqual(0, host.Cloud.Writes);
         Assert.AreEqual(AccessRequestStatus.Pending, host.Cloud.Stored(AccessRequests.Id)!.Status);
+    }
+
+    [TestMethod]
+    public async Task WithoutAnIfMatchHeaderTheDecisionIsNotAcceptedAndFirestoreIsNotAsked()
+    {
+        await using var host = await AccessTestHost.StartAsync();
+        host.Cloud.Seed(AccessRequests.Pending());
+
+        using var response = await host.SendWithTokenAsync(HttpMethod.Put, Path, TestTokens.Karin(), """{"outcome":"approved"}""", ifMatch: AccessTestHost.NoIfMatch);
+
+        Assert.AreEqual((HttpStatusCode)428, response.StatusCode);
+        Assert.AreEqual("precondition-required", (await ApiBody.ErrorAsync(response)).GetProperty("code").GetString());
+        Assert.IsEmpty(host.Cloud.FirestoreCalls);
+        Assert.AreEqual(0, host.Cloud.Writes);
+    }
+
+    [TestMethod]
+    [DataRow("*")]
+    [DataRow("2026-12-01T00:00:00.000001Z")]
+    [DataRow("W/\"2026-12-01T00:00:00.000001Z\"")]
+    [DataRow("\"a\", \"b\"")]
+    [DataRow("\"\"")]
+    public async Task AnIfMatchThatIsNotOneStrongVersionIsNotAccepted(string ifMatch)
+    {
+        await using var host = await AccessTestHost.StartAsync();
+        host.Cloud.Seed(AccessRequests.Pending());
+
+        using var response = await host.SendWithTokenAsync(HttpMethod.Put, Path, TestTokens.Karin(), """{"outcome":"approved"}""", ifMatch: ifMatch);
+
+        Assert.AreEqual((HttpStatusCode)428, response.StatusCode);
+        Assert.AreEqual(0, host.Cloud.Writes);
+    }
+
+    [TestMethod]
+    public async Task ARepeatedDecisionNamingTheCurrentVersionChangesNothingAndKeepsTheRevision()
+    {
+        await using var host = await AccessTestHost.StartAsync();
+        host.Cloud.Seed(AccessRequests.Decided(AccessDecisionOutcome.Approved, "Akkoord."));
+        var current = host.Cloud.Revision(AccessRequests.Id);
+
+        using var response = await host.SendWithTokenAsync(HttpMethod.Put, Path, TestTokens.Karin(), """{"outcome":"approved","comment":"Akkoord."}""");
+
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+        Assert.AreEqual(current, (await ApiBody.DataAsync(response)).GetProperty("revision").GetString());
+        Assert.AreEqual(0, host.Cloud.Writes);
     }
 
     [TestMethod]

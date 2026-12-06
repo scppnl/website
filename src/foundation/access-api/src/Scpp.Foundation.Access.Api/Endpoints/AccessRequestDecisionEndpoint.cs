@@ -12,19 +12,19 @@ namespace Scpp.Foundation.Access.Api.Endpoints;
 
 /// <summary>
 /// The decision on one access request, a sub-resource that exists once a manager has decided. Managers only, and never on
-/// their own request. The manager recorded with a decision is the signed-in user, never something from the body.
+/// their own request. The manager recorded with a decision is the signed-in user, never something from the body. Every change
+/// names, in <c>If-Match</c>, the version of the request the manager saw, and is refused when the request has moved on since:
+/// a decision (or an undo) is only ever applied to the request the manager looked at.
 /// </summary>
 internal sealed class AccessRequestDecisionEndpoint(IAccessRequestStore store, TimeProvider clock, ILogger<AccessRequestDecisionEndpoint> logger)
 {
-    /// <summary>How often a change is tried again when another manager changed the request in between.</summary>
-    private const int Attempts = 3;
-
     /// <summary>
-    /// <c>PUT /access-requests/{id}/decision</c>: sets or replaces the decision. Idempotent. 200 with the updated request, 400
-    /// for invalid input, 403 for the manager's own request, 404, 409 when others kept changing the request, or 503.
+    /// <c>PUT /access-requests/{id}/decision</c>: sets or replaces the decision, if the request is still at the version in
+    /// <c>If-Match</c>. Idempotent. 200 with the updated request (and its new <c>revision</c>), 400 for invalid input, 403 for the
+    /// manager's own request, 404, 412 when the request changed since the manager saw it, 428 without <c>If-Match</c>, or 503.
     /// </summary>
     internal async Task<Results<ApiResult<AccessRequestDto>, ApiErrorResult>> PutAsync(
-        string id, AccessRequestDecisionDto decision, ClaimsPrincipal user, CancellationToken cancellationToken)
+        string id, AccessRequestDecisionDto decision, string? ifMatch, ClaimsPrincipal user, CancellationToken cancellationToken)
     {
         var comment = decision.Comment?.Trim() ?? "";
         if (comment.Length > AccessRequestDecisions.MaxCommentLength) {
@@ -34,10 +34,14 @@ internal sealed class AccessRequestDecisionEndpoint(IAccessRequestStore store, T
             });
         }
 
-        var result = await ApplyAsync(id, user, (request, manager) =>
+        if (RevisionOf(ifMatch) is not { } revision) {
+            return PreconditionRequired();
+        }
+
+        var result = await ApplyAsync(id, revision, user, (request, manager) =>
             AccessRequestDecisions.Decide(request, decision.Outcome, comment, manager, clock.GetUtcNow()), cancellationToken);
-        if (result is { Kind: AccessRequestDecisionResultKind.Applied, Request: { } decided }) {
-            logger.LogInformation("Access request {AccessRequestId} is {Status}", decided.Id, decided.Status);
+        if (result is { Kind: AccessRequestDecisionResultKind.Applied, Stored: { } decided }) {
+            logger.LogInformation("Access request {AccessRequestId} is {Status}", decided.Request.Id, decided.Request.Status);
             return ApiResults.Ok(decided.ToDto(), AccessJsonContext.Default.ApiResponseAccessRequestDto);
         }
 
@@ -49,19 +53,24 @@ internal sealed class AccessRequestDecisionEndpoint(IAccessRequestStore store, T
     }
 
     /// <summary>
-    /// <c>DELETE /access-requests/{id}/decision</c>: withdraws the decision, so the request is pending again. 200 with an empty envelope; 403 for the
-    /// manager's own request; 404 when the request does not exist or has no decision; 409; or 503.
+    /// <c>DELETE /access-requests/{id}/decision</c>: withdraws the decision, so the request is pending again, if the request is
+    /// still at the version in <c>If-Match</c>. 200 with the updated request (and its new <c>revision</c>); 403 for the manager's own
+    /// request; 404 when the request does not exist or has no decision; 412; 428 without <c>If-Match</c>; or 503.
     /// </summary>
-    internal async Task<Results<ApiEmptyResult, ApiErrorResult>> DeleteAsync(
-        string id, ClaimsPrincipal user, CancellationToken cancellationToken)
+    internal async Task<Results<ApiResult<AccessRequestDto>, ApiErrorResult>> DeleteAsync(
+        string id, string? ifMatch, ClaimsPrincipal user, CancellationToken cancellationToken)
     {
-        var result = await ApplyAsync(id, user, (request, manager) =>
+        if (RevisionOf(ifMatch) is not { } revision) {
+            return PreconditionRequired();
+        }
+
+        var result = await ApplyAsync(id, revision, user, (request, manager) =>
             AccessRequestDecisions.Withdraw(request, manager, clock.GetUtcNow()) is { } withdrawn
                 ? new AccessRequestChange { Request = withdrawn, Changed = true }
                 : null, cancellationToken);
-        if (result.Kind == AccessRequestDecisionResultKind.Applied) {
+        if (result is { Kind: AccessRequestDecisionResultKind.Applied, Stored: { } withdrawnRequest }) {
             logger.LogInformation("Access request {AccessRequestId} decision withdrawn", id);
-            return ApiResults.Empty();
+            return ApiResults.Ok(withdrawnRequest.ToDto(), AccessJsonContext.Default.ApiResponseAccessRequestDto);
         }
 
         if (result.Kind == AccessRequestDecisionResultKind.NotFound) {
@@ -72,33 +81,40 @@ internal sealed class AccessRequestDecisionEndpoint(IAccessRequestStore store, T
     }
 
     /// <summary>
-    /// Reads the request, applies the change and writes it only if nobody else changed the request since it was read. When
-    /// somebody did, it starts again from the new state: a decision is never based on a request that has moved on.
+    /// The version in an <c>If-Match</c> header: one strong entity tag, which is the quoted <c>revision</c> the API handed out.
+    /// Null when there is none, or when it is anything else (a weak tag, a list, <c>*</c>), because none of those names the
+    /// request the manager saw.
+    /// </summary>
+    private static string? RevisionOf(string? ifMatch)
+    {
+        var value = ifMatch?.Trim();
+        return value is { Length: > 2 } && value[0] == '"' && value[^1] == '"' && value.IndexOf('"', 1) == value.Length - 1
+            ? value[1..^1]
+            : null;
+    }
+
+    /// <summary>
+    /// Reads the request, applies the change and writes it only if the request is still at <paramref name="revision"/>, the version
+    /// the manager saw. Firestore checks that again when it writes, so a change made in between is never overwritten, and nothing
+    /// is retried on a newer state: the manager has to look at what changed first.
     /// </summary>
     private async Task<AccessRequestDecisionResult> ApplyAsync(
-        string id, ClaimsPrincipal user, Func<AccessRequestRecord, AccessRequestPerson, AccessRequestChange?> change, CancellationToken cancellationToken)
+        string id, string revision, ClaimsPrincipal user, Func<AccessRequestRecord, AccessRequestPerson, AccessRequestChange?> change, CancellationToken cancellationToken)
     {
         if (user.ToPerson() is not { } manager) {
             return AccessRequestDecisionResult.Of(AccessRequestDecisionResultKind.OwnRequest);
         }
 
         try {
-            for (var attempt = 1; attempt <= Attempts; attempt++) {
-                if (await TryApplyAsync(id, manager, change, cancellationToken) is { } result) {
-                    return result;
-                }
-            }
-
-            return AccessRequestDecisionResult.Of(AccessRequestDecisionResultKind.Conflict);
+            return await TryApplyAsync(id, revision, manager, change, cancellationToken);
         } catch (GoogleUnavailableException exception) {
             logger.LogError(exception, "Access request {AccessRequestId} could not be changed: {FailureCategory}", id, exception.Category);
             return AccessRequestDecisionResult.Of(AccessRequestDecisionResultKind.Unavailable);
         }
     }
 
-    /// <summary>One attempt; null when the request changed in between and the attempt has to be made again.</summary>
-    private async Task<AccessRequestDecisionResult?> TryApplyAsync(
-        string id, AccessRequestPerson manager, Func<AccessRequestRecord, AccessRequestPerson, AccessRequestChange?> change, CancellationToken cancellationToken)
+    private async Task<AccessRequestDecisionResult> TryApplyAsync(
+        string id, string revision, AccessRequestPerson manager, Func<AccessRequestRecord, AccessRequestPerson, AccessRequestChange?> change, CancellationToken cancellationToken)
     {
         if (await store.GetAsync(id, cancellationToken) is not { } stored) {
             return AccessRequestDecisionResult.Of(AccessRequestDecisionResultKind.NotFound);
@@ -110,26 +126,38 @@ internal sealed class AccessRequestDecisionEndpoint(IAccessRequestStore store, T
             return AccessRequestDecisionResult.Of(AccessRequestDecisionResultKind.OwnRequest);
         }
 
+        if (stored.UpdateTime != revision) {
+            logger.LogInformation("Access request {AccessRequestId}: the change was based on an older version", id);
+            return AccessRequestDecisionResult.Of(AccessRequestDecisionResultKind.Stale);
+        }
+
         if (change(stored.Request, manager) is not { } next) {
             return AccessRequestDecisionResult.Of(AccessRequestDecisionResultKind.NotFound);
         }
 
         if (!next.Changed) {
-            return new(AccessRequestDecisionResultKind.Applied, stored.Request);
+            return new(AccessRequestDecisionResultKind.Applied, stored);
         }
 
-        return await store.UpdateAsync(next.Request, stored.UpdateTime, cancellationToken) switch
+        var update = await store.UpdateAsync(next.Request, stored.UpdateTime, cancellationToken);
+        return update switch
         {
-            AccessRequestUpdateResult.Updated => new(AccessRequestDecisionResultKind.Applied, next.Request),
-            AccessRequestUpdateResult.NotFound => AccessRequestDecisionResult.Of(AccessRequestDecisionResultKind.NotFound),
-            _ => null,
+            { Result: AccessRequestUpdateResult.Updated, UpdateTime: { } updateTime } =>
+                new(AccessRequestDecisionResultKind.Applied, new StoredAccessRequest(next.Request, updateTime)),
+            { Result: AccessRequestUpdateResult.NotFound } => AccessRequestDecisionResult.Of(AccessRequestDecisionResultKind.NotFound),
+            _ => AccessRequestDecisionResult.Of(AccessRequestDecisionResultKind.Stale),
         };
     }
+
+    private static ApiErrorResult PreconditionRequired() =>
+        ApiResults.Error(StatusCodes.Status428PreconditionRequired, "precondition-required",
+            "Send the revision of the request you saw in the If-Match header.");
 
     private static ApiErrorResult Problem(AccessRequestDecisionResultKind kind) => kind switch
     {
         AccessRequestDecisionResultKind.OwnRequest => ApiResults.Forbidden("You cannot decide on your own request"),
-        AccessRequestDecisionResultKind.Conflict => ApiResults.Conflict("The request was changed by someone else; try again"),
+        AccessRequestDecisionResultKind.Stale => ApiResults.Error(StatusCodes.Status412PreconditionFailed, "precondition-failed",
+            "The request was changed by someone else since you loaded it; reload it and decide again"),
         _ => ApiResults.Unavailable("The decision could not be saved"),
     };
 }

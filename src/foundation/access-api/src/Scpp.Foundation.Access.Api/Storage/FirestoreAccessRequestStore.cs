@@ -22,11 +22,11 @@ internal sealed class FirestoreAccessRequestStore(
     /// <summary>An id is random, so a clash is not expected; a few fresh ids make it harmless anyway.</summary>
     private const int Attempts = 3;
 
-    public async Task<AccessRequestRecord> CreateAsync(AccessRequestRecord request, CancellationToken cancellationToken)
+    public async Task<StoredAccessRequest> CreateAsync(AccessRequestRecord request, CancellationToken cancellationToken)
     {
         for (var attempt = 1; attempt <= Attempts; attempt++) {
-            if (await TryCreateAsync(request, cancellationToken)) {
-                return request;
+            if (await TryCreateAsync(request, cancellationToken) is { } updateTime) {
+                return new(request, updateTime);
             }
 
             request = request with { Id = AccessRequestId.New() };
@@ -52,7 +52,7 @@ internal sealed class FirestoreAccessRequestStore(
         return IsExpired(stored.Request) ? null : stored;
     }
 
-    public async Task<IReadOnlyList<AccessRequestRecord>> ListAsync(AccessRequestStatus? status, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<StoredAccessRequest>> ListAsync(AccessRequestStatus? status, CancellationToken cancellationToken)
     {
         using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(settings.BaseUri, $"{DocumentsPath}:runQuery"))
         {
@@ -67,11 +67,11 @@ internal sealed class FirestoreAccessRequestStore(
         // An empty result is one element without a document, which only carries the read time.
         return [.. results.RootElement.EnumerateArray()
             .Where(result => result.TryGetProperty("document", out _))
-            .Select(result => FirestoreAccessRequestReader.Read(result.GetProperty("document")).Request)
-            .Where(request => !IsExpired(request))];
+            .Select(result => FirestoreAccessRequestReader.Read(result.GetProperty("document")))
+            .Where(stored => !IsExpired(stored.Request))];
     }
 
-    public async Task<AccessRequestUpdateResult> UpdateAsync(AccessRequestRecord request, string updateTime, CancellationToken cancellationToken)
+    public async Task<AccessRequestUpdate> UpdateAsync(AccessRequestRecord request, string updateTime, CancellationToken cancellationToken)
     {
         var mask = string.Join('&', FirestoreAccessRequestDocument.DecisionFields.Select(field => $"updateMask.fieldPaths={field}"));
         var uri = new Uri($"{DocumentUri(request.Id)}?{mask}&currentDocument.updateTime={Uri.EscapeDataString(updateTime)}");
@@ -81,14 +81,14 @@ internal sealed class FirestoreAccessRequestStore(
         };
         using var response = await SendAsync(message, cancellationToken);
         if (response.IsSuccessStatusCode) {
-            return AccessRequestUpdateResult.Updated;
+            return new(AccessRequestUpdateResult.Updated, await ReadUpdateTimeAsync(response, cancellationToken));
         }
 
         return response.StatusCode switch
         {
-            HttpStatusCode.NotFound => AccessRequestUpdateResult.NotFound,
-            HttpStatusCode.Conflict => AccessRequestUpdateResult.Conflict,
-            HttpStatusCode.BadRequest when await IsFailedPreconditionAsync(response, cancellationToken) => AccessRequestUpdateResult.Conflict,
+            HttpStatusCode.NotFound => new(AccessRequestUpdateResult.NotFound, null),
+            HttpStatusCode.Conflict => new(AccessRequestUpdateResult.Conflict, null),
+            HttpStatusCode.BadRequest when await IsFailedPreconditionAsync(response, cancellationToken) => new(AccessRequestUpdateResult.Conflict, null),
             _ => throw new GoogleUnavailableException("provider-error"),
         };
     }
@@ -99,8 +99,8 @@ internal sealed class FirestoreAccessRequestStore(
 
     private bool IsExpired(AccessRequestRecord request) => request.ExpiresAt <= clock.GetUtcNow();
 
-    /// <summary>Creates the document; false when the id is already taken.</summary>
-    private async Task<bool> TryCreateAsync(AccessRequestRecord request, CancellationToken cancellationToken)
+    /// <summary>Creates the document and returns its version; null when the id is already taken.</summary>
+    private async Task<string?> TryCreateAsync(AccessRequestRecord request, CancellationToken cancellationToken)
     {
         var uri = new Uri(settings.BaseUri, $"{DocumentsPath}/{Collection}?documentId={Uri.EscapeDataString(request.Id)}");
         using var message = new HttpRequestMessage(HttpMethod.Post, uri)
@@ -109,14 +109,27 @@ internal sealed class FirestoreAccessRequestStore(
         };
         using var response = await SendAsync(message, cancellationToken);
         if (response.StatusCode == HttpStatusCode.Conflict) {
-            return false;
+            return null;
         }
 
         if (!response.IsSuccessStatusCode) {
             throw new GoogleUnavailableException("provider-error");
         }
 
-        return true;
+        return await ReadUpdateTimeAsync(response, cancellationToken);
+    }
+
+    /// <summary>The <c>updateTime</c> of the document a successful write answers with: the version the next change has to name.</summary>
+    private static async Task<string> ReadUpdateTimeAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        using var document = await ReadJsonAsync(response, cancellationToken);
+        if (document.RootElement.ValueKind == JsonValueKind.Object &&
+            document.RootElement.TryGetProperty("updateTime", out var updateTime) &&
+            updateTime.ValueKind == JsonValueKind.String && updateTime.GetString() is { Length: > 0 } value) {
+            return value;
+        }
+
+        throw new GoogleUnavailableException("invalid-response");
     }
 
     /// <summary>

@@ -105,6 +105,17 @@ public sealed class ListAccessRequestsTests
     }
 
     [TestMethod]
+    public async Task EveryRequestCarriesTheRevisionAManagerSendsBackWhenChangingIt()
+    {
+        await using var host = await AccessTestHost.StartAsync();
+        host.Cloud.Seed(AccessRequests.Pending());
+
+        var item = (await ListAsync(host, "")).Single();
+
+        Assert.AreEqual(host.Cloud.Revision(AccessRequests.Id), item.GetProperty("revision").GetString());
+    }
+
+    [TestMethod]
     public async Task ADecidedRequestCarriesItsDecisionAndHistory()
     {
         await using var host = await AccessTestHost.StartAsync();

@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Microsoft.AspNetCore.Mvc;
 using Scpp.Foundation.Access.Api.Authentication;
 using Scpp.Foundation.Access.Api.Configuration;
 using Scpp.Foundation.Access.Api.Endpoints;
@@ -63,10 +64,10 @@ internal static class AccessApi
             endpoint.ListAsync(status, cancellationToken));
         managed.MapGet("/{id}", (string id, AccessRequestsEndpoint endpoint, CancellationToken cancellationToken) =>
             endpoint.GetAsync(id, cancellationToken));
-        managed.MapPut("/{id}/decision", (string id, AccessRequestDecisionDto decision, ClaimsPrincipal user, AccessRequestDecisionEndpoint endpoint, CancellationToken cancellationToken) =>
-            endpoint.PutAsync(id, decision, user, cancellationToken));
-        managed.MapDelete("/{id}/decision", (string id, ClaimsPrincipal user, AccessRequestDecisionEndpoint endpoint, CancellationToken cancellationToken) =>
-            endpoint.DeleteAsync(id, user, cancellationToken));
+        managed.MapPut("/{id}/decision", (string id, AccessRequestDecisionDto decision, [FromHeader(Name = "If-Match")] string? ifMatch, ClaimsPrincipal user, AccessRequestDecisionEndpoint endpoint, CancellationToken cancellationToken) =>
+            endpoint.PutAsync(id, decision, ifMatch, user, cancellationToken));
+        managed.MapDelete("/{id}/decision", (string id, [FromHeader(Name = "If-Match")] string? ifMatch, ClaimsPrincipal user, AccessRequestDecisionEndpoint endpoint, CancellationToken cancellationToken) =>
+            endpoint.DeleteAsync(id, ifMatch, user, cancellationToken));
     }
 
     private static void AddSettings(WebApplicationBuilder builder)
@@ -101,6 +102,6 @@ internal static class AccessApi
 
         // Bearer tokens only: no cookies, so no credentials.
         builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
-            policy.WithOrigins(allowedOrigins).WithMethods("GET", "POST", "PUT", "DELETE").WithHeaders("Authorization", "Content-Type").WithExposedHeaders(ApiHeaders.TraceId)));
+            policy.WithOrigins(allowedOrigins).WithMethods("GET", "POST", "PUT", "DELETE").WithHeaders("Authorization", "Content-Type", "If-Match").WithExposedHeaders(ApiHeaders.TraceId)));
     }
 }

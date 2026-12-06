@@ -4,7 +4,10 @@ namespace Scpp.Foundation.Access.Api.Storage;
 
 internal static class AccessRequestMapping
 {
-    internal static AccessRequestDto ToDto(this AccessRequestRecord record) => new()
+    /// <summary>The request with the version it was read or written at, which the manager sends back when changing it.</summary>
+    internal static AccessRequestDto ToDto(this StoredAccessRequest stored) => stored.Request.WithRevision(stored.UpdateTime);
+
+    private static AccessRequestDto WithRevision(this AccessRequestRecord record, string revision) => new()
     {
         Id = record.Id,
         Requester = record.Requester.ToDto(),
@@ -23,6 +26,7 @@ internal static class AccessRequestMapping
             By = entry.By?.ToDto(),
             Notified = entry.Notified,
         })],
+        Revision = revision,
     };
 
     private static AccessDecisionRecordDto ToDto(this AccessRequestDecisionRecord decision) => new()

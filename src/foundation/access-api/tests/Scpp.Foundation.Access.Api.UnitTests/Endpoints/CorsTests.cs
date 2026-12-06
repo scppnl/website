@@ -21,6 +21,7 @@ public sealed class CorsTests
         Assert.Contains(method, string.Join(',', response.Headers.GetValues("Access-Control-Allow-Methods")));
         var headers = string.Join(',', response.Headers.GetValues("Access-Control-Allow-Headers"));
         Assert.Contains("Authorization", headers, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("If-Match", headers, StringComparison.OrdinalIgnoreCase);
         Assert.IsFalse(response.Headers.Contains("Access-Control-Allow-Credentials"));
         Assert.AreEqual(0, host.Jwks.Requests);
     }
