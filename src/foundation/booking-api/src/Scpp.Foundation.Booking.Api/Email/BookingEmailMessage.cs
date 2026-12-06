@@ -1,7 +1,7 @@
 using System.Globalization;
-using System.Text;
 using Scpp.Foundation.Booking.Api.Configuration;
 using Scpp.Foundation.Booking.Contracts;
+using Scpp.Shared.Gmail;
 
 namespace Scpp.Foundation.Booking.Api.Email;
 
@@ -40,13 +40,10 @@ internal static class BookingEmailMessage
             Opmerkingen:
             {Optional(request.Remarks)}
             """;
-        var subject = Convert.ToBase64String(Encoding.UTF8.GetBytes($"Nieuwe verhuuraanvraag – {date}"));
-        var body = Convert.ToBase64String(Encoding.UTF8.GetBytes(text.ReplaceLineEndings("\r\n")), Base64FormattingOptions.InsertLineBreaks);
-        var mime = $"From: {settings.From}\r\nTo: {settings.To}\r\nReply-To: {request.Email}\r\n" +
-            $"Subject: =?utf-8?B?{subject}?=\r\nDate: {now.UtcDateTime.ToString("r", CultureInfo.InvariantCulture)}\r\n" +
-            $"Message-ID: <{Guid.NewGuid():N}@scpp.nl>\r\nMIME-Version: 1.0\r\n" +
-            $"Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n{body}\r\n";
-        return Convert.ToBase64String(Encoding.UTF8.GetBytes(mime)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        return GmailRawMessage.Create(new()
+        {
+            From = settings.From, To = settings.To, ReplyTo = request.Email, Subject = $"Nieuwe verhuuraanvraag – {date}", Text = text,
+        }, now);
     }
 
     private static string Optional(string? value) => string.IsNullOrWhiteSpace(value) ? "Niet opgegeven" : value;

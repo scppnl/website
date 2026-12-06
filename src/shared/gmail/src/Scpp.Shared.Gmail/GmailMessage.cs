@@ -1,0 +1,17 @@
+namespace Scpp.Shared.Gmail;
+
+/// <summary>A plain-text message to one recipient, before it is encoded for Gmail.</summary>
+public sealed record GmailMessage
+{
+    /// <summary>The sending mailbox: the one the credentials belong to.</summary>
+    public required string From { get; init; }
+
+    public required string To { get; init; }
+
+    /// <summary>Where a reply goes; null when it can go to <see cref="From"/>.</summary>
+    public string? ReplyTo { get; init; }
+
+    public required string Subject { get; init; }
+
+    public required string Text { get; init; }
+}

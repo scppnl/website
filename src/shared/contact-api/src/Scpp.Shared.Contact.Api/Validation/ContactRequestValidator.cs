@@ -1,4 +1,4 @@
-using Scpp.Shared.Contact.Infrastructure.Email;
+using Scpp.Shared.Gmail;
 using Scpp.Shared.Contact.Domain.Models;
 using Scpp.Shared.Contact.Models;
 
