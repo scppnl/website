@@ -45,6 +45,34 @@ internal static class AccessRequestDecisions
         return new() { Request = decided, Changed = true };
     }
 
+    /// <summary>
+    /// Records that the requester was mailed <paramref name="sent"/>, on the decision and on the history entry that goes with it.
+    /// Null when the decision is not <paramref name="sent"/> any more (it was changed or withdrawn while the mail was on its way),
+    /// because then the mail describes a decision that does not stand.
+    /// </summary>
+    internal static AccessRequestRecord? MarkNotified(AccessRequestRecord request, AccessRequestDecisionRecord sent)
+    {
+        if (request.Decision is not { } current || current with { Notified = false } != sent with { Notified = false }) {
+            return null;
+        }
+
+        var entry = request.History.Count - 1;
+        while (entry >= 0 && request.History[entry].Event is not (AccessHistoryEvent.Approved or AccessHistoryEvent.Rejected)) {
+            entry--;
+        }
+
+        return request with
+        {
+            Decision = current with { Notified = true },
+            History = [.. request.History.Select((record, index) => index == entry ? CopyOf(record, notified: true) : record)],
+        };
+    }
+
+    private static AccessRequestHistoryRecord CopyOf(AccessRequestHistoryRecord record, bool notified) => new()
+    {
+        Event = record.Event, At = record.At, Revised = record.Revised, By = record.By, Notified = notified,
+    };
+
     /// <summary>Takes the decision back, so the request is pending again. Null when there is no decision to withdraw.</summary>
     internal static AccessRequestRecord? Withdraw(AccessRequestRecord request, AccessRequestPerson by, DateTimeOffset now)
     {

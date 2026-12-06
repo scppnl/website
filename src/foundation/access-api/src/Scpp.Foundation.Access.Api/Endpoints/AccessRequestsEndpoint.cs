@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Scpp.Foundation.Access.Api.Authentication;
+using Scpp.Foundation.Access.Api.Email;
 using Scpp.Foundation.Access.Api.Google;
 using Scpp.Foundation.Access.Api.Serialization;
 using Scpp.Foundation.Access.Api.Storage;
@@ -14,11 +15,12 @@ namespace Scpp.Foundation.Access.Api.Endpoints;
 /// The collection of access requests. Submitting is open to every signed-in user; reading is for managers.
 /// </summary>
 internal sealed class AccessRequestsEndpoint(
-    AccessRequestValidator validator, IAccessRequestStore store, TimeProvider clock, ILogger<AccessRequestsEndpoint> logger)
+    AccessRequestValidator validator, IAccessRequestStore store, IAccessRequestEmailSender email, TimeProvider clock, ILogger<AccessRequestsEndpoint> logger)
 {
     /// <summary>
     /// <c>POST /access-requests</c>: 201 with <c>Location</c> and the request, 400 for invalid input, 403 when the session has no
-    /// e-mail address, or 503 when the request could not be stored. The requester is the signed-in user, never the body.
+    /// e-mail address, or 503 when the request could not be stored. The requester is the signed-in user, never the body. Once it is
+    /// stored the board is mailed; a mail that fails does not change the answer.
     /// </summary>
     internal async Task<Results<ApiResult<AccessRequestDto>, ApiErrorResult>> PostAsync(
         SubmitAccessRequestDto request, ClaimsPrincipal user, CancellationToken cancellationToken)
@@ -56,6 +58,8 @@ internal sealed class AccessRequestsEndpoint(
         }
 
         logger.LogInformation("Access request {AccessRequestId} submitted for {LockCount} locks", stored.Id, stored.Locks.Count);
+        // The request is stored: the board is told even when the requester's browser goes away.
+        await email.SendSubmittedAsync(stored, CancellationToken.None);
         return ApiResults.Created($"/access-requests/{stored.Id}", stored.ToDto(), AccessJsonContext.Default.ApiResponseAccessRequestDto);
     }
 

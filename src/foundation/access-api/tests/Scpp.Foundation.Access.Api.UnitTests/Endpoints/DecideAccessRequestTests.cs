@@ -45,20 +45,6 @@ public sealed class DecideAccessRequestTests
     }
 
     [TestMethod]
-    public async Task NobodyIsEmailedYetSoTheDecisionSaysSoWhateverWasAsked()
-    {
-        await using var host = await AccessTestHost.StartAsync();
-        host.Cloud.Seed(AccessRequests.Pending());
-
-        using var response = await host.SendWithTokenAsync(HttpMethod.Put, Path, TestTokens.Karin(), """{"outcome":"approved","notify":true}""");
-
-        var body = await ApiBody.DataAsync(response);
-        Assert.IsFalse(body.GetProperty("decision").GetProperty("notified").GetBoolean());
-        Assert.IsFalse(body.GetProperty("history").EnumerateArray().Last().GetProperty("notified").GetBoolean());
-        Assert.IsFalse(host.Cloud.Stored(AccessRequests.Id)!.Decision!.Notified);
-    }
-
-    [TestMethod]
     public async Task RejectingWithoutACommentStoresAnEmptyComment()
     {
         await using var host = await AccessTestHost.StartAsync();

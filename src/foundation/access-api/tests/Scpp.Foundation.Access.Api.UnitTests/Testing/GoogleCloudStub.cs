@@ -26,6 +26,7 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
     private int conflictsToCause;
     private int failNextUpdate;
     private int deleteBeforeUpdate;
+    private int updatesToSkip;
 
     internal ConcurrentQueue<FirestoreCall> FirestoreCalls { get; } = new();
 
@@ -49,6 +50,12 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
 
     /// <summary>Another writer changes the document just before each of the next <paramref name="count"/> updates, so they fail their precondition.</summary>
     internal void ChangeBehindTheApi(int count) => Volatile.Write(ref conflictsToCause, count);
+
+    /// <summary>
+    /// The next <paramref name="count"/> updates go through untouched, whatever else is set up to make updates conflict or fail: the
+    /// trouble starts with the one after them.
+    /// </summary>
+    internal void AfterUpdates(int count) => Volatile.Write(ref updatesToSkip, count);
 
     /// <summary>Puts a request in the collection as the API would have stored it.</summary>
     internal void Seed(AccessRequestRecord request)
@@ -192,7 +199,10 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
     /// <summary>A patch with an update mask: the fields named in the mask are replaced by the body's, or removed when the body has none.</summary>
     private HttpResponseMessage Update(string id, Dictionary<string, Microsoft.Extensions.Primitives.StringValues> query, string body)
     {
-        if (Interlocked.Exchange(ref deleteBeforeUpdate, 0) == 1) {
+        var skipped = Volatile.Read(ref updatesToSkip) > 0;
+        if (skipped) {
+            Interlocked.Decrement(ref updatesToSkip);
+        } else if (Interlocked.Exchange(ref deleteBeforeUpdate, 0) == 1) {
             documents.Remove(id);
         }
 
@@ -200,14 +210,16 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
             return Json(HttpStatusCode.NotFound, """{"error":{"code":404,"status":"NOT_FOUND"}}""");
         }
 
-        if (Interlocked.Exchange(ref failNextUpdate, 0) is var failure and > 0) {
-            return Json((HttpStatusCode)failure, "{}");
-        }
+        if (!skipped) {
+            if (Interlocked.Exchange(ref failNextUpdate, 0) is var failure and > 0) {
+                return Json((HttpStatusCode)failure, "{}");
+            }
 
-        if (Interlocked.Decrement(ref conflictsToCause) >= 0) {
-            document.UpdateTime = NextVersion();
-        } else {
-            Interlocked.Exchange(ref conflictsToCause, 0);
+            if (Interlocked.Decrement(ref conflictsToCause) >= 0) {
+                document.UpdateTime = NextVersion();
+            } else {
+                Interlocked.Exchange(ref conflictsToCause, 0);
+            }
         }
 
         if (!query.TryGetValue("currentDocument.updateTime", out var expected) || expected.ToString() != document.UpdateTime) {
