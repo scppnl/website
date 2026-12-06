@@ -25,8 +25,8 @@ internal sealed class AccessTestHost : IAsyncDisposable
     internal const string NoIfMatch = "<none>";
 
     internal const string From = "noreply@blokhutdewildert.nl";
-    internal const string ReplyTo = "stichting@scpp.nl";
-    internal const string BoardTo = "stichting@scpp.nl";
+    internal const string ReplyTo = "bestuur@blokhutdewildert.nl";
+    internal const string BoardTo = "bestuur@blokhutdewildert.nl";
     internal const string ManageUrl = "https://blokhutdewildert.nl/beheer/toegangsaanvragen";
     internal const string GmailCredentials = """{"client_id":"test-client","client_secret":"test-secret","refresh_token":"test-refresh"}""";
 

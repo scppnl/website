@@ -2,7 +2,7 @@
 
 The .NET 10 minimal API validates requests from both frontends, verifies Turnstile,
 and sends a Gmail notification from `noreply@scpp.nl`. Foundation requests go to
-`stichting@scpp.nl`; association requests go to `info@scpp.nl`. The visitor's validated
+`bestuur@blokhutdewildert.nl`; association requests go to `info@scpp.nl`. The visitor's validated
 email is Reply-To. HTTP 200 means Gmail accepted the notification, not guaranteed
 inbox delivery. No visitor confirmation email is sent.
 
@@ -312,7 +312,7 @@ Terraform already manages `contact-gmail-oauth`, its attachment as
 
 ```text
 ContactEmail__From=noreply@scpp.nl
-ContactEmail__FoundationTo=stichting@scpp.nl
+ContactEmail__FoundationTo=bestuur@blokhutdewildert.nl
 ContactEmail__AssociationTo=info@scpp.nl
 ```
 
@@ -321,7 +321,7 @@ Startup validates all three mailbox settings and the JSON fields `client_id`,
 No credential value belongs in GitHub Actions, images or Terraform state.
 
 1. Confirm the existing `noreply@scpp.nl` Gmail-enabled Workspace mailbox and that
-   `stichting@scpp.nl` and `info@scpp.nl` accept messages, including group restrictions.
+   `bestuur@blokhutdewildert.nl` and `info@scpp.nl` accept messages, including group restrictions.
    Check existing Google SPF, DKIM and DMARC configuration.
 2. Verify an enabled version of `contact-gmail-oauth` exists. If replacement is
    needed, create a separate contact Web OAuth client in the existing Internal
@@ -336,7 +336,7 @@ No credential value belongs in GitHub Actions, images or Terraform state.
    outbound HTTPS to `oauth2.googleapis.com` and `gmail.googleapis.com`.
 4. From a frontend running on an allowed CORS/Turnstile hostname and configured to
    use the deployed API, verify one controlled foundation request arrives only in
-   `stichting@scpp.nl` and one association request only in `info@scpp.nl`, both from
+   `bestuur@blokhutdewildert.nl` and one association request only in `info@scpp.nl`, both from
    `noreply@scpp.nl`. Check content, accents and Reply-To.
 5. Enable both production contact pages with `CONTACT_API_BASE_URL` and a websites-only
    rebuild as above. No additional GitHub email credential secret is needed.

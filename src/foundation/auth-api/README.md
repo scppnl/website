@@ -138,9 +138,10 @@ Auth__Permissions__1__Groups__1 = website-contact@scpp.nl
 A name is lowercase letters, digits and hyphens in dot-separated segments and appears once.
 A group is an address on one of `Auth:AllowedDomains`. Invalid values stop the host at startup. A
 configured group that does not exist in Workspace, or that lacks the Security label, grants
-nothing (it does not stop the host). The groups nested in it need no label. A lookup that reads
-more than 10 pages of members of one group, more than 25 groups or groups nested more than 5 deep
-fails closed with `503`.
+nothing (it does not stop the host). The groups nested in it need no label. Each configured group
+has its own limit of 25 groups, including the root. A lookup fails closed with `503` if it exceeds
+that limit, reads more than 10 pages of members in any group, or encounters nesting more than
+five levels deep.
 Without any entry the API never calls Google and every session has `permissions: []`.
 
 - **Sign-in** looks the groups up and fails closed: if Google or the lookup is unavailable, the

@@ -301,7 +301,7 @@ references Domain, Infrastructure and Models and wires their dependencies.
 and emails requests from both sites through
 `https://contact-api-979979719406.europe-west4.run.app/contact`.
 Association messages go to `info@scpp.nl`; foundation messages go to
-`stichting@scpp.nl`, both from `noreply@scpp.nl` with the visitor as Reply-To.
+`bestuur@blokhutdewildert.nl`, both from `noreply@scpp.nl` with the visitor as Reply-To.
 Set repository Actions variable `CONTACT_API_BASE_URL` to
 `https://contact-api-979979719406.europe-west4.run.app` after verifying delivery,
 then run CI with `sites_only=true` to enable both `/contact` pages. See the [contact API guide](src/shared/contact-api/README.md)
