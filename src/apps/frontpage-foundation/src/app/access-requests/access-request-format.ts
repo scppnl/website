@@ -1,4 +1,5 @@
 import { AccessRequest, AccessRequestHistoryEntry } from './access-request';
+import { formatDuration as formatElapsed } from '../lock-access/period';
 import { amsterdamDay, daysBetween, TIME_ZONE } from './amsterdam-time';
 
 const shortDay = new Intl.DateTimeFormat('nl-NL', {
@@ -25,8 +26,6 @@ const clock = new Intl.DateTimeFormat('nl-NL', {
   minute: '2-digit',
   hourCycle: 'h23',
 });
-
-const HOUR = 3_600_000;
 
 function sameDay(a: string, b: string): boolean {
   const first = amsterdamDay(a);
@@ -55,17 +54,9 @@ export function formatMoment(instant: string): string {
   return `${dateWithYear.format(date)} om ${clock.format(date)}`;
 }
 
-function decimal(value: number): string {
-  return String(Math.round(value * 10) / 10).replace('.', ',');
-}
-
-/** "2,5 uur", or "1 dag en 3 uur" from a day on. */
+/** "1 uur en 50 minuten", "45 minuten", "1 dag, 3 uur en 15 minuten": the wording of the request form. */
 export function formatDuration(start: string, end: string): string {
-  const hours = (new Date(end).getTime() - new Date(start).getTime()) / HOUR;
-  if (hours < 24) return `${decimal(hours)} uur`;
-  const days = Math.floor(hours / 24);
-  const rest = Math.round(hours - days * 24);
-  return `${days} ${days === 1 ? 'dag' : 'dagen'}${rest ? ` en ${rest} uur` : ''}`;
+  return formatElapsed(new Date(start), new Date(end));
 }
 
 /** "vandaag", "morgen", "over 5 dagen" or "al voorbij", by Amsterdam calendar day. */
@@ -77,7 +68,7 @@ export function formatRelativeStart(start: string, now: Date): string {
   return `over ${days} dagen`;
 }
 
-/** The duration, plus when an open request begins: "2,5 uur · begint over 5 dagen". */
+/** The duration, plus when an open request begins: "2 uur en 30 minuten · begint over 5 dagen". */
 export function formatLength(
   request: Pick<AccessRequest, 'start' | 'end' | 'status'>,
   now: Date,
