@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] - 2026-12-06
+
+### Added
+
+- E-mail for access requests, sent through Gmail as `noreply@blokhutdewildert.nl` with the shared
+  `Scpp.Shared.Gmail` library.
+  - `PUT /access-requests/{id}/decision` with `notify: true` mails the requester the decision once it
+    is stored, in Dutch, with `stichting@scpp.nl` as Reply-To. A revision gets its own subject. One mail
+    per request, and a decision that was mailed already is not mailed again.
+  - `notified` is now recorded (on the decision and on its history entry) once Gmail accepted the mail.
+    A mail that fails leaves the decision as it is with `notified: false`; repeating the `PUT` with
+    `notify: true` tries again.
+  - `POST /access-requests` mails the board (`stichting@scpp.nl`) about every new request, with a link to
+    the manager page. A failing mail does not change the `201`.
+  - Logs hold the request id, the kind of mail and Gmail's message id or the failure category, never
+    addresses, names or texts.
+- Settings `AccessEmail__From`, `AccessEmail__ReplyTo`, `AccessEmail__BoardTo`, `AccessEmail__ManageUrl`
+  and the secret `ACCESS_GMAIL_OAUTH_JSON`. The host does not start without them.
+
 ## [1.0.0] - 2026-12-06
 
 ### Changed

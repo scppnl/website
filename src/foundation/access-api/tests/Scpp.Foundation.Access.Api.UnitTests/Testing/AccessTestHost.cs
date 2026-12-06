@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Scpp.Foundation.Access.Api.Authentication;
 using Scpp.Foundation.Access.Api.Google;
+using Scpp.Shared.Gmail;
 using Serilog.Core;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Testing;
@@ -20,18 +21,25 @@ internal sealed class AccessTestHost : IAsyncDisposable
     internal const string ProjectId = "test-project";
     internal const string Reason = "Opruimen na de kerstmarkt";
 
+    internal const string From = "noreply@blokhutdewildert.nl";
+    internal const string ReplyTo = "stichting@scpp.nl";
+    internal const string BoardTo = "stichting@scpp.nl";
+    internal const string ManageUrl = "https://blokhutdewildert.nl/beheer/toegangsaanvragen";
+    internal const string GmailCredentials = """{"client_id":"test-client","client_secret":"test-secret","refresh_token":"test-refresh"}""";
+
     internal const string DecisionBody = """{"outcome":"approved","comment":"Veel plezier","notify":true}""";
 
     private readonly WebApplication app;
     private readonly HttpClient client;
 
-    private AccessTestHost(WebApplication app, HttpClient client, JwksStub jwks, GoogleCloudStub cloud, CollectingSink sink)
+    private AccessTestHost(WebApplication app, HttpClient client, (JwksStub Jwks, GoogleCloudStub Cloud, GmailStub Gmail, CollectingSink Sink) stubs)
     {
         this.app = app;
         this.client = client;
-        Jwks = jwks;
-        Cloud = cloud;
-        Sink = sink;
+        Jwks = stubs.Jwks;
+        Cloud = stubs.Cloud;
+        Gmail = stubs.Gmail;
+        Sink = stubs.Sink;
     }
 
     /// <summary>A valid submission: one lock, starting a week from now and lasting two hours.</summary>
@@ -47,6 +55,9 @@ internal sealed class AccessTestHost : IAsyncDisposable
 
     internal GoogleCloudStub Cloud { get; }
 
+    /// <summary>Google's mail side: the messages it accepted, and what it should refuse.</summary>
+    internal GmailStub Gmail { get; }
+
     internal CollectingSink Sink { get; }
 
     /// <summary>Everything that was logged, as one text: messages, properties and exceptions.</summary>
@@ -61,12 +72,15 @@ internal sealed class AccessTestHost : IAsyncDisposable
     {
         var jwks = new JwksStub();
         var cloud = new GoogleCloudStub();
+        var gmail = new GmailStub();
         var sink = new CollectingSink();
         var app = AccessApi.Build(["--urls", "http://127.0.0.1:0", "--environment", "Testing"], builder => {
             Configure(builder);
             builder.Services.AddSingleton<ILogEventSink>(sink);
             builder.Services.AddHttpClient(AccessAuthentication.JwksClient).ConfigurePrimaryHttpMessageHandler(() => jwks);
             builder.Services.AddHttpClient(GoogleEndpoints.CloudClient).ConfigurePrimaryHttpMessageHandler(() => cloud);
+            builder.Services.AddHttpClient(GmailClients.OAuth).ConfigurePrimaryHttpMessageHandler(() => gmail);
+            builder.Services.AddHttpClient(GmailClients.Send).ConfigurePrimaryHttpMessageHandler(() => gmail);
             configure?.Invoke(builder);
         });
         await app.StartAsync();
@@ -74,7 +88,7 @@ internal sealed class AccessTestHost : IAsyncDisposable
         {
             BaseAddress = new Uri(app.Urls.Single()),
         };
-        return new(app, client, jwks, cloud, sink);
+        return new(app, client, (jwks, cloud, gmail, sink));
     }
 
     public async ValueTask DisposeAsync()
@@ -127,6 +141,11 @@ internal sealed class AccessTestHost : IAsyncDisposable
         configuration["Access:Auth:Issuer"] = Issuer;
         configuration["Access:Auth:Audience"] = Audience;
         configuration["Access:Firestore:ProjectId"] = ProjectId;
+        configuration["AccessEmail:From"] = From;
+        configuration["AccessEmail:ReplyTo"] = ReplyTo;
+        configuration["AccessEmail:BoardTo"] = BoardTo;
+        configuration["AccessEmail:ManageUrl"] = ManageUrl;
+        configuration["ACCESS_GMAIL_OAUTH_JSON"] = GmailCredentials;
         configuration["Cors:AllowedOrigins:0"] = FrontendOrigin;
     }
 }

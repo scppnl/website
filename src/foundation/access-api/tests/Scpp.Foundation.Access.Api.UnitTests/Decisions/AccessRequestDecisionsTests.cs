@@ -110,4 +110,62 @@ public sealed class AccessRequestDecisionsTests
         Assert.IsNull(pending.Decision);
         Assert.HasCount(1, pending.History);
     }
+
+    [TestMethod]
+    public void MarkingTheMailSetsNotifiedOnTheDecisionAndItsHistoryEntry()
+    {
+        var decided = AccessRequestDecisions.Decide(AccessRequests.Pending(), AccessDecisionOutcome.Approved, "Akkoord.", Jan, Now).Request;
+
+        var marked = AccessRequestDecisions.MarkNotified(decided, decided.Decision!)!;
+
+        Assert.IsTrue(marked.Decision!.Notified);
+        Assert.AreEqual(true, marked.History.Last().Notified);
+        Assert.AreEqual(decided.Status, marked.Status);
+        Assert.AreEqual(decided.Decision! with { Notified = true }, marked.Decision);
+        Assert.IsNull(marked.History.First().Notified, "The submission has nothing to tell the requester.");
+        Assert.AreEqual(decided.History.Count, marked.History.Count);
+        Assert.IsFalse(decided.Decision!.Notified, "The request it was given is not changed.");
+    }
+
+    [TestMethod]
+    public void MarkingARevisionLeavesTheEarlierEntriesAsTheyWere()
+    {
+        var first = AccessRequestDecisions.Decide(AccessRequests.Pending(), AccessDecisionOutcome.Approved, "Akkoord.", Jan, Now).Request;
+        var mailed = AccessRequestDecisions.MarkNotified(first, first.Decision!)!;
+        var revised = AccessRequestDecisions.Decide(mailed, AccessDecisionOutcome.Rejected, "Toch niet.", Jan, Now.AddHours(1)).Request;
+
+        var marked = AccessRequestDecisions.MarkNotified(revised, revised.Decision!)!;
+
+        CollectionAssert.AreEqual(new bool?[] { null, true, true }, marked.History.Select(entry => entry.Notified).ToArray());
+        Assert.IsTrue(marked.History.Last().Revised);
+        Assert.IsFalse(revised.History.Last().Notified, "Deciding again starts unnotified.");
+    }
+
+    [TestMethod]
+    public void MarkingFindsNothingToMarkWhenTheDecisionIsNotTheOneThatWasMailed()
+    {
+        var sent = AccessRequestDecisions.Decide(AccessRequests.Pending(), AccessDecisionOutcome.Approved, "Akkoord.", Jan, Now).Request.Decision!;
+        var otherOutcome = AccessRequestDecisions.Decide(AccessRequests.Pending(), AccessDecisionOutcome.Rejected, "Akkoord.", Jan, Now).Request;
+        var otherComment = AccessRequestDecisions.Decide(AccessRequests.Pending(), AccessDecisionOutcome.Approved, "Anders.", Jan, Now).Request;
+        var otherManager = AccessRequestDecisions.Decide(AccessRequests.Pending(), AccessDecisionOutcome.Approved, "Akkoord.", new("els@scpp.nl", "Els"), Now).Request;
+        var later = AccessRequestDecisions.Decide(AccessRequests.Pending(), AccessDecisionOutcome.Approved, "Akkoord.", Jan, Now.AddMinutes(5)).Request;
+
+        Assert.IsNull(AccessRequestDecisions.MarkNotified(otherOutcome, sent));
+        Assert.IsNull(AccessRequestDecisions.MarkNotified(otherComment, sent));
+        Assert.IsNull(AccessRequestDecisions.MarkNotified(otherManager, sent));
+        Assert.IsNull(AccessRequestDecisions.MarkNotified(later, sent));
+        Assert.IsNull(AccessRequestDecisions.MarkNotified(AccessRequests.Pending(), sent), "A withdrawn decision is not marked.");
+    }
+
+    [TestMethod]
+    public void MarkingTwiceIsTheSameAsOnce()
+    {
+        var decided = AccessRequestDecisions.Decide(AccessRequests.Pending(), AccessDecisionOutcome.Approved, "Akkoord.", Jan, Now).Request;
+        var once = AccessRequestDecisions.MarkNotified(decided, decided.Decision!)!;
+
+        var twice = AccessRequestDecisions.MarkNotified(once, decided.Decision!)!;
+
+        Assert.IsTrue(twice.Decision!.Notified);
+        CollectionAssert.AreEqual(once.History.Select(entry => entry.Notified).ToArray(), twice.History.Select(entry => entry.Notified).ToArray());
+    }
 }

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <FileVersion>$(Version)</FileVersion>
     <AssemblyVersion>$(Version)</AssemblyVersion>
     <Nullable>enable</Nullable>
@@ -19,6 +19,7 @@
   <ItemGroup>
     <ProjectReference Include="../Scpp.Foundation.Access.Contracts/Scpp.Foundation.Access.Contracts.csproj" />
     <ProjectReference Include="../../../../shared/api-hosting/src/Scpp.Shared.Api.Hosting/Scpp.Shared.Api.Hosting.csproj" />
+    <ProjectReference Include="../../../../shared/gmail/src/Scpp.Shared.Gmail/Scpp.Shared.Gmail.csproj" />
     <InternalsVisibleTo Include="Scpp.Foundation.Access.Api.UnitTests" />
   </ItemGroup>
 </Project>
