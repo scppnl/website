@@ -311,6 +311,9 @@ API gets `Auth__Tokens__Audience` and the secret.
 `apis.tf` gives `access-requests.manage` to members of either Workspace group,
 `stichting@scpp.nl` or `bestuur@blokhutdewildert.nl` (`Auth__Permissions__0__*`). Each group
 must exist in Workspace and carry the Security label to grant the permission.
+The auth API checks every configured group when signing in and when it refreshes permissions.
+If Cloud Identity denies a group read or the lookup exceeds a traversal limit, the API fails
+closed with `503`. This can block sign-in even for users outside the affected group.
 
 The access API sends new-request notifications to `bestuur@blokhutdewildert.nl`
 (`AccessEmail__BoardTo`) and uses the same address for replies to decision emails
@@ -335,6 +338,31 @@ Rollout, in this order (the auth API 0.0.5 does not start without the key ring):
 4. **Application.** Merge the code. CI publishes `scppnl/auth-api:0.0.5` and
    `scppnl/access-api:0.0.1`, deploys both, and deploys the gateway. Merging this before step 3
    fails only the deploy jobs, because CI never creates services.
+
+### Roll out the new management group
+
+1. In Google Workspace, confirm that `bestuur@blokhutdewildert.nl` has the Security label and
+   that joining is by invitation only. Restrict membership management, including adding and
+   inviting members, to group owners and Workspace admins. Check nested groups too, since their members
+   inherit management access. Verify the posting permissions separately for both application
+   senders and for requesters replying to decisions.
+2. Before applying the Terraform change, an operator with impersonation access can use
+   IAM Credentials `generateAccessToken` to obtain a short-lived token for
+   `auth_api_runtime_service_account` with the scope
+   `https://www.googleapis.com/auth/cloud-identity.groups.readonly`. Use the Cloud Identity
+   API to run `groups.lookup` by email, `groups.get` by resource name, and `memberships.list`
+   with `view=FULL` and `pageSize=200` for `bestuur` and each nested group. Follow every next
+   page token and repeat for memberships of type `GROUP`. Check the 10-page limit for each
+   group, the 25-group limit per configured root including that root, and the maximum nesting
+   depth of five. Record the result in the rollout checklist without including the token or
+   membership lists.
+3. Confirm that the auth API revision with the per-group limit is serving production traffic
+   before Terraform adds `bestuur` to `Auth__Permissions__0__Groups__1`. If both workflows would
+   start automatically on the same merge, land and deploy the auth API fix separately first.
+4. After the new configuration is serving traffic, sign in with a fresh session as a user
+   in neither group. Confirm sign-in and token issuance succeed and `GET /access-requests`
+   returns `403`. Confirm that a `bestuur`-only member and a `stichting`-only member can each
+   sign in and load the request list.
 
 ## Auth domain mapping
 

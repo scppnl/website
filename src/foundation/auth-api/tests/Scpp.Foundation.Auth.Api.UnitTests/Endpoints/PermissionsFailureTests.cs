@@ -89,6 +89,23 @@ public sealed class PermissionsFailureTests
     }
 
     [TestMethod]
+    public async Task EachConfiguredGroupHasItsOwnTraversalLimit()
+    {
+        await using var host = await PermissionHost.StartAsync();
+        foreach (var group in new[] { PermissionHost.BookingsGroup, PermissionHost.ContactGroup }) {
+            var nested = Enumerable.Range(0, 12).Select(index => $"team{index}-{group}").ToArray();
+            host.Google.Directory[group] = new(true, nested.Select(StubMember.Group));
+            foreach (var address in nested) {
+                host.Google.Directory[address] = new(false, []);
+            }
+        }
+
+        var cookie = await PermissionHost.SignInAsync(host);
+
+        Assert.IsEmpty(await PermissionHost.PermissionsAsync(host, cookie));
+    }
+
+    [TestMethod]
     public async Task GroupsNestedTooDeepFailClosed()
     {
         await using var host = await PermissionHost.StartAsync();
