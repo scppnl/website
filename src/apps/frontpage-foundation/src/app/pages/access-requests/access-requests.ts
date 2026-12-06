@@ -25,6 +25,7 @@ import {
   ForbiddenError,
   NotFoundError,
   UnavailableError,
+  ValidationError,
 } from '../../access-requests/access-request-errors';
 import { formatPeriod } from '../../access-requests/access-request-format';
 import {
@@ -55,15 +56,35 @@ type LoadState = 'loading' | 'ready' | 'failed' | 'forbidden';
 /** Shown above the list when somebody else changed things first. */
 type PageAlert = 'conflict' | 'not-found';
 
+/** One request a decision was saved for, to undo it. */
+interface UndoEntry {
+  /** The request as it was before the decision: undoing puts this back. */
+  readonly before: AccessRequest;
+  /** The request as the decision left it. Undoing names its revision, so it only ever undoes this decision. */
+  readonly after: AccessRequest;
+}
+
+/** A request of a series that is named in a message: still there to open, or gone. */
+interface MemberOfMessage {
+  readonly request: AccessRequest;
+  /** The request no longer exists: there is nothing to open. */
+  readonly removed: boolean;
+}
+
 interface Toast {
-  /** `undo-failed` is what is left to undo after a failed attempt. */
-  readonly kind: 'success' | 'partial' | 'undo-failed';
-  /** The requests the decision was saved for, as they were before it: undoing puts them back. */
-  readonly previous: readonly AccessRequest[];
+  /**
+   * `undo-failed` is what is left to undo after a failed attempt. `undo-conflict` is an undo that
+   * somebody else's change got in the way of: nothing is left to try again.
+   */
+  readonly kind: 'success' | 'partial' | 'undo-failed' | 'undo-conflict';
+  /** What Undo works on. Empty when there is nothing to try again. */
+  readonly entries: readonly UndoEntry[];
   readonly text: string;
   readonly detail: string;
-  /** The requests of a series that were not saved. */
-  readonly failed: readonly AccessRequest[];
+  /** Introduces `failed`. */
+  readonly failedLabel: string;
+  /** The requests of a series that were not saved (or not undone). */
+  readonly failed: readonly MemberOfMessage[];
 }
 
 /** Review the access requests from the form: filter the list, open one, approve or reject it. */
@@ -87,6 +108,7 @@ export class AccessRequests {
   private readonly location = inject(Location);
   private readonly toastElement = viewChild<ElementRef<HTMLElement>>('toastElement');
   private readonly alertElement = viewChild<ElementRef<HTMLElement>>('alertElement');
+  private readonly staleElement = viewChild<ElementRef<HTMLElement>>('staleElement');
 
   protected readonly loadState = signal<LoadState>('loading');
   /** The API's trace id of the failed load, to quote when reporting a problem. */
@@ -105,6 +127,11 @@ export class AccessRequests {
   /** Why the last decision could not be saved: the form stays, with this above its button. */
   protected readonly decisionError = signal<DecisionError | null>(null);
   protected readonly alert = signal<PageAlert | null>(null);
+  /**
+   * The list could not be read again after somebody else changed something, so what is on screen
+   * may be out of date. Nothing new is decided on it until it was read again.
+   */
+  protected readonly listStale = signal(false);
 
   protected readonly email = computed(() => this.authSession.session()?.email);
   protected readonly alertText = computed(() =>
@@ -191,6 +218,9 @@ export class AccessRequests {
     afterRenderEffect(() => {
       if (this.alert()) this.alertElement()?.nativeElement.focus();
     });
+    afterRenderEffect(() => {
+      if (this.listStale()) this.staleElement()?.nativeElement.focus();
+    });
   }
 
   /** Loads the requests, unless the signed-in user may not manage them. */
@@ -204,6 +234,7 @@ export class AccessRequests {
     try {
       this.requests.set(await this.service.list());
       this.now.set(new Date());
+      this.listStale.set(false);
       this.loadState.set('ready');
     } catch (error) {
       if (error instanceof ForbiddenError) {
@@ -227,11 +258,11 @@ export class AccessRequests {
 
   /**
    * Saves the decision for the request and, when asked, for the rest of its series: one request
-   * to the API each, one after the other. What was saved stays saved, so a series can come out
-   * partly done.
+   * to the API each, one after the other, each naming the revision on screen. What was saved
+   * stays saved, so a series can come out partly done.
    */
   protected async decide(request: AccessRequest, draft: AccessDecisionDraft): Promise<void> {
-    if (this.saving()) return;
+    if (this.saving() || this.listStale()) return;
     const targets = [
       request,
       ...(draft.applyAll && !isOwnRequest(request, this.email())
@@ -243,18 +274,18 @@ export class AccessRequests {
     this.decisionError.set(null);
     this.saving.set(true);
 
-    const saved: AccessRequest[] = [];
+    const saved: UndoEntry[] = [];
     const errors: unknown[] = [];
     try {
       for (const target of targets) {
         try {
-          this.replace(
-            await this.service.decide(target.id, {
-              outcome: draft.outcome,
-              comment: draft.comment,
-            }),
+          const after = await this.service.decide(
+            target.id,
+            { outcome: draft.outcome, comment: draft.comment },
+            target.revision,
           );
-          saved.push(target);
+          this.replace(after);
+          saved.push({ before: target, after });
         } catch (error) {
           errors.push(error);
           if (error instanceof SessionExpiredError) break;
@@ -268,9 +299,9 @@ export class AccessRequests {
     const changed = errors.some(
       (error) => error instanceof ConflictError || error instanceof NotFoundError,
     );
-    if (changed) await this.reload();
+    const refreshed = changed ? await this.reload() : true;
 
-    if (saved.some((target) => target.id === request.id)) this.editingId.set(null);
+    if (saved.some((entry) => entry.before.id === request.id)) this.editingId.set(null);
     const who = displayName(request);
     const result = draft.outcome === 'approved' ? 'goedgekeurd' : 'afgewezen';
 
@@ -278,26 +309,35 @@ export class AccessRequests {
       const count = targets.length;
       this.toast.set({
         kind: 'success',
-        previous: saved,
+        entries: saved,
         text: `${count > 1 ? `${count} aanvragen van ${who}` : `Aanvraag van ${who}`} ${result}.`,
         detail: `${this.content.noMail}: laat ${firstName(request)} het besluit zelf weten.`,
+        failedLabel: '',
         failed: [],
       });
     } else if (saved.length > 0) {
-      const failed = targets
-        .filter((target) => !saved.some((done) => done.id === target.id))
-        .map((target) => this.all().find((current) => current.id === target.id) ?? target);
+      const failed = this.membersOf(
+        targets.filter((target) => !saved.some((entry) => entry.before.id === target.id)),
+        refreshed,
+      );
+      const retry = failed.some((member) => !member.removed)
+        ? `${this.content.errors.partialRetry} `
+        : '';
       this.toast.set({
         kind: 'partial',
-        previous: saved,
+        entries: saved,
         text: `${saved.length} van ${targets.length} aanvragen van ${who} ${result}.`,
-        detail: `${this.content.errors.partialRetry} ${this.content.noMail}.`,
+        detail: `${retry}${this.content.noMail}.`,
+        failedLabel: this.content.errors.partialFailed,
         failed,
       });
     } else if (changed) {
-      this.alert.set(
-        errors.some((error) => error instanceof ConflictError) ? 'conflict' : 'not-found',
-      );
+      // Without a fresh list there is nothing to look at: the notice about the stale list says so.
+      if (refreshed) {
+        this.alert.set(
+          errors.some((error) => error instanceof ConflictError) ? 'conflict' : 'not-found',
+        );
+      }
     } else {
       const [first] = errors;
       this.decisionError.set(
@@ -305,42 +345,48 @@ export class AccessRequests {
           ? 'session-expired'
           : first instanceof ForbiddenError
             ? 'forbidden'
-            : 'unavailable',
+            : first instanceof ValidationError && first.fields['comment']
+              ? 'comment'
+              : 'unavailable',
       );
     }
   }
 
   /**
    * Puts the requests of the last decision back as they were: an open one has its decision
-   * withdrawn, a decided one gets its earlier decision again. What cannot be undone stays in the
-   * message, to try again.
+   * withdrawn, a decided one gets its earlier decision again. Each undo names the revision the
+   * decision left, so it never undoes something somebody else decided since. What cannot be undone
+   * stays in the message: to try again when the API could not be reached, or to look at when
+   * somebody else changed the request.
    */
   protected async undo(): Promise<void> {
     const toast = this.toast();
-    if (!toast || this.saving()) return;
+    if (!toast || toast.entries.length === 0 || this.saving()) return;
     this.saving.set(true);
 
-    const remaining: AccessRequest[] = [];
-    let changed = false;
+    const remaining: UndoEntry[] = [];
+    const inTheWay: { readonly entry: UndoEntry; readonly gone: boolean }[] = [];
     try {
-      for (const [index, before] of toast.previous.entries()) {
+      for (const [index, entry] of toast.entries.entries()) {
+        const { before, after } = entry;
         try {
           this.replace(
             before.status === 'pending'
-              ? await this.service.withdraw(before.id)
-              : await this.service.decide(before.id, {
-                  outcome: before.status,
-                  comment: before.comment ?? '',
-                }),
+              ? await this.service.withdraw(before.id, after.revision)
+              : await this.service.decide(
+                  before.id,
+                  { outcome: before.status, comment: before.comment ?? '' },
+                  after.revision,
+                ),
           );
         } catch (error) {
           if (error instanceof ConflictError || error instanceof NotFoundError) {
-            // Somebody else changed it: there is nothing left to undo, only to look at.
-            changed = true;
+            // Somebody else changed it: the decision is not ours to take back any more.
+            inTheWay.push({ entry, gone: error instanceof NotFoundError });
           } else {
-            remaining.push(before);
+            remaining.push(entry);
             if (error instanceof SessionExpiredError) {
-              remaining.push(...toast.previous.slice(index + 1));
+              remaining.push(...toast.entries.slice(index + 1));
               break;
             }
           }
@@ -349,26 +395,64 @@ export class AccessRequests {
     } finally {
       this.saving.set(false);
     }
-    if (changed) await this.reload();
+    const refreshed = inTheWay.length > 0 ? await this.reload() : true;
 
-    if (remaining.length > 0) {
+    if (remaining.length > 0 || inTheWay.length > 0) {
+      const left = this.membersOf(
+        inTheWay.map(({ entry }) => entry.before),
+        refreshed,
+        inTheWay.filter(({ gone }) => gone).map(({ entry }) => entry.before.id),
+      );
       this.toast.set({
-        kind: 'undo-failed',
-        previous: remaining,
+        kind: remaining.length > 0 ? 'undo-failed' : 'undo-conflict',
+        entries: remaining,
         text: this.content.errors.undoFailed,
-        detail: this.content.errors.undoFailedDetail,
-        failed: [],
+        detail:
+          remaining.length > 0
+            ? this.content.errors.undoFailedDetail
+            : this.content.errors.undoConflictDetail,
+        failedLabel: this.content.errors.undoConflictLabel,
+        failed: left,
       });
       return;
     }
     this.toast.set(null);
     this.editingId.set(null);
     await this.router.navigate([], {
-      queryParams: { aanvraag: toast.previous[0].id },
+      queryParams: { aanvraag: toast.entries[0].before.id },
       queryParamsHandling: 'merge',
       replaceUrl: true,
       // Keep whether this entry was opened from the list, for the panel's back link.
       state: { fromList: openedFromList(this.location) },
+    });
+  }
+
+  /** Reads the list again, after it could not be read when somebody else had changed something. */
+  protected async refreshList(): Promise<void> {
+    if (this.saving()) return;
+    this.saving.set(true);
+    try {
+      await this.reload();
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  /**
+   * The requests as they are named in a message. A request that is not in the list any more is gone
+   * (or, when the list could not be read, shown as it was). `gone` names the ones the API said so of.
+   */
+  private membersOf(
+    requests: readonly AccessRequest[],
+    refreshed: boolean,
+    gone: readonly string[] = [],
+  ): MemberOfMessage[] {
+    return requests.map((target) => {
+      const current = this.all().find((candidate) => candidate.id === target.id);
+      return {
+        request: current ?? target,
+        removed: refreshed ? !current : gone.includes(target.id),
+      };
     });
   }
 
@@ -378,13 +462,24 @@ export class AccessRequests {
     );
   }
 
-  /** The list as it is now. A failure keeps what is on screen. */
-  private async reload(): Promise<void> {
+  /**
+   * The list as it is now. Whether it could be read: when it could not, what is on screen is kept
+   * but marked as possibly out of date, and nothing is decided on it until it was read again.
+   */
+  private async reload(): Promise<boolean> {
     try {
       this.requests.set(await this.service.list());
       this.now.set(new Date());
+      this.listStale.set(false);
+      return true;
     } catch (error) {
-      if (error instanceof ForbiddenError) this.loadState.set('forbidden');
+      if (error instanceof ForbiddenError) {
+        this.loadState.set('forbidden');
+        return false;
+      }
+      if (error instanceof SessionExpiredError) void this.authSession.load();
+      this.listStale.set(true);
+      return false;
     }
   }
 }

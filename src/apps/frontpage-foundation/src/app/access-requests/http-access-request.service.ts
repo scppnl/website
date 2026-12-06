@@ -1,7 +1,7 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom, Observable } from 'rxjs';
-import { ApiResponse, apiTraceId, unwrapApiData } from '../api/api-response';
+import { apiFieldErrors, ApiResponse, apiTraceId, unwrapApiData } from '../api/api-response';
 import { ACCESS_API_BASE_URL } from '../lock-access/access-api-config';
 import { SessionExpiredError } from '../lock-access/lock-access-request.service';
 import { AccessRequest, AccessRequestDecision } from './access-request';
@@ -11,6 +11,7 @@ import {
   ForbiddenError,
   NotFoundError,
   UnavailableError,
+  ValidationError,
 } from './access-request-errors';
 import { toAccessRequest } from './access-request-mapping';
 import { AccessRequestService } from './access-request.service';
@@ -19,6 +20,8 @@ import { AccessRequestService } from './access-request.service';
 function toAccessError(error: unknown): Error {
   if (error instanceof HttpErrorResponse) {
     switch (error.status) {
+      case 400:
+        return new ValidationError(apiFieldErrors(error));
       case 401:
         // From the access API (the token was refused twice) or from the auth API (no session).
         return new SessionExpiredError();
@@ -26,16 +29,25 @@ function toAccessError(error: unknown): Error {
         return new ForbiddenError();
       case 404:
         return new NotFoundError();
+      // 412: the request changed since it was loaded. 409: older API versions kept retrying, then gave up.
       case 409:
+      case 412:
         return new ConflictError();
     }
   }
   return new UnavailableError(apiTraceId(error));
 }
 
+/** The revision as the API wants it in `If-Match`: one quoted strong entity tag. */
+function ifMatch(revision: string): HttpHeaders {
+  return new HttpHeaders({ 'If-Match': `"${revision}"` });
+}
+
 /**
  * Reads and decides requests at the access API's `/access-requests`. The bearer token is added by
- * `accessTokenInterceptor`, and the API takes who decides from it, so no body holds a name.
+ * `accessTokenInterceptor`, and the API takes who decides from it, so no body holds a name. A
+ * decision names the revision it was based on in `If-Match`, so the API can refuse it when the
+ * request changed since.
  */
 @Injectable()
 export class HttpAccessRequestService extends AccessRequestService {
@@ -49,7 +61,11 @@ export class HttpAccessRequestService extends AccessRequestService {
     return (requests ?? []).map(toAccessRequest);
   }
 
-  async decide(id: string, decision: AccessRequestDecision): Promise<AccessRequest> {
+  async decide(
+    id: string,
+    decision: AccessRequestDecision,
+    revision: string,
+  ): Promise<AccessRequest> {
     const body: AccessDecisionBody = {
       outcome: decision.outcome,
       comment: decision.comment.trim(),
@@ -59,16 +75,18 @@ export class HttpAccessRequestService extends AccessRequestService {
       this.http.put<ApiResponse<AccessRequestDto> | AccessRequestDto>(
         this.url(id, 'decision'),
         body,
+        { headers: ifMatch(revision) },
       ),
     );
     return this.mapped(request);
   }
 
-  async withdraw(id: string): Promise<AccessRequest> {
-    // The API answers without a request, so ask for it as it is now.
-    await this.send(this.http.delete<ApiResponse<null> | null>(this.url(id, 'decision')));
+  async withdraw(id: string, revision: string): Promise<AccessRequest> {
+    // The answer is the request as it is now: once the withdrawal has succeeded there is nothing left to retry.
     const request = await this.send(
-      this.http.get<ApiResponse<AccessRequestDto> | AccessRequestDto>(this.url(id)),
+      this.http.delete<ApiResponse<AccessRequestDto> | AccessRequestDto>(this.url(id, 'decision'), {
+        headers: ifMatch(revision),
+      }),
     );
     return this.mapped(request);
   }

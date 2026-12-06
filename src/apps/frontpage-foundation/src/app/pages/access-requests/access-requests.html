@@ -52,7 +52,7 @@
     <div
       #toastElement
       class="toast toast--{{ message.kind }}"
-      [attr.role]="message.kind === 'undo-failed' ? 'alert' : 'status'"
+      [attr.role]="message.kind === 'success' || message.kind === 'partial' ? 'status' : 'alert'"
       tabindex="-1"
     >
       <span class="toast__text">
@@ -64,32 +64,57 @@
         <span>
           <strong>{{ message.text }}</strong>
           @if (message.failed.length > 0) {
-            {{ content.errors.partialFailed }}
-            @for (item of message.failed; track item.id; let last = $last) {
-              <a routerLink="." [queryParams]="{ aanvraag: item.id }" queryParamsHandling="merge">{{
-                period(item)
-              }}</a
-              >{{ last ? '.' : ', ' }}
+            {{ message.failedLabel }}
+            @for (item of message.failed; track item.request.id; let last = $last) {
+              @if (item.removed) {
+                <span class="toast__removed"
+                  >{{ period(item.request) }} ({{ content.errors.removed }})</span
+                >{{ last ? '.' : ', ' }}
+              } @else {
+                <a
+                  routerLink="."
+                  [queryParams]="{ aanvraag: item.request.id }"
+                  queryParamsHandling="merge"
+                  >{{ period(item.request) }}</a
+                >{{ last ? '.' : ', ' }}
+              }
             }
           }
           {{ message.detail }}
         </span>
       </span>
-      <button
-        type="button"
-        class="btn toast__undo"
-        [class.btn--on-dark]="message.kind === 'success'"
-        [class.btn--outline]="message.kind !== 'success'"
-        [disabled]="saving()"
-        (click)="undo()"
-      >
-        {{ message.kind === 'undo-failed' ? content.errors.retry : 'Ongedaan maken' }}
-      </button>
+      @if (message.entries.length > 0) {
+        <button
+          type="button"
+          class="btn toast__undo"
+          [class.btn--on-dark]="message.kind === 'success'"
+          [class.btn--outline]="message.kind !== 'success'"
+          [disabled]="saving()"
+          (click)="undo()"
+        >
+          {{ message.kind === 'undo-failed' ? content.errors.retry : 'Ongedaan maken' }}
+        </button>
+      }
     </div>
   }
 
   @if (alert()) {
     <p #alertElement class="alert alert--error" role="alert" tabindex="-1">{{ alertText() }}</p>
+  }
+
+  @if (listStale()) {
+    <div
+      #staleElement
+      id="list-stale"
+      class="alert alert--error page-alert"
+      role="alert"
+      tabindex="-1"
+    >
+      <span>{{ content.errors.refreshFailed }}</span>
+      <button type="button" class="btn btn--outline" [disabled]="saving()" (click)="refreshList()">
+        {{ content.errors.refreshRetry }}
+      </button>
+    </div>
   }
 
   @switch (loadState()) {
@@ -163,6 +188,7 @@
               [reconsidering]="editingId() === request.id"
               [own]="selectedIsOwn()"
               [saving]="saving()"
+              [blocked]="listStale()"
               [error]="decisionError()"
               [now]="now()"
               (decided)="decide(request, $event)"

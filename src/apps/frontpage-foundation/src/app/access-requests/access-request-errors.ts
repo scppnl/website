@@ -11,6 +11,14 @@ export class ForbiddenError extends Error {
   }
 }
 
+/** The API refused the input; `fields` holds the problems per field (camelCase), as the API words them. */
+export class ValidationError extends Error {
+  constructor(readonly fields: Readonly<Record<string, readonly string[]>>) {
+    super('The access API refused the input');
+    this.name = 'ValidationError';
+  }
+}
+
 /** The request does not exist (any more). */
 export class NotFoundError extends Error {
   constructor() {
@@ -19,7 +27,7 @@ export class NotFoundError extends Error {
   }
 }
 
-/** Somebody else changed the request first. */
+/** Somebody else changed the request after it was loaded (`412`), or kept changing it (`409`). */
 export class ConflictError extends Error {
   constructor() {
     super('The access request was changed by someone else');

@@ -112,6 +112,7 @@ import { openedFromList } from './list-navigation';
             [reconsidering]="reconsidering()"
             [saving]="saving()"
             [error]="error()"
+            [blocked]="blocked()"
             (decided)="decided.emit($event)"
             (cancelled)="cancelled.emit()"
           />
@@ -206,6 +207,8 @@ export class AccessRequestPanel {
   readonly saving = input(false);
   /** Why the last attempt to save failed. */
   readonly error = input<DecisionError | null>(null);
+  /** The list may be out of date: nothing is saved until it was read again. */
+  readonly blocked = input(false);
 
   readonly decided = output<AccessDecisionDraft>();
   readonly reopen = output<void>();

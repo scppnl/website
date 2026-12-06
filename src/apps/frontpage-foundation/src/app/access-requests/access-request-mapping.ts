@@ -33,6 +33,7 @@ export function toAccessRequest(dto: AccessRequestDto): AccessRequest {
   const { decision } = dto;
   return {
     id: dto.id,
+    revision: dto.revision,
     name: dto.requester.name?.trim() || null,
     email: dto.requester.email,
     locks: dto.locks.map(lockName),

@@ -770,6 +770,14 @@ export const accessRequestsPage = {
     notFound: 'Deze aanvraag bestaat niet meer. De lijst is bijgewerkt.',
     undoFailed: 'Ongedaan maken is niet gelukt.',
     undoFailedDetail: 'Het besluit is nog van kracht. Probeer het opnieuw.',
+    undoConflictLabel:
+      'Iemand anders heeft deze aanvragen intussen gewijzigd, daar is niets teruggedraaid:',
+    undoConflictDetail: 'Bekijk ze en neem zo nodig opnieuw een besluit.',
+    removed: 'verwijderd',
+    refreshFailed:
+      'De lijst kon niet worden bijgewerkt, dus wat je ziet is misschien niet meer actueel. Werk de lijst bij voordat je een besluit neemt.',
+    refreshRetry: 'Lijst bijwerken',
+    blocked: 'Werk eerst de lijst bij: die kon niet worden vernieuwd.',
     retry: 'Opnieuw proberen',
     partialFailed: 'Niet opgeslagen:',
     partialRetry: 'Open die aanvraag en probeer het opnieuw.',

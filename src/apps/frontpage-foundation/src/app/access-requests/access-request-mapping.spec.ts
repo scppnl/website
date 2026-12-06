@@ -12,6 +12,7 @@ describe('access request mapping', () => {
     status: 'pending',
     submittedAt: '2026-12-20T18:10:00.000Z',
     history: [{ event: 'submitted', at: '2026-12-20T18:10:00.000Z', revised: false }],
+    revision: '2026-12-20T18:10:00.123456Z',
   };
 
   it('turns lock ids into the names the page shows', () => {
@@ -29,6 +30,7 @@ describe('access request mapping', () => {
   it('maps an open request, without any decision', () => {
     expect(toAccessRequest(pending)).toEqual({
       id: 'abc123',
+      revision: '2026-12-20T18:10:00.123456Z',
       name: 'Mila Koster',
       email: 'mila@scpp.nl',
       locks: ['Voordeur grote gebouw', 'Magazijn buitendeur'],
