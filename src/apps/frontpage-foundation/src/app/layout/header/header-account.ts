@@ -15,6 +15,7 @@ import { NavigationStart, Router, RouterLink } from '@angular/router';
 import { accountFullName, accountInitials, accountShortName } from '../../auth/account-display';
 import { AuthSession } from '../../auth/auth-session';
 import { AuthSessionService } from '../../auth/auth-session.service';
+import { canManageAccessRequests } from '../../auth/permissions';
 import { Icon } from '../../shared/icon/icon';
 
 /**
@@ -52,10 +53,12 @@ import { Icon } from '../../shared/icon/icon';
           @if (open()) {
             <div id="account-menu" class="panel">
               <ng-container *ngTemplateOutlet="details" />
-              <a class="item" routerLink="/beheer">
-                <app-icon name="dashboard" [size]="20" [strokeWidth]="2" />
-                Naar beheer
-              </a>
+              @if (canManage()) {
+                <a class="item" routerLink="/beheer">
+                  <app-icon name="dashboard" [size]="20" [strokeWidth]="2" />
+                  Naar beheer
+                </a>
+              }
               <button type="button" class="item" [disabled]="signingOut()" (click)="signOut()">
                 <app-icon name="log-out" [size]="20" [strokeWidth]="2" />
                 {{ signingOut() ? 'Uitloggen…' : 'Uitloggen' }}
@@ -68,10 +71,12 @@ import { Icon } from '../../shared/icon/icon';
         <div class="card">
           <ng-container *ngTemplateOutlet="details" />
           <div class="card__actions">
-            <a class="btn btn--outline" routerLink="/beheer">
-              <app-icon name="dashboard" [size]="18" [strokeWidth]="2" />
-              Naar beheer
-            </a>
+            @if (canManage()) {
+              <a class="btn btn--outline" routerLink="/beheer">
+                <app-icon name="dashboard" [size]="18" [strokeWidth]="2" />
+                Naar beheer
+              </a>
+            }
             <button
               type="button"
               class="btn btn--outline"
@@ -115,6 +120,10 @@ export class HeaderAccount {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly trigger = viewChild<ElementRef<HTMLButtonElement>>('trigger');
 
+  /** Only managers have anything to see at `/beheer`. */
+  protected readonly canManage = computed(() =>
+    canManageAccessRequests(this.authSession.session()),
+  );
   protected readonly open = signal(false);
   protected readonly signingOut = signal(false);
   protected readonly signOutFailed = signal(false);

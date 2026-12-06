@@ -47,9 +47,7 @@ export function sortRequests(requests: readonly AccessRequest[], tab: StatusTab)
   return [...requests].sort((a, b) => direction * (time(a.start) - time(b.start)));
 }
 
-export function countByStatus(
-  requests: readonly AccessRequest[],
-): Record<StatusTab, number> {
+export function countByStatus(requests: readonly AccessRequest[]): Record<StatusTab, number> {
   const count = (status: AccessRequestStatus) => requests.filter((r) => r.status === status).length;
   return {
     pending: count('pending'),
@@ -66,7 +64,9 @@ export function seriesOf(
 ): AccessRequest[] {
   if (request.status !== 'pending') return [];
   return sortRequests(
-    requests.filter((r) => r.id !== request.id && r.email === request.email && r.status === 'pending'),
+    requests.filter(
+      (r) => r.id !== request.id && r.email === request.email && r.status === 'pending',
+    ),
     'pending',
   );
 }
@@ -122,13 +122,21 @@ export function seriesMembers(
   }));
 }
 
-/** The open request that starts first, leaving out the one being looked at. */
+/** Whether this is the signed-in manager's own request: nobody decides on their own. */
+export function isOwnRequest(request: AccessRequest, ownEmail: string | undefined): boolean {
+  return !!ownEmail && request.email.toLowerCase() === ownEmail.toLowerCase();
+}
+
+/** The open request that starts first, leaving out the one being looked at and the manager's own. */
 export function nextPending(
   requests: readonly AccessRequest[],
   exceptId?: string,
+  ownEmail?: string,
 ): AccessRequest | undefined {
   return sortRequests(
-    requests.filter((r) => r.status === 'pending' && r.id !== exceptId),
+    requests.filter(
+      (r) => r.status === 'pending' && r.id !== exceptId && !isOwnRequest(r, ownEmail),
+    ),
     'pending',
   )[0];
 }

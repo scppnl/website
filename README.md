@@ -344,8 +344,9 @@ all also in `Scpp.slnx` and in the `access-api` Nx project. Members ask for acce
 group, list and decide on them (`/access-requests`, `/access-requests/{id}/decision`). It is reached
 through the gateway at `https://api.blokhutdewildert.nl/access-requests` and authenticates callers with
 the bearer token the auth API hands out (`POST /auth/token`). Submitting (`POST /access-requests`)
-validates the request and stores it in Firestore with the requester from the token; listing and
-deciding answer `501` until they are written. See the
+validates the request and stores it in Firestore with the requester from the token; managers list,
+read, decide and withdraw decisions, which the foundation site's `/beheer/toegangsaanvragen` page uses.
+See the
 [access API guide](src/foundation/access-api/README.md). Run it locally on port 5083 (it needs a
 Firestore emulator on port 8085, see the guide):
 

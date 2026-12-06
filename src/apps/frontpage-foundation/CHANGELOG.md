@@ -5,6 +5,39 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0] - 2026-12-06
+
+### Added
+
+- The access-requests page (`/beheer/toegangsaanvragen`) handles the situations the real API brings:
+  - a list that cannot be loaded says so, quotes the API's trace id and offers "Opnieuw proberen";
+  - someone without the `access-requests.manage` permission sees "Je mag geen toegangsaanvragen
+    beheren" instead of the list, without asking the API;
+  - a decision that cannot be saved (API down, session ended, not allowed) keeps the form and says
+    why, with a link to sign in again in a new tab;
+  - when somebody else changed or removed the request first, the list is refreshed and a message
+    above it says so;
+  - a series that was only partly saved says which requests were not, with a link to each.
+- Your own requests carry an "Eigen aanvraag" label and cannot be decided by you: no form, no series
+  option, and "Volgende openstaande" skips them.
+- The history shows "Besluit ingetrokken door …" when a decision was taken back.
+
+### Changed
+
+- The access-requests page uses the access API (`GET /access-requests`,
+  `PUT` and `DELETE /access-requests/{id}/decision`) instead of example data. Decisions are
+  recorded under the name of the signed-in manager, and a series is saved one request after the other.
+- "Ongedaan maken" withdraws a first decision, and puts the earlier decision back when it undoes a
+  revision.
+- The e-mail checkbox in the decision form is disabled and says that e-mail cannot be sent yet, since
+  the API sends none. The comment hint says the requester does not see it unless it is passed on.
+- "Naar beheer" in the account menu and on the sign-in page is only shown to people with the
+  `access-requests.manage` permission.
+
+### Removed
+
+- The example requests and the "Voorbeeldgegevens" notice. The example data now only exists for tests.
+
 ## [0.1.4] - 2026-12-06
 
 ### Fixed

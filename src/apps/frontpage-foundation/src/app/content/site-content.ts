@@ -727,7 +727,6 @@ export const accessRequestsPage = {
   eyebrow: 'Beheer',
   title: 'Toegangsaanvragen',
   lead: 'Leden van de vereniging vragen via het formulier toegang aan tot een of meer sloten. Keur een aanvraag goed of wijs hem af, met een toelichting voor de aanvrager.',
-  sampleNotice: 'Voorbeeldgegevens: besluiten worden nog niet opgeslagen.',
   tabs: [
     { id: 'pending', label: 'Openstaand', adjective: 'openstaande' },
     { id: 'approved', label: 'Goedgekeurd', adjective: 'goedgekeurde' },
@@ -739,4 +738,41 @@ export const accessRequestsPage = {
     approved: 'Goedgekeurd',
     rejected: 'Afgewezen',
   } as const,
+  loading: 'Aanvragen laden…',
+  loadFailed: {
+    title: 'De aanvragen konden niet worden geladen',
+    text: 'Er is niets gewijzigd. Probeer het opnieuw.',
+    codeHint: 'Blijft het misgaan, geef dan deze code door aan de beheerder van de site:',
+    code: 'Code',
+    retry: 'Opnieuw proberen',
+  },
+  forbidden: {
+    title: 'Je mag geen toegangsaanvragen beheren',
+    textBefore: 'Je bent ingelogd als',
+    textAfter:
+      'maar dit account hoort niet bij de groep die aanvragen beoordeelt. Vraag het bestuur om je toe te voegen en log daarna opnieuw in.',
+    home: 'Naar de website',
+  },
+  own: {
+    title: 'Dit is je eigen aanvraag.',
+    text: 'Een ander bestuurslid moet hierover beslissen.',
+    tag: 'Eigen aanvraag',
+  },
+  errors: {
+    unavailable: 'Het opslaan is niet gelukt. Er is niets gewijzigd. Probeer het zo nog eens.',
+    sessionExpired:
+      'Je bent niet meer ingelogd, dus het besluit is niet opgeslagen. Log opnieuw in en sla het daarna nog een keer op.',
+    signInAgain: 'Opnieuw inloggen (opent in een nieuw tabblad)',
+    forbidden:
+      'Je mag dit besluit niet nemen. Het is een aanvraag van jezelf, of je mag aanvragen niet meer beheren.',
+    conflict:
+      'Deze aanvraag is net door iemand anders gewijzigd. De lijst is bijgewerkt: bekijk de aanvraag en neem zo nodig opnieuw een besluit.',
+    notFound: 'Deze aanvraag bestaat niet meer. De lijst is bijgewerkt.',
+    undoFailed: 'Ongedaan maken is niet gelukt.',
+    undoFailedDetail: 'Het besluit is nog van kracht. Probeer het opnieuw.',
+    retry: 'Opnieuw proberen',
+    partialFailed: 'Niet opgeslagen:',
+    partialRetry: 'Open die aanvraag en probeer het opnieuw.',
+  },
+  noMail: 'Er is geen e-mail verstuurd',
 };

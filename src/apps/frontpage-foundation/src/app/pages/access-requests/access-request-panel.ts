@@ -26,7 +26,7 @@ import {
 } from '../../access-requests/access-request-queries';
 import { accessRequestsPage } from '../../content/site-content';
 import { Icon } from '../../shared/icon/icon';
-import { AccessDecisionForm } from './access-decision-form';
+import { AccessDecisionForm, DecisionError } from './access-decision-form';
 import { AccessStatusBadge } from './access-status-badge';
 import { openedFromList } from './list-navigation';
 
@@ -97,8 +97,8 @@ import { openedFromList } from './list-navigation';
           </p>
           @for (overlap of overlaps(); track overlap.request.id) {
             <p>
-              <strong>{{ displayName(overlap.request) }}</strong> ·
-              {{ period(overlap.request) }} · {{ overlap.locks.join(', ') }}
+              <strong>{{ displayName(overlap.request) }}</strong> · {{ period(overlap.request) }} ·
+              {{ overlap.locks.join(', ') }}
             </p>
           }
         </div>
@@ -110,64 +110,81 @@ import { openedFromList } from './list-navigation';
             [request]="request()"
             [siblings]="siblings()"
             [reconsidering]="reconsidering()"
+            [saving]="saving()"
+            [error]="error()"
             (decided)="decided.emit($event)"
             (cancelled)="cancelled.emit()"
           />
         } @else {
-          <div class="record record--{{ request().status }}">
-            <p class="record__title">
-              <app-icon
-                [name]="request().status === 'approved' ? 'check' : 'close'"
-                [size]="20"
-                [strokeWidth]="2.6"
-              />
-              {{ statusLabel() }} door {{ request().decidedBy }}
-            </p>
-            <p class="record__at">{{ decidedAt() }}</p>
-          </div>
-
-          <div>
-            <p class="decision__label">Toelichting voor de aanvrager</p>
-            @if (request().comment) {
-              <blockquote>{{ request().comment }}</blockquote>
-            } @else {
-              <p class="panel__note">Geen toelichting gegeven.</p>
-            }
-          </div>
-
-          <div>
-            <p class="decision__label">Geschiedenis</p>
-            <ol class="history">
-              @for (entry of request().history; track entry.at + entry.event) {
-                <li>
-                  <span class="history__dot" aria-hidden="true"></span>
-                  <span class="history__text">
-                    <span class="history__label">{{ historyLabel(entry) }}</span>
-                    <span class="history__at">{{ moment(entry.at) }}</span>
-                  </span>
-                </li>
-              }
-            </ol>
-          </div>
-
-          <div class="decision__actions">
-            <button type="button" class="btn btn--outline" (click)="reopen.emit()">
-              Besluit herzien
-            </button>
-            @if (nextId(); as next) {
-              <a
-                class="btn btn--accent"
-                routerLink="."
-                [queryParams]="{ aanvraag: next }"
-                queryParamsHandling="merge"
-                replaceUrl
-                [state]="{ fromList: fromList() }"
+          @if (own()) {
+            <p class="own">
+              <app-icon name="info" [size]="20" [strokeWidth]="2" />
+              <span
+                ><strong>{{ ownText.title }}</strong> {{ ownText.text }}</span
               >
-                Volgende openstaande
-                <app-icon name="arrow-right" [size]="18" [strokeWidth]="2.2" />
-              </a>
-            }
-          </div>
+            </p>
+          }
+
+          @if (request().status !== 'pending') {
+            <div class="record record--{{ request().status }}">
+              <p class="record__title">
+                <app-icon
+                  [name]="request().status === 'approved' ? 'check' : 'close'"
+                  [size]="20"
+                  [strokeWidth]="2.6"
+                />
+                {{ statusLabel() }} door {{ request().decidedBy }}
+              </p>
+              <p class="record__at">{{ decidedAt() }}</p>
+            </div>
+
+            <div>
+              <p class="decision__label">Toelichting voor de aanvrager</p>
+              @if (request().comment) {
+                <blockquote>{{ request().comment }}</blockquote>
+              } @else {
+                <p class="panel__note">Geen toelichting gegeven.</p>
+              }
+            </div>
+
+            <div>
+              <p class="decision__label">Geschiedenis</p>
+              <ol class="history">
+                @for (entry of request().history; track entry.at + entry.event) {
+                  <li>
+                    <span class="history__dot" aria-hidden="true"></span>
+                    <span class="history__text">
+                      <span class="history__label">{{ historyLabel(entry) }}</span>
+                      <span class="history__at">{{ moment(entry.at) }}</span>
+                    </span>
+                  </li>
+                }
+              </ol>
+            </div>
+          }
+
+          @if (canReopen() || nextId()) {
+            <div class="decision__actions">
+              @if (canReopen()) {
+                <button type="button" class="btn btn--outline" (click)="reopen.emit()">
+                  Besluit herzien
+                </button>
+              }
+              @if (nextId(); as next) {
+                <a
+                  class="btn btn--accent"
+                  routerLink="."
+                  [queryParams]="{ aanvraag: next }"
+                  queryParamsHandling="merge"
+                  replaceUrl
+                  [state]="{ fromList: fromList() }"
+                >
+                  Volgende openstaande
+                  <app-icon name="arrow-right" [size]="18" [strokeWidth]="2.2" />
+                </a>
+              }
+            </div>
+          }
         }
       </div>
     </aside>
@@ -183,11 +200,18 @@ export class AccessRequestPanel {
   /** The admin is changing a decision that was already made. */
   readonly reconsidering = input(false);
   readonly now = input.required<Date>();
+  /** The signed-in manager made this request, so somebody else has to decide it. */
+  readonly own = input(false);
+  /** The decision is being sent. */
+  readonly saving = input(false);
+  /** Why the last attempt to save failed. */
+  readonly error = input<DecisionError | null>(null);
 
   readonly decided = output<AccessDecisionDraft>();
   readonly reopen = output<void>();
   readonly cancelled = output<void>();
 
+  protected readonly ownText = accessRequestsPage.own;
   protected readonly displayName = displayName;
   protected readonly historyLabel = historyLabel;
   protected readonly moment = formatMoment;
@@ -203,8 +227,9 @@ export class AccessRequestPanel {
 
   protected readonly name = computed(() => displayName(this.request()));
   protected readonly editing = computed(
-    () => this.request().status === 'pending' || this.reconsidering(),
+    () => !this.own() && (this.request().status === 'pending' || this.reconsidering()),
   );
+  protected readonly canReopen = computed(() => !this.own() && this.request().status !== 'pending');
   protected readonly eyebrow = computed(() =>
     this.request().status === 'pending'
       ? 'Aanvraag beoordelen'

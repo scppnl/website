@@ -14,6 +14,7 @@ const signedIn = {
   expiresAt: '2026-11-21T20:00:00Z',
   permissions: [],
 };
+const manager = { ...signedIn, permissions: ['access-requests.manage'] };
 
 /** Lets the service's promise chain finish, then renders what it changed. */
 async function settle(harness: RouterTestingHarness) {
@@ -136,7 +137,7 @@ describe('foundation /inloggen page', () => {
     ])('ignores %j', async (value) => {
       const { element } = await render(
         'https://auth.example.nl',
-        signedIn,
+        manager,
         `/inloggen?return=${encodeURIComponent(value)}`,
       );
 
@@ -192,10 +193,17 @@ describe('foundation /inloggen page', () => {
       expect(element.querySelector('button.btn')?.textContent).toContain('Uitloggen');
     });
 
-    it('links to the management pages', async () => {
-      const { element } = await render('https://auth.example.nl', signedIn);
+    it('links managers to the management pages', async () => {
+      const { element } = await render('https://auth.example.nl', manager);
 
       expect(element.querySelector('a[href="/beheer"]')?.textContent).toContain('Naar beheer');
+    });
+
+    it('does not offer the management pages to anyone else', async () => {
+      const { element } = await render('https://auth.example.nl', signedIn);
+
+      expect(element.querySelector('a[href="/beheer"]')).toBeNull();
+      expect(element.querySelector('button.btn')?.textContent).toContain('Uitloggen');
     });
 
     it('shows only the email when Google sent no name', async () => {

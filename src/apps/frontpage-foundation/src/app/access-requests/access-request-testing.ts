@@ -1,0 +1,300 @@
+import { amsterdamDay, amsterdamInstant } from './amsterdam-time';
+import { AccessLock, accessLocks, AccessRequest, AccessRequestDecision } from './access-request';
+import { ForbiddenError, NotFoundError } from './access-request-errors';
+import { AccessRequestService } from './access-request.service';
+
+const SPEC = /^(-?\d+) (\d{2}):(\d{2})$/;
+
+/**
+ * Example requests for tests. Every moment is a day offset from today plus an Amsterdam
+ * clock time ("5 19:00"), so the examples never end up in the past.
+ */
+export function sampleAccessRequests(now: Date = new Date()): AccessRequest[] {
+  const today = amsterdamDay(now);
+
+  const at = (spec: string): string => {
+    const [, offset, hour, minute] = SPEC.exec(spec)!;
+    return amsterdamInstant(
+      today.year,
+      today.month,
+      today.day + Number(offset),
+      Number(hour),
+      Number(minute),
+    ).toISOString();
+  };
+
+  const pending = (
+    id: string,
+    name: string | null,
+    email: string,
+    locks: readonly AccessLock[],
+    start: string,
+    end: string,
+    reason: string,
+    submitted: string,
+  ): AccessRequest => ({
+    id,
+    name,
+    email,
+    locks,
+    start: at(start),
+    end: at(end),
+    reason,
+    submittedAt: at(submitted),
+    status: 'pending',
+    history: [{ event: 'submitted', at: at(submitted), revised: false }],
+  });
+
+  const decided = (
+    base: AccessRequest,
+    status: 'approved' | 'rejected',
+    by: string,
+    decidedAt: string,
+    comment: string,
+    notified: boolean,
+  ): AccessRequest => ({
+    ...base,
+    status,
+    decidedBy: by,
+    decidedAt: at(decidedAt),
+    comment,
+    notified,
+    history: [...base.history, { event: status, at: at(decidedAt), revised: false, by, notified }],
+  });
+
+  return [
+    pending(
+      'd1',
+      'Daan Smit',
+      'daan@scpp.nl',
+      ['Magazijn binnendeur', 'Magazijn buitendeur'],
+      '5 19:00',
+      '5 21:30',
+      'Tenten drogen en opbergen na het najaarskamp.',
+      '-1 16:40',
+    ),
+    pending(
+      'd2',
+      'Fenna de Wit',
+      'fenna@scpp.nl',
+      ['Voordeur grote gebouw', 'Magazijn binnendeur'],
+      '8 08:30',
+      '8 13:00',
+      'Sinterklaasopkomst welpen, verkleedkist uit het magazijn halen.',
+      '-1 21:28',
+    ),
+    pending(
+      'd3',
+      null,
+      'materiaalmeester@scpp.nl',
+      ['Magazijn buitendeur'],
+      '12 19:00',
+      '12 20:30',
+      'Inventarisatie kampmateriaal.',
+      '0 08:12',
+    ),
+    pending(
+      'm1',
+      'Mila Koster',
+      'mila@scpp.nl',
+      accessLocks,
+      '28 17:00',
+      '28 23:00',
+      'Winterkamp welpen: opbouw.',
+      '-2 19:10',
+    ),
+    pending(
+      'm2',
+      'Mila Koster',
+      'mila@scpp.nl',
+      accessLocks,
+      '29 08:00',
+      '29 23:00',
+      'Winterkamp welpen.',
+      '-2 19:10',
+    ),
+    pending(
+      'm3',
+      'Mila Koster',
+      'mila@scpp.nl',
+      accessLocks,
+      '30 08:00',
+      '30 16:00',
+      'Winterkamp welpen: opruimen.',
+      '-2 19:11',
+    ),
+    decided(
+      pending(
+        'a1',
+        'Lotte Jansen',
+        'lotte@scpp.nl',
+        ['Voordeur kleine gebouw'],
+        '4 19:30',
+        '4 22:30',
+        'Bestuursvergadering van de vereniging.',
+        '-8 20:05',
+      ),
+      'approved',
+      'Karin Willems',
+      '-7 10:22',
+      'Akkoord. Wil je na afloop de verwarming terugzetten op 15 graden?',
+      true,
+    ),
+    decided(
+      pending(
+        'a2',
+        'Wouter Bos',
+        'wouter@scpp.nl',
+        ['Voordeur kleine gebouw', 'Magazijn buitendeur'],
+        '29 09:00',
+        '29 17:00',
+        'Klusdag: washok schilderen, verf en ladders uit het magazijn.',
+        '-10 19:48',
+      ),
+      'approved',
+      'Ruud Hermans',
+      '-9 08:40',
+      'Top, dank jullie wel! Ruud is er om 09:00.',
+      true,
+    ),
+    decided(
+      pending(
+        'a3',
+        'Emma Visser',
+        'emma@scpp.nl',
+        ['Magazijn buitendeur'],
+        '-4 18:30',
+        '-4 20:00',
+        'Kampmateriaal terugbrengen.',
+        '-11 12:10',
+      ),
+      'approved',
+      'Ruud Hermans',
+      '-11 13:02',
+      '',
+      false,
+    ),
+    decided(
+      pending(
+        'x1',
+        'Noah Peeters',
+        'noah@scpp.nl',
+        ['Voordeur grote gebouw'],
+        '22 10:00',
+        '22 18:00',
+        'Oefenen voor de kerstviering met de gidsen.',
+        '-6 17:31',
+      ),
+      'rejected',
+      'Karin Willems',
+      '-5 09:15',
+      'Het grote gebouw is die dag de hele dag verhuurd. Het kleine gebouw is vrij: dien gerust een nieuwe aanvraag in voor de voordeur van het kleine gebouw.',
+      true,
+    ),
+  ];
+}
+
+/**
+ * An in-memory `AccessRequestService` for tests, which answers like the API: a decision is
+ * recorded with who made it, a different decision on a decided request is a revision, taking it
+ * back adds a `withdrawn` entry, and nobody decides their own request. `fail()` makes a call fail
+ * once, to test what the page does with an error.
+ */
+export class FakeAccessRequestService extends AccessRequestService {
+  /** Every call, as `list`, `decide:<id>` or `withdraw:<id>`. */
+  readonly calls: string[] = [];
+  private readonly failures = new Map<string, { error: Error; before?: () => void }[]>();
+
+  constructor(
+    private requests: readonly AccessRequest[] = sampleAccessRequests(),
+    /** The manager who decides. */
+    private readonly manager = { name: 'Jan Jansen', email: 'jan@scpp.nl' },
+  ) {
+    super();
+  }
+
+  /** The next call with this key (`list`, `decide:<id>` or `withdraw:<id>`) rejects with `error`. */
+  fail(key: string, error: Error, before?: () => void): void {
+    this.failures.set(key, [...(this.failures.get(key) ?? []), { error, before }]);
+  }
+
+  /** Changes the stored requests, as somebody else would. */
+  replace(requests: readonly AccessRequest[]): void {
+    this.requests = requests;
+  }
+
+  get stored(): readonly AccessRequest[] {
+    return this.requests;
+  }
+
+  async list(): Promise<AccessRequest[]> {
+    this.begin('list');
+    return [...this.requests];
+  }
+
+  async decide(id: string, decision: AccessRequestDecision): Promise<AccessRequest> {
+    this.begin(`decide:${id}`);
+    const request = this.find(id);
+    const comment = decision.comment.trim();
+    if (request.status === decision.outcome && (request.comment ?? '') === comment) return request;
+
+    const at = new Date().toISOString();
+    return this.save({
+      ...request,
+      status: decision.outcome,
+      decidedBy: this.manager.name,
+      decidedAt: at,
+      comment,
+      notified: false,
+      history: [
+        ...request.history,
+        {
+          event: decision.outcome,
+          at,
+          revised: request.status !== 'pending',
+          by: this.manager.name,
+          notified: false,
+        },
+      ],
+    });
+  }
+
+  async withdraw(id: string): Promise<AccessRequest> {
+    this.begin(`withdraw:${id}`);
+    const request = this.find(id);
+    if (request.status === 'pending') throw new NotFoundError();
+    const { decidedBy, decidedAt, comment, notified, ...open } = request;
+    (void decidedBy, decidedAt, comment, notified);
+    return this.save({
+      ...open,
+      status: 'pending',
+      history: [
+        ...request.history,
+        { event: 'withdrawn', at: new Date().toISOString(), revised: false, by: this.manager.name },
+      ],
+    });
+  }
+
+  private begin(key: string): void {
+    this.calls.push(key);
+    const next = this.failures.get(key)?.shift();
+    if (next) {
+      next.before?.();
+      throw next.error;
+    }
+  }
+
+  private find(id: string): AccessRequest {
+    const request = this.requests.find((candidate) => candidate.id === id);
+    if (!request) throw new NotFoundError();
+    if (request.email === this.manager.email) throw new ForbiddenError();
+    return request;
+  }
+
+  private save(request: AccessRequest): AccessRequest {
+    this.requests = this.requests.map((candidate) =>
+      candidate.id === request.id ? request : candidate,
+    );
+    return request;
+  }
+}

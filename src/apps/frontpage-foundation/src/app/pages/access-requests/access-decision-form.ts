@@ -1,4 +1,15 @@
-import { Component, computed, effect, ElementRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
@@ -19,11 +30,20 @@ import {
   hasAllLocks,
   SeriesMember,
 } from '../../access-requests/access-request-queries';
+import { AUTH_API_BASE_URL } from '../../auth/auth-api-config';
+import { signInUrl } from '../../auth/sign-in-url';
+import { accessRequestsPage } from '../../content/site-content';
 import { Icon } from '../../shared/icon/icon';
 
 export const CHOOSE_OUTCOME_ERROR = 'Kies eerst of je de aanvraag goedkeurt of afwijst.';
-export const COMMENT_REQUIRED_ERROR =
-  'Geef een toelichting bij een afwijzing. De aanvrager leest deze in de e-mail.';
+export const COMMENT_REQUIRED_ERROR = 'Geef een toelichting bij een afwijzing.';
+
+/** Nothing delivers the comment yet, so the manager has to pass it on. */
+const NOT_SEEN_HINT =
+  'De aanvrager ziet dit niet vanzelf: geef het door als je het besluit laat weten.';
+
+/** Why the decision could not be saved, while the form stays as it is. */
+export type DecisionError = 'unavailable' | 'session-expired' | 'forbidden';
 
 interface DecisionFormValue {
   readonly outcome: AccessOutcome | '';
@@ -130,10 +150,15 @@ function decisionRules(group: AbstractControl): ValidationErrors | null {
         </div>
       }
 
-      <label class="check check--plain">
-        <input type="checkbox" formControlName="notify" />
-        <span>Stuur {{ first() }} een e-mail met het besluit en de toelichting</span>
-      </label>
+      <div class="mail">
+        <label class="check check--plain check--disabled">
+          <input type="checkbox" disabled aria-describedby="decision-mail-note" />
+          <span>Stuur {{ first() }} een e-mail met het besluit en de toelichting</span>
+        </label>
+        <p id="decision-mail-note" class="hint">
+          E-mail versturen kan nog niet. Laat {{ first() }} het besluit zelf weten.
+        </p>
+      </div>
 
       @if (shownProblem() === 'outcome') {
         <p class="error" role="alert">
@@ -142,11 +167,31 @@ function decisionRules(group: AbstractControl): ValidationErrors | null {
         </p>
       }
 
+      @if (error(); as problem) {
+        <p class="alert alert--error decision__alert" role="alert">
+          @switch (problem) {
+            @case ('session-expired') {
+              {{ errors.sessionExpired }}
+              @if (signInHref; as href) {
+                <a [href]="href" target="_blank" rel="noopener">{{ errors.signInAgain }}</a>
+              }
+            }
+            @case ('forbidden') {
+              {{ errors.forbidden }}
+            }
+            @default {
+              {{ errors.unavailable }}
+            }
+          }
+        </p>
+      }
+
       <div class="decision__actions">
         <button
           type="submit"
           class="btn decision__submit"
           [class.decision__submit--rejected]="outcome() === 'rejected'"
+          [attr.aria-disabled]="saving()"
         >
           {{ submitLabel() }}
         </button>
@@ -166,12 +211,21 @@ export class AccessDecisionForm {
   readonly siblings = input<readonly SeriesMember[]>([]);
   /** Changing a decision that was already made. */
   readonly reconsidering = input(false);
+  /** The decision is being sent. */
+  readonly saving = input(false);
+  /** Why the last attempt to save failed. */
+  readonly error = input<DecisionError | null>(null);
 
   readonly decided = output<AccessDecisionDraft>();
   readonly cancelled = output<void>();
 
   protected readonly chooseOutcomeError = CHOOSE_OUTCOME_ERROR;
   protected readonly commentRequiredError = COMMENT_REQUIRED_ERROR;
+  protected readonly errors = accessRequestsPage.errors;
+  /** Opens in a new tab, so the filled-in form stays. `null` while no auth API is configured. */
+  protected readonly signInHref = signInUrl(inject(AUTH_API_BASE_URL), {
+    returnTo: '/beheer/toegangsaanvragen',
+  });
   protected readonly period = (request: AccessRequest) => formatPeriod(request.start, request.end);
   protected readonly name = displayName;
   protected readonly locks = (request: AccessRequest) =>
@@ -185,14 +239,16 @@ export class AccessDecisionForm {
       outcome: ['' as AccessOutcome | ''],
       comment: [''],
       applyAll: [false],
-      notify: [true],
     },
     { validators: decisionRules },
   );
 
-  private readonly value = toSignal(this.form.valueChanges.pipe(map(() => this.form.getRawValue())), {
-    initialValue: this.form.getRawValue(),
-  });
+  private readonly value = toSignal(
+    this.form.valueChanges.pipe(map(() => this.form.getRawValue())),
+    {
+      initialValue: this.form.getRawValue(),
+    },
+  );
   /** Problems only show once the admin tried to save, and go away again as soon as they edit. */
   private readonly attempted = signal(false);
 
@@ -203,28 +259,38 @@ export class AccessDecisionForm {
   );
 
   protected readonly commentTag = computed(() =>
-    this.outcome() === 'rejected' ? '(verplicht)' : this.outcome() === 'approved' ? '(optioneel)' : '',
+    this.outcome() === 'rejected'
+      ? '(verplicht)'
+      : this.outcome() === 'approved'
+        ? '(optioneel)'
+        : '',
   );
   protected readonly commentHint = computed(() => {
     switch (this.outcome()) {
       case 'rejected':
-        return 'Leg uit waarom, en wat de aanvrager wel kan doen.';
+        return `Leg uit waarom, en wat de aanvrager wel kan doen. ${NOT_SEEN_HINT}`;
       case 'approved':
-        return 'Bijvoorbeeld afspraken over afsluiten of de verwarming.';
+        return `Bijvoorbeeld afspraken over afsluiten of de verwarming. ${NOT_SEEN_HINT}`;
       default:
-        return 'Verplicht bij afwijzen. De aanvrager leest deze in de e-mail.';
+        return `Verplicht bij afwijzen. ${NOT_SEEN_HINT}`;
     }
   });
 
   protected readonly siblingsLabel = computed(() => {
     const count = this.siblings().length;
-    const others = count === 1 ? 'andere openstaande aanvraag' : `${count} andere openstaande aanvragen`;
+    const others =
+      count === 1 ? 'andere openstaande aanvraag' : `${count} andere openstaande aanvragen`;
     const verb =
-      this.outcome() === 'rejected' ? 'afwijzen' : this.outcome() === 'approved' ? 'goedkeuren' : 'toepassen';
+      this.outcome() === 'rejected'
+        ? 'afwijzen'
+        : this.outcome() === 'approved'
+          ? 'goedkeuren'
+          : 'toepassen';
     return `Ook de ${others} van ${this.first()} ${verb}`;
   });
 
   protected readonly submitLabel = computed(() => {
+    if (this.saving()) return 'Bezig met opslaan…';
     const { outcome, applyAll } = this.value();
     if (!outcome) return 'Besluit opslaan';
     const count = 1 + (applyAll ? this.siblings().length : 0);
@@ -246,7 +312,6 @@ export class AccessDecisionForm {
           outcome: reconsidering && status !== 'pending' ? status : '',
           comment: reconsidering ? (comment ?? '') : '',
           applyAll: false,
-          notify: true,
         });
         this.attempted.set(false);
       });
@@ -258,6 +323,7 @@ export class AccessDecisionForm {
   }
 
   protected submit(): void {
+    if (this.saving()) return;
     this.attempted.set(true);
     const value = this.form.getRawValue();
     const problem = decisionProblem(value);
@@ -268,7 +334,6 @@ export class AccessDecisionForm {
     this.decided.emit({
       outcome: value.outcome as AccessOutcome,
       comment: value.comment,
-      notify: value.notify,
       applyAll: value.applyAll && this.siblings().length > 0,
     });
   }

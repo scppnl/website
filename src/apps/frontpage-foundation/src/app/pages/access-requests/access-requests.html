@@ -6,110 +6,177 @@
         <h1>{{ content.title }}</h1>
         <p class="lead">{{ content.lead }}</p>
       </div>
-      <p class="notice">
-        <app-icon name="info" [size]="20" [strokeWidth]="2" />
-        {{ content.sampleNotice }}
-      </p>
     </header>
 
-    <div class="filters">
-      <div class="tabs" role="group" aria-label="Filter op status">
-        @for (item of content.tabs; track item.id) {
-          <button
-            type="button"
-            class="tab"
-            [attr.aria-pressed]="tab() === item.id"
-            (click)="tab.set(item.id)"
-          >
-            {{ item.label }}
-            <span class="tab__count">{{ counts()[item.id] }}</span>
-          </button>
-        }
+    @if (showFilters()) {
+      <div class="filters">
+        <div class="tabs" role="group" aria-label="Filter op status">
+          @for (item of content.tabs; track item.id) {
+            <button
+              type="button"
+              class="tab"
+              [attr.aria-pressed]="tab() === item.id"
+              (click)="tab.set(item.id)"
+            >
+              {{ item.label }}
+              <span class="tab__count">{{ counts()[item.id] }}</span>
+            </button>
+          }
+        </div>
+        <div class="search">
+          <label class="search__field">
+            <span class="visually-hidden">Zoek op naam, e-mail of reden</span>
+            <app-icon name="search" [size]="20" [strokeWidth]="2" />
+            <input
+              type="search"
+              placeholder="Zoek op naam, e-mail of reden"
+              [value]="query()"
+              (input)="setQuery($event)"
+            />
+          </label>
+          <label class="search__lock">
+            <span class="visually-hidden">Filter op slot</span>
+            <select (change)="setLock($event)">
+              <option value="all" [selected]="lock() === 'all'">Alle sloten</option>
+              @for (name of locks; track name) {
+                <option [value]="name" [selected]="lock() === name">{{ name }}</option>
+              }
+            </select>
+          </label>
+        </div>
       </div>
-      <div class="search">
-        <label class="search__field">
-          <span class="visually-hidden">Zoek op naam, e-mail of reden</span>
-          <app-icon name="search" [size]="20" [strokeWidth]="2" />
-          <input
-            type="search"
-            placeholder="Zoek op naam, e-mail of reden"
-            [value]="query()"
-            (input)="setQuery($event)"
-          />
-        </label>
-        <label class="search__lock">
-          <span class="visually-hidden">Filter op slot</span>
-          <select (change)="setLock($event)">
-            <option value="all" [selected]="lock() === 'all'">Alle sloten</option>
-            @for (name of locks; track name) {
-              <option [value]="name" [selected]="lock() === name">{{ name }}</option>
-            }
-          </select>
-        </label>
-      </div>
-    </div>
+    }
   </div>
 
   @if (toast(); as message) {
-    <div #toastElement class="toast" role="status" tabindex="-1">
+    <div
+      #toastElement
+      class="toast toast--{{ message.kind }}"
+      [attr.role]="message.kind === 'undo-failed' ? 'alert' : 'status'"
+      tabindex="-1"
+    >
       <span class="toast__text">
-        <app-icon name="check" [size]="22" [strokeWidth]="2.4" />
-        <span
-          ><strong>{{ message.text }}</strong> {{ message.detail }}</span
-        >
+        <app-icon
+          [name]="message.kind === 'success' ? 'check' : 'alert-circle'"
+          [size]="22"
+          [strokeWidth]="message.kind === 'success' ? 2.4 : 2.2"
+        />
+        <span>
+          <strong>{{ message.text }}</strong>
+          @if (message.failed.length > 0) {
+            {{ content.errors.partialFailed }}
+            @for (item of message.failed; track item.id; let last = $last) {
+              <a routerLink="." [queryParams]="{ aanvraag: item.id }" queryParamsHandling="merge">{{
+                period(item)
+              }}</a
+              >{{ last ? '.' : ', ' }}
+            }
+          }
+          {{ message.detail }}
+        </span>
       </span>
-      <button type="button" class="btn btn--on-dark toast__undo" (click)="undo()">
-        Ongedaan maken
+      <button
+        type="button"
+        class="btn toast__undo"
+        [class.btn--on-dark]="message.kind === 'success'"
+        [class.btn--outline]="message.kind !== 'success'"
+        [disabled]="saving()"
+        (click)="undo()"
+      >
+        {{ message.kind === 'undo-failed' ? content.errors.retry : 'Ongedaan maken' }}
       </button>
     </div>
   }
 
-  @if (requests() === null) {
-    <p class="loading" role="status">Aanvragen laden…</p>
-  } @else {
-    <div class="layout">
-      <section class="list" aria-label="Aanvragen">
-        <p class="list__caption">{{ caption() }}</p>
-        @for (row of rows(); track row.request.id) {
-          <app-access-request-row
-            [request]="row.request"
-            [seriesSize]="row.seriesSize"
-            [selected]="row.request.id === selected()?.id"
-            [replaceUrl]="!!selected()"
-            [now]="now()"
-          />
-        } @empty {
-          <div class="empty">
-            <p class="empty__title">{{ empty().title }}</p>
-            <p>{{ empty().text }}</p>
-          </div>
-        }
-      </section>
+  @if (alert()) {
+    <p #alertElement class="alert alert--error" role="alert" tabindex="-1">{{ alertText() }}</p>
+  }
 
-      <div class="detail">
-        @if (selected(); as request) {
-          <p class="notice notice--detail">
-            <app-icon name="info" [size]="20" [strokeWidth]="2" />
-            {{ content.sampleNotice }}
+  @switch (loadState()) {
+    @case ('loading') {
+      <p class="loading" role="status">{{ content.loading }}</p>
+    }
+    @case ('failed') {
+      <div class="state" role="alert">
+        <span class="state__icon state__icon--error">
+          <app-icon name="alert-circle" [size]="24" [strokeWidth]="2.2" />
+        </span>
+        <div class="state__body">
+          <h2>{{ content.loadFailed.title }}</h2>
+          <p>
+            {{ content.loadFailed.text }}
+            @if (traceId()) {
+              {{ content.loadFailed.codeHint }}
+            }
           </p>
-          <app-access-request-panel
-            [request]="request"
-            [siblings]="siblings()"
-            [overlaps]="overlaps()"
-            [nextId]="nextId()"
-            [reconsidering]="editingId() === request.id"
-            [now]="now()"
-            (decided)="decide(request, $event)"
-            (reopen)="editingId.set(request.id)"
-            (cancelled)="editingId.set(null)"
-          />
-        } @else {
-          <aside class="detail__empty" aria-labelledby="no-selection">
-            <h2 id="no-selection">Geen aanvraag geselecteerd</h2>
-            <p>Kies een aanvraag in de lijst om de details te zien en een besluit te nemen.</p>
-          </aside>
-        }
+          @if (traceId(); as code) {
+            <p class="state__code">{{ content.loadFailed.code }}: {{ code }}</p>
+          }
+          <button type="button" class="btn" (click)="load()">{{ content.loadFailed.retry }}</button>
+        </div>
       </div>
-    </div>
+    }
+    @case ('forbidden') {
+      <div class="state">
+        <span class="state__icon state__icon--warning">
+          <app-icon name="lock" [size]="24" [strokeWidth]="2.2" />
+        </span>
+        <div class="state__body">
+          <h2>{{ content.forbidden.title }}</h2>
+          <p>
+            {{ content.forbidden.textBefore }} <strong>{{ email() }}</strong
+            >,
+            {{ content.forbidden.textAfter }}
+          </p>
+          <a class="btn btn--outline" routerLink="/">{{ content.forbidden.home }}</a>
+        </div>
+      </div>
+    }
+    @case ('ready') {
+      <div class="layout">
+        <section class="list" aria-label="Aanvragen">
+          <p class="list__caption">{{ caption() }}</p>
+          @for (row of rows(); track row.request.id) {
+            <app-access-request-row
+              [request]="row.request"
+              [seriesSize]="row.seriesSize"
+              [own]="row.own"
+              [selected]="row.request.id === selected()?.id"
+              [replaceUrl]="!!selected()"
+              [now]="now()"
+            />
+          } @empty {
+            <div class="empty">
+              <p class="empty__title">{{ empty().title }}</p>
+              <p>{{ empty().text }}</p>
+            </div>
+          }
+        </section>
+
+        <div class="detail">
+          @if (selected(); as request) {
+            <app-access-request-panel
+              [request]="request"
+              [siblings]="siblings()"
+              [overlaps]="overlaps()"
+              [nextId]="nextId()"
+              [reconsidering]="editingId() === request.id"
+              [own]="selectedIsOwn()"
+              [saving]="saving()"
+              [error]="decisionError()"
+              [now]="now()"
+              (decided)="decide(request, $event)"
+              (reopen)="editingId.set(request.id)"
+              (cancelled)="editingId.set(null)"
+            />
+          } @else {
+            <aside class="detail__empty" aria-labelledby="no-selection">
+              <h2 id="no-selection">Geen aanvraag geselecteerd</h2>
+              <p>Kies een aanvraag in de lijst om de details te zien en een besluit te nemen.</p>
+            </aside>
+          }
+        </div>
+      </div>
+    }
   }
 </div>

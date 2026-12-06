@@ -24,7 +24,9 @@ describe('Amsterdam time', () => {
   });
 
   it('counts days across month ends', () => {
-    expect(daysBetween({ year: 2026, month: 11, day: 28 }, { year: 2026, month: 12, day: 2 })).toBe(4);
+    expect(daysBetween({ year: 2026, month: 11, day: 28 }, { year: 2026, month: 12, day: 2 })).toBe(
+      4,
+    );
   });
 });
 
@@ -38,7 +40,9 @@ describe('formatPeriod', () => {
   });
 
   it('uses the Amsterdam day for times late in the evening', () => {
-    expect(formatPeriod(at(11, 25, 23, 30), at(11, 26, 1))).toBe('wo 25 nov 23:30 – do 26 nov 01:00');
+    expect(formatPeriod(at(11, 25, 23, 30), at(11, 26, 1))).toBe(
+      'wo 25 nov 23:30 – do 26 nov 01:00',
+    );
   });
 });
 
@@ -96,20 +100,25 @@ describe('historyLabel', () => {
       'Ingediend via het formulier',
     );
     expect(
-      historyLabel({ event: 'rejected', at: when, revised: false, by: 'Karin Willems', notified: true }),
+      historyLabel({
+        event: 'rejected',
+        at: when,
+        revised: false,
+        by: 'Karin Willems',
+        notified: true,
+      }),
     ).toBe('Afgewezen door Karin Willems · e-mail verstuurd');
-    expect(
-      historyLabel({ event: 'approved', at: when, revised: true, by: 'Ruud Hermans', notified: false }),
-    ).toBe('Herzien naar goedgekeurd door Ruud Hermans');
     expect(
       historyLabel({
         event: 'approved',
         at: when,
-        revised: false,
-        by: 'Beheerder',
-        notified: true,
-        simulated: true,
+        revised: true,
+        by: 'Ruud Hermans',
+        notified: false,
       }),
-    ).toBe('Goedgekeurd door Beheerder · e-mail niet verstuurd (voorbeeld)');
+    ).toBe('Herzien naar goedgekeurd door Ruud Hermans');
+    expect(historyLabel({ event: 'withdrawn', at: when, revised: false, by: 'Ruud Hermans' })).toBe(
+      'Besluit ingetrokken door Ruud Hermans',
+    );
   });
 });

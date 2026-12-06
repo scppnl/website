@@ -93,6 +93,30 @@
   &--plain {
     font-size: 0.9375rem;
   }
+
+  /* Not available yet: the label stays readable, the box and the pointer say so. */
+  &--disabled {
+    color: var(--color-muted);
+    cursor: not-allowed;
+
+    input {
+      cursor: not-allowed;
+    }
+  }
+}
+
+.mail {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+
+  .hint {
+    margin-left: 2rem;
+  }
+}
+
+.decision__alert {
+  margin: 0;
 }
 
 .series {
@@ -152,6 +176,12 @@
 .decision__submit {
   flex: 1 1 12.5rem;
   min-height: 3.125rem;
+
+  /* Busy, not disabled: the button keeps focus while the decision is being sent. */
+  &[aria-disabled='true'] {
+    opacity: 0.6;
+    cursor: wait;
+  }
 
   &--rejected,
   &--rejected:hover {

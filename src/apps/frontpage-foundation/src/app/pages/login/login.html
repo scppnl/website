@@ -42,7 +42,7 @@
             <a class="btn" [routerLink]="next">{{
               forLockAccess() ? 'Verder naar je aanvraag' : 'Verder naar de pagina'
             }}</a>
-          } @else {
+          } @else if (canManage()) {
             <a class="btn" routerLink="/beheer">Naar beheer</a>
           }
           <app-google-sign-in-button [href]="switchAccountUrl()" label="Ander account kiezen" />
