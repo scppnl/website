@@ -40,22 +40,22 @@ internal sealed class MetadataTokenSource(IHttpClientFactory clients, TimeProvid
             using var client = clients.CreateClient(GoogleEndpoints.CloudClient);
             using var response = await client.SendAsync(request, cancellationToken);
             if (!response.IsSuccessStatusCode) {
-                throw new GoogleUnavailableException(GoogleFailureCategory.ProviderError);
+                throw new GoogleUnavailableException(GoogleOperation.MetadataToken, (int)response.StatusCode, null);
             }
 
             var token = await response.Content.ReadFromJsonAsync(AuthJsonContext.Default.MetadataTokenResponse, cancellationToken);
             if (string.IsNullOrEmpty(token?.AccessToken) || token.ExpiresIn <= 0) {
-                throw new GoogleUnavailableException(GoogleFailureCategory.InvalidResponse);
+                throw new GoogleUnavailableException(GoogleFailureCategory.InvalidResponse, GoogleOperation.MetadataToken);
             }
 
             cached = new(token.AccessToken, clock.GetUtcNow().AddSeconds(token.ExpiresIn).Subtract(ExpiryMargin));
             return token.AccessToken;
         } catch (HttpRequestException exception) {
-            throw new GoogleUnavailableException(GoogleFailureCategory.Network, exception);
+            throw new GoogleUnavailableException(GoogleFailureCategory.Network, GoogleOperation.MetadataToken, exception);
         } catch (TaskCanceledException exception) when (!cancellationToken.IsCancellationRequested) {
-            throw new GoogleUnavailableException(GoogleFailureCategory.Timeout, exception);
+            throw new GoogleUnavailableException(GoogleFailureCategory.Timeout, GoogleOperation.MetadataToken, exception);
         } catch (JsonException exception) {
-            throw new GoogleUnavailableException(GoogleFailureCategory.InvalidResponse, exception);
+            throw new GoogleUnavailableException(GoogleFailureCategory.InvalidResponse, GoogleOperation.MetadataToken, exception);
         }
     }
 }

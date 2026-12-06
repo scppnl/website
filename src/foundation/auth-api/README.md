@@ -117,9 +117,11 @@ so they are not usable on their own, but keep access to those logs limited.
 
 Pages need different permissions, and a permission comes from membership of a Google Workspace
 **security group**. Google's ID token has no groups claim, so the API asks the Cloud Identity
-Groups API (`memberships:searchTransitiveGroups`) which security groups the signed-in user is
-in, including through nested groups. Only groups that carry Workspace's **Security** label
-count: adding someone to an ordinary mailing list can never grant access. Create dedicated
+Groups API whether the signed-in user is a member of each configured group, directly or through
+nested groups. For every group in `Auth:Permissions` it calls `groups:lookup` (address to resource
+name), `groups.get` (the labels) and `memberships.list` (the members, following nested groups and
+paging). These calls work on every Workspace edition; `searchTransitiveGroups` does not and is not
+used. Only configured groups that carry Workspace's **Security** label count: adding someone to an ordinary mailing list can never grant access. Create dedicated
 groups such as `website-bookings@scpp.nl`, mark them as security groups and switch off email
 delivery.
 
@@ -134,7 +136,11 @@ Auth__Permissions__1__Groups__1 = website-contact@scpp.nl
 ```
 
 A name is lowercase letters, digits and hyphens in dot-separated segments and appears once.
-A group is an address on one of `Auth:AllowedDomains`. Invalid values stop the host at startup.
+A group is an address on one of `Auth:AllowedDomains`. Invalid values stop the host at startup. A
+configured group that does not exist in Workspace, or that lacks the Security label, grants
+nothing (it does not stop the host). The groups nested in it need no label. A lookup that reads
+more than 10 pages of members of one group, more than 25 groups or groups nested more than 5 deep
+fails closed with `503`.
 Without any entry the API never calls Google and every session has `permissions: []`.
 
 - **Sign-in** looks the groups up and fails closed: if Google or the lookup is unavailable, the
@@ -146,7 +152,10 @@ Without any entry the API never calls Google and every session has `permissions:
 - The permissions are not stored in the session cookie.
 - The frontend can use `permissions` to hide links, but that is not protection. Every API that
   serves a protected page's data must enforce the permission itself.
-- Logs hold the failure category only: never the email address, group names, queries or tokens.
+- Logs hold the failure category, the Google call that failed (`GoogleOperation`), its HTTP status
+  and Google's status word (`GoogleStatus`, `GoogleErrorStatus`, for example `403` and
+  `PERMISSION_DENIED`): never the email address, group names, response bodies or tokens. A `403`
+  on `GroupsLookup` usually means the service account does not have the Groups Reader role yet.
 
 ### One-time setup (administrator)
 

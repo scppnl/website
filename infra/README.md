@@ -294,8 +294,9 @@ API gets `Auth__Tokens__Audience` and the secret.
 
 Who may manage access requests is an auth API permission: `apis.tf` gives
 `access-requests.manage` to the members of the Workspace group `stichting@scpp.nl`
-(`Auth__Permissions__0__*`). That group must exist before the auth API revision with this
-setting starts, because the auth API refuses to start for a group that does not exist.
+(`Auth__Permissions__0__*`). The group must exist in Workspace and carry the Security label:
+a group that does not exist, or has no Security label, grants nobody the permission (the auth API
+still starts and signs people in).
 
 Rollout, in this order (the auth API 0.0.5 does not start without the key ring):
 

@@ -69,7 +69,7 @@ internal sealed class GoogleIdTokenValidator(
             configuration = await configurationManager.GetConfigurationAsync(cancellationToken);
         } catch (Exception exception) when (exception is InvalidOperationException or HttpRequestException or IOException ||
             exception is TaskCanceledException && !cancellationToken.IsCancellationRequested) {
-            throw new GoogleUnavailableException(GoogleFailureCategory.Network, exception);
+            throw new GoogleUnavailableException(GoogleFailureCategory.Network, GoogleOperation.OidcConfiguration, exception);
         }
 
         return await handler.ValidateTokenAsync(idToken, new TokenValidationParameters

@@ -12,6 +12,10 @@ namespace Scpp.Foundation.Auth.Api.Access;
 /// </exception>
 internal sealed class PermissionResolver(AuthSettings settings, GroupMembershipCache cache, GoogleGroupsClient groups)
 {
+    /// <summary>Every group that grants a permission; these are the only groups whose members are looked up.</summary>
+    private readonly IReadOnlySet<string> configuredGroups =
+        settings.Permissions.SelectMany(rule => rule.Groups).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>The permissions of the user, from a lookup that is at most <see cref="GroupMembershipCache.Lifetime"/> old.</summary>
     internal async Task<IReadOnlyList<string>> ResolveAsync(string email, CancellationToken cancellationToken)
     {
@@ -31,7 +35,7 @@ internal sealed class PermissionResolver(AuthSettings settings, GroupMembershipC
             return [];
         }
 
-        var memberOf = await groups.GetSecurityGroupsAsync(email, cancellationToken);
+        var memberOf = await groups.GetSecurityGroupsAsync(email, configuredGroups, cancellationToken);
         cache.Set(email, memberOf);
         return Map(memberOf);
     }

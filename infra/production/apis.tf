@@ -45,8 +45,8 @@ locals {
         Auth__Tokens__Audience = "https://api.blokhutdewildert.nl"
 
         # Who may manage access requests (the access API's Access__ManagePermission): members of this
-        # Workspace group, directly or through nested groups. The group must exist: the auth API refuses
-        # to start for a group that does not, and the group lookup fails for it.
+        # Workspace group, directly or through nested groups. The group must exist and carry the
+        # Security label: otherwise nobody holds the permission (the auth API still starts).
         Auth__Permissions__0__Name      = "access-requests.manage"
         Auth__Permissions__0__Groups__0 = "stichting@scpp.nl"
       }
