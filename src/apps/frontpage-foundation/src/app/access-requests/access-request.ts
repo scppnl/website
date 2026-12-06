@@ -42,15 +42,17 @@ export interface AccessRequest {
   readonly decidedAt?: string;
   /** The explanation for the requester. Empty when none was given. */
   readonly comment?: string;
-  /** Whether the requester was e-mailed the decision. */
+  /** Whether the requester was e-mailed the decision: true once the API's mail was accepted. */
   readonly notified?: boolean;
   readonly history: readonly AccessRequestHistoryEntry[];
 }
 
-/** One decision on one request. No e-mail is asked for: the API cannot send one yet. */
+/** One decision on one request, with whether the requester is e-mailed it. */
 export interface AccessRequestDecision {
   readonly outcome: AccessOutcome;
   readonly comment: string;
+  /** Ask the API to e-mail the requester the decision. Whether it did is `notified` on the answer. */
+  readonly notify: boolean;
 }
 
 /** What the decision form hands to the page: a decision, applied to the rest of the series or not. */

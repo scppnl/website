@@ -49,6 +49,6 @@ export type AccessRequestDto = {
 export type AccessDecisionBody = {
   readonly outcome: 'approved' | 'rejected';
   readonly comment: string;
-  /** The API accepts it but sends no e-mail yet, so the page always sends `false`. */
+  /** E-mail the requester the decision. The answer says whether the mail was sent (`notified`). */
   readonly notify: boolean;
 };

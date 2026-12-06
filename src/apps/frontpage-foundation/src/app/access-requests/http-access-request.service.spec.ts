@@ -77,10 +77,14 @@ describe('HttpAccessRequestService', () => {
     });
   });
 
-  it('puts the decision, without e-mail, and returns the request as it is now', async () => {
+  it('puts the decision, with the e-mail it asks for, and returns the request as it is now', async () => {
     const { service, http } = setup();
 
-    const result = service.decide('abc123', { outcome: 'approved', comment: '  Prima.  ' });
+    const result = service.decide('abc123', {
+      outcome: 'approved',
+      comment: '  Prima.  ',
+      notify: false,
+    });
     const call = http.expectOne(`${base}/abc123/decision`);
     expect(call.request.method).toBe('PUT');
     expect(call.request.body).toEqual({ outcome: 'approved', comment: 'Prima.', notify: false });
@@ -129,7 +133,7 @@ describe('HttpAccessRequestService', () => {
   it('leaves out characters of the id that would change the address', async () => {
     const { service, http } = setup();
 
-    const result = service.decide('a/b?c', { outcome: 'rejected', comment: 'Nee.' });
+    const result = service.decide('a/b?c', { outcome: 'rejected', comment: 'Nee.', notify: true });
     http.expectOne(`${base}/a%2Fb%3Fc/decision`).flush(apiBody(decided));
     await result;
   });
@@ -151,7 +155,7 @@ describe('HttpAccessRequestService', () => {
   ])('turns a %i into %p', async (status, error) => {
     const { service, http } = setup();
 
-    const result = service.decide('abc123', { outcome: 'approved', comment: '' });
+    const result = service.decide('abc123', { outcome: 'approved', comment: '', notify: false });
     http
       .expectOne(`${base}/abc123/decision`)
       .flush(apiErrorBody(status, 'x'), { status, statusText: 'Refused' });
@@ -187,7 +191,7 @@ describe('HttpAccessRequestService', () => {
 
     await expect(service.list()).rejects.toBeInstanceOf(UnavailableError);
     await expect(
-      service.decide('abc123', { outcome: 'approved', comment: '' }),
+      service.decide('abc123', { outcome: 'approved', comment: '', notify: false }),
     ).rejects.toBeInstanceOf(UnavailableError);
     http.expectNone(() => true);
   });
