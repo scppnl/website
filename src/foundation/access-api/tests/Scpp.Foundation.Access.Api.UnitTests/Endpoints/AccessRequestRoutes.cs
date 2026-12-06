@@ -9,14 +9,26 @@ internal static class AccessRequestRoutes
     [
         (HttpMethod.Post, "/access-requests", false),
         (HttpMethod.Get, "/access-requests", true),
-        (HttpMethod.Get, "/access-requests/abc123", true),
-        (HttpMethod.Put, "/access-requests/abc123/decision", true),
-        (HttpMethod.Delete, "/access-requests/abc123/decision", true),
+        (HttpMethod.Get, "/access-requests/AbCdEfGhIjKlMnOpQrSt", true),
+        (HttpMethod.Put, "/access-requests/AbCdEfGhIjKlMnOpQrSt/decision", true),
+        (HttpMethod.Delete, "/access-requests/AbCdEfGhIjKlMnOpQrSt/decision", true),
     ];
 
-    /// <summary>What a caller who may use the route gets: the routes that are written answer for real, the others <c>501</c>.</summary>
-    internal static HttpStatusCode Allowed(HttpMethod method, string path) =>
-        method == HttpMethod.Post && path == "/access-requests" ? HttpStatusCode.Created : HttpStatusCode.NotImplemented;
+    /// <summary>The id of a request that does not exist, in the shape the API generates.</summary>
+    internal const string UnknownId = "AbCdEfGhIjKlMnOpQrSt";
+
+    /// <summary>
+    /// What a caller who may use the route gets while there are no requests: submitting works, the list is empty and the one
+    /// request (and its decision) is not there. Anything but <c>401</c> and <c>403</c> shows the caller got through.
+    /// </summary>
+    internal static HttpStatusCode Allowed(HttpMethod method, string path)
+    {
+        if (path == "/access-requests") {
+            return method == HttpMethod.Post ? HttpStatusCode.Created : HttpStatusCode.OK;
+        }
+
+        return HttpStatusCode.NotFound;
+    }
 
     /// <summary>Every route as (method, path, managers only).</summary>
     internal static IEnumerable<object[]> Every => All.Select(route => new object[] { route.Method.Method, route.Path, route.ManagersOnly });

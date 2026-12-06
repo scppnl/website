@@ -2,22 +2,23 @@
 
 The .NET 10 Native AOT API behind the foundation website's access requests
 (toegangsverzoeken): members ask for access to the clubhouse locks, and managers decide on
-those requests. Submitting a request is written and stored in Firestore; reading and deciding
-on requests answer `501` until their handling is written.
+those requests. Requests are stored in Firestore: any signed-in user submits one, and managers (members
+of the Workspace group `stichting@scpp.nl`) list them, read them, approve or reject them and take
+a decision back.
 
 ## Endpoints
 
 All paths are lowercase with no `/api` segment. The gateway forwards `/access-requests` to
 this API (`https://api.blokhutdewildert.nl/access-requests`).
 
-| Method and path | Who | Final behaviour | Now |
-| --- | --- | --- | --- |
-| `GET /` | anyone | plain text `Access API` (deployment smoke check) | 200 |
-| `POST /access-requests` | any signed-in user | creates a request (`SubmitAccessRequestDto`: `locks`, `start`, `end`, `reason`): `201` with `Location` and an `AccessRequestDto`; `400` for an invalid body; `503` when it could not be stored | 201 |
-| `GET /access-requests?status=` | managers | the requests, optionally filtered by `pending`, `approved` or `rejected`; `400` for another status | 501 |
-| `GET /access-requests/{id}` | managers | one request; `404` when unknown | 501 |
-| `PUT /access-requests/{id}/decision` | managers | sets or replaces the decision (`AccessRequestDecisionDto`: `outcome`, `comment`, `notify`); idempotent; `200` with the updated request, `400` or `404` | 501 |
-| `DELETE /access-requests/{id}/decision` | managers | withdraws the decision, so the request is pending again; `204`, or `404` | 501 |
+| Method and path | Who | Behaviour |
+| --- | --- | --- |
+| `GET /` | anyone | plain text `Access API` (deployment smoke check) |
+| `POST /access-requests` | any signed-in user | creates a request (`SubmitAccessRequestDto`: `locks`, `start`, `end`, `reason`): `201` with `Location` and an `AccessRequestDto`; `400` for an invalid body; `503` when it could not be stored |
+| `GET /access-requests?status=` | managers | the requests, optionally filtered by `pending`, `approved` or `rejected`, soonest `start` first; `400` for another status; `503` |
+| `GET /access-requests/{id}` | managers | one request; `404` when unknown; `503` |
+| `PUT /access-requests/{id}/decision` | managers | sets or replaces the decision (`AccessRequestDecisionDto`: `outcome`, `comment`, `notify`); idempotent; `200` with the updated request; `400` for an invalid body; `403` for the manager's own request; `404`; `409`; `503` |
+| `DELETE /access-requests/{id}/decision` | managers | withdraws the decision, so the request is pending again; `204`; `403` for the manager's own request; `404` when there is no request or no decision; `409`; `503` |
 
 ### Submitting a request
 
@@ -52,13 +53,50 @@ answers `201` with `Location: /access-requests/{id}`:
 `name` is `null` when the session has none. `decision` (`outcome`, `by`, `at`, `comment`,
 `notified`) is left out while the request is pending and holds the latest decision otherwise.
 
+### Managing requests
+
+Managers are the holders of the permission `Access:ManagePermission`; see
+[Authentication and authorization](#authentication-and-authorization). A member without it gets
+`403` on every route but `POST /access-requests`.
+
+- **The list** is sorted by `start` (soonest first), then `submittedAt`, then `id`. The status is
+  matched exactly (`pending`, `approved`, `rejected`); a missing value, another case or any other
+  text is a `400` keyed `status`. The list is not paged: it holds the requests of a small
+  association, and each is deleted three months after its period ended.
+- **Ids** are the 20 letters and digits the API generates. Any other id is a `404` without
+  calling Firestore. A request whose `expiresAt` has passed is `404` even if Firestore's TTL has
+  not deleted the document yet (it can take up to a day).
+- **A decision** (`PUT .../decision`) sets `status` to the `outcome` and stores `decision`
+  (`outcome`, `by`, `at`, `comment`, `notified`). `by` is the signed-in manager, from their token;
+  nothing about who decided, when, or the status is read from the body. The `comment` is trimmed
+  and at most 1000 characters (`400` keyed `comment`).
+- **A revision**: deciding on a request that already has a decision replaces it and records
+  `revised: true` in the history entry. The earlier entries stay. Deciding again with the same
+  outcome and comment changes nothing and writes nothing (so `PUT` can be repeated safely), also
+  when another manager repeats it.
+- **A withdrawal** (`DELETE .../decision`) makes the request `pending` again, removes `decision` and
+  appends a `withdrawn` entry. Deciding afterwards is not a revision, because there is no decision.
+- **Not your own request.** A manager cannot decide on, or withdraw the decision on, a request
+  they made themselves: `403`, nothing is written. The token's e-mail address is compared with the
+  requester's (both lowercase). Another manager has to decide.
+- **Two managers at once.** An update is written only if the document is still at the version
+  that was read (Firestore's `updateTime` precondition), so a decision is never based on a
+  request that has moved on. On a clash the API reads again and retries (three attempts in all),
+  then answers `409`.
+- **`notify`** is accepted and recorded as nothing more: no e-mail is sent yet, so `notified` is
+  always `false`. It becomes true when sending is written.
+
 ### Storage
 
 Each request is a document in the `access-requests` collection of the project's one Firestore
 database (the document id is the request id), written with the Firestore REST API and the Cloud
 Run service account's token from the metadata server (scope `datastore`). The document has the
 fields of the response, with timestamps as Firestore timestamps, and `expiresAt`: three months
-after `end`. Firestore's TTL policy (`infra/production/firestore.tf`) deletes the document
+after `end`. A decision changes only `status`, `decision` and `history`: the update names those
+fields in its update mask (a pending request has no `decision`, which removes the field) and
+carries the precondition above. Reads are a document `GET` and a `runQuery` with at most one
+equality filter on `status`, which needs no composite index. A document that does not have the
+shape this API writes is a `503` (`invalid-response`), not guessed at. Firestore's TTL policy (`infra/production/firestore.tf`) deletes the document
 shortly after that. A clash of random ids is retried with a fresh id (three attempts); any other
 failure is a `503` and is logged by category only. Nothing personal (e-mail, name, reason, token)
 is logged.
@@ -68,7 +106,7 @@ is logged.
 A missing, invalid or expired token is `401` with `WWW-Authenticate: Bearer`; a valid token
 without the manager permission is `403`. Unsupported methods on a route are `405`. An
 anonymous request to an unknown path is also `401`, because the fallback policy requires a
-signed-in user. The routes that are not written yet answer `501` with `application/problem+json`. The contracts
+signed-in user. Problems are `application/problem+json`. The contracts
 (`Scpp.Foundation.Access.Contracts`) use strict string enums (integers are rejected) and
 follow the frontend's `lock-access-request.ts` and `access-request.ts`. A request's history
 records `submitted`, `approved`, `rejected` and `withdrawn` events, so undoing a decision in
@@ -83,11 +121,25 @@ hands out. The API validates it offline with the keys of `GET {Access:Auth:Issue
 
 - algorithm `ES256` only, `typ` `at+jwt`, issuer `Access:Auth:Issuer`, audience
   `Access:Auth:Audience`, signature and lifetime (one minute of clock skew);
+- the token must name a key (`kid`) that the auth API publishes; it is never tried against every
+  key, and keys, `jwk` or `jku` headers inside the token are ignored;
+- only the shape the auth API issues is accepted: exactly one audience, `sub`, `jti` and `iat`
+  present, `iat` not in the future, and a lifetime (`exp` minus `iat`) of at most five minutes
+  (the auth API's `TokenEndpoint.Lifetime`; change both together). Anything else is `401`, and
+  only the reason category is logged;
+- only keys that are P-256 signing keys for ES256 and have a `kid` are taken from the key set;
 - claims are not remapped, so the policy reads `permissions` as sent by the auth API.
 
-The management routes require the permission `Access:ManagePermission` in the token. Which
-Google Workspace groups hold it is configured in the auth API (`Auth:Permissions`, set in
-Terraform), not here. Tokens, emails and request bodies are never logged.
+When the key set cannot be fetched nobody is signed in (`401`): the API fails closed.
+
+Every route needs a signed-in user whose token has a non-empty `email` (otherwise `403`). The
+management routes also require the permission `Access:ManagePermission` in the token, as one of the
+token's `permissions` (an exact match). Which Google Workspace groups hold it is configured in the
+auth API (`Auth:Permissions`, set in Terraform), not here: today `stichting@scpp.nl`, directly or
+through nested groups. A group is added with the next `Auth__Permissions__0__Groups__n` in
+`infra/production/apis.tf`, without a change to this API. Group changes reach a user with their
+next token (at most five minutes, and the auth API caches memberships for ten). A test walks the
+routing table, so a route added later cannot be reachable without a policy. Tokens, emails and request bodies are never logged.
 
 ## Configuration
 
@@ -133,7 +185,6 @@ for the rollout order. The auth API 0.0.5 must be deployed before tokens can be 
 
 ## Next
 
-Reading and deciding (`GET /access-requests`, `GET /access-requests/{id}` and the decision
-routes), e-mailing the requester and a Firestore index for the status filter are not
-implemented; those routes answer `501`. The foundation site's manager page still uses sample
-data.
+E-mailing the requester (`notify`; `notified` stays `false` until then) and a manager page that
+uses this API instead of sample data are not implemented. The list is unpaged; add paging if the
+number of requests ever outgrows that.

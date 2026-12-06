@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Authorization;
+
 namespace Scpp.Foundation.Access.Api.Authentication;
 
 internal static class AccessPolicies
@@ -10,4 +12,8 @@ internal static class AccessPolicies
 
     /// <summary>The claim with the user's e-mail address, which is also the identity's name.</summary>
     internal const string EmailClaim = "email";
+
+    /// <summary>True when the token names an e-mail address. An empty claim does not count.</summary>
+    internal static bool HasEmail(AuthorizationHandlerContext context) =>
+        context.User.FindFirst(EmailClaim) is { Value.Length: > 0 };
 }

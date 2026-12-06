@@ -1,16 +1,21 @@
+using System.Buffers;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Text.Json;
 using Scpp.Foundation.Access.Api.Configuration;
 using Scpp.Foundation.Access.Api.Google;
+using Scpp.Foundation.Access.Api.Serialization;
+using Scpp.Foundation.Access.Contracts;
 
 namespace Scpp.Foundation.Access.Api.Storage;
 
 /// <summary>
 /// Stores requests in the <c>access-requests</c> collection of the project's Firestore database, through its REST API with the
-/// Cloud Run service account's token. Firestore deletes a document once its <c>expiresAt</c> has passed.
+/// Cloud Run service account's token. Firestore deletes a document once its <c>expiresAt</c> has passed, which can take a
+/// while, so this store treats such a document as gone already.
 /// </summary>
 internal sealed class FirestoreAccessRequestStore(
-    IHttpClientFactory clients, MetadataTokenSource tokens, FirestoreSettings settings) : IAccessRequestStore
+    IHttpClientFactory clients, MetadataTokenSource tokens, FirestoreSettings settings, TimeProvider clock) : IAccessRequestStore
 {
     internal const string Collection = "access-requests";
 
@@ -30,30 +35,178 @@ internal sealed class FirestoreAccessRequestStore(
         throw new GoogleUnavailableException("id-conflict");
     }
 
+    public async Task<StoredAccessRequest?> GetAsync(string id, CancellationToken cancellationToken)
+    {
+        if (!AccessRequestId.IsValid(id)) {
+            return null;
+        }
+
+        using var message = new HttpRequestMessage(HttpMethod.Get, DocumentUri(id));
+        using var response = await SendAsync(message, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound) {
+            return null;
+        }
+
+        using var document = await ReadJsonAsync(response, cancellationToken);
+        var stored = FirestoreAccessRequestReader.Read(document.RootElement);
+        return IsExpired(stored.Request) ? null : stored;
+    }
+
+    public async Task<IReadOnlyList<AccessRequestRecord>> ListAsync(AccessRequestStatus? status, CancellationToken cancellationToken)
+    {
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(settings.BaseUri, $"{DocumentsPath}:runQuery"))
+        {
+            Content = QueryContent(status),
+        };
+        using var response = await SendAsync(message, cancellationToken);
+        using var results = await ReadJsonAsync(response, cancellationToken);
+        if (results.RootElement.ValueKind != JsonValueKind.Array) {
+            throw new GoogleUnavailableException("invalid-response");
+        }
+
+        // An empty result is one element without a document, which only carries the read time.
+        return [.. results.RootElement.EnumerateArray()
+            .Where(result => result.TryGetProperty("document", out _))
+            .Select(result => FirestoreAccessRequestReader.Read(result.GetProperty("document")).Request)
+            .Where(request => !IsExpired(request))];
+    }
+
+    public async Task<AccessRequestUpdateResult> UpdateAsync(AccessRequestRecord request, string updateTime, CancellationToken cancellationToken)
+    {
+        var mask = string.Join('&', FirestoreAccessRequestDocument.DecisionFields.Select(field => $"updateMask.fieldPaths={field}"));
+        var uri = new Uri($"{DocumentUri(request.Id)}?{mask}&currentDocument.updateTime={Uri.EscapeDataString(updateTime)}");
+        using var message = new HttpRequestMessage(HttpMethod.Patch, uri)
+        {
+            Content = FirestoreAccessRequestDocument.ToDecisionContent(request),
+        };
+        using var response = await SendAsync(message, cancellationToken);
+        if (response.IsSuccessStatusCode) {
+            return AccessRequestUpdateResult.Updated;
+        }
+
+        return response.StatusCode switch
+        {
+            HttpStatusCode.NotFound => AccessRequestUpdateResult.NotFound,
+            HttpStatusCode.Conflict => AccessRequestUpdateResult.Conflict,
+            HttpStatusCode.BadRequest when await IsFailedPreconditionAsync(response, cancellationToken) => AccessRequestUpdateResult.Conflict,
+            _ => throw new GoogleUnavailableException("provider-error"),
+        };
+    }
+
+    private string DocumentsPath => $"v1/projects/{settings.ProjectId}/databases/(default)/documents";
+
+    private Uri DocumentUri(string id) => new(settings.BaseUri, $"{DocumentsPath}/{Collection}/{Uri.EscapeDataString(id)}");
+
+    private bool IsExpired(AccessRequestRecord request) => request.ExpiresAt <= clock.GetUtcNow();
+
     /// <summary>Creates the document; false when the id is already taken.</summary>
     private async Task<bool> TryCreateAsync(AccessRequestRecord request, CancellationToken cancellationToken)
     {
-        var path = $"v1/projects/{settings.ProjectId}/databases/(default)/documents/{Collection}?documentId={Uri.EscapeDataString(request.Id)}";
-        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(settings.BaseUri, path))
+        var uri = new Uri(settings.BaseUri, $"{DocumentsPath}/{Collection}?documentId={Uri.EscapeDataString(request.Id)}");
+        using var message = new HttpRequestMessage(HttpMethod.Post, uri)
         {
             Content = FirestoreAccessRequestDocument.ToContent(request),
         };
+        using var response = await SendAsync(message, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.Conflict) {
+            return false;
+        }
+
+        if (!response.IsSuccessStatusCode) {
+            throw new GoogleUnavailableException("provider-error");
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Sends the request as the service account and returns every answer that is not a transport failure. Callers decide what a
+    /// status means; only what went wrong on the way (never a payload) is reported.
+    /// </summary>
+    private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage message, CancellationToken cancellationToken)
+    {
         // The emulator accepts the fixed token "owner" as an administrator; the real service gets the service account's token.
         message.Headers.Authorization = new AuthenticationHeaderValue("Bearer",
             settings.EmulatorHost is null ? await tokens.GetAsync(cancellationToken) : "owner");
 
         try {
             using var client = clients.CreateClient(GoogleEndpoints.CloudClient);
-            using var response = await client.SendAsync(message, cancellationToken);
-            if (response.StatusCode == HttpStatusCode.Conflict) {
-                return false;
-            }
-
-            return response.IsSuccessStatusCode ? true : throw new GoogleUnavailableException("provider-error");
+            return await client.SendAsync(message, cancellationToken);
         } catch (HttpRequestException exception) {
             throw new GoogleUnavailableException("network", exception);
         } catch (TaskCanceledException exception) when (!cancellationToken.IsCancellationRequested) {
             throw new GoogleUnavailableException("timeout", exception);
         }
+    }
+
+    /// <summary>The body of a successful answer as JSON; anything else (an error status, a body that is not JSON) is unusable.</summary>
+    private static async Task<JsonDocument> ReadJsonAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        if (!response.IsSuccessStatusCode) {
+            throw new GoogleUnavailableException("provider-error");
+        }
+
+        try {
+            return await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
+        } catch (JsonException exception) {
+            throw new GoogleUnavailableException("invalid-response", exception);
+        }
+    }
+
+    /// <summary>Firestore answers a failed precondition with <c>400</c> and the status <c>FAILED_PRECONDITION</c>.</summary>
+    private static async Task<bool> IsFailedPreconditionAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        try {
+            using var body = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
+            return body.RootElement.TryGetProperty("error", out var error) &&
+                error.TryGetProperty("status", out var status) && status.GetString() == "FAILED_PRECONDITION";
+        } catch (JsonException) {
+            return false;
+        }
+    }
+
+    private static ByteArrayContent QueryContent(AccessRequestStatus? status)
+    {
+        var buffer = new ArrayBufferWriter<byte>();
+        using (var writer = new Utf8JsonWriter(buffer)) {
+            writer.WriteStartObject();
+            writer.WriteStartObject("structuredQuery");
+            WriteFrom(writer);
+            if (status is { } wanted) {
+                WriteStatusFilter(writer, wanted);
+            }
+
+            writer.WriteEndObject();
+            writer.WriteEndObject();
+        }
+
+        var content = new ByteArrayContent(buffer.WrittenSpan.ToArray());
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        return content;
+    }
+
+    private static void WriteFrom(Utf8JsonWriter writer)
+    {
+        writer.WriteStartArray("from");
+        writer.WriteStartObject();
+        writer.WriteString("collectionId", Collection);
+        writer.WriteEndObject();
+        writer.WriteEndArray();
+    }
+
+    /// <summary>One equality filter needs no composite index; the endpoint sorts the result.</summary>
+    private static void WriteStatusFilter(Utf8JsonWriter writer, AccessRequestStatus status)
+    {
+        writer.WriteStartObject("where");
+        writer.WriteStartObject("fieldFilter");
+        writer.WriteStartObject("field");
+        writer.WriteString("fieldPath", "status");
+        writer.WriteEndObject();
+        writer.WriteString("op", "EQUAL");
+        writer.WriteStartObject("value");
+        writer.WriteString("stringValue", EnumWireName.Of(status, AccessJsonContext.Default.AccessRequestStatus));
+        writer.WriteEndObject();
+        writer.WriteEndObject();
+        writer.WriteEndObject();
     }
 }

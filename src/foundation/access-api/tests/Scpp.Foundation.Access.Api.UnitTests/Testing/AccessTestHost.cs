@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Text;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Scpp.Foundation.Access.Api.Authentication;
 using Scpp.Foundation.Access.Api.Google;
@@ -47,6 +48,14 @@ internal sealed class AccessTestHost : IAsyncDisposable
     internal GoogleCloudStub Cloud { get; }
 
     internal CollectingSink Sink { get; }
+
+    /// <summary>Everything that was logged, as one text: messages, properties and exceptions.</summary>
+    internal string LogText() => string.Join('\n', Sink.Events.Select(logEvent =>
+        logEvent.RenderMessage() + " " + string.Join(' ', logEvent.Properties.Select(pair => $"{pair.Key}={pair.Value}")) + " " + logEvent.Exception));
+
+    /// <summary>Every route the host maps, to check that none skips the access rules.</summary>
+    internal IReadOnlyList<RouteEndpoint> Routes =>
+        [.. app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()];
 
     internal static async Task<AccessTestHost> StartAsync(Action<WebApplicationBuilder>? configure = null)
     {

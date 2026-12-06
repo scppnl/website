@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
@@ -55,10 +56,10 @@ internal static class AccessAuthentication
     private static void ConfigureAuthorization(AuthorizationOptions options, AccessSettings settings)
     {
         // Everything needs a signed-in user whose token names them: a request is always made by someone with an e-mail address.
-        options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().RequireClaim(AccessPolicies.EmailClaim).Build();
+        options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().RequireAssertion(AccessPolicies.HasEmail).Build();
         options.AddPolicy(AccessPolicies.Manage, policy => policy
             .RequireAuthenticatedUser()
-            .RequireClaim(AccessPolicies.EmailClaim)
+            .RequireAssertion(AccessPolicies.HasEmail)
             .RequireClaim(AccessPolicies.PermissionsClaim, settings.ManagePermission));
     }
 
@@ -73,7 +74,9 @@ internal static class AccessAuthentication
             ValidAlgorithms = [Algorithm],
             ValidTypes = [TokenType],
             NameClaimType = "email",
-            ClockSkew = TimeSpan.FromMinutes(1),
+            ClockSkew = AccessTokenChecks.ClockSkew,
+            // A token must name a key the auth API publishes; without a key id it is not tried against every key.
+            TryAllIssuerSigningKeys = false,
             RequireSignedTokens = true,
             RequireExpirationTime = true,
             ValidateIssuer = true,
@@ -83,6 +86,17 @@ internal static class AccessAuthentication
         };
         options.Events = new JwtBearerEvents
         {
+            OnTokenValidated = context => {
+                var now = context.HttpContext.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow();
+                if (context.SecurityToken is not JsonWebToken token || AccessTokenChecks.Refusal(token, now) is not { } reason) {
+                    return Task.CompletedTask;
+                }
+
+                context.HttpContext.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Scpp.Foundation.Access.Api.Authentication")
+                    .LogInformation("Bearer token refused for {Reason}", reason);
+                context.Fail("The token does not have the shape of a token of the auth API.");
+                return Task.CompletedTask;
+            },
             // The reason only: the token and its claims are never logged.
             OnAuthenticationFailed = context => {
                 context.HttpContext.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Scpp.Foundation.Access.Api.Authentication")
