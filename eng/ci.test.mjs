@@ -28,9 +28,22 @@ if (args[0] === 'show' && args[1] === 'projects') {
   console.log((imageQuery && process.env.TEST_IMAGE_PROJECTS) || process.env.TEST_PROJECTS || '["app"]');
 }
 else if (args[0] === 'show') console.log(JSON.stringify({root: 'app', metadata: {ci: {npm: process.env.FAIL_INSTALL === 'true'}},
-  targets: ['booking-api', 'contact-api', 'another-api'].includes(args[2]) ? {docker: {}} : {}}));
+  targets: {
+    // .NET projects have a restore target; the APIs among them also have a docker target.
+    ...(['booking-api', 'contact-api', 'another-api', 'future-api'].includes(args[2]) ? {restore: {}} : {}),
+    ...(['booking-api', 'contact-api', 'another-api'].includes(args[2]) ? {docker: {}} : {}),
+  }}));
 else process.exit(Number(process.env.TEST_NX_EXIT ?? 29));
 `);
+
+// The build and test calls the fake Nx recorded, as [projects, parallel] pairs in call order.
+function buildCalls(runLog) {
+  return readFileSync(runLog, 'utf8').trim().split('\n').map((line) => {
+    const args = JSON.parse(line);
+    const value = (name) => args.find((arg) => arg.startsWith(`--${name}=`)).split('=')[1];
+    return [value('projects').split(','), Number(value('parallel'))];
+  });
+}
 
 test('CI exits unsuccessfully when npm installation or Nx execution fails', () => {
   for (const failInstall of [true, false]) {
@@ -79,6 +92,8 @@ test('container runner skips an empty selection and propagates Docker target fai
       cwd: directory, encoding: 'utf8', env: { ...childEnv, CONTAINERS: selection, TEST_NX_EXIT: '31' },
     });
     assert.equal(result.status, status, result.stderr);
+    // API publishes share src/shared/api-hosting's obj and bin folders, so they run one at a time.
+    if (status === 1 && selection.includes('-api')) assert.match(result.stderr, /--target=docker.*--parallel=1/);
     if (selection.includes('booking-api')) assert.match(result.stderr, /--target=docker.*--projects=booking-api.*failed \(31\)/);
     if (selection.includes('contact-api')) assert.match(result.stderr, /--target=docker.*--projects=contact-api.*failed \(31\)/);
   }
@@ -97,8 +112,10 @@ test('websites-only manual runs build and export websites without selecting API 
     assert.equal(result.status, 0, result.stderr);
     const sitesOnly = event === 'workflow_dispatch';
     const selected = sitesOnly ? ['frontpage-association', 'frontpage-foundation'] : projects;
-    const args = JSON.parse(readFileSync(runLog, 'utf8').trim());
-    assert.ok(args.includes(`--projects=${selected.join(',')}`));
+    // Websites run two at a time; .NET projects share referenced projects and run one at a time.
+    const sites = selected.filter((name) => name.startsWith('frontpage-'));
+    const dotnet = selected.filter((name) => !name.startsWith('frontpage-'));
+    assert.deepEqual(buildCalls(runLog), [[sites, 2], [dotnet, 1]].filter(([names]) => names.length));
     assert.equal(readFileSync(output, 'utf8'),
       `containers=${JSON.stringify(sitesOnly ? [] : ['booking-api', 'contact-api'])}\nsites=["frontpage-association","frontpage-foundation"]\ngateway=false\n`);
   }
@@ -124,10 +141,27 @@ test('CI-only changes build and test every project but publish no images', () =>
         GITHUB_OUTPUT: output, TEST_RUN_LOG: runLog, GITHUB_EVENT_NAME: event, CI_SITES_ONLY: sitesOnly ?? 'false' },
     });
     assert.equal(result.status, 0, result.stderr);
-    const built = JSON.parse(readFileSync(runLog, 'utf8').trim());
-    assert.ok(built.includes(`--projects=${(sitesOnly ? ['frontpage-association'] : projects).join(',')}`));
+    assert.deepEqual(buildCalls(runLog), sitesOnly
+      ? [[['frontpage-association'], 2]]
+      : [[['frontpage-association'], 2], [['booking-api', 'contact-api'], 1]]);
     assert.equal(readFileSync(output, 'utf8'),
       `containers=${JSON.stringify(containers)}\nsites=["frontpage-association"]\ngateway=false\n`);
+  }
+});
+
+test('only .NET or only front-end selections start a single build and test run', () => {
+  for (const [index, {projects, calls}] of [
+    {projects: ['frontpage-association', 'frontpage-foundation'], calls: [[['frontpage-association', 'frontpage-foundation'], 2]]},
+    {projects: ['booking-api', 'contact-api', 'future-api'], calls: [[['booking-api', 'contact-api', 'future-api'], 1]]},
+    {projects: ['api-gateway', 'future-api'], calls: [[['api-gateway'], 2], [['future-api'], 1]]},
+  ].entries()) {
+    const runLog = join(directory, `single-kind-run-${index}`);
+    const result = spawnSync(process.execPath, ['eng/ci.mjs', '--all'], {
+      cwd: directory, encoding: 'utf8', env: { ...childEnv,
+        FAIL_INSTALL: 'false', TEST_PROJECTS: JSON.stringify(projects), TEST_NX_EXIT: '0', TEST_RUN_LOG: runLog },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(buildCalls(runLog), calls);
   }
 });
 

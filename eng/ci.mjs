@@ -5,6 +5,7 @@ import { options, selectProjects } from './select-projects.mjs';
 import { selectedSites, writeSelection } from './production.mjs';
 import { writeGatewaySelection } from './gateway.mjs';
 import { writeContainerSelection } from './containers.mjs';
+import { dotnetProjects } from './nx-projects.mjs';
 import { writeSelectionSummary } from './selection-summary.mjs';
 
 main(async () => {
@@ -28,8 +29,14 @@ main(async () => {
     console.warn(`Could not summarize the project selection: ${error.message}`);
   }
   install(selection.projects);
-  nx(['run-many', '--targets=build,test', `--projects=${selection.projects.join(',')}`,
-    '--parallel=2', '--outputStyle=static']);
+  // The front-end projects are independent and run two at a time. The .NET projects share
+  // referenced projects and run one at a time (see eng/nx-projects.mjs).
+  const dotnet = dotnetProjects(selection.projects);
+  const others = selection.projects.filter((name) => !dotnet.includes(name));
+  for (const [names, parallel] of [[others, 2], [dotnet, 1]]) {
+    if (names.length) nx(['run-many', '--targets=build,test', `--projects=${names.join(',')}`,
+      `--parallel=${parallel}`, '--outputStyle=static']);
+  }
   // Publish selection only after every selected project has passed its checks.
   writeContainerSelection(selection.imageProjects);
   writeSelection(selection.projects);
