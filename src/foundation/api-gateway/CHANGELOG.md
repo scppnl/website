@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `{ "data": null, "error": { "status", "code", "message" }, "trace": { "traceId" } }` with an
   `X-Trace-Id` header, instead of plain text. The trace id is that of a valid `traceparent`, else a
   random one. Answers of the APIs still pass through untouched.
+- The gateway's own errors carry `Access-Control-Allow-Origin` (for the sites in the new
+  `ALLOWED_ORIGINS` setting, which must equal the APIs' CORS origins) and
+  `Access-Control-Expose-Headers: X-Trace-Id`, so a site can read their status, body and trace id.
 
 ## [0.0.2] - 2026-12-05
 

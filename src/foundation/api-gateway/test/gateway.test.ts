@@ -7,6 +7,7 @@ const env: Env = {
   CONTACT_API_ORIGIN: 'https://contact.example.run.app',
   BOOKING_API_ORIGIN: 'https://booking.example.run.app',
   ACCESS_API_ORIGIN: 'https://access.example.run.app',
+  ALLOWED_ORIGINS: ['https://blokhutdewildert.nl', 'https://scpp.nl'],
 };
 
 function recorder(response = () => new Response('upstream', { status: 201 })) {
@@ -138,4 +139,31 @@ test('answers of the upstream pass through without an envelope or an extra trace
   assert.equal(response.status, 503);
   assert.equal(await response.text(), 'upstream');
   assert.equal(response.headers.get('x-trace-id'), null);
+});
+
+test('an error of the gateway is readable by the site that asked: CORS headers and the exposed trace id', async () => {
+  const failing = async () => { throw new Error('connect ECONNREFUSED'); };
+  for (const [path, upstream, status] of [['/contact', failing, 502], ['/nowhere', recorder().fetchImpl, 404]] as const) {
+    const response = await handle(new Request(`https://api.example.test${path}`, {
+      method: 'POST', body: '{}', headers: { origin: 'https://blokhutdewildert.nl' },
+    }), env, upstream);
+    assert.equal(response.status, status, path);
+    assert.equal(response.headers.get('access-control-allow-origin'), 'https://blokhutdewildert.nl', path);
+    assert.equal(response.headers.get('access-control-expose-headers'), 'X-Trace-Id', path);
+    assert.match(response.headers.get('vary') ?? '', /Origin/i, path);
+  }
+  const misconfigured = await handle(new Request('https://api.example.test/contact', { headers: { origin: 'https://scpp.nl' } }),
+    { ...env, CONTACT_API_ORIGIN: 'http://insecure.example' }, recorder().fetchImpl);
+  assert.equal(misconfigured.status, 500);
+  assert.equal(misconfigured.headers.get('access-control-allow-origin'), 'https://scpp.nl');
+});
+
+test('an error of the gateway has no CORS headers for another origin or without one', async () => {
+  for (const origin of ['https://evil.example', 'https://blokhutdewildert.nl.evil.example', null]) {
+    const headers: Record<string, string> = origin ? { origin } : {};
+    const response = await handle(new Request('https://api.example.test/contact', { headers }), env, async () => { throw new Error('down'); });
+    assert.equal(response.status, 502);
+    assert.equal(response.headers.get('access-control-allow-origin'), null, String(origin));
+    assert.equal(response.headers.get('access-control-expose-headers'), null, String(origin));
+  }
 });

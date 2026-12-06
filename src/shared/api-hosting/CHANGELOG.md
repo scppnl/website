@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that cannot be read, the 401 and 403 of the authentication).
 - `AddApiTelemetry`: OpenTelemetry tracing for incoming and outgoing HTTP calls, exported to Google
   Cloud Trace over OTLP when `Telemetry:Enabled` is true, signed with the service account's token
-  from the metadata server.
+  from the metadata server. Both of the exporter's send paths (synchronous and asynchronous) are
+  signed, and only requests to the default Google endpoint carry the token: another collector, on
+  this machine or on the internet, gets the spans without a Google credential.
 - The Serilog setup of the APIs (`AddApiLogging`, `UseApiRequestLogging`), moved here from the four
   APIs, with the trace and span id in the console output.
+- A client that leaves while the response is being written is not logged as a server error: the
+  status `499` is set only while the headers have not been sent.

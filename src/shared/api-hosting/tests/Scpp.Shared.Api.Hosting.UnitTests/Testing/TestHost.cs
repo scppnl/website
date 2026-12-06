@@ -18,7 +18,8 @@ namespace Scpp.Shared.Api.Hosting.UnitTests.Testing;
 public static class TestHost
 {
     public static async Task<RunningHost> StartAsync(
-        Action<WebApplicationBuilder>? configure = null, string environment = "Testing", ICollection<Activity>? spans = null)
+        Action<WebApplicationBuilder>? configure = null, string environment = "Testing", ICollection<Activity>? spans = null,
+        HttpMessageHandler? metadataServer = null)
     {
         var sink = new CollectingSink();
         var builder = WebApplication.CreateSlimBuilder(["--urls", "http://127.0.0.1:0", "--environment", environment]);
@@ -29,7 +30,7 @@ public static class TestHost
             .WithOrigins("https://site.example").WithMethods("GET", "POST").WithHeaders("Content-Type").WithExposedHeaders(ApiHeaders.TraceId)));
         builder.Services.AddHttpClient();
         configure?.Invoke(builder);
-        builder.AddApiTelemetry("test-api", typeof(TestHost).Assembly);
+        builder.AddApiTelemetry("test-api", typeof(TestHost).Assembly, metadataServer is null ? null : new TelemetryAuthentication(metadataServer));
         if (spans is not null) {
             builder.Services.ConfigureOpenTelemetryTracerProvider((_, tracing) => tracing.AddInMemoryExporter(spans));
         }
@@ -55,6 +56,13 @@ public static class TestHost
         app.MapGet("/missing", () => ApiResults.NotFound());
         app.MapGet("/conflict", () => ApiResults.Conflict("Somebody else changed it."));
         app.MapGet("/unavailable", () => ApiResults.Unavailable("The mail service is down."));
+        app.MapGet("/abort-after-start", async (HttpContext context) =>
+        {
+            await context.Response.WriteAsync("part of a larger body");
+            await context.Response.Body.FlushAsync();
+            context.Abort();
+            await Task.Delay(Timeout.Infinite, context.RequestAborted);
+        });
         app.MapGet("/boom", IResult () => throw new InvalidOperationException("secret detail: jan@example.nl"));
         app.MapGet("/boom-after-header", IResult (HttpContext context) =>
         {

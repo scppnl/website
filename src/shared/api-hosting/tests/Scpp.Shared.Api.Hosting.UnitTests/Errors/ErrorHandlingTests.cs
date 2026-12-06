@@ -28,6 +28,24 @@ public sealed class ErrorHandlingTests
     }
 
     [TestMethod]
+    public async Task AClientThatLeavesAfterTheHeadersWentOutIsNotLoggedAsAServerError()
+    {
+        await using var host = await TestHost.StartAsync();
+
+        try {
+            using var response = await host.Client.GetAsync("/abort-after-start", HttpCompletionOption.ResponseHeadersRead);
+            await response.Content.ReadAsStringAsync();
+        } catch (HttpRequestException) {
+            // The server dropped the connection, as the test intends.
+        }
+
+        Assert.IsTrue(await Eventually.TrueAsync(() => host.Logs.Events.Any(logEvent => logEvent.RenderMessage().Contains("/abort-after-start"))),
+            "The request is logged when it ends.");
+        Assert.IsFalse(host.Logs.Events.Any(logEvent => logEvent.Exception is not null || logEvent.Level >= LogEventLevel.Error),
+            "Cancelling a started response is not an error.");
+    }
+
+    [TestMethod]
     public async Task TheExceptionIsLoggedOnceWithTheMethodAndThePath()
     {
         await using var host = await TestHost.StartAsync();

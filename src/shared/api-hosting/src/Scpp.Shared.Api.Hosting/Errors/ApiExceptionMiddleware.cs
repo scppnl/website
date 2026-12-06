@@ -13,8 +13,11 @@ internal sealed class ApiExceptionMiddleware(ILogger<ApiExceptionMiddleware> log
         try {
             await next(context);
         } catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested) {
-            // The client went away; nobody is left to answer.
-            context.Response.StatusCode = 499;
+            // The client went away; nobody is left to answer. Once the headers are sent the status can no longer change, and
+            // setting it would throw and be logged as a server error.
+            if (!context.Response.HasStarted) {
+                context.Response.StatusCode = 499;
+            }
         } catch (Exception exception) when (!context.Response.HasStarted) {
             var status = exception is BadHttpRequestException badRequest ? badRequest.StatusCode : StatusCodes.Status500InternalServerError;
             if (status >= StatusCodes.Status500InternalServerError) {

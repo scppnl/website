@@ -11,15 +11,27 @@ locals {
   }
 }
 
-# The role may write traces and nothing else. Traces are read in the console with
-# roles/cloudtrace.user, which people need on their own account (see infra/README.md).
-# terraform-apply may grant only this role and the Firestore one (a condition on its
-# roles/resourcemanager.projectIamAdmin; see infra/README.md).
+# The first role may write traces and nothing else. The Telemetry API also checks
+# serviceusage.services.use on the quota project (here, the project of the service account), which
+# the second role carries; without it an authenticated export is refused with PERMISSION_DENIED.
+# Traces are read in the console with roles/cloudtrace.user, which people need on their own account
+# (see infra/README.md). terraform-apply may grant only these roles and the Firestore one (a
+# condition on its roles/resourcemanager.projectIamAdmin; see infra/README.md).
 resource "google_project_iam_member" "traces_writer" {
   for_each = local.apis
 
   project = local.project_id
   role    = "roles/telemetry.tracesWriter"
+  member  = "serviceAccount:${module.apis[each.key].runtime_service_account_email}"
+
+  depends_on = [google_project_service.apis]
+}
+
+resource "google_project_iam_member" "trace_quota_user" {
+  for_each = local.apis
+
+  project = local.project_id
+  role    = "roles/serviceusage.serviceUsageConsumer"
   member  = "serviceAccount:${module.apis[each.key].runtime_service_account_email}"
 
   depends_on = [google_project_service.apis]

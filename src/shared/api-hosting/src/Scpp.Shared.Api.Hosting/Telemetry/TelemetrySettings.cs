@@ -15,14 +15,19 @@ public sealed partial record TelemetrySettings(string? ProjectId, Uri Endpoint, 
 
     private const string ConfigurationError =
         "Configure Telemetry:Enabled as true or false. When enabled, Telemetry:ProjectId must be a Google Cloud project id, and " +
-        "Telemetry:Endpoint (default " + DefaultEndpoint + ") an https URL, or an http URL on this machine. " +
+        "Telemetry:Endpoint (default " + DefaultEndpoint + ", the only one that gets a Google token) an https URL, or an http URL on this machine. " +
         "Telemetry:SamplingRatio must be a number from 0 to 1.";
+
+    private static readonly Uri GoogleEndpoint = new(DefaultEndpoint);
 
     /// <summary>Export is on exactly when there is a project to send the traces to.</summary>
     public bool ExportEnabled => ProjectId is not null;
 
-    /// <summary>Requests go with the service account's token to https endpoints; an endpoint on this machine is a local collector.</summary>
-    public bool AuthenticateWithGoogle => Endpoint.Scheme == Uri.UriSchemeHttps;
+    /// <summary>
+    /// Requests carry the service account's token only when they go to Google's own endpoint. Any other collector, on this machine or
+    /// on the internet, gets the spans without a Google credential.
+    /// </summary>
+    public bool AuthenticateWithGoogle => Endpoint == GoogleEndpoint;
 
     public static TelemetrySettings Load(IConfiguration configuration)
     {

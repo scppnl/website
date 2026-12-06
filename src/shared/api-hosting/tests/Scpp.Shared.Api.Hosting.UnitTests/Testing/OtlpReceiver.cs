@@ -36,7 +36,8 @@ public sealed class OtlpReceiver : IAsyncDisposable
         }
     }
 
-    public static async Task<OtlpReceiver> StartAsync()
+    /// <param name="requiredAuthorization">When given, an export without exactly this <c>Authorization</c> header is answered with 401.</param>
+    public static async Task<OtlpReceiver> StartAsync(string? requiredAuthorization = null)
     {
         var received = new List<ReceivedExport>();
         var builder = WebApplication.CreateSlimBuilder(["--urls", "http://127.0.0.1:0"]);
@@ -50,7 +51,9 @@ public sealed class OtlpReceiver : IAsyncDisposable
                 received.Add(new ReceivedExport(context.Request.ContentType, context.Request.Headers.Authorization, body.ToArray()));
             }
 
-            return TypedResults.Ok();
+            return requiredAuthorization is null || context.Request.Headers.Authorization == requiredAuthorization
+                ? TypedResults.Ok()
+                : (IResult)TypedResults.Unauthorized();
         });
         app.MapGet("/other", () => "ok");
         await app.StartAsync();

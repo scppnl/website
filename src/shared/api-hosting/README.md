@@ -107,12 +107,13 @@ Export to Cloud Trace is off unless configured:
 | --- | --- | --- |
 | `Telemetry:Enabled` | `false` | Send spans to Cloud Trace |
 | `Telemetry:ProjectId` | none | The Google Cloud project; required when enabled; the `gcp.project_id` resource attribute |
-| `Telemetry:Endpoint` | `https://telemetry.googleapis.com/v1/traces` | OTLP/HTTP traces endpoint. `https` only, except `http` on this machine for a local collector |
+| `Telemetry:Endpoint` | `https://telemetry.googleapis.com/v1/traces` | OTLP/HTTP traces endpoint. `https` only, except `http` on this machine for a local collector. Only the default endpoint gets the service account's token; any other collector receives the spans without a Google credential |
 | `Telemetry:SamplingRatio` | `1` | The share of traces to record, 0 to 1 |
 
-On Cloud Run the exporter signs its requests with the service account's access token from the metadata
-server (`cloud-platform` scope). The service account needs `roles/telemetry.tracesWriter` and the
-project needs the Telemetry API enabled (see `infra/`). Calls to the collector and to the metadata
+On Cloud Run the exporter signs its requests to the default endpoint with the service account's access
+token from the metadata server (`cloud-platform` scope), on both of the exporter's send paths. The
+service account needs `roles/telemetry.tracesWriter`, `roles/serviceusage.serviceUsageConsumer` (for the
+quota project) and the project needs the Telemetry API enabled (see `infra/`). Calls to the collector and to the metadata
 server are not traced themselves. Spans are exported in batches every two seconds and flushed when
 the host stops; Cloud Run throttles CPU between requests, so a span can arrive a little late.
 

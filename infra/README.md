@@ -88,7 +88,7 @@ The Terraform identities need these project roles, granted outside Terraform:
 | Identity | Role | Why |
 | --- | --- | --- |
 | `terraform-apply` | `roles/datastore.owner` | Create the database and TTL fields |
-| `terraform-apply` | `roles/resourcemanager.projectIamAdmin`, with condition `grant-datastore-user-only`: `api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly(['roles/datastore.user', 'roles/telemetry.tracesWriter'])` | Grant the APIs Firestore and trace access, and no other project role. **Widen the existing condition before applying the telemetry change**, or the grant is refused. |
+| `terraform-apply` | `roles/resourcemanager.projectIamAdmin`, with condition `grant-datastore-user-only`: `api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly(['roles/datastore.user', 'roles/telemetry.tracesWriter', 'roles/serviceusage.serviceUsageConsumer'])` | Grant the APIs Firestore and trace access, and no other project role. **Widen the existing condition before applying the telemetry change**, or the grant is refused. |
 | `terraform-plan` | `roles/datastore.viewer`, `roles/browser` | Read the database, TTL fields and project IAM policy |
 
 Before the first apply, `gcloud firestore databases list --project websites-514515` must
@@ -106,7 +106,8 @@ gcloud firestore fields ttls list --database="(default)" --project=websites-5145
 `telemetry.tf` turns on Cloud Trace for every API in `local.apis`:
 
 - **APIs:** `telemetry.googleapis.com` and `cloudtrace.googleapis.com` are enabled in `project.tf`.
-- **Access:** each API's runtime account gets `roles/telemetry.tracesWriter`, which only allows writing
+- **Access:** each API's runtime account gets `roles/serviceusage.serviceUsageConsumer` (the Telemetry API checks
+  `serviceusage.services.use` on the quota project, here the project itself) and `roles/telemetry.tracesWriter`, which only allows writing
   traces. The API sends its OpenTelemetry spans to `https://telemetry.googleapis.com/v1/traces` (OTLP over
   HTTP) with the account's token from the metadata server; there are no keys.
 - **Settings:** every service gets `Telemetry__Enabled=true` and `Telemetry__ProjectId` from

@@ -19,7 +19,11 @@ public static class TelemetrySetup
     /// <param name="builder">The host builder.</param>
     /// <param name="serviceName">The name the traces show, such as <c>contact-api</c>.</param>
     /// <param name="apiAssembly">The assembly of the API; its version is the service version.</param>
-    public static WebApplicationBuilder AddApiTelemetry(this WebApplicationBuilder builder, string serviceName, Assembly apiAssembly)
+    public static WebApplicationBuilder AddApiTelemetry(this WebApplicationBuilder builder, string serviceName, Assembly apiAssembly) =>
+        builder.AddApiTelemetry(serviceName, apiAssembly, null);
+
+    internal static WebApplicationBuilder AddApiTelemetry(
+        this WebApplicationBuilder builder, string serviceName, Assembly apiAssembly, TelemetryAuthentication? authentication)
     {
         var settings = TelemetrySettings.Load(builder.Configuration);
         builder.Services.AddSingleton(settings);
@@ -39,7 +43,7 @@ public static class TelemetrySetup
                 tracing.AddHttpClientInstrumentation(options =>
                     options.FilterHttpRequestMessage = request => ShouldTrace(request, settings));
                 if (settings.ExportEnabled) {
-                    tracing.AddOtlpExporter(options => ConfigureExporter(options, settings));
+                    tracing.AddOtlpExporter(options => ConfigureExporter(options, settings, authentication));
                 }
             });
         return builder;
@@ -68,7 +72,7 @@ public static class TelemetrySetup
         }
     }
 
-    private static void ConfigureExporter(OtlpExporterOptions options, TelemetrySettings settings)
+    private static void ConfigureExporter(OtlpExporterOptions options, TelemetrySettings settings, TelemetryAuthentication? authentication)
     {
         // Set in code, the endpoint is used as it is, so it already ends in /v1/traces.
         options.Endpoint = settings.Endpoint;
@@ -80,14 +84,17 @@ public static class TelemetrySetup
             ScheduledDelayMilliseconds = 2000,
             ExporterTimeoutMilliseconds = 5000,
         };
-        options.HttpClientFactory = () => CreateExporterClient(settings);
+        options.HttpClientFactory = () => CreateExporterClient(settings, authentication);
     }
 
-    private static HttpClient CreateExporterClient(TelemetrySettings settings)
+    private static HttpClient CreateExporterClient(TelemetrySettings settings, TelemetryAuthentication? authentication)
     {
         HttpMessageHandler handler = new SocketsHttpHandler { AllowAutoRedirect = false };
-        if (settings.AuthenticateWithGoogle) {
-            var metadata = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(5) };
+        if (authentication is not null || settings.AuthenticateWithGoogle) {
+            var metadata = new HttpClient(authentication?.MetadataHandler ?? new SocketsHttpHandler { AllowAutoRedirect = false })
+            {
+                Timeout = TimeSpan.FromSeconds(5),
+            };
             handler = new GoogleBearerTokenHandler(new MetadataAccessTokenSource(metadata, CloudPlatformScope, TimeProvider.System))
             {
                 InnerHandler = handler,

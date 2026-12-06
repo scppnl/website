@@ -46,6 +46,25 @@ public sealed class TelemetrySettingsTests
     }
 
     [TestMethod]
+    public void AnotherHttpsCollectorGetsNoGoogleToken()
+    {
+        var settings = Load(("Telemetry:Enabled", "true"), ("Telemetry:ProjectId", "demo-scpp"), ("Telemetry:Endpoint", "https://collector.example.org/v1/traces"));
+
+        Assert.IsTrue(settings.ExportEnabled);
+        Assert.IsFalse(settings.AuthenticateWithGoogle);
+    }
+
+    [TestMethod]
+    [DataRow("https://telemetry.googleapis.com.evil.example/v1/traces")]
+    [DataRow("https://evil.example/telemetry.googleapis.com/v1/traces")]
+    [DataRow("https://telemetry.googleapis.com/v1/metrics")]
+    [DataRow("https://telemetry.googleapis.com:8443/v1/traces")]
+    public void OnlyGooglesOwnEndpointGetsTheToken(string endpoint)
+    {
+        Assert.IsFalse(Load(("Telemetry:Enabled", "true"), ("Telemetry:ProjectId", "demo-scpp"), ("Telemetry:Endpoint", endpoint)).AuthenticateWithGoogle);
+    }
+
+    [TestMethod]
     public void SamplingRatioIsRead()
     {
         Assert.AreEqual(0.25d, Load(("Telemetry:SamplingRatio", "0.25")).SamplingRatio);

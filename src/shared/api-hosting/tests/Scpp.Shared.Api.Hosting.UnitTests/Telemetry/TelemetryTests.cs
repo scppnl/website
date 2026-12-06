@@ -1,9 +1,12 @@
 using System.Diagnostics;
+using System.Net;
+using System.Net.Http.Json;
 using System.Text;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using OpenTelemetry;
 using OpenTelemetry.Trace;
+using Scpp.Shared.Api.Hosting.UnitTests.Google;
 using Scpp.Shared.Api.Hosting.UnitTests.Testing;
 
 namespace Scpp.Shared.Api.Hosting.UnitTests.Telemetry;
@@ -77,6 +80,25 @@ public sealed class TelemetryTests
         StringAssert.Contains(text, "demo-scpp");
         var traceId = Convert.FromHexString(response.Headers.GetValues("X-Trace-Id").Single());
         Assert.IsGreaterThanOrEqualTo(0, export.Body.AsSpan().IndexOf(traceId), "The exported span has the trace id of the response (as 16 bytes).");
+    }
+
+    [TestMethod]
+    public async Task ExportsThroughTheRealExporterCarryTheServiceAccountsToken()
+    {
+        var metadata = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = JsonContent.Create(new { access_token = "service-account-token", expires_in = 3600 }),
+        });
+        await using var receiver = await OtlpReceiver.StartAsync("Bearer service-account-token");
+        await using var host = await TestHost.StartAsync(Export(receiver), metadataServer: metadata);
+
+        using var response = await host.Client.GetAsync("/widget");
+        host.App.Services.GetRequiredService<TracerProvider>().ForceFlush(10000);
+
+        Assert.IsTrue(await Eventually.TrueAsync(() => receiver.Exports.Any(export => export.Authorization == "Bearer service-account-token")),
+            "The exporter sends synchronously; that path must be signed too.");
+        Assert.IsTrue(receiver.Exports.All(export => export.Authorization == "Bearer service-account-token"), "No export went out unsigned.");
+        Assert.IsGreaterThan(0, metadata.Calls);
     }
 
     [TestMethod]
