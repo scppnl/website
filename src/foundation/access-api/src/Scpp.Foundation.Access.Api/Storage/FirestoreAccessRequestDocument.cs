@@ -16,33 +16,30 @@ internal static class FirestoreAccessRequestDocument
     internal static readonly string[] DecisionFields = ["status", "decision", "history"];
 
     /// <summary>The whole document, for a new request.</summary>
-    internal static HttpContent ToContent(AccessRequestRecord request) => Content(request, WriteFields);
+    internal static HttpContent ToContent(AccessRequestRecord request) => Content(writer => WriteFields(writer, request));
 
     /// <summary>
     /// Only the <see cref="DecisionFields"/>. Sent with an update mask naming all of them, so a pending request (which has no
     /// <c>decision</c>) removes the field.
     /// </summary>
-    internal static HttpContent ToDecisionContent(AccessRequestRecord request) => Content(request, WriteDecisionFields);
+    internal static HttpContent ToDecisionContent(AccessRequestRecord request) => Content(writer => WriteDecisionFields(writer, request));
 
-    private static ByteArrayContent Content(AccessRequestRecord request, Action<Utf8JsonWriter, AccessRequestRecord> fields)
-    {
-        var content = new ByteArrayContent(Write(request, fields));
-        content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-        return content;
-    }
+    internal static HttpContent ToExpirationContent(DateTimeOffset expiresAt) => Content(writer => Instant(writer, "expiresAt", expiresAt));
 
-    private static byte[] Write(AccessRequestRecord request, Action<Utf8JsonWriter, AccessRequestRecord> fields)
+    private static ByteArrayContent Content(Action<Utf8JsonWriter> fields)
     {
         var buffer = new ArrayBufferWriter<byte>();
         using (var writer = new Utf8JsonWriter(buffer)) {
             writer.WriteStartObject();
             writer.WriteStartObject("fields");
-            fields(writer, request);
+            fields(writer);
             writer.WriteEndObject();
             writer.WriteEndObject();
         }
 
-        return buffer.WrittenSpan.ToArray();
+        var content = new ByteArrayContent(buffer.WrittenSpan.ToArray());
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        return content;
     }
 
     private static void WriteFields(Utf8JsonWriter writer, AccessRequestRecord request)
@@ -105,6 +102,10 @@ internal static class FirestoreAccessRequestDocument
 
         if (entry.Notified is { } notified) {
             Flag(fields, "notified", notified);
+        }
+
+        if (entry.NotificationClaim is { } claim) {
+            Text(fields, "notificationClaim", claim);
         }
     }
 

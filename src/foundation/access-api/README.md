@@ -20,10 +20,10 @@ for the contract and the tracing setup. `GET /` is plain text.
 | Method and path | Who | Behaviour |
 | --- | --- | --- |
 | `GET /` | anyone | plain text `Access API` (deployment smoke check) |
-| `POST /access-requests` | any signed-in user | creates a request (`SubmitAccessRequestDto`: `locks`, `start`, `end`, `reason`): `201` with `Location` and an `AccessRequestDto`; `400` for an invalid body; `503` when it could not be stored |
+| `POST /access-requests` | any signed-in user | creates a request (`SubmitAccessRequestDto`: `locks`, `start`, `end`, `reason`) and mails the board: `201` with `Location` and an `AccessRequestDto`; `400` for an invalid body; `503` when it could not be stored |
 | `GET /access-requests?status=` | managers | the requests, optionally filtered by `pending`, `approved` or `rejected`, soonest `start` first; `400` for another status; `503` |
 | `GET /access-requests/{id}` | managers | one request; `404` when unknown; `503` |
-| `PUT /access-requests/{id}/decision` | managers | sets or replaces the decision (`AccessRequestDecisionDto`: `outcome`, `comment`, `notify`); idempotent; needs `If-Match` with the `revision` the manager saw; `200` with the updated request; `400` for an invalid body; `403` for the manager's own request; `404`; `412` when the request changed since; `428` without `If-Match`; `503` |
+| `PUT /access-requests/{id}/decision` | managers | sets or replaces the decision (`AccessRequestDecisionDto`: `outcome`, `comment`, `notify`); idempotent; with `notify` the requester is emailed; needs `If-Match` with the `revision` the manager saw; `200` with the updated request; `400` for an invalid body; `403` for the manager's own request; `404`; `412` when the request changed since; `428` without `If-Match`; `409` if email processing cannot confirm the saved decision; `503` |
 | `DELETE /access-requests/{id}/decision` | managers | withdraws the decision, so the request is pending again; needs `If-Match` like `PUT`; `200` with the updated request (pending, with its new `revision`); `403` for the manager's own request; `404` when there is no request or no decision; `412`; `428`; `503` |
 
 ### Submitting a request
@@ -97,8 +97,9 @@ Managers are the holders of the permission `Access:ManagePermission`; see
   between the read and the write is a `412` too. The API never retries on a newer state; the manager
   has to look at what changed first. A successful `PUT` or `DELETE` answers with the request and its
   new `revision`, which is the one to use for an Undo.
-- **`notify`** is accepted and recorded as nothing more: no e-mail is sent yet, so `notified` is
-  always `false`. It becomes true when sending is written.
+- **`notify`** mails the requester the decision once it is stored (see [E-mail](#e-mail)).
+  `notified` is `true` on the decision and on its history entry when Gmail accepted the mail, and
+  `false` otherwise, also for a decision nobody asked a mail for.
 
 ### Storage
 
@@ -128,6 +129,50 @@ follow the frontend's `lock-access-request.ts` and `access-request.ts`. A reques
 records `submitted`, `approved`, `rejected` and `withdrawn` events, so undoing a decision in
 the frontend is a `PUT` of the previous decision or a `DELETE`, each with the `revision` the
 decision it undoes returned.
+
+## E-mail
+
+Mail goes out through the Gmail API as `noreply@blokhutdewildert.nl`, using the shared
+[`Scpp.Shared.Gmail`](../../shared/gmail/README.md) library (the booking and contact APIs use it too).
+The texts are plain Dutch text, with dates in `Europe/Amsterdam`.
+
+- **The decision** (`PUT .../decision` with `notify: true`). The API claims the notification in
+  Firestore after the decision is stored. To the requester,
+  Reply-To `stichting@scpp.nl`; the subject says approved or rejected, or that the decision was
+  changed. The body names the locks, the period, the reason, who decided and the comment, if any.
+  - One mail per decision revision, including when a manager decides a series. A concurrent
+    save of the same revision sees the existing claim.
+  - Gmail acceptance sets `notified` on the original history entry and on the current decision
+    if it is still that revision. If another manager revised or withdrew it during delivery,
+    the first save returns `409` so the manager can reload the current request.
+  - A confirmed failure leaves the decision standing with `notified: false`. Repeating the
+    `PUT` with `notify: true` then retries the mail. When delivery is uncertain, the claim
+    stays in place to prevent a duplicate.
+  - A withdrawal (`DELETE`) never mails.
+  - A requester address that is not a plain mailbox is not mailed (category `invalid-recipient`).
+- **A new request** (`POST /access-requests`). The board (`AccessEmail:BoardTo`) can be mailed
+  once per signed-in member per UTC hour, with Reply-To the requester and a link to
+  `AccessEmail:ManageUrl`. Firestore coordinates the limit across API instances and expires
+  the claims. All valid requests are stored and return `201` regardless of e-mail delivery.
+
+Each mail is one attempt within 15 seconds, with no retry of its own. Logs hold the request id, the
+kind (`decision` or `submitted`) and Gmail's message id or a failure category (`gmail-rejected`,
+`oauth-rejected`, `timeout`, `network`, `invalid-recipient`, …): never addresses, names, reasons or comments.
+
+### The mailbox and its credential
+
+`noreply@blokhutdewildert.nl` is a Workspace user. Its credential is an OAuth refresh token with only the
+`gmail.send` scope, made once by signing in as that user with a Desktop OAuth client, and stored as
+JSON `{"client_id", "client_secret", "refresh_token"}` in the Secret Manager secret
+`access-gmail-oauth` (Terraform owns the secret container, an operator adds the version). Cloud Run
+passes it as `ACCESS_GMAIL_OAUTH_JSON`. To rotate it, sign in again, add a new secret version and
+deploy a new revision. If the OAuth client's consent screen is in testing, the token expires after
+seven days: publish it to production (internal, for a Workspace-only user).
+
+Check once after deployment that `stichting@scpp.nl` (a group) accepts mail from
+`noreply@blokhutdewildert.nl`: the group's posting settings must allow it, or the board mail is
+bounced although Gmail accepted it. `blokhutdewildert.nl` has no DMARC record yet; adding one makes
+the mail more likely to be accepted by other providers.
 
 ## Authentication and authorization
 
@@ -167,6 +212,11 @@ routing table, so a route added later cannot be reachable without a policy. Toke
 | `Access__ManagePermission` | Cloud Run env | permission that allows management; default `access-requests.manage` |
 | `Access__Firestore__ProjectId` | Cloud Run env | the Google Cloud project of the Firestore database; the host does not start without it |
 | `Access__Firestore__EmulatorHost` | Development only | `host:port` of a local Firestore emulator; refused in any other environment |
+| `AccessEmail__From` | Cloud Run env | the sender, a plain address (`noreply@blokhutdewildert.nl`) |
+| `AccessEmail__ReplyTo` | Cloud Run env | Reply-To of the decision mail (`stichting@scpp.nl`) |
+| `AccessEmail__BoardTo` | Cloud Run env | recipient of the new-request mail (`stichting@scpp.nl`) |
+| `AccessEmail__ManageUrl` | Cloud Run env | link to the manager page in the board mail (`https://blokhutdewildert.nl/beheer/toegangsaanvragen`); `https` and no credentials, loopback only in Development |
+| `ACCESS_GMAIL_OAUTH_JSON` | Secret Manager `access-gmail-oauth` | Gmail credential JSON (see [E-mail](#the-mailbox-and-its-credential)) |
 | `Cors__AllowedOrigins__0..n` | Cloud Run env | explicit origins, no `*` |
 
 Origins must be `https`, without a path; loopback `http` is only allowed in Development. The
@@ -188,6 +238,11 @@ an emulator on `localhost:8085` (project `demo-scpp`). Start it first, for examp
 `cloud-firestore-emulator` component). Run the published binary from its own folder: the content
 root is the working directory, which is where `appsettings.Development.json` is read.
 
+The host does not start without a Gmail credential. Locally set `ACCESS_GMAIL_OAUTH_JSON` to a dummy
+(`{"client_id":"x","client_secret":"x","refresh_token":"x"}`): mails then fail with `oauth-rejected`
+in the log, and requests and decisions work as usual. The example addresses in
+`appsettings.Development.json` are `example.org`.
+
 ```sh
 npm run nx -- run access-api:test
 npm run nx -- run access-api:docker
@@ -202,6 +257,4 @@ for the rollout order. The auth API 0.0.5 must be deployed before tokens can be 
 
 ## Next
 
-E-mailing the requester (`notify`; `notified` stays `false` until then) is not implemented, so the
-manager page of the foundation site shows its e-mail checkbox disabled and asks the manager to tell the
-requester. The list is unpaged; add paging if the number of requests ever outgrows that.
+The list is unpaged; add paging if the number of requests ever outgrows that.

@@ -45,6 +45,20 @@ internal static class AccessRequestDecisions
         return new() { Request = decided, Changed = true };
     }
 
+    /// <summary>Updates a decision's delivery history, and the current decision when it is the same revision.</summary>
+    internal static AccessRequestRecord SetNotification(
+        AccessRequestRecord request, int revision, AccessRequestHistoryRecord entry)
+    {
+        var history = request.History.ToArray();
+        history[revision] = entry;
+        var decision = request.Decision;
+        if (decision is not null && revision == history.Length - 1 && entry.Notified is { } notified) {
+            decision = decision with { Notified = notified };
+        }
+
+        return request with { Decision = decision, History = history };
+    }
+
     /// <summary>Takes the decision back, so the request is pending again. Null when there is no decision to withdraw.</summary>
     internal static AccessRequestRecord? Withdraw(AccessRequestRecord request, AccessRequestPerson by, DateTimeOffset now)
     {

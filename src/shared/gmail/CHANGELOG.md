@@ -1,0 +1,29 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.0.2] - 2026-12-06
+
+### Added
+
+- `GmailSendResult.SafeToRetry` indicates that a send failed before reaching Gmail or that Gmail
+  explicitly rejected it. Callers can preserve their delivery claims when the result is uncertain.
+
+## [0.0.1] - 2026-12-06
+
+### Added
+
+- The Gmail sending code that the booking and contact APIs each carried a copy of, in one library:
+  `GmailCredentials` (read from the secret's JSON without ever echoing it), `GmailTokenProvider`
+  (one cached access token per process, renewed a minute before it expires), `GmailSender`
+  (one message, one 15-second deadline, no retry, no logging; it returns a `GmailSendResult` with a
+  failure category that is safe to log), `GmailRawMessage` and `MailboxAddress`.
+- `AddGmail` registers all of it, with the HTTP clients `gmail-oauth` and `gmail-send`
+  (`GmailClients`) so tests can replace Google.
+- `GmailRawMessage.Create` takes the Message-ID domain from the sender address, and continues a subject
+  that does not fit one encoded word on folded lines instead of writing one over-long header. Every
+  line of the header, the first with its `Subject: ` prefix included, stays within RFC 2047's 76
+  characters: the first word holds at most 39 bytes of subject, each further word at most 45.

@@ -16,12 +16,14 @@ namespace Scpp.Foundation.Access.Api.Endpoints;
 /// names, in <c>If-Match</c>, the version of the request the manager saw, and is refused when the request has moved on since:
 /// a decision (or an undo) is only ever applied to the request the manager looked at.
 /// </summary>
-internal sealed class AccessRequestDecisionEndpoint(IAccessRequestStore store, TimeProvider clock, ILogger<AccessRequestDecisionEndpoint> logger)
+internal sealed class AccessRequestDecisionEndpoint(
+    IAccessRequestStore store, AccessDecisionNotifier notifier, TimeProvider clock, ILogger<AccessRequestDecisionEndpoint> logger)
 {
     /// <summary>
     /// <c>PUT /access-requests/{id}/decision</c>: sets or replaces the decision, if the request is still at the version in
     /// <c>If-Match</c>. Idempotent. 200 with the updated request (and its new <c>revision</c>), 400 for invalid input, 403 for the
     /// manager's own request, 404, 412 when the request changed since the manager saw it, 428 without <c>If-Match</c>, or 503.
+    /// With <c>notify</c>, a saved decision is mailed once. A 409 means the notifier could not confirm the final decision.
     /// </summary>
     internal async Task<Results<ApiResult<AccessRequestDto>, ApiErrorResult>> PutAsync(
         string id, AccessRequestDecisionDto decision, string? ifMatch, ClaimsPrincipal user, CancellationToken cancellationToken)
@@ -42,7 +44,11 @@ internal sealed class AccessRequestDecisionEndpoint(IAccessRequestStore store, T
             AccessRequestDecisions.Decide(request, decision.Outcome, comment, manager, clock.GetUtcNow()), cancellationToken);
         if (result is { Kind: AccessRequestDecisionResultKind.Applied, Stored: { } decided }) {
             logger.LogInformation("Access request {AccessRequestId} is {Status}", decided.Request.Id, decided.Request.Status);
-            return ApiResults.Ok(decided.ToDto(), AccessJsonContext.Default.ApiResponseAccessRequestDto);
+            // The decision is stored: finish the mail even when the manager's browser goes away.
+            var current = decision.Notify ? await notifier.NotifyAsync(decided.Request, CancellationToken.None) : decided;
+            return current is { } saved
+                ? ApiResults.Ok(saved.ToDto(), AccessJsonContext.Default.ApiResponseAccessRequestDto)
+                : ApiResults.Conflict("The decision was saved but its final state could not be confirmed; reload the request");
         }
 
         if (result.Kind == AccessRequestDecisionResultKind.NotFound) {

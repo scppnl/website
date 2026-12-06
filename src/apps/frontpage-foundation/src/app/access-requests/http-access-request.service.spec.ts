@@ -80,12 +80,23 @@ describe('HttpAccessRequestService', () => {
     });
   });
 
+  it('requires a fresh list if an older API omitted a revision', async () => {
+    const { service, http } = setup();
+    const oldList = service.list();
+    http.expectOne(base).flush(apiBody([dto({ revision: undefined })]));
+    await expect(oldList).rejects.toBeInstanceOf(UnavailableError);
+
+    const refreshed = service.list();
+    http.expectOne(base).flush(apiBody([dto()]));
+    await expect(refreshed).resolves.toMatchObject([{ revision: dto().revision }]);
+  });
+
   it('puts the decision, without e-mail, naming the revision it is based on, and returns the request as it is now', async () => {
     const { service, http } = setup();
 
     const result = service.decide(
       'abc123',
-      { outcome: 'approved', comment: '  Prima.  ' },
+      { outcome: 'approved', comment: '  Prima.  ', notify: false },
       '2026-12-20T18:10:00.123456Z',
     );
     const call = http.expectOne(`${base}/abc123/decision`);
@@ -138,7 +149,11 @@ describe('HttpAccessRequestService', () => {
   it('leaves out characters of the id that would change the address', async () => {
     const { service, http } = setup();
 
-    const result = service.decide('a/b?c', { outcome: 'rejected', comment: 'Nee.' }, 'r1');
+    const result = service.decide(
+      'a/b?c',
+      { outcome: 'rejected', comment: 'Nee.', notify: true },
+      'r1',
+    );
     http.expectOne(`${base}/a%2Fb%3Fc/decision`).flush(apiBody(decided));
     await result;
   });
@@ -162,7 +177,11 @@ describe('HttpAccessRequestService', () => {
   ])('turns a %i into %p', async (status, error) => {
     const { service, http } = setup();
 
-    const result = service.decide('abc123', { outcome: 'approved', comment: '' }, 'r1');
+    const result = service.decide(
+      'abc123',
+      { outcome: 'approved', comment: '', notify: false },
+      'r1',
+    );
     http
       .expectOne(`${base}/abc123/decision`)
       .flush(apiErrorBody(status, 'x'), { status, statusText: 'Refused' });
@@ -173,7 +192,11 @@ describe('HttpAccessRequestService', () => {
   it('turns a refused comment into the problems per field, to show beside the field', async () => {
     const { service, http } = setup();
 
-    const result = service.decide('abc123', { outcome: 'approved', comment: 'x' }, 'r1');
+    const result = service.decide(
+      'abc123',
+      { outcome: 'approved', comment: 'x', notify: false },
+      'r1',
+    );
     http.expectOne(`${base}/abc123/decision`).flush(
       {
         data: null,
@@ -234,7 +257,7 @@ describe('HttpAccessRequestService', () => {
 
     await expect(service.list()).rejects.toBeInstanceOf(UnavailableError);
     await expect(
-      service.decide('abc123', { outcome: 'approved', comment: '' }, 'r1'),
+      service.decide('abc123', { outcome: 'approved', comment: '', notify: false }, 'r1'),
     ).rejects.toBeInstanceOf(UnavailableError);
     http.expectNone(() => true);
   });

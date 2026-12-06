@@ -143,6 +143,22 @@ The contact Cloud Run service uses `ContactEmail__From=noreply@scpp.nl`,
 The contact application uses these settings to send verified submissions through
 Gmail before returning HTTP 204 and logging its normalized receipt.
 
+### Access API e-mail
+
+The `access-gmail-oauth` secret container belongs to the access API (decision mail to requesters, a
+mail to the board for every new request), which sends as `noreply@blokhutdewildert.nl`. The container
+was first created by hand with gcloud and has an enabled version, so `production/imports.tf` adopts it
+instead of creating it. After the first apply that file has done its job: delete it, as was done for
+the first import. `apis.tf` gives the access API `AccessEmail__From`, `AccessEmail__ReplyTo`,
+`AccessEmail__BoardTo` and `AccessEmail__ManageUrl`, and `ACCESS_GMAIL_OAUTH_JSON`, a secret
+reference to `access-gmail-oauth:latest` (the module grants the runtime account access to just that
+secret).
+
+Rollout: **apply Terraform before deploying access API 1.0.1.** The host does not start without these
+settings, so a revision that goes out first fails its startup check and Cloud Run keeps serving the
+previous one. The first plan shows the import and the access-api environment change, nothing else.
+Details of the mail are in the [access API guide](../src/foundation/access-api/README.md#e-mail).
+
 For contact, use a separate OAuth client in the existing Workspace Internal app,
 authorized as `noreply@scpp.nl` with only the `gmail.send` scope, following the
 [contact rollout guide](../src/shared/contact-api/README.md#gmail-configuration-and-rollout).

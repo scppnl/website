@@ -276,32 +276,33 @@ export class AccessRequests {
 
     const saved: UndoEntry[] = [];
     const errors: unknown[] = [];
+    const removed: string[] = [];
+    let changed = false;
+    let refreshed = true;
     try {
       for (const target of targets) {
         try {
           const after = await this.service.decide(
             target.id,
-            { outcome: draft.outcome, comment: draft.comment },
+            { outcome: draft.outcome, comment: draft.comment, notify: draft.notify },
             target.revision,
           );
           this.replace(after);
           saved.push({ before: target, after });
         } catch (error) {
           errors.push(error);
+          if (error instanceof NotFoundError) removed.push(target.id);
           if (error instanceof SessionExpiredError) break;
         }
       }
+      changed = removed.length > 0 || errors.some((error) => error instanceof ConflictError);
+      if (changed) refreshed = await this.reload();
     } finally {
       this.saving.set(false);
     }
 
-    // Somebody else got there first: what is on screen is out of date.
-    const changed = errors.some(
-      (error) => error instanceof ConflictError || error instanceof NotFoundError,
-    );
-    const refreshed = changed ? await this.reload() : true;
-
     if (saved.some((entry) => entry.before.id === request.id)) this.editingId.set(null);
+    const mailed = saved.map(({ after }) => after.notified === true);
     const who = displayName(request);
     const result = draft.outcome === 'approved' ? 'goedgekeurd' : 'afgewezen';
 
@@ -311,7 +312,7 @@ export class AccessRequests {
         kind: 'success',
         entries: saved,
         text: `${count > 1 ? `${count} aanvragen van ${who}` : `Aanvraag van ${who}`} ${result}.`,
-        detail: `${this.content.noMail}: laat ${firstName(request)} het besluit zelf weten.`,
+        detail: this.mailDetail(draft.notify, mailed, firstName(request)),
         failedLabel: '',
         failed: [],
       });
@@ -319,6 +320,7 @@ export class AccessRequests {
       const failed = this.membersOf(
         targets.filter((target) => !saved.some((entry) => entry.before.id === target.id)),
         refreshed,
+        removed,
       );
       const retry = failed.some((member) => !member.removed)
         ? `${this.content.errors.partialRetry} `
@@ -327,7 +329,7 @@ export class AccessRequests {
         kind: 'partial',
         entries: saved,
         text: `${saved.length} van ${targets.length} aanvragen van ${who} ${result}.`,
-        detail: `${retry}${this.content.noMail}.`,
+        detail: `${retry}${this.mailDetail(draft.notify, mailed, firstName(request))}`,
         failedLabel: this.content.errors.partialFailed,
         failed,
       });
@@ -365,6 +367,7 @@ export class AccessRequests {
     this.saving.set(true);
 
     const remaining: UndoEntry[] = [];
+    let refreshed = true;
     const inTheWay: { readonly entry: UndoEntry; readonly gone: boolean }[] = [];
     try {
       for (const [index, entry] of toast.entries.entries()) {
@@ -375,7 +378,7 @@ export class AccessRequests {
               ? await this.service.withdraw(before.id, after.revision)
               : await this.service.decide(
                   before.id,
-                  { outcome: before.status, comment: before.comment ?? '' },
+                  { outcome: before.status, comment: before.comment ?? '', notify: false },
                   after.revision,
                 ),
           );
@@ -392,10 +395,10 @@ export class AccessRequests {
           }
         }
       }
+      if (inTheWay.length > 0) refreshed = await this.reload();
     } finally {
       this.saving.set(false);
     }
-    const refreshed = inTheWay.length > 0 ? await this.reload() : true;
 
     if (remaining.length > 0 || inTheWay.length > 0) {
       const left = this.membersOf(
@@ -456,6 +459,26 @@ export class AccessRequests {
     });
   }
 
+  /**
+   * Report delivery from the saved decisions, including earlier mail when the checkbox was off.
+   */
+  private mailDetail(asked: boolean, mailed: readonly boolean[], first: string): string {
+    const { mail, noMail } = this.content;
+    const tellThem = mail.tellThem.replace('{name}', first);
+    const sent = mailed.filter(Boolean).length;
+    if (sent === 0) return `${asked ? mail.failed : noMail}: ${tellThem}.`;
+    if (!asked) {
+      const alreadySent = `${mail.alreadySent} ${first}`;
+      if (sent < mailed.length) {
+        return `${alreadySent} (${sent} van ${mailed.length}). ${mail.tellThemRemaining.replace('{name}', first)} ${mail.cannotRecall}`;
+      }
+      return `${alreadySent}. ${mail.cannotRecall}`;
+    }
+    if (sent < mailed.length)
+      return `${mail.someFailed} (${sent} van ${mailed.length}): ${tellThem}. ${mail.cannotRecall}`;
+    return `${mail.sent} ${first}. ${mail.cannotRecall}`;
+  }
+
   private replace(updated: AccessRequest): void {
     this.requests.update((list) =>
       list ? list.map((request) => (request.id === updated.id ? updated : request)) : list,
@@ -468,7 +491,16 @@ export class AccessRequests {
    */
   private async reload(): Promise<boolean> {
     try {
-      this.requests.set(await this.service.list());
+      const requests = await this.service.list();
+      const editing = this.editingId();
+      if (
+        editing &&
+        this.all().find((r) => r.id === editing)?.revision !==
+          requests.find((r) => r.id === editing)?.revision
+      ) {
+        this.editingId.set(null);
+      }
+      this.requests.set(requests);
       this.now.set(new Date());
       this.listStale.set(false);
       return true;

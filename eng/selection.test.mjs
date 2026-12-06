@@ -8,7 +8,7 @@ import { affectsImages, changedFiles } from './select-projects.mjs';
 const env = { ...process.env };
 delete env.NODE_TEST_CONTEXT;
 const both = ['frontpage-association', 'frontpage-foundation'];
-const all = ['access-api', 'api-gateway', 'api-hosting', 'auth-api', 'booking-api', 'contact-api', ...both];
+const all = ['access-api', 'api-gateway', 'api-hosting', 'auth-api', 'booking-api', 'contact-api', ...both, 'gmail'];
 const accessRoot = 'src/foundation/access-api';
 const authRoot = 'src/foundation/auth-api';
 const bookingRoot = 'src/foundation/booking-api';
@@ -55,7 +55,7 @@ for (const [files, expected] of [
   [[`${contactRoot}/project.json`], ['contact-api']],
   [[`${contactRoot}/Dockerfile`], ['contact-api']],
   [[`${contactRoot}/Scpp.Shared.Contact.slnx`], ['contact-api']],
-  [['Scpp.slnx'], ['access-api', 'api-hosting', 'auth-api', 'booking-api', 'contact-api']],
+  [['Scpp.slnx'], ['access-api', 'api-hosting', 'auth-api', 'booking-api', 'contact-api', 'gmail']],
   [[`${hostingRoot}/src/Scpp.Shared.Api.Hosting/Results/ApiResults.cs`], ['access-api', 'api-hosting', 'auth-api', 'booking-api', 'contact-api']],
   [[`${hostingRoot}/tests/Scpp.Shared.Api.Hosting.UnitTests/Errors/ErrorHandlingTests.cs`], ['access-api', 'api-hosting', 'auth-api', 'booking-api', 'contact-api']],
   [[`${hostingRoot}/project.json`], ['access-api', 'api-hosting', 'auth-api', 'booking-api', 'contact-api']],

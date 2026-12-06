@@ -27,6 +27,7 @@ locals {
   # Collections whose documents Firestore deletes itself once `expiresAt` has passed. The
   # API that writes a document sets `expiresAt`; deletion follows within about a day.
   firestore_ttl_collections = toset([
+    "access-request-board-notifications",
     "access-requests",
     "booking-requests",
   ])

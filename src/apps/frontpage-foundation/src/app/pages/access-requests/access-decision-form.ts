@@ -47,9 +47,10 @@ export function commentTooLongError(length: number): string {
     : `De toelichting is te lang: maak hem korter dan ${MAX_COMMENT_LENGTH} tekens.`;
 }
 
-/** Nothing delivers the comment yet, so the manager has to pass it on. */
+/** Without the e-mail nothing delivers the comment, so the manager has to pass it on. */
 const NOT_SEEN_HINT =
   'De aanvrager ziet dit niet vanzelf: geef het door als je het besluit laat weten.';
+const SEEN_HINT = 'De aanvrager krijgt dit in de e-mail.';
 
 /**
  * Why the decision could not be saved, while the form stays as it is. `comment`: the API refused the
@@ -60,6 +61,7 @@ export type DecisionError = 'unavailable' | 'session-expired' | 'forbidden' | 'c
 interface DecisionFormValue {
   readonly outcome: AccessOutcome | '';
   readonly comment: string;
+  readonly notify: boolean;
 }
 
 /** Whether the explanation is longer than the API accepts, which counts it trimmed, as it is sent. */
@@ -181,13 +183,11 @@ function decisionRules(group: AbstractControl): ValidationErrors | null {
       }
 
       <div class="mail">
-        <label class="check check--plain check--disabled">
-          <input type="checkbox" disabled aria-describedby="decision-mail-note" />
+        <label class="check check--plain">
+          <input type="checkbox" formControlName="notify" aria-describedby="decision-mail-note" />
           <span>Stuur {{ first() }} een e-mail met het besluit en de toelichting</span>
         </label>
-        <p id="decision-mail-note" class="hint">
-          E-mail versturen kan nog niet. Laat {{ first() }} het besluit zelf weten.
-        </p>
+        <p id="decision-mail-note" class="hint">{{ mailNote() }}</p>
       </div>
 
       @if (shownProblem() === 'outcome') {
@@ -278,6 +278,8 @@ export class AccessDecisionForm {
       outcome: ['' as AccessOutcome | ''],
       comment: [''],
       applyAll: [false],
+      // The request page promises the requester an e-mail, so it is on unless the manager turns it off.
+      notify: [true],
     },
     { validators: decisionRules },
   );
@@ -318,14 +320,23 @@ export class AccessDecisionForm {
         : '',
   );
   protected readonly commentHint = computed(() => {
+    const seen = this.value().notify ? SEEN_HINT : NOT_SEEN_HINT;
     switch (this.outcome()) {
       case 'rejected':
-        return `Leg uit waarom, en wat de aanvrager wel kan doen. ${NOT_SEEN_HINT}`;
+        return `Leg uit waarom, en wat de aanvrager wel kan doen. ${seen}`;
       case 'approved':
-        return `Bijvoorbeeld afspraken over afsluiten of de verwarming. ${NOT_SEEN_HINT}`;
+        return `Bijvoorbeeld afspraken over afsluiten of de verwarming. ${seen}`;
       default:
-        return `Verplicht bij afwijzen. ${NOT_SEEN_HINT}`;
+        return `Verplicht bij afwijzen. ${seen}`;
     }
+  });
+  protected readonly mailNote = computed(() => {
+    const count = 1 + (this.value().applyAll ? this.siblings().length : 0);
+    return this.value().notify
+      ? count > 1
+        ? `${this.first()} krijgt per aanvraag een e-mail: ${count} in totaal.`
+        : `${this.first()} krijgt direct een e-mail. Wordt die niet verstuurd, dan zie je dat hierna.`
+      : `Er wordt geen e-mail verstuurd. Laat ${this.first()} het besluit zelf weten.`;
   });
 
   protected readonly siblingsLabel = computed(() => {
@@ -355,8 +366,10 @@ export class AccessDecisionForm {
 
     // A fresh form for every request, and the earlier decision filled in when it is reconsidered.
     const requestId = computed(() => this.request().id);
+    const revision = computed(() => this.request().revision);
     effect(() => {
       requestId();
+      revision();
       const reconsidering = this.reconsidering();
       untracked(() => {
         const { status, comment } = this.request();
@@ -364,6 +377,7 @@ export class AccessDecisionForm {
           outcome: reconsidering && status !== 'pending' ? status : '',
           comment: reconsidering ? (comment ?? '') : '',
           applyAll: false,
+          notify: true,
         });
         this.attempted.set(false);
       });
@@ -387,6 +401,7 @@ export class AccessDecisionForm {
       outcome: value.outcome as AccessOutcome,
       comment: value.comment,
       applyAll: value.applyAll && this.siblings().length > 0,
+      notify: value.notify,
     });
   }
 }

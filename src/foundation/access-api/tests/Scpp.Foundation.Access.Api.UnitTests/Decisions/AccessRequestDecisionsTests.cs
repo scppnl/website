@@ -110,4 +110,47 @@ public sealed class AccessRequestDecisionsTests
         Assert.IsNull(pending.Decision);
         Assert.HasCount(1, pending.History);
     }
+
+    [TestMethod]
+    public void MarkingTheMailSetsNotifiedOnTheDecisionAndItsHistoryEntry()
+    {
+        var decided = AccessRequestDecisions.Decide(AccessRequests.Pending(), AccessDecisionOutcome.Approved, "Akkoord.", Jan, Now).Request;
+
+        var marked = AccessRequestDecisions.SetNotification(decided, 1, decided.History[1] with { Notified = true });
+
+        Assert.IsTrue(marked.Decision!.Notified);
+        Assert.AreEqual(true, marked.History.Last().Notified);
+        Assert.AreEqual(decided.Status, marked.Status);
+        Assert.AreEqual(decided.Decision! with { Notified = true }, marked.Decision);
+        Assert.IsNull(marked.History.First().Notified, "The submission has nothing to tell the requester.");
+        Assert.AreEqual(decided.History.Count, marked.History.Count);
+        Assert.IsFalse(decided.Decision!.Notified, "The request it was given is not changed.");
+    }
+
+    [TestMethod]
+    public void MarkingARevisionLeavesTheEarlierEntriesAsTheyWere()
+    {
+        var first = AccessRequestDecisions.Decide(AccessRequests.Pending(), AccessDecisionOutcome.Approved, "Akkoord.", Jan, Now).Request;
+        var mailed = AccessRequestDecisions.SetNotification(first, 1, first.History[1] with { Notified = true });
+        var revised = AccessRequestDecisions.Decide(mailed, AccessDecisionOutcome.Rejected, "Toch niet.", Jan, Now.AddHours(1)).Request;
+
+        var marked = AccessRequestDecisions.SetNotification(revised, 2, revised.History[2] with { Notified = true });
+
+        CollectionAssert.AreEqual(new bool?[] { null, true, true }, marked.History.Select(entry => entry.Notified).ToArray());
+        Assert.IsTrue(marked.History.Last().Revised);
+        Assert.IsFalse(revised.History.Last().Notified, "Deciding again starts unnotified.");
+    }
+
+    [TestMethod]
+    public void MarkingAnOlderRevisionLeavesTheCurrentDecisionAsItWas()
+    {
+        var first = AccessRequestDecisions.Decide(AccessRequests.Pending(), AccessDecisionOutcome.Approved, "Akkoord.", Jan, Now).Request;
+        var revised = AccessRequestDecisions.Decide(first, AccessDecisionOutcome.Rejected, "Toch niet.", Jan, Now).Request;
+
+        var marked = AccessRequestDecisions.SetNotification(revised, 1, revised.History[1] with { Notified = true });
+
+        Assert.AreEqual(revised.Decision, marked.Decision);
+        Assert.IsTrue(marked.History[1].Notified);
+        Assert.IsFalse(marked.History[2].Notified);
+    }
 }

@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Scpp.Foundation.Access.Api.Authentication;
+using Scpp.Foundation.Access.Api.Decisions;
+using Scpp.Foundation.Access.Api.Email;
 using Scpp.Foundation.Access.Api.Configuration;
 using Scpp.Foundation.Access.Api.Endpoints;
 using Scpp.Foundation.Access.Api.Google;
@@ -12,6 +14,7 @@ using Scpp.Shared.Api.Hosting.Hosting;
 using Scpp.Shared.Api.Hosting.Logging;
 using Scpp.Shared.Api.Hosting.Telemetry;
 using Scpp.Shared.Api.Hosting.Tracing;
+using Scpp.Shared.Gmail;
 
 namespace Scpp.Foundation.Access.Api;
 
@@ -74,10 +77,11 @@ internal static class AccessApi
     {
         builder.Services.AddSingleton(AccessSettings.Load(builder.Configuration, builder.Environment));
         builder.Services.AddSingleton(FirestoreSettings.Load(builder.Configuration, builder.Environment));
+        builder.Services.AddSingleton(AccessEmailSettings.Load(builder.Configuration, builder.Environment));
     }
 
     /// <summary>
-    /// The services behind submitting. The settings are read from the container when first needed, like the authentication's, so a
+    /// The services behind submitting, deciding and the mail they lead to. The settings are read from the container when first needed, like the authentication's, so a
     /// test can still change the configuration and replace the HTTP transport after this has run.
     /// </summary>
     private static void AddStorage(WebApplicationBuilder builder)
@@ -88,6 +92,10 @@ internal static class AccessApi
         builder.Services.AddSingleton<MetadataTokenSource>();
         builder.Services.AddSingleton<IAccessRequestStore, FirestoreAccessRequestStore>();
         builder.Services.AddSingleton<AccessRequestValidator>();
+        builder.Services.AddGmail(provider => provider.GetRequiredService<AccessEmailSettings>().Credentials);
+        // Transient: the sender holds a typed HTTP client, which must be renewed with its handler.
+        builder.Services.AddTransient<IAccessRequestEmailSender, GmailAccessRequestEmailSender>();
+        builder.Services.AddScoped<AccessDecisionNotifier>();
         builder.Services.AddScoped<AccessRequestsEndpoint>();
         builder.Services.AddScoped<AccessRequestDecisionEndpoint>();
     }

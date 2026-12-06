@@ -1,10 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
-using Scpp.Foundation.Booking.Api.Email;
 using Scpp.Foundation.Booking.Api.Serialization;
 using Scpp.Foundation.Booking.Api.Verification;
 using Scpp.Foundation.Booking.Contracts;
+using Scpp.Shared.Gmail;
 
 namespace Scpp.Foundation.Booking.Api.UnitTests;
 
@@ -24,10 +24,10 @@ public sealed class GmailHostTests
             builder.Configuration["BookingEmail:To"] = "verhuur@scpp.nl";
             builder.Configuration["BOOKING_GMAIL_OAUTH_JSON"] = "{\"client_id\":\"client\",\"client_secret\":\"secret\",\"refresh_token\":\"refresh\"}";
             builder.Services.AddHttpClient<TurnstileVerifier>().ConfigurePrimaryHttpMessageHandler(() => verification);
-            builder.Services.AddHttpClient("gmail-oauth").ConfigurePrimaryHttpMessageHandler(() => oauth);
-            // Change only the existing typed client's transport. Re-registering the
+            builder.Services.AddHttpClient(GmailClients.OAuth).ConfigurePrimaryHttpMessageHandler(() => oauth);
+            // Change only the existing client's transport. Re-registering the
             // sender here would hide a missing production IBookingEmailSender mapping.
-            builder.Services.AddHttpClient(nameof(IBookingEmailSender)).ConfigurePrimaryHttpMessageHandler(() => gmail);
+            builder.Services.AddHttpClient(GmailClients.Send).ConfigurePrimaryHttpMessageHandler(() => gmail);
         });
         await app.StartAsync();
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };

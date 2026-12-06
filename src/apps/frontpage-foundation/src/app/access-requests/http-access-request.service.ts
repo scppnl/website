@@ -29,7 +29,7 @@ function toAccessError(error: unknown): Error {
         return new ForbiddenError();
       case 404:
         return new NotFoundError();
-      // 412: the request changed since it was loaded. 409: older API versions kept retrying, then gave up.
+      // A 409 after email delivery also requires a fresh read of the decision.
       case 409:
       case 412:
         return new ConflictError();
@@ -58,6 +58,8 @@ export class HttpAccessRequestService extends AccessRequestService {
     const requests = await this.send(
       this.http.get<ApiResponse<AccessRequestDto[]> | AccessRequestDto[]>(this.url()),
     );
+    // An older API can serve the list during a rollout. The page offers a fresh load on failure.
+    if (requests?.some((request) => !request.revision)) throw new UnavailableError(null);
     return (requests ?? []).map(toAccessRequest);
   }
 
@@ -69,7 +71,7 @@ export class HttpAccessRequestService extends AccessRequestService {
     const body: AccessDecisionBody = {
       outcome: decision.outcome,
       comment: decision.comment.trim(),
-      notify: false,
+      notify: decision.notify,
     };
     const request = await this.send(
       this.http.put<ApiResponse<AccessRequestDto> | AccessRequestDto>(

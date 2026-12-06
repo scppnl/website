@@ -150,6 +150,9 @@ a separate check requiring a configured frontend URL and real widget tokens.
 
 ## Gmail configuration and rollout
 
+Sending goes through the shared [Gmail library](../../shared/gmail/README.md), which holds the OAuth token
+cache, the send call and the message encoding; this API builds the Dutch text and logs the outcome.
+
 Notifications use `From: noreply@scpp.nl`, `To: verhuur@scpp.nl`, and the applicant's
 validated address as `Reply-To`. The Dutch plain-text message includes every booking
 field and says the request still needs confirmation. No applicant confirmation is sent.

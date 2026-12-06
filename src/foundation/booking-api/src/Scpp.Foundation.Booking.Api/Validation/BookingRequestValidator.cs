@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Scpp.Foundation.Booking.Contracts;
-using Scpp.Foundation.Booking.Api.Email;
+using Scpp.Shared.Gmail;
 
 namespace Scpp.Foundation.Booking.Api.Validation;
 

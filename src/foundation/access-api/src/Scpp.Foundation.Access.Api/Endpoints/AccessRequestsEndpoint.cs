@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.IdentityModel.JsonWebTokens;
 using Scpp.Foundation.Access.Api.Authentication;
+using Scpp.Foundation.Access.Api.Email;
 using Scpp.Foundation.Access.Api.Google;
 using Scpp.Foundation.Access.Api.Serialization;
 using Scpp.Foundation.Access.Api.Storage;
@@ -14,17 +16,18 @@ namespace Scpp.Foundation.Access.Api.Endpoints;
 /// The collection of access requests. Submitting is open to every signed-in user; reading is for managers.
 /// </summary>
 internal sealed class AccessRequestsEndpoint(
-    AccessRequestValidator validator, IAccessRequestStore store, TimeProvider clock, ILogger<AccessRequestsEndpoint> logger)
+    AccessRequestValidator validator, IAccessRequestStore store, IAccessRequestEmailSender email, TimeProvider clock, ILogger<AccessRequestsEndpoint> logger)
 {
     /// <summary>
     /// <c>POST /access-requests</c>: 201 with <c>Location</c> and the request, 400 for invalid input, 403 when the session has no
-    /// e-mail address, or 503 when the request could not be stored. The requester is the signed-in user, never the body.
+    /// e-mail address, or 503 when the request could not be stored. The requester is the signed-in user, never the body. Once it is
+    /// stored the board can be mailed once per requester per UTC hour. E-mail does not change the answer.
     /// </summary>
     internal async Task<Results<ApiResult<AccessRequestDto>, ApiErrorResult>> PostAsync(
         SubmitAccessRequestDto request, ClaimsPrincipal user, CancellationToken cancellationToken)
     {
-        if (user.ToPerson() is not { } requester) {
-            return ApiResults.Forbidden("The session has no e-mail address");
+        if (user.ToPerson() is not { } requester || user.FindFirstValue(JwtRegisteredClaimNames.Sub) is not { Length: > 0 } memberId) {
+            return ApiResults.Forbidden("The session does not identify a requester");
         }
 
         var errors = validator.Validate(request);
@@ -32,10 +35,25 @@ internal sealed class AccessRequestsEndpoint(
             return ApiResults.Validation(errors);
         }
 
+        StoredAccessRequest created;
+        try {
+            created = await store.CreateAsync(NewRequest(request, requester), cancellationToken);
+        } catch (GoogleUnavailableException exception) {
+            logger.LogError(exception, "Access request could not be stored: {FailureCategory}", exception.Category);
+            return ApiResults.Unavailable("The request could not be saved");
+        }
+
+        logger.LogInformation("Access request {AccessRequestId} submitted for {LockCount} locks", created.Request.Id, created.Request.Locks.Count);
+        await NotifyBoardAsync(created.Request, memberId);
+        return ApiResults.Created($"/access-requests/{created.Request.Id}", created.ToDto(), AccessJsonContext.Default.ApiResponseAccessRequestDto);
+    }
+
+    private AccessRequestRecord NewRequest(SubmitAccessRequestDto request, AccessRequestPerson requester)
+    {
         // Seconds are plenty, and the stored and returned values then agree to the digit.
         var submittedAt = DateTimeOffset.FromUnixTimeSeconds(clock.GetUtcNow().ToUnixTimeSeconds());
         var end = request.End.ToUniversalTime();
-        var stored = new AccessRequestRecord
+        return new AccessRequestRecord
         {
             Id = AccessRequestId.New(),
             Requester = requester,
@@ -47,17 +65,18 @@ internal sealed class AccessRequestsEndpoint(
             ExpiresAt = AccessRequestRetention.ExpiresAt(end),
             History = [new AccessRequestHistoryRecord { Event = AccessHistoryEvent.Submitted, At = submittedAt }],
         };
+    }
 
-        StoredAccessRequest created;
+    private async Task NotifyBoardAsync(AccessRequestRecord request, string memberId)
+    {
         try {
-            created = await store.CreateAsync(stored, cancellationToken);
+            // The request is stored. Complete the notification if the requester closes the page.
+            if (await store.TryClaimBoardNotificationAsync(memberId, request.SubmittedAt, CancellationToken.None)) {
+                await email.SendSubmittedAsync(request, CancellationToken.None);
+            }
         } catch (GoogleUnavailableException exception) {
-            logger.LogError(exception, "Access request could not be stored: {FailureCategory}", exception.Category);
-            return ApiResults.Unavailable("The request could not be saved");
+            logger.LogWarning(exception, "Access request {AccessRequestId}: board e-mail claim could not be confirmed ({FailureCategory})", request.Id, exception.Category);
         }
-
-        logger.LogInformation("Access request {AccessRequestId} submitted for {LockCount} locks", created.Request.Id, created.Request.Locks.Count);
-        return ApiResults.Created($"/access-requests/{created.Request.Id}", created.ToDto(), AccessJsonContext.Default.ApiResponseAccessRequestDto);
     }
 
     /// <summary>

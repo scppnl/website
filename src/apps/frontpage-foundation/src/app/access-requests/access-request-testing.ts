@@ -220,6 +220,8 @@ export class FakeAccessRequestService extends AccessRequestService {
   private readonly failures = new Map<string, { error: Error; before?: () => void }[]>();
   private revisions = 0;
 
+  private readonly mailFailures = new Set<string>();
+
   constructor(
     private requests: readonly AccessRequest[] = sampleAccessRequests(),
     /** The manager who decides. */
@@ -232,6 +234,14 @@ export class FakeAccessRequestService extends AccessRequestService {
   fail(key: string, error: Error, before?: () => void): void {
     this.failures.set(key, [...(this.failures.get(key) ?? []), { error, before }]);
   }
+
+  /** The mail of the next decision on this request fails, as when Gmail is down: the decision stands. */
+  failMail(id: string): void {
+    this.mailFailures.add(id);
+  }
+
+  /** The `notify` of every decision that was sent, in order. */
+  readonly notifies: boolean[] = [];
 
   /**
    * Changes the stored requests, as somebody else would: a request that is not the object it was
@@ -263,6 +273,7 @@ export class FakeAccessRequestService extends AccessRequestService {
     revision: string,
   ): Promise<AccessRequest> {
     this.begin(`decide:${id}`);
+    this.notifies.push(decision.notify);
     const comment = decision.comment.trim();
     if (comment.length > MAX_COMMENT_LENGTH) {
       throw new ValidationError({
@@ -273,13 +284,15 @@ export class FakeAccessRequestService extends AccessRequestService {
     if (request.status === decision.outcome && (request.comment ?? '') === comment) return request;
 
     const at = new Date().toISOString();
+    // Like the API: a mail that was asked for and could not be sent leaves `notified` false.
+    const notified = decision.notify && !this.mailFailures.delete(id);
     return this.save({
       ...request,
       status: decision.outcome,
       decidedBy: this.manager.name,
       decidedAt: at,
       comment,
-      notified: false,
+      notified,
       history: [
         ...request.history,
         {
@@ -287,7 +300,7 @@ export class FakeAccessRequestService extends AccessRequestService {
           at,
           revised: request.status !== 'pending',
           by: this.manager.name,
-          notified: false,
+          notified,
         },
       ],
     });
