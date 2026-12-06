@@ -73,6 +73,15 @@ locals {
         Access__ManagePermission = "access-requests.manage"
         # The project whose Firestore database holds the requests (the `access-requests` collection).
         Access__Firestore__ProjectId = local.project_id
+        # The mail the API sends (Gmail, as the noreply mailbox): decisions to requesters, new requests to the board.
+        AccessEmail__From    = "noreply@blokhutdewildert.nl"
+        AccessEmail__ReplyTo = "stichting@scpp.nl"
+        AccessEmail__BoardTo = "stichting@scpp.nl"
+        # Where the board mail links to: the manager page of the foundation site.
+        AccessEmail__ManageUrl = "https://blokhutdewildert.nl/beheer/toegangsaanvragen"
+      }
+      additional_secrets = {
+        ACCESS_GMAIL_OAUTH_JSON = google_secret_manager_secret.access_gmail_oauth.secret_id
       }
       # Only used when the service is first created; CI deploys every later image.
       image = "us-docker.pkg.dev/cloudrun/container/hello"
