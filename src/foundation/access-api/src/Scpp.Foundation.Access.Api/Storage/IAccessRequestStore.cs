@@ -14,6 +14,9 @@ internal interface IAccessRequestStore
     /// </summary>
     Task<AccessRequestRecord> CreateAsync(AccessRequestRecord request, CancellationToken cancellationToken);
 
+    /// <summary>Reserves the board e-mail for this requester and UTC hour, if it has not already been reserved.</summary>
+    Task<bool> TryClaimBoardNotificationAsync(string memberId, DateTimeOffset submittedAt, CancellationToken cancellationToken);
+
     /// <summary>The request with this id, or null when there is none.</summary>
     Task<StoredAccessRequest?> GetAsync(string id, CancellationToken cancellationToken);
 

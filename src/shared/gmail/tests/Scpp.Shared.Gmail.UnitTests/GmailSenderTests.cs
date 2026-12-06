@@ -50,6 +50,7 @@ public sealed class GmailSenderTests
         Assert.IsFalse(result.Accepted);
         Assert.IsNull(result.MessageId);
         Assert.AreEqual(category, result.FailureCategory);
+        Assert.AreEqual(oauth || status < 500, result.SafeToRetry);
         Assert.AreEqual(oauth ? 1 : 2, stub.Requests.Count);
     }
 
@@ -73,6 +74,7 @@ public sealed class GmailSenderTests
         var result = await SendAsync(stub);
         Assert.IsFalse(result.Accepted);
         Assert.AreEqual(category, result.FailureCategory);
+        Assert.AreEqual(oauth, result.SafeToRetry);
     }
 
     [TestMethod]

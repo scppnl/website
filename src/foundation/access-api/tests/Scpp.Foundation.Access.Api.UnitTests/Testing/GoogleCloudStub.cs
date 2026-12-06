@@ -16,16 +16,19 @@ namespace Scpp.Foundation.Access.Api.UnitTests.Testing;
 internal sealed class GoogleCloudStub : HttpMessageHandler
 {
     private const string DocumentsMarker = "/documents";
+    private const string BoardNotificationCollection = "/access-request-board-notifications";
     private const string ConflictBody = """{"error":{"code":400,"message":"The request was rejected.","status":"FAILED_PRECONDITION"}}""";
 
     private readonly ConcurrentQueue<HttpStatusCode> firestoreStatuses = new();
     private readonly Dictionary<string, StubFirestoreDocument> documents = [];
+    private readonly HashSet<string> boardNotificationClaims = [];
     private readonly Lock gate = new();
     private int metadataRequests;
     private int writes;
     private int conflictsToCause;
     private int failNextUpdate;
     private int deleteBeforeUpdate;
+    private int updatesToSkip;
 
     internal ConcurrentQueue<FirestoreCall> FirestoreCalls { get; } = new();
 
@@ -35,6 +38,8 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
     internal ConcurrentQueue<string?> MetadataScopes { get; } = new();
 
     internal HttpStatusCode MetadataStatus { get; set; } = HttpStatusCode.OK;
+
+    internal HttpStatusCode BoardNotificationStatus { get; set; } = HttpStatusCode.OK;
 
     /// <summary>When set, Firestore cannot be reached at all.</summary>
     internal Exception? FirestoreFailure { get; set; }
@@ -49,6 +54,12 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
 
     /// <summary>Another writer changes the document just before each of the next <paramref name="count"/> updates, so they fail their precondition.</summary>
     internal void ChangeBehindTheApi(int count) => Volatile.Write(ref conflictsToCause, count);
+
+    /// <summary>
+    /// The next <paramref name="count"/> updates go through untouched, whatever else is set up to make updates conflict or fail: the
+    /// trouble starts with the one after them.
+    /// </summary>
+    internal void AfterUpdates(int count) => Volatile.Write(ref updatesToSkip, count);
 
     /// <summary>Puts a request in the collection as the API would have stored it.</summary>
     internal void Seed(AccessRequestRecord request)
@@ -124,6 +135,19 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
     private async Task<HttpResponseMessage> FirestoreAsync(HttpRequestMessage request, Uri uri, CancellationToken cancellationToken)
     {
         var query = QueryHelpers.ParseQuery(uri.Query);
+        var target = uri.AbsolutePath[(uri.AbsolutePath.IndexOf(DocumentsMarker, StringComparison.Ordinal) + DocumentsMarker.Length)..];
+        if (target == BoardNotificationCollection && request.Method == HttpMethod.Post) {
+            lock (gate) {
+                if (BoardNotificationStatus != HttpStatusCode.OK) {
+                    return Json(BoardNotificationStatus, "{}");
+                }
+
+                return boardNotificationClaims.Add(query["documentId"].ToString())
+                    ? Json(HttpStatusCode.OK, "{}")
+                    : Json(HttpStatusCode.Conflict, """{"error":{"code":409,"status":"ALREADY_EXISTS"}}""");
+            }
+        }
+
         var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken);
         FirestoreCalls.Enqueue(new(
             query.TryGetValue("documentId", out var documentId) ? documentId.ToString() : null,
@@ -140,7 +164,6 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
             return Json(status, "{}");
         }
 
-        var target = uri.AbsolutePath[(uri.AbsolutePath.IndexOf(DocumentsMarker, StringComparison.Ordinal) + DocumentsMarker.Length)..];
         lock (gate) {
             return target switch
             {
@@ -192,7 +215,10 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
     /// <summary>A patch with an update mask: the fields named in the mask are replaced by the body's, or removed when the body has none.</summary>
     private HttpResponseMessage Update(string id, Dictionary<string, Microsoft.Extensions.Primitives.StringValues> query, string body)
     {
-        if (Interlocked.Exchange(ref deleteBeforeUpdate, 0) == 1) {
+        var skipped = Volatile.Read(ref updatesToSkip) > 0;
+        if (skipped) {
+            Interlocked.Decrement(ref updatesToSkip);
+        } else if (Interlocked.Exchange(ref deleteBeforeUpdate, 0) == 1) {
             documents.Remove(id);
         }
 
@@ -200,14 +226,16 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
             return Json(HttpStatusCode.NotFound, """{"error":{"code":404,"status":"NOT_FOUND"}}""");
         }
 
-        if (Interlocked.Exchange(ref failNextUpdate, 0) is var failure and > 0) {
-            return Json((HttpStatusCode)failure, "{}");
-        }
+        if (!skipped) {
+            if (Interlocked.Exchange(ref failNextUpdate, 0) is var failure and > 0) {
+                return Json((HttpStatusCode)failure, "{}");
+            }
 
-        if (Interlocked.Decrement(ref conflictsToCause) >= 0) {
-            document.UpdateTime = NextVersion();
-        } else {
-            Interlocked.Exchange(ref conflictsToCause, 0);
+            if (Interlocked.Decrement(ref conflictsToCause) >= 0) {
+                document.UpdateTime = NextVersion();
+            } else {
+                Interlocked.Exchange(ref conflictsToCause, 0);
+            }
         }
 
         if (!query.TryGetValue("currentDocument.updateTime", out var expected) || expected.ToString() != document.UpdateTime) {

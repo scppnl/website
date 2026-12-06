@@ -5,6 +5,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] - 2026-12-06
+
+### Added
+
+- The manager page can e-mail the requester the decision. The checkbox "Stuur … een e-mail met het
+  besluit en de toelichting" is on by default, because the request page promises an e-mail, and
+  its note says what happens either way. The decision sends `notify` to the access API (access API
+  1.0.2 or later does the sending).
+- What the message after saving says follows the API's answer (`notified`), not the checkbox:
+  - "E-mail verstuurd naar {voornaam}" when every mail went out, with the reminder that "Ongedaan
+    maken" does not take a sent e-mail back;
+  - "De e-mail kon niet worden verstuurd: laat {voornaam} het besluit zelf weten" when the decision
+    is saved but the mail is not;
+  - "Niet alle e-mails konden worden verstuurd (2 van 3)" for a series, which is one mail per request;
+  - "E-mail was al verstuurd naar {voornaam}" when the box was turned off and the returned
+    decision was already mailed;
+  - "Er is geen e-mail verstuurd" when the box was turned off and the decision has no recorded mail.
+- The history of a request shows "e-mail verstuurd" once the API recorded the mail.
+
+### Changed
+
+- "Ongedaan maken" never e-mails anyone: it sends `notify: false`.
+- The comment hint says the requester gets the comment in the e-mail while the box is ticked.
+
 ## [1.0.0] - 2026-12-06
 
 ### Added

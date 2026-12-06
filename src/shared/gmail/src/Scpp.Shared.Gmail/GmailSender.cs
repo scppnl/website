@@ -35,10 +35,11 @@ public sealed class GmailSender(HttpClient client, GmailTokenProvider tokens)
         catch (Exception exception) when (exception is GmailDeliveryException or HttpRequestException or JsonException ||
             exception is OperationCanceledException && (sendStarted || !cancellationToken.IsCancellationRequested))
         {
-            return GmailSendResult.Failure(exception switch {
+            var category = exception switch {
                 GmailDeliveryException failure => failure.Category,
                 OperationCanceledException => "timeout", JsonException => "invalid-response", _ => "network"
-            });
+            };
+            return sendStarted ? GmailSendResult.Unconfirmed(category) : GmailSendResult.RetryableFailure(category);
         }
     }
 
@@ -56,11 +57,14 @@ public sealed class GmailSender(HttpClient client, GmailTokenProvider tokens)
     {
         if (response.StatusCode == HttpStatusCode.Unauthorized) {
             await tokens.InvalidateAsync(token, cancellationToken);
-            throw new GmailDeliveryException("gmail-unauthorized");
+            return GmailSendResult.RetryableFailure("gmail-unauthorized");
         }
 
         if (!response.IsSuccessStatusCode) {
-            throw new GmailDeliveryException("gmail-rejected");
+            var status = (int)response.StatusCode;
+            return status is >= 400 and < 500 && response.StatusCode != HttpStatusCode.RequestTimeout
+                ? GmailSendResult.RetryableFailure("gmail-rejected")
+                : GmailSendResult.Unconfirmed("gmail-rejected");
         }
 
         var result = await response.Content.ReadFromJsonAsync(GmailJsonContext.Default.GmailSendResponse, cancellationToken);

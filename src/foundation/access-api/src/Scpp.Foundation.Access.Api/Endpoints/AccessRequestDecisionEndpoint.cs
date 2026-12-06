@@ -14,14 +14,17 @@ namespace Scpp.Foundation.Access.Api.Endpoints;
 /// The decision on one access request, a sub-resource that exists once a manager has decided. Managers only, and never on
 /// their own request. The manager recorded with a decision is the signed-in user, never something from the body.
 /// </summary>
-internal sealed class AccessRequestDecisionEndpoint(IAccessRequestStore store, TimeProvider clock, ILogger<AccessRequestDecisionEndpoint> logger)
+internal sealed class AccessRequestDecisionEndpoint(
+    IAccessRequestStore store, AccessDecisionNotifier notifier, TimeProvider clock, ILogger<AccessRequestDecisionEndpoint> logger)
 {
     /// <summary>How often a change is tried again when another manager changed the request in between.</summary>
     private const int Attempts = 3;
 
     /// <summary>
     /// <c>PUT /access-requests/{id}/decision</c>: sets or replaces the decision. Idempotent. 200 with the updated request, 400
-    /// for invalid input, 403 for the manager's own request, 404, 409 when others kept changing the request, or 503.
+    /// for invalid input, 403 for the manager's own request, 404, 409 when others kept changing the request, or 503. With
+    /// <c>notify</c> the requester is mailed the decision once it is stored, unless they were mailed it already; a mail that
+    /// fails leaves the decision as it is, with <c>notified</c> false.
     /// </summary>
     internal async Task<Results<ApiResult<AccessRequestDto>, ApiErrorResult>> PutAsync(
         string id, AccessRequestDecisionDto decision, ClaimsPrincipal user, CancellationToken cancellationToken)
@@ -38,7 +41,11 @@ internal sealed class AccessRequestDecisionEndpoint(IAccessRequestStore store, T
             AccessRequestDecisions.Decide(request, decision.Outcome, comment, manager, clock.GetUtcNow()), cancellationToken);
         if (result is { Kind: AccessRequestDecisionResultKind.Applied, Request: { } decided }) {
             logger.LogInformation("Access request {AccessRequestId} is {Status}", decided.Id, decided.Status);
-            return ApiResults.Ok(decided.ToDto(), AccessJsonContext.Default.ApiResponseAccessRequestDto);
+            // The decision is stored: finish the mail even when the manager's browser goes away.
+            var current = decision.Notify ? await notifier.NotifyAsync(decided, CancellationToken.None) : decided;
+            return current is { } saved
+                ? ApiResults.Ok(saved.ToDto(), AccessJsonContext.Default.ApiResponseAccessRequestDto)
+                : Problem(AccessRequestDecisionResultKind.Conflict);
         }
 
         if (result.Kind == AccessRequestDecisionResultKind.NotFound) {

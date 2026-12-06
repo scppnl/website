@@ -90,7 +90,7 @@ export function formatLength(
 
 /**
  * "Goedgekeurd door Karin Willems · e-mail verstuurd", or the matching line for the other events.
- * The API sends no e-mail yet, so `notified` is false until it does.
+ * "E-mail verstuurd" only when the API says its mail was accepted.
  */
 export function historyLabel(entry: AccessRequestHistoryEntry): string {
   if (entry.event === 'submitted') return 'Ingediend via het formulier';

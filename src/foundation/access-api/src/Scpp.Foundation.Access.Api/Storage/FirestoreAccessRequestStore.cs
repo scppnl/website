@@ -1,6 +1,9 @@
 using System.Buffers;
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Scpp.Foundation.Access.Api.Configuration;
 using Scpp.Foundation.Access.Api.Google;
@@ -18,6 +21,7 @@ internal sealed class FirestoreAccessRequestStore(
     IHttpClientFactory clients, MetadataTokenSource tokens, FirestoreSettings settings, TimeProvider clock) : IAccessRequestStore
 {
     internal const string Collection = "access-requests";
+    private const string BoardNotificationClaims = "access-request-board-notifications";
 
     /// <summary>An id is random, so a clash is not expected; a few fresh ids make it harmless anyway.</summary>
     private const int Attempts = 3;
@@ -25,7 +29,7 @@ internal sealed class FirestoreAccessRequestStore(
     public async Task<AccessRequestRecord> CreateAsync(AccessRequestRecord request, CancellationToken cancellationToken)
     {
         for (var attempt = 1; attempt <= Attempts; attempt++) {
-            if (await TryCreateAsync(request, cancellationToken)) {
+            if (await TryCreateAsync(Collection, request.Id, FirestoreAccessRequestDocument.ToContent(request), cancellationToken)) {
                 return request;
             }
 
@@ -33,6 +37,17 @@ internal sealed class FirestoreAccessRequestStore(
         }
 
         throw new GoogleUnavailableException("id-conflict");
+    }
+
+    public Task<bool> TryClaimBoardNotificationAsync(string memberId, DateTimeOffset submittedAt, CancellationToken cancellationToken)
+    {
+        const long secondsPerHour = 3600;
+        var hour = submittedAt.ToUnixTimeSeconds() / secondsPerHour;
+        var expiresAt = DateTimeOffset.FromUnixTimeSeconds((hour + 1) * secondsPerHour);
+        // Every API instance competes to create the same document without storing the member ID.
+        var key = string.Create(CultureInfo.InvariantCulture, $"{hour}:{memberId}");
+        var id = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
+        return TryCreateAsync(BoardNotificationClaims, id, FirestoreAccessRequestDocument.ToExpirationContent(expiresAt), cancellationToken);
     }
 
     public async Task<StoredAccessRequest?> GetAsync(string id, CancellationToken cancellationToken)
@@ -100,12 +115,12 @@ internal sealed class FirestoreAccessRequestStore(
     private bool IsExpired(AccessRequestRecord request) => request.ExpiresAt <= clock.GetUtcNow();
 
     /// <summary>Creates the document; false when the id is already taken.</summary>
-    private async Task<bool> TryCreateAsync(AccessRequestRecord request, CancellationToken cancellationToken)
+    private async Task<bool> TryCreateAsync(string collection, string id, HttpContent content, CancellationToken cancellationToken)
     {
-        var uri = new Uri(settings.BaseUri, $"{DocumentsPath}/{Collection}?documentId={Uri.EscapeDataString(request.Id)}");
+        var uri = new Uri(settings.BaseUri, $"{DocumentsPath}/{collection}?documentId={Uri.EscapeDataString(id)}");
         using var message = new HttpRequestMessage(HttpMethod.Post, uri)
         {
-            Content = FirestoreAccessRequestDocument.ToContent(request),
+            Content = content,
         };
         using var response = await SendAsync(message, cancellationToken);
         if (response.StatusCode == HttpStatusCode.Conflict) {

@@ -119,6 +119,19 @@ Periods are clubhouse time (`Europe/Amsterdam`) whatever the browser's time zone
 check, the summary and the confirmation use that zone, and the request sends the matching UTC
 instants (`2026-12-28T16:00:00.000Z`).
 
+### Deciding and the e-mail
+
+On `/beheer/toegangsaanvragen` a manager approves or rejects a request (`PUT .../decision`), and the
+form's checkbox "Stuur {voornaam} een e-mail met het besluit en de toelichting" is ticked unless
+the manager turns it off. It becomes the body's `notify`; the access API mails the requester after
+the decision is stored, and answers with `notified` (see its
+[E-mail section](../../foundation/access-api/README.md#e-mail)). A mail that fails does not fail
+the decision. The message after saving uses the returned delivery state, including decisions that
+were already mailed when the checkbox was off. For a series, it shows how many decisions were
+mailed so the manager knows whether to tell the requester themselves.
+"Ongedaan maken" only withdraws or restores the decision: it sends no mail, and the
+message warns that a mail that was sent stays sent.
+
 ## Turnstile protection
 
 Contact submissions require a current Turnstile token. Set the public site key

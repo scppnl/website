@@ -53,7 +53,7 @@ export class HttpAccessRequestService extends AccessRequestService {
     const body: AccessDecisionBody = {
       outcome: decision.outcome,
       comment: decision.comment.trim(),
-      notify: false,
+      notify: decision.notify,
     };
     const request = await this.send(
       this.http.put<ApiResponse<AccessRequestDto> | AccessRequestDto>(
