@@ -31,6 +31,7 @@ public sealed class GetAccessRequestTests
         Assert.AreEqual("pending", root.GetProperty("status").GetString());
         Assert.AreEqual(AccessTestHost.Instant(request.SubmittedAt), root.GetProperty("submittedAt").GetString());
         Assert.IsFalse(root.TryGetProperty("decision", out _));
+        Assert.AreEqual(host.Cloud.Revision(AccessRequests.Id), root.GetProperty("revision").GetString());
         var history = root.GetProperty("history").EnumerateArray().Single();
         Assert.AreEqual("submitted", history.GetProperty("event").GetString());
         Assert.IsFalse(history.GetProperty("revised").GetBoolean());

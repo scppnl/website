@@ -24,6 +24,7 @@ public sealed class SubmitAccessRequestTests
         var root = body;
         var id = root.GetProperty("id").GetString()!;
         Assert.AreEqual($"/access-requests/{id}", response.Headers.Location!.OriginalString);
+        Assert.AreEqual(host.Cloud.Revision(id), root.GetProperty("revision").GetString(), "the member's request starts at the version a manager will see");
         Assert.AreEqual("mila@scpp.nl", root.GetProperty("requester").GetProperty("email").GetString());
         Assert.AreEqual("Mila Koster", root.GetProperty("requester").GetProperty("name").GetString());
         CollectionAssert.AreEqual(new[] { "voordeur-grote-gebouw", "magazijn-buitendeur" },

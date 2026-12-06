@@ -226,8 +226,10 @@ jobs:
 
   deploy:
     name: Publish
-    needs: check
+    needs: [check, deploy-api]
+    # Site-only runs skip deploy-api. Partial API releases can still serve compatible sites.
     if: >-
+      !cancelled() && needs.check.result == 'success' &&
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       needs.check.outputs.sites != '' && needs.check.outputs.sites != '[]'
@@ -272,6 +274,11 @@ jobs:
       - name: Validate restored hosting artifact
         working-directory: ${{ steps.site.outputs.directory }}
         run: npm run check:hosting
+      - name: Check access API decision support
+        if: matrix.project == 'frontpage-foundation' && vars.ACCESS_API_BASE_URL != ''
+        run: node eng/production.mjs check-access
+        env:
+          ACCESS_API_BASE_URL: ${{ vars.ACCESS_API_BASE_URL }}
       - name: Publish existing Worker
         id: publish
         run: node eng/production.mjs deploy "$PROJECT"

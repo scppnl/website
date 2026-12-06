@@ -12,8 +12,8 @@ internal enum AccessRequestDecisionResultKind
     /// <summary>The manager made the request themselves; someone else has to decide.</summary>
     OwnRequest,
 
-    /// <summary>Other managers kept changing the request while this one tried, so nothing was written.</summary>
-    Conflict,
+    /// <summary>The request is not at the version the manager saw (somebody changed it since), so nothing was written.</summary>
+    Stale,
 
     /// <summary>The store could not be reached or answered with something unusable.</summary>
     Unavailable,

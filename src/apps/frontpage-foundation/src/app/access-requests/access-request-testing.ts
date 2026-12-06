@@ -1,6 +1,17 @@
 import { amsterdamDay, amsterdamInstant } from './amsterdam-time';
-import { AccessLock, accessLocks, AccessRequest, AccessRequestDecision } from './access-request';
-import { ForbiddenError, NotFoundError } from './access-request-errors';
+import {
+  AccessLock,
+  accessLocks,
+  AccessRequest,
+  AccessRequestDecision,
+  MAX_COMMENT_LENGTH,
+} from './access-request';
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from './access-request-errors';
 import { AccessRequestService } from './access-request.service';
 
 const SPEC = /^(-?\d+) (\d{2}):(\d{2})$/;
@@ -34,6 +45,7 @@ export function sampleAccessRequests(now: Date = new Date()): AccessRequest[] {
     submitted: string,
   ): AccessRequest => ({
     id,
+    revision: `${id}-r1`,
     name,
     email,
     locks,
@@ -197,13 +209,17 @@ export function sampleAccessRequests(now: Date = new Date()): AccessRequest[] {
 /**
  * An in-memory `AccessRequestService` for tests, which answers like the API: a decision is
  * recorded with who made it, a different decision on a decided request is a revision, taking it
- * back adds a `withdrawn` entry, and nobody decides their own request. `fail()` makes a call fail
- * once, to test what the page does with an error.
+ * back adds a `withdrawn` entry, and nobody decides their own request. Every change gives the
+ * request a new `revision`, and a change that names another one than the stored one is refused
+ * with a `ConflictError`, as the API's `412` is. `fail()` makes a call fail once, to test what the
+ * page does with an error.
  */
 export class FakeAccessRequestService extends AccessRequestService {
   /** Every call, as `list`, `decide:<id>` or `withdraw:<id>`. */
   readonly calls: string[] = [];
   private readonly failures = new Map<string, { error: Error; before?: () => void }[]>();
+  private revisions = 0;
+
   private readonly mailFailures = new Set<string>();
 
   constructor(
@@ -227,9 +243,19 @@ export class FakeAccessRequestService extends AccessRequestService {
   /** The `notify` of every decision that was sent, in order. */
   readonly notifies: boolean[] = [];
 
-  /** Changes the stored requests, as somebody else would. */
+  /**
+   * Changes the stored requests, as somebody else would: a request that is not the object it was
+   * (and has not been given a revision of its own) gets a new revision, so a screen that still has
+   * the old one is stale.
+   */
   replace(requests: readonly AccessRequest[]): void {
-    this.requests = requests;
+    const before = new Map(this.requests.map((request) => [request.id, request]));
+    this.requests = requests.map((request) => {
+      const earlier = before.get(request.id);
+      return earlier && earlier !== request && earlier.revision === request.revision
+        ? { ...request, revision: this.nextRevision(request.id) }
+        : request;
+    });
   }
 
   get stored(): readonly AccessRequest[] {
@@ -241,11 +267,20 @@ export class FakeAccessRequestService extends AccessRequestService {
     return [...this.requests];
   }
 
-  async decide(id: string, decision: AccessRequestDecision): Promise<AccessRequest> {
+  async decide(
+    id: string,
+    decision: AccessRequestDecision,
+    revision: string,
+  ): Promise<AccessRequest> {
     this.begin(`decide:${id}`);
     this.notifies.push(decision.notify);
-    const request = this.find(id);
     const comment = decision.comment.trim();
+    if (comment.length > MAX_COMMENT_LENGTH) {
+      throw new ValidationError({
+        comment: [`Keep the comment to ${MAX_COMMENT_LENGTH} characters.`],
+      });
+    }
+    const request = this.find(id, revision);
     if (request.status === decision.outcome && (request.comment ?? '') === comment) return request;
 
     const at = new Date().toISOString();
@@ -271,9 +306,9 @@ export class FakeAccessRequestService extends AccessRequestService {
     });
   }
 
-  async withdraw(id: string): Promise<AccessRequest> {
+  async withdraw(id: string, revision: string): Promise<AccessRequest> {
     this.begin(`withdraw:${id}`);
-    const request = this.find(id);
+    const request = this.find(id, revision);
     if (request.status === 'pending') throw new NotFoundError();
     const { decidedBy, decidedAt, comment, notified, ...open } = request;
     (void decidedBy, decidedAt, comment, notified);
@@ -296,17 +331,24 @@ export class FakeAccessRequestService extends AccessRequestService {
     }
   }
 
-  private find(id: string): AccessRequest {
+  private find(id: string, revision: string): AccessRequest {
     const request = this.requests.find((candidate) => candidate.id === id);
     if (!request) throw new NotFoundError();
     if (request.email === this.manager.email) throw new ForbiddenError();
+    if (request.revision !== revision) throw new ConflictError();
     return request;
   }
 
   private save(request: AccessRequest): AccessRequest {
+    const saved = { ...request, revision: this.nextRevision(request.id) };
     this.requests = this.requests.map((candidate) =>
-      candidate.id === request.id ? request : candidate,
+      candidate.id === saved.id ? saved : candidate,
     );
-    return request;
+    return saved;
+  }
+
+  private nextRevision(id: string): string {
+    this.revisions += 1;
+    return `${id}-r${this.revisions + 1}`;
   }
 }

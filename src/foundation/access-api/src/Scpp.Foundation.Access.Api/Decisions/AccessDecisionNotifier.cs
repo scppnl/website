@@ -10,7 +10,7 @@ internal sealed class AccessDecisionNotifier(IAccessRequestStore store, IAccessR
     private const int Attempts = 3;
 
     /// <summary>Mails the stored revision. Returns null when the decision changed or its current state could not be confirmed.</summary>
-    internal async Task<AccessRequestRecord?> NotifyAsync(AccessRequestRecord decided, CancellationToken cancellationToken)
+    internal async Task<StoredAccessRequest?> NotifyAsync(AccessRequestRecord decided, CancellationToken cancellationToken)
     {
         try {
             return await TryNotifyAsync(decided, cancellationToken);
@@ -20,7 +20,7 @@ internal sealed class AccessDecisionNotifier(IAccessRequestStore store, IAccessR
         }
     }
 
-    private async Task<AccessRequestRecord?> TryNotifyAsync(AccessRequestRecord decided, CancellationToken cancellationToken)
+    private async Task<StoredAccessRequest?> TryNotifyAsync(AccessRequestRecord decided, CancellationToken cancellationToken)
     {
         // History is append-only. Its zero-based position identifies a revision even when two decisions share a timestamp.
         var revision = decided.History.Count - 1;
@@ -33,11 +33,11 @@ internal sealed class AccessDecisionNotifier(IAccessRequestStore store, IAccessR
             var request = stored.Request;
             var entry = request.History[revision];
             if (request.Decision!.Notified || entry.NotificationClaim is not null) {
-                return request;
+                return stored;
             }
 
             var claimed = AccessRequestDecisions.SetNotification(request, revision, entry with { NotificationClaim = claim });
-            if (await store.UpdateAsync(claimed, stored.UpdateTime, cancellationToken) == AccessRequestUpdateResult.Updated) {
+            if (await store.UpdateAsync(claimed, stored.UpdateTime, cancellationToken) is { Result: AccessRequestUpdateResult.Updated }) {
                 var delivery = await sender.SendDecisionAsync(request, cancellationToken);
                 return await CompleteAsync(request.Id, revision, claim, delivery, cancellationToken);
             }
@@ -46,7 +46,7 @@ internal sealed class AccessDecisionNotifier(IAccessRequestStore store, IAccessR
         return null;
     }
 
-    private async Task<AccessRequestRecord?> CompleteAsync(
+    private async Task<StoredAccessRequest?> CompleteAsync(
         string id, int revision, string claim, AccessEmailDelivery delivery, CancellationToken cancellationToken)
     {
         string failure = "conflict";
@@ -60,14 +60,16 @@ internal sealed class AccessDecisionNotifier(IAccessRequestStore store, IAccessR
                 // A lost response from Gmail leaves the claim in place. Retrying could send a second e-mail.
                 if (delivery == AccessEmailDelivery.Unconfirmed || revision >= request.History.Count ||
                     request.History[revision] is not { NotificationClaim: { } owner } entry || owner != claim) {
-                    return IsCurrent(request, revision) ? request : null;
+                    return IsCurrent(request, revision) ? stored : null;
                 }
 
                 var completed = AccessRequestDecisions.SetNotification(request, revision,
                     entry with { NotificationClaim = null, Notified = delivery == AccessEmailDelivery.Accepted });
                 var result = await store.UpdateAsync(completed, stored.UpdateTime, cancellationToken);
-                if (result != AccessRequestUpdateResult.Conflict) {
-                    return result == AccessRequestUpdateResult.Updated && IsCurrent(completed, revision) ? completed : null;
+                if (result.Result != AccessRequestUpdateResult.Conflict) {
+                    return result is { Result: AccessRequestUpdateResult.Updated, UpdateTime: { } updateTime } && IsCurrent(completed, revision)
+                        ? new StoredAccessRequest(completed, updateTime)
+                        : null;
                 }
             } catch (GoogleUnavailableException exception) {
                 failure = exception.Category;

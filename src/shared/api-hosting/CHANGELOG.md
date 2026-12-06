@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.2] - 2026-12-06
+
+### Fixed
+
+- The spans still waiting when the host stops are always sent: the tracer provider is shut down, which
+  waits for the batch exporter to empty its queue, instead of flushed, which could return before the
+  export in progress had arrived.
+
 ## [0.0.1] - 2026-12-06
 
 ### Added

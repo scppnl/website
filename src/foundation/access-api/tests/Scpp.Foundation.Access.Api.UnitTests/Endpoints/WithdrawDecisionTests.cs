@@ -21,8 +21,12 @@ public sealed class WithdrawDecisionTests
 
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
         var envelope = await ApiBody.EnvelopeAsync(response);
-        Assert.AreEqual(JsonValueKind.Null, envelope.GetProperty("data").ValueKind);
         Assert.AreEqual(JsonValueKind.Null, envelope.GetProperty("error").ValueKind);
+        var data = envelope.GetProperty("data");
+        Assert.AreEqual("pending", data.GetProperty("status").GetString(), "the answer is the request as it is now, so nothing has to be read again");
+        Assert.IsFalse(data.TryGetProperty("decision", out _));
+        Assert.AreEqual("withdrawn", data.GetProperty("history").EnumerateArray().Last().GetProperty("event").GetString());
+        Assert.AreEqual(host.Cloud.Revision(AccessRequests.Id), data.GetProperty("revision").GetString());
         var stored = host.Cloud.Stored(AccessRequests.Id)!;
         Assert.AreEqual(AccessRequestStatus.Pending, stored.Status);
         Assert.IsNull(stored.Decision);
@@ -131,7 +135,53 @@ public sealed class WithdrawDecisionTests
     }
 
     [TestMethod]
-    public async Task AChangeByAnotherManagerInBetweenIsReadAgain()
+    public async Task AnUndoBasedOnAnOlderVersionCannotWithdrawALaterDecision()
+    {
+        await using var host = await AccessTestHost.StartAsync();
+        host.Cloud.Seed(AccessRequests.Pending());
+        using var approved = await host.SendWithTokenAsync(HttpMethod.Put, Path, TestTokens.Karin(), """{"outcome":"approved"}""");
+        var revisionAfterTheApproval = (await ApiBody.DataAsync(approved)).GetProperty("revision").GetString()!;
+        using var revised = await host.SendWithTokenAsync(HttpMethod.Put, Path, TestTokens.ManagerNamed("jan@scpp.nl", "Jan de Vries"), """{"outcome":"rejected","comment":"Toch niet."}""");
+
+        using var undo = await host.SendWithTokenAsync(HttpMethod.Delete, Path, TestTokens.Karin(), ifMatch: AccessTestHost.Quoted(revisionAfterTheApproval));
+
+        Assert.AreEqual(HttpStatusCode.OK, revised.StatusCode);
+        Assert.AreEqual(HttpStatusCode.PreconditionFailed, undo.StatusCode);
+        var stored = host.Cloud.Stored(AccessRequests.Id)!;
+        Assert.AreEqual(AccessRequestStatus.Rejected, stored.Status, "the colleague's decision stays in force");
+        Assert.AreEqual("jan@scpp.nl", stored.Decision!.By.Email);
+    }
+
+    [TestMethod]
+    public async Task AnUndoWithTheRevisionOfTheDecisionItWithdrawsIsApplied()
+    {
+        await using var host = await AccessTestHost.StartAsync();
+        host.Cloud.Seed(AccessRequests.Pending());
+        using var approved = await host.SendWithTokenAsync(HttpMethod.Put, Path, TestTokens.Karin(), """{"outcome":"approved"}""");
+        var revision = (await ApiBody.DataAsync(approved)).GetProperty("revision").GetString()!;
+
+        using var undo = await host.SendWithTokenAsync(HttpMethod.Delete, Path, TestTokens.Karin(), ifMatch: AccessTestHost.Quoted(revision));
+
+        Assert.AreEqual(HttpStatusCode.OK, undo.StatusCode);
+        Assert.AreEqual(AccessRequestStatus.Pending, host.Cloud.Stored(AccessRequests.Id)!.Status);
+    }
+
+    [TestMethod]
+    public async Task WithoutAnIfMatchHeaderNothingIsWithdrawnAndFirestoreIsNotAsked()
+    {
+        await using var host = await AccessTestHost.StartAsync();
+        host.Cloud.Seed(AccessRequests.Decided(AccessDecisionOutcome.Approved));
+
+        using var response = await host.SendWithTokenAsync(HttpMethod.Delete, Path, TestTokens.Karin(), ifMatch: AccessTestHost.NoIfMatch);
+
+        Assert.AreEqual((HttpStatusCode)428, response.StatusCode);
+        Assert.AreEqual("precondition-required", (await ApiBody.ErrorAsync(response)).GetProperty("code").GetString());
+        Assert.IsEmpty(host.Cloud.FirestoreCalls);
+        Assert.AreEqual(AccessRequestStatus.Approved, host.Cloud.Stored(AccessRequests.Id)!.Status);
+    }
+
+    [TestMethod]
+    public async Task AChangeBetweenReadingAndWritingIsRefusedByFirestoreAndNotTriedAgain()
     {
         await using var host = await AccessTestHost.StartAsync();
         host.Cloud.Seed(AccessRequests.Decided(AccessDecisionOutcome.Approved));
@@ -139,22 +189,10 @@ public sealed class WithdrawDecisionTests
 
         using var response = await host.SendWithTokenAsync(HttpMethod.Delete, Path, TestTokens.Karin());
 
-        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
-        Assert.AreEqual(2, host.Cloud.FirestoreCalls.Count(call => call.Method == "PATCH"));
-        Assert.AreEqual(1, host.Cloud.Writes);
-    }
-
-    [TestMethod]
-    public async Task ARequestThatKeepsChangingIsAConflict()
-    {
-        await using var host = await AccessTestHost.StartAsync();
-        host.Cloud.Seed(AccessRequests.Decided(AccessDecisionOutcome.Approved));
-        host.Cloud.ChangeBehindTheApi(3);
-
-        using var response = await host.SendWithTokenAsync(HttpMethod.Delete, Path, TestTokens.Karin());
-
-        Assert.AreEqual(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.AreEqual("conflict", (await ApiBody.ErrorAsync(response)).GetProperty("code").GetString());
+        Assert.AreEqual(HttpStatusCode.PreconditionFailed, response.StatusCode);
+        Assert.AreEqual("precondition-failed", (await ApiBody.ErrorAsync(response)).GetProperty("code").GetString());
+        Assert.AreEqual(1, host.Cloud.FirestoreCalls.Count(call => call.Method == "PATCH"));
+        Assert.AreEqual(0, host.Cloud.Writes);
         Assert.AreEqual(AccessRequestStatus.Approved, host.Cloud.Stored(AccessRequests.Id)!.Status);
     }
 

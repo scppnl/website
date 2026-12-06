@@ -23,8 +23,8 @@ for the contract and the tracing setup. `GET /` is plain text.
 | `POST /access-requests` | any signed-in user | creates a request (`SubmitAccessRequestDto`: `locks`, `start`, `end`, `reason`) and mails the board: `201` with `Location` and an `AccessRequestDto`; `400` for an invalid body; `503` when it could not be stored |
 | `GET /access-requests?status=` | managers | the requests, optionally filtered by `pending`, `approved` or `rejected`, soonest `start` first; `400` for another status; `503` |
 | `GET /access-requests/{id}` | managers | one request; `404` when unknown; `503` |
-| `PUT /access-requests/{id}/decision` | managers | sets or replaces the decision (`AccessRequestDecisionDto`: `outcome`, `comment`, `notify`); idempotent; with `notify` the requester is mailed the decision; `200` with the updated request; `400` for an invalid body; `403` for the manager's own request; `404`; `409`; `503` |
-| `DELETE /access-requests/{id}/decision` | managers | withdraws the decision, so the request is pending again; `200` with an empty envelope (`"data": null`); `403` for the manager's own request; `404` when there is no request or no decision; `409`; `503` |
+| `PUT /access-requests/{id}/decision` | managers | sets or replaces the decision (`AccessRequestDecisionDto`: `outcome`, `comment`, `notify`); idempotent; with `notify` the requester is emailed; needs `If-Match` with the `revision` the manager saw; `200` with the updated request; `400` for an invalid body; `403` for the manager's own request; `404`; `412` when the request changed since; `428` without `If-Match`; `409` if email processing cannot confirm the saved decision; `503` |
+| `DELETE /access-requests/{id}/decision` | managers | withdraws the decision, so the request is pending again; needs `If-Match` like `PUT`; `200` with the updated request (pending, with its new `revision`); `403` for the manager's own request; `404` when there is no request or no decision; `412`; `428`; `503` |
 
 ### Submitting a request
 
@@ -58,6 +58,8 @@ answers `201` with `Location: /access-requests/{id}`:
 
 `name` is `null` when the session has none. `decision` (`outcome`, `by`, `at`, `comment`,
 `notified`) is left out while the request is pending and holds the latest decision otherwise.
+`revision` is the version of the request the answer shows (Firestore's `updateTime`): opaque, to be
+compared and sent back, never parsed. Every answer that carries a request carries its current `revision`.
 
 ### Managing requests
 
@@ -85,10 +87,16 @@ Managers are the holders of the permission `Access:ManagePermission`; see
 - **Not your own request.** A manager cannot decide on, or withdraw the decision on, a request
   they made themselves: `403`, nothing is written. The token's e-mail address is compared with the
   requester's (both lowercase). Another manager has to decide.
-- **Two managers at once.** An update is written only if the document is still at the version
-  that was read (Firestore's `updateTime` precondition), so a decision is never based on a
-  request that has moved on. On a clash the API reads again and retries (three attempts in all),
-  then answers `409`.
+- **Two managers at once.** `PUT` and `DELETE` on `.../decision` name the `revision` the manager saw
+  in `If-Match`, as one quoted strong entity tag (`If-Match: "2026-12-06T10:00:00.123456Z"`). Without
+  a usable one (missing, weak `W/"…"`, a list or `*`) the answer is `428` `precondition-required`
+  and Firestore is not asked. When the stored request is at another version the answer is `412`
+  `precondition-failed` and nothing is written: a stale screen cannot approve a request a colleague
+  rejected meanwhile, and an old Undo cannot withdraw a colleague's later decision. The write itself
+  carries the same version as Firestore's `updateTime` precondition, so a change that slips in
+  between the read and the write is a `412` too. The API never retries on a newer state; the manager
+  has to look at what changed first. A successful `PUT` or `DELETE` answers with the request and its
+  new `revision`, which is the one to use for an Undo.
 - **`notify`** mails the requester the decision once it is stored (see [E-mail](#e-mail)).
   `notified` is `true` on the decision and on its history entry when Gmail accepted the mail, and
   `false` otherwise, also for a decision nobody asked a mail for.
@@ -101,7 +109,7 @@ Run service account's token from the metadata server (scope `datastore`). The do
 fields of the response, with timestamps as Firestore timestamps, and `expiresAt`: three months
 after `end`. A decision changes only `status`, `decision` and `history`: the update names those
 fields in its update mask (a pending request has no `decision`, which removes the field) and
-carries the precondition above. Reads are a document `GET` and a `runQuery` with at most one
+carries the precondition above, and Firestore's answer gives the new `revision`. Reads are a document `GET` and a `runQuery` with at most one
 equality filter on `status`, which needs no composite index. A document that does not have the
 shape this API writes is a `503` (`invalid-response`), not guessed at. Firestore's TTL policy (`infra/production/firestore.tf`) deletes the document
 shortly after that. A clash of random ids is retried with a fresh id (three attempts); any other
@@ -119,7 +127,8 @@ failure is a `500` `internal-error` without details. The contracts
 (`Scpp.Foundation.Access.Contracts`) use strict string enums (integers are rejected) and
 follow the frontend's `lock-access-request.ts` and `access-request.ts`. A request's history
 records `submitted`, `approved`, `rejected` and `withdrawn` events, so undoing a decision in
-the frontend is a `PUT` of the previous decision or a `DELETE`.
+the frontend is a `PUT` of the previous decision or a `DELETE`, each with the `revision` the
+decision it undoes returned.
 
 ## E-mail
 
@@ -212,7 +221,7 @@ routing table, so a route added later cannot be reachable without a policy. Toke
 
 Origins must be `https`, without a path; loopback `http` is only allowed in Development. The
 host does not start with missing or invalid settings. CORS allows `GET`, `POST`, `PUT` and
-`DELETE` with the `Authorization` and `Content-Type` headers and no credentials.
+`DELETE` with the `Authorization`, `Content-Type` and `If-Match` headers and no credentials.
 
 ## Local development
 

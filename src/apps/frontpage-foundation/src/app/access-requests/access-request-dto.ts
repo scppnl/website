@@ -43,6 +43,8 @@ export type AccessRequestDto = {
   /** The latest decision; missing while the request is pending. */
   readonly decision?: AccessDecisionRecordDto;
   readonly history: readonly AccessRequestHistoryEntryDto[];
+  /** The version of the request this answer shows; sent back in `If-Match` when changing the decision. */
+  readonly revision: string;
 };
 
 /** The body of `PUT /access-requests/{id}/decision`. */
