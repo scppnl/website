@@ -57,12 +57,15 @@ describe('moments', () => {
 });
 
 describe('formatDuration', () => {
-  it('uses hours with a decimal comma under a day', () => {
-    expect(formatDuration(at(11, 25, 19), at(11, 25, 21, 30))).toBe('2,5 uur');
+  it('writes hours and minutes in words under a day, never decimals', () => {
+    expect(formatDuration(at(11, 25, 19), at(11, 25, 21, 30))).toBe('2 uur en 30 minuten');
+    expect(formatDuration(at(12, 6, 22, 45), at(12, 7, 0, 35))).toBe('1 uur en 50 minuten');
+    expect(formatDuration(at(11, 25, 19), at(11, 25, 19, 45))).toBe('45 minuten');
     expect(formatDuration(at(12, 19, 8), at(12, 19, 23))).toBe('15 uur');
   });
 
-  it('switches to days from 24 hours', () => {
+  it('adds days from 24 hours', () => {
+    expect(formatDuration(at(11, 25, 8), at(11, 26, 11, 15))).toBe('1 dag, 3 uur en 15 minuten');
     expect(formatDuration(at(11, 25, 8), at(11, 26, 11))).toBe('1 dag en 3 uur');
     expect(formatDuration(at(11, 25, 8), at(11, 27, 8))).toBe('2 dagen');
   });
@@ -88,8 +91,10 @@ describe('formatLength', () => {
   const base = { start: at(11, 25, 19), end: at(11, 25, 21, 30) };
 
   it('adds the start for open requests only', () => {
-    expect(formatLength({ ...base, status: 'pending' }, now)).toBe('2,5 uur · begint over 5 dagen');
-    expect(formatLength({ ...base, status: 'approved' }, now)).toBe('2,5 uur');
+    expect(formatLength({ ...base, status: 'pending' }, now)).toBe(
+      '2 uur en 30 minuten · begint over 5 dagen',
+    );
+    expect(formatLength({ ...base, status: 'approved' }, now)).toBe('2 uur en 30 minuten');
   });
 });
 
