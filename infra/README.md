@@ -189,16 +189,11 @@ secret and Terraform never sees its value. `apis.tf` gives the access API `ACCES
 secret reference to `access-bold-api-key:latest`, plus the Bold organization (`Bold__OrganizationId`) and
 the device of each lock (`Bold__Devices__<lock>`).
 
-Rollout, in this order. An empty container cannot satisfy a reference to `latest`, and the access API host
-does not start without the key, so a revision that goes out first fails its startup check and Cloud Run
-keeps serving the previous one.
+Rollout, in this order. An empty container cannot satisfy a Cloud Run reference to `latest`, and the access
+API host does not start without the key, so the container and the key come first, in their own change:
 
-1. Create only the container:
-
-   ```powershell
-   terraform -chdir=infra/production apply -target=google_secret_manager_secret.access_bold_api_key
-   ```
-
+1. Merge the change that creates the container (`access-bold.tf` only) and approve its apply in the
+   `infrastructure` environment.
 2. Upload the key. The file holds `{"key_id": "...", "secret": "..."}`, the two halves of the Bold API key.
    Delete the file afterwards:
 
@@ -209,11 +204,14 @@ keeps serving the previous one.
    Remove-Item $boldKeyFile
    ```
 
-3. Apply everything else: `terraform -chdir=infra/production apply`. The plan shows the access-api
-   environment and secret changes, nothing else.
-4. Merge. CI deploys access API 1.0.6, then the foundation site 1.0.5 (which needs that API).
+3. Merge the change that wires it in. CI plans the access-api environment and secret reference (check the plan
+   shows only that) and, after your approval, applies it; the same merge deploys access API 1.0.6 and then the
+   foundation site 1.0.5, which needs that API. The apply and the deploy are not ordered. A deploy that
+   finishes first fails its startup check (the Bold settings are missing) and Cloud Run keeps the previous
+   revision: approve the apply, then re-run the deploy. An apply that finishes first only adds settings
+   to the service, which still runs the old image.
 
-Before merging, check the key with read-only calls (`GET /v1/organization` answers organization 142540, and
+Before step 3, check the key with read-only calls (`GET /v1/organization` answers organization 142540, and
 `GET /v2/devices/{id}` succeeds for all four devices, in particular 128439). After deploying, approve a test
 request for one lock, look for the share in the Bold portal, then reject the request and check the share is
 gone. The flow only ever creates and deletes shares: it never creates Bold users or invitations. Details are in
