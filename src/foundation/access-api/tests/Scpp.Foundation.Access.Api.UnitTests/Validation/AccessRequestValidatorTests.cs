@@ -94,6 +94,28 @@ public sealed class AccessRequestValidatorTests
         CollectionAssert.AreEquivalent(new[] { "locks", "start", "end", "reason" }, errors.Keys.ToArray());
     }
 
+    [TestMethod]
+    public void TheStartCannotBeInTheHourThatOccursTwice()
+    {
+        var errors = Validator.Validate(Request(start: DateTimeOffset.Parse("2027-10-31T00:30:00Z"), end: DateTimeOffset.Parse("2027-10-31T08:00:00Z")));
+
+        CollectionAssert.AreEqual(new[] { "start" }, errors.Keys.ToArray());
+    }
+
+    [TestMethod]
+    public void TheEndCannotBeInTheHourThatOccursTwice()
+    {
+        var errors = Validator.Validate(Request(start: DateTimeOffset.Parse("2027-10-30T20:00:00Z"), end: DateTimeOffset.Parse("2027-10-31T01:15:00Z")));
+
+        CollectionAssert.AreEqual(new[] { "end" }, errors.Keys.ToArray());
+    }
+
+    [TestMethod]
+    public void APeriodAcrossTheRepeatedHourIsValidWhenItsEndsAreNot()
+    {
+        Assert.IsEmpty(Validator.Validate(Request(start: DateTimeOffset.Parse("2027-10-30T20:00:00Z"), end: DateTimeOffset.Parse("2027-10-31T08:00:00Z"))));
+    }
+
     private static SubmitAccessRequestDto Request(
         IReadOnlyList<AccessLockId>? locks = null, DateTimeOffset? start = null, DateTimeOffset? end = null, string reason = "Winterkamp welpen: opbouw.")
     {

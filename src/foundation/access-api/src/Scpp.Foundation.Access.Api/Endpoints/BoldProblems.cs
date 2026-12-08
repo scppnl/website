@@ -15,6 +15,16 @@ internal static class BoldProblems
         ApiResults.Error(StatusCodes.Status409Conflict, "bold-user-ambiguous",
             "Bold has more than one user with the requester's e-mail address; no access can be set up.");
 
+    /// <summary>Nothing was saved: the requester's e-mail address now belongs to another Bold user than the one the request's shares were made for.</summary>
+    internal static ApiErrorResult UserChanged() =>
+        ApiResults.Error(StatusCodes.Status409Conflict, "bold-user-changed",
+            "The Bold user with the requester's e-mail address is not the one this request was shared with. Reject or withdraw the request first, so the old access is removed, then approve it again.");
+
+    /// <summary>Nothing was saved: the period starts or ends in the hour that occurs twice when summer time ends, which Bold cannot be told apart.</summary>
+    internal static ApiErrorResult PeriodNotSupported() =>
+        ApiResults.Error(StatusCodes.Status409Conflict, "period-not-supported",
+            "The period starts or ends in the hour that occurs twice when summer time ends, which Bold cannot take. Reject the request and ask for another time.");
+
     /// <summary>Bold could not be reached or refused the API key. Nothing was saved when this answers a decision.</summary>
     internal static ApiErrorResult Unavailable() =>
         ApiResults.Error(StatusCodes.Status502BadGateway, "bold-unavailable", "Bold could not be reached.");

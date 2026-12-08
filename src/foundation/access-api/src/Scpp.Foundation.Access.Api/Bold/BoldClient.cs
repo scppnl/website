@@ -9,7 +9,7 @@ namespace Scpp.Foundation.Access.Api.Bold;
 /// The only part of the Bold API this service uses. It can look up existing users, and list, make and delete shares. It
 /// has no way to create a user or an invitation, and must never get one.
 /// </summary>
-internal sealed class BoldClient(IHttpClientFactory clients, BoldSettings settings)
+internal sealed class BoldClient(IHttpClientFactory clients, BoldSettings settings, BoldBudgets budgets)
 {
     private const int PageSize = 100;
     private const int MaxPages = 20;
@@ -22,7 +22,15 @@ internal sealed class BoldClient(IHttpClientFactory clients, BoldSettings settin
     internal async Task<IReadOnlyList<long>> FindUserIdsByEmailAsync(string email, CancellationToken cancellationToken)
     {
         var path = $"v2/users?organizationId={settings.OrganizationId}&search={Uri.EscapeDataString(email)}";
-        var users = await ListAsync(path, AccessJsonContext.Default.BoldUserArray, cancellationToken);
+        using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        budget.CancelAfter(budgets.Lookup);
+        IReadOnlyList<BoldUser> users;
+        try {
+            users = await ListAsync(path, AccessJsonContext.Default.BoldUserArray, budget.Token);
+        } catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) {
+            throw new BoldUnavailableException("timeout");
+        }
+
         return [.. users.Where(user => string.Equals(user.EmailAddress, email, StringComparison.OrdinalIgnoreCase)).Select(user => user.Id).Distinct()];
     }
 

@@ -62,6 +62,23 @@ internal sealed class BoldStub : HttpMessageHandler
     /// <summary>Runs before a share is made, to let something else happen in between, such as another manager deciding.</summary>
     internal Func<Task>? BeforeCreateAsync { get; set; }
 
+    /// <summary>Runs before the shares are listed, to let something else happen in between, such as another manager deciding.</summary>
+    internal Func<Task>? BeforeListAsync { get; set; }
+
+    /// <summary>How long Bold takes to answer a search for users, as when it is slow.</summary>
+    internal TimeSpan UserLatency { get; set; }
+
+    /// <summary>How long Bold takes to answer a list of shares, as when it is slow.</summary>
+    internal TimeSpan ShareLatency { get; set; }
+
+    /// <summary>Someone removes a share in the Portal.</summary>
+    internal void RemoveShare(long id)
+    {
+        lock (gate) {
+            shares.RemoveAll(share => share.Id == id);
+        }
+    }
+
     internal void AddUser(string? email, long id)
     {
         lock (gate) {
@@ -121,17 +138,23 @@ internal sealed class BoldStub : HttpMessageHandler
             return Status(down);
         }
 
-        return await RouteAsync(call);
+        return await RouteAsync(call, cancellationToken);
     }
 
-    private async Task<HttpResponseMessage> RouteAsync(BoldCall call)
+    private async Task<HttpResponseMessage> RouteAsync(BoldCall call, CancellationToken cancellationToken)
     {
         var query = HttpUtility.ParseQueryString(call.Query);
         if (call is { Method: "GET", Path: "/v2/users" }) {
+            await Task.Delay(UserLatency, cancellationToken);
             return ListUsers(query);
         }
 
         if (call is { Method: "GET", Path: "/v2/shares" }) {
+            if (BeforeListAsync is { } before) {
+                await before();
+            }
+
+            await Task.Delay(ShareLatency, cancellationToken);
             return ListShares(query);
         }
 

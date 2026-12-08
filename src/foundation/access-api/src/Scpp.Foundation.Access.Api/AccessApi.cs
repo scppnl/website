@@ -117,6 +117,7 @@ internal static class AccessApi
                 client.Timeout = TimeSpan.FromSeconds(10);
             })
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        builder.Services.AddSingleton(BoldBudgets.Default);
         builder.Services.AddTransient<BoldClient>();
         builder.Services.AddScoped<LockAccessSynchronizer>();
     }
