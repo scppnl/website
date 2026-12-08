@@ -62,6 +62,27 @@ export class BoldUserAmbiguousError extends Error {
   }
 }
 
+/**
+ * The requester's e-mail address now belongs to another Bold user than the one the request's earlier shares were made for.
+ * Nothing was saved: the request has to be rejected or withdrawn first, so the old access is removed.
+ */
+export class BoldUserChangedError extends Error {
+  constructor() {
+    super(
+      'The Bold user with the requester’s e-mail address is not the one the request was shared with',
+    );
+    this.name = 'BoldUserChangedError';
+  }
+}
+
+/** The period starts or ends in the hour that occurs twice when summer time ends, which Bold cannot take. Nothing was saved. */
+export class PeriodNotSupportedError extends Error {
+  constructor() {
+    super('Bold cannot take a period that starts or ends in the repeated hour');
+    this.name = 'PeriodNotSupportedError';
+  }
+}
+
 /** Bold could not be reached or refused the API's key, so the requester could not be looked up. Nothing was saved. */
 export class BoldUnavailableError extends Error {
   constructor() {

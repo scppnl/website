@@ -1,6 +1,12 @@
 import { afterNextRender, Component, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationStart, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import {
+  NavigationStart,
+  Router,
+  RouterLink,
+  RouterLinkActive,
+  RouterOutlet,
+} from '@angular/router';
 import { AuthSessionService } from '../../auth/auth-session.service';
 import { foundation } from '../../content/site-content';
 import { Icon } from '../../shared/icon/icon';

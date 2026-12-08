@@ -29,8 +29,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Configuration: `Bold__OrganizationId`, `Bold__Devices__<lock>` for every lock, and `ACCESS_BOLD_API_KEY_JSON`
   (`{"key_id", "secret"}`, from Secret Manager). The host does not start without them.
 
+- A stored request whose period starts or ends in the hour that occurs twice when summer time ends cannot be
+  approved (`409` `period-not-supported`, nothing saved), and submitting one is a `400` on `start` or `end`:
+  Bold takes local times without an offset and cannot tell the two moments apart.
+- Approving for another Bold user than the one the request's shares were made for is refused (`409`
+  `bold-user-changed`, nothing saved) until a rejection or withdrawal has removed the old access.
+- A decision that another manager replaced while the shares were being brought in line answers `412` and is not
+  mailed.
+- Bold calls run under a time budget (locks in parallel, about 12 seconds; the user lookup about 6), so a slow
+  Bold ends in `lock-access-failed` or `bold-unavailable` within Cloud Run's 30-second limit.
+- When a lost answer leaves it unclear whether a share was made and the list shows a share without an
+  `externalId` on that door, the lock stays `failed` instead of being recorded as removed.
+
 ### Changed
 
+- The Bold user is stored before the first share is made, also for an approval decided before Bold existed.
+- A retry that finds nothing to change checks that the request did not move on meanwhile.
 - The decision's Firestore write also stores `lockAccess`, so the update mask of a decision lists it.
 
 ## [1.0.6] - 2026-12-08

@@ -52,6 +52,7 @@ export function amsterdamInstant(
 
 /** Whole days from one Amsterdam calendar day to another. */
 export function daysBetween(from: CalendarDay, to: CalendarDay): number {
-  const ms = Date.UTC(to.year, to.month - 1, to.day) - Date.UTC(from.year, from.month - 1, from.day);
+  const ms =
+    Date.UTC(to.year, to.month - 1, to.day) - Date.UTC(from.year, from.month - 1, from.day);
   return Math.round(ms / 86_400_000);
 }

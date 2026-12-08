@@ -58,10 +58,10 @@ describe('ContactMessageService', () => {
       );
       if (network) request.error(new ProgressEvent('error'));
       else
-        request.flush(
-          apiErrorBody(400, 'validation-failed', { name: ['invalid'] }),
-          { status: 400, statusText: 'Bad Request' },
-        );
+        request.flush(apiErrorBody(400, 'validation-failed', { name: ['invalid'] }), {
+          status: 400,
+          statusText: 'Bad Request',
+        });
       await assertion;
     }
   });

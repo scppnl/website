@@ -5,7 +5,7 @@ import { AccessRequest, AccessRequestDecision } from './access-request';
  * implementation. Every method rejects with `SessionExpiredError` (the session ended),
  * `ForbiddenError`, `NotFoundError`, `ConflictError` or `UnavailableError`; `decide` also with
  * `ValidationError`. An approval (`decide`) is refused, with nothing saved, with
- * `BoldUserNotFoundError`, `BoldUserAmbiguousError` or `BoldUnavailableError`. Every change of a
+ * `BoldUserNotFoundError`, `BoldUserAmbiguousError`, `BoldUserChangedError`, `PeriodNotSupportedError` or `BoldUnavailableError`. Every change of a
  * decision, and `syncLockAccess`, rejects with `LockAccessFailedError` when the change was saved but
  * the access in Bold is not in line with it yet. A change names the `revision` of the request it was based on, and is refused
  * with `ConflictError` when the request has moved on since.

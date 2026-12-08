@@ -268,7 +268,9 @@ describe('Booking', () => {
     expect(submit.mock.calls[0][0]).not.toHaveProperty('startTime');
     expect(submit.mock.calls[0][1]).toBe('fresh-token');
     expect(api.reset).toHaveBeenCalledWith('booking-widget');
-    expect((element.querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(true);
+    expect((element.querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(
+      true,
+    );
     expect(element.querySelector('.alert--success')).toBeTruthy();
     expect(element.querySelector('.alert--success a[href="/contact"]')).toBeTruthy();
     expect(element.querySelector('a[href^="mailto:"]')).toBeNull();
@@ -313,7 +315,11 @@ describe('Booking', () => {
 
   it('prevents duplicate submits while waiting for the API', async () => {
     let finish!: () => void;
-    submit.mockReturnValueOnce(new Promise<void>(resolve => { finish = resolve; }));
+    submit.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    );
     const { fixture, element, fillValidForm } = await setup();
     fillValidForm();
     const form = element.querySelector('form')!;
@@ -331,11 +337,15 @@ describe('Booking', () => {
     const element = fixture.nativeElement as HTMLElement;
     expect(element.textContent).toContain('tijdelijk niet beschikbaar');
     expect(element.querySelector('app-turnstile')).toBeNull();
-    expect((element.querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(true);
+    expect((element.querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(
+      true,
+    );
     (element.querySelector('input[name="building"][value="groot"]') as HTMLInputElement).click();
     (element.querySelector('.daypart-card input') as HTMLInputElement).click();
     await fixture.whenStable();
-    expect(element.querySelector('.summary__calc .price-total__amount')?.textContent).toContain('75,00');
+    expect(element.querySelector('.summary__calc .price-total__amount')?.textContent).toContain(
+      '75,00',
+    );
     element.querySelector('form')!.dispatchEvent(new Event('submit'));
     expect(submit).not.toHaveBeenCalled();
   });

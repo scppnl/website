@@ -19,7 +19,10 @@ describe('foundation contact submission', () => {
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: CONTACT_API_BASE_URL, useValue: 'https://contact-api-979979719406.europe-west4.run.app' },
+        {
+          provide: CONTACT_API_BASE_URL,
+          useValue: 'https://contact-api-979979719406.europe-west4.run.app',
+        },
       ],
     }),
   );
@@ -106,9 +109,10 @@ describe('foundation contact submission', () => {
     const { fixture, element, fill, set, submit, http } = await setup();
     fill();
     submit();
-    http
-      .expectOne(url)
-      .flush(apiErrorBody(400, 'validation-failed', { name: ['invalid'] }), { status: 400, statusText: 'Bad Request' });
+    http.expectOne(url).flush(apiErrorBody(400, 'validation-failed', { name: ['invalid'] }), {
+      status: 400,
+      statusText: 'Bad Request',
+    });
     await fixture.whenStable();
     expect(element.querySelector('[formControlName="name"]')!.getAttribute('aria-invalid')).toBe(
       'true',
