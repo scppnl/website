@@ -9,4 +9,5 @@ namespace Scpp.Foundation.Access.Api.Decisions;
 /// <param name="WireName">The lock's name in JSON, which is part of the external id of its share.</param>
 /// <param name="UserId">The Bold user the share is for.</param>
 /// <param name="DeviceId">The Bold device of the lock.</param>
-internal sealed record LockAccessTarget(AccessRequestRecord Request, AccessLockId Lock, string WireName, long UserId, long DeviceId);
+/// <param name="Budget">Cancelled when the time for the Bold part of the request is used up.</param>
+internal sealed record LockAccessTarget(AccessRequestRecord Request, AccessLockId Lock, string WireName, long UserId, long DeviceId, CancellationToken Budget);

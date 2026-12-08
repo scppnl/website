@@ -663,8 +663,12 @@ export const lockAccessPage = {
     locks: 'Kies minstens één slot.',
     startMissing: 'Vul een startdatum en starttijd in.',
     startPast: 'De starttijd ligt in het verleden.',
+    startAmbiguous:
+      'Deze starttijd komt die dag twee keer voor, omdat de klok dan een uur teruggaat. Kies een ander tijdstip.',
     endMissing: 'Vul een einddatum en eindtijd in.',
     endBeforeStart: 'De eindtijd moet na de starttijd liggen.',
+    endAmbiguous:
+      'Deze eindtijd komt die dag twee keer voor, omdat de klok dan een uur teruggaat. Kies een ander tijdstip.',
     reason: 'Vertel kort waarvoor je toegang nodig hebt.',
     submit: 'Het versturen is niet gelukt. Probeer het later opnieuw.',
     sessionExpired:
@@ -792,7 +796,13 @@ export const accessRequestsPage = {
       'Er is geen Bold-account met het e-mailadres van de aanvrager, dus de toegang kan niet worden gezet. Vraag de aanvrager om Bold met dit e-mailadres te gebruiken. Er is niets opgeslagen.',
     boldUserAmbiguous:
       'Meerdere Bold-accounts hebben het e-mailadres van de aanvrager, dus de toegang kan niet worden gezet. Er is niets opgeslagen. Vraag de beheerder van Bold om dit na te kijken.',
+    boldUserChanged:
+      'Het Bold-account bij dit e-mailadres is gewijzigd. Wijs de aanvraag eerst af of trek het besluit in, zodat de oude toegang verdwijnt, en keur daarna opnieuw goed. Er is niets opgeslagen.',
+    periodNotSupported:
+      'Deze periode begint of eindigt in het dubbele uur bij het einde van de zomertijd, en daar kan Bold niet mee overweg. Wijs de aanvraag af en vraag de aanvrager een ander tijdstip te kiezen. Er is niets opgeslagen.',
     boldUnavailable: 'Bold is nu niet bereikbaar. Er is niets opgeslagen. Probeer het zo nog eens.',
+    lockAccessPendingLabel:
+      'Toegang in Bold nog niet bijgewerkt, open de aanvraag en probeer het opnieuw:',
     lockAccessFailed:
       'Het besluit is opgeslagen, maar de toegang in Bold is nog niet bijgewerkt. Open de aanvraag en kies "Opnieuw proberen" bij de toegang in Bold.',
   },
@@ -803,9 +813,10 @@ export const accessRequestsPage = {
       granted: 'staat klaar',
       removed: 'geen toegang',
       failed: 'bijwerken mislukt',
+      missing: 'nog niet ingesteld',
     },
     failedNote:
-      'Bold is nog niet in orde. Een goedkeuring wordt pas gemaild als de toegang klaarstaat.',
+      'Bold is nog niet in orde. Een goedkeuring wordt pas gemaild als de toegang klaarstaat. Blijft een deur mislukt, kijk dan in het Bold-portaal of daar een onbekende toegang voor deze persoon staat, verwijder die en probeer het opnieuw.',
     retry: 'Opnieuw proberen',
     synced: 'De toegang in Bold is bijgewerkt.',
     syncedNotMailed:

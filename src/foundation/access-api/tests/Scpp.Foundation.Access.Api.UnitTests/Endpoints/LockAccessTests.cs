@@ -1,5 +1,8 @@
+using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Scpp.Foundation.Access.Api.Bold;
 using Scpp.Foundation.Access.Api.Storage;
 using Scpp.Foundation.Access.Api.UnitTests.Testing;
 using Scpp.Foundation.Access.Contracts;
@@ -18,6 +21,8 @@ public sealed class LockAccessTests
     private const string LockAccessPath = "/access/requests/" + Id + "/lock-access";
     private const string Approve = """{"outcome":"approved","comment":"Akkoord."}""";
     private const string Reject = """{"outcome":"rejected","comment":"Helaas."}""";
+    private const string Revise = """{"outcome":"approved","comment":"Toch wel."}""";
+    private const string RejectAndMail = """{"outcome":"rejected","comment":"Helaas.","notify":true}""";
     private const string FrontDoor = "voordeur-grote-gebouw";
     private const string WarehouseOuterDoor = "magazijn-buitendeur";
 
@@ -351,8 +356,9 @@ public sealed class LockAccessTests
     }
 
     [TestMethod]
-    public async Task ARequestThatKeepsChangingWhileItIsSyncedIsReportedAsNotInLine()
+    public async Task ARequestThatKeepsChangingWhileItsUserIsClaimedIsReportedAsNotInLineAndGetsNoShares()
     {
+        // An approval from before Bold was connected has no user stored: that is stored first, before any share is made.
         await using var host = await HostWithPendingRequestAsync(AccessRequests.Decided(AccessDecisionOutcome.Approved, start: Start));
         host.Cloud.ChangeBehindTheApi(3);
 
@@ -360,6 +366,26 @@ public sealed class LockAccessTests
 
         Assert.AreEqual(HttpStatusCode.BadGateway, response.StatusCode);
         Assert.AreEqual("lock-access-failed", await ErrorCodeAsync(response));
+        StringAssert.Contains(host.LogText(), "kept changing");
+        Assert.IsEmpty(host.Bold.Shares);
+        using var next = await SyncAsync(host);
+        Assert.AreEqual(HttpStatusCode.OK, next.StatusCode);
+        Assert.HasCount(2, host.Bold.Shares);
+    }
+
+    [TestMethod]
+    public async Task SharesMadeWhileTheRequestKeepsChangingAreFoundAgainOnTheNextTry()
+    {
+        await using var host = await HostWithPendingRequestAsync();
+        host.Bold.FailCreates(HttpStatusCode.InternalServerError, HttpStatusCode.InternalServerError);
+        using var approved = await DecideAsync(host, Approve);
+        Assert.AreEqual(HttpStatusCode.BadGateway, approved.StatusCode);
+        Assert.IsEmpty(host.Bold.Shares);
+        host.Cloud.ChangeBehindTheApi(3);
+
+        using var response = await SyncAsync(host);
+
+        Assert.AreEqual(HttpStatusCode.BadGateway, response.StatusCode);
         StringAssert.Contains(host.LogText(), "kept changing");
         // The work is not lost: the shares exist, and the next try finds them.
         Assert.HasCount(2, host.Bold.Shares);
@@ -483,6 +509,244 @@ public sealed class LockAccessTests
         Assert.AreEqual(AccessRequestStatus.Rejected, host.Cloud.Stored(Id)!.Status);
         Assert.IsEmpty(host.Bold.Shares, "A share made after the rejection must not outlive it.");
         CollectionAssert.AreEqual(new[] { "FrontDoorLargeBuilding=Removed", "WarehouseOuterDoor=Removed" }, StoredStates(host));
+    }
+
+    // ---- the review of the first version: revoking, claiming, stale results, and time ----
+
+    private static string Jan => TestTokens.ManagerNamed("jan@scpp.nl", "Jan de Vries");
+
+    private static int Count(string[] states, string state) => states.Count(candidate => candidate.EndsWith("=" + state, StringComparison.Ordinal));
+
+    [TestMethod]
+    public async Task ARejectionDoesNotCallAShareRemovedWhenAfterALostAnswerItCannotBeToldFromOthers()
+    {
+        await using var host = await HostWithPendingRequestAsync();
+        host.Bold.LoseCreateAnswers(1);
+        using var approved = await DecideAsync(host, Approve);
+        Assert.AreEqual(HttpStatusCode.BadGateway, approved.StatusCode);
+        host.Bold.ListsOmitExternalIds = true;
+
+        using var rejected = await DecideAsync(host, Reject);
+
+        // One lock has a recorded share and is removed; the other has a share whose creation was never confirmed, which cannot be
+        // recognized, so it is not deleted blindly and not called removed either.
+        Assert.AreEqual(HttpStatusCode.BadGateway, rejected.StatusCode);
+        Assert.AreEqual("lock-access-failed", await ErrorCodeAsync(rejected));
+        Assert.AreEqual(AccessRequestStatus.Rejected, host.Cloud.Stored(Id)!.Status);
+        var states = StoredStates(host);
+        Assert.AreEqual(1, Count(states, "Failed"));
+        Assert.AreEqual(1, Count(states, "Removed"));
+        Assert.HasCount(1, host.Bold.Shares);
+        StringAssert.Contains(host.LogText(), "unidentifiable-share");
+
+        // The manager removes it in the Portal, and trying again confirms that nothing is left.
+        host.Bold.RemoveShare(host.Bold.Shares[0].Id);
+        using var retried = await SyncAsync(host);
+        Assert.AreEqual(HttpStatusCode.OK, retried.StatusCode);
+        Assert.AreEqual(2, Count(StoredStates(host), "Removed"));
+    }
+
+    [TestMethod]
+    public async Task ALockWithoutARecordedRowIsNotCalledRemovedWhileAnUnidentifiableShareIsOnItsDoor()
+    {
+        var request = AccessRequests.Decided(AccessDecisionOutcome.Rejected, start: Start) with
+        {
+            LockAccess = new AccessRequestLockAccessRecord { BoldUserId = 5001, Locks = [] },
+        };
+        await using var host = await HostWithPendingRequestAsync(request);
+        host.Bold.AddForeignShare(162489, 5001);
+
+        using var response = await SyncAsync(host);
+
+        Assert.AreEqual(HttpStatusCode.BadGateway, response.StatusCode);
+        CollectionAssert.AreEqual(new[] { "FrontDoorLargeBuilding=Failed", "WarehouseOuterDoor=Removed" }, StoredStates(host));
+        Assert.HasCount(1, host.Bold.Shares, "What cannot be recognized is never deleted.");
+    }
+
+    [TestMethod]
+    public async Task AConfirmedLockIsRemovedAllTheSameWhenSomeoneElsesShareHasNoExternalId()
+    {
+        await using var host = await HostWithPendingRequestAsync();
+        using var approved = await DecideAsync(host, Approve);
+        var foreign = host.Bold.AddForeignShare(162489, 5001);
+
+        using var rejected = await DecideAsync(host, Reject);
+
+        Assert.AreEqual(HttpStatusCode.OK, rejected.StatusCode);
+        CollectionAssert.AreEqual(new[] { "FrontDoorLargeBuilding=Removed", "WarehouseOuterDoor=Removed" }, StoredStates(host));
+        CollectionAssert.AreEqual(new[] { foreign.Id }, host.Bold.Shares.Select(share => share.Id).ToArray());
+    }
+
+    [TestMethod]
+    public async Task AWithdrawalDuringTheFirstSyncOfAnEarlierApprovalLeavesNoShares()
+    {
+        await using var host = await HostWithPendingRequestAsync(AccessRequests.Decided(AccessDecisionOutcome.Approved, start: Start));
+        host.Bold.BeforeCreateAsync = async () => {
+            host.Bold.BeforeCreateAsync = null;
+            using var withdrawn = await host.SendWithTokenAsync(HttpMethod.Delete, DecisionPath, Jan);
+            Assert.AreEqual(HttpStatusCode.OK, withdrawn.StatusCode);
+        };
+
+        using var response = await SyncAsync(host);
+
+        Assert.AreEqual(AccessRequestStatus.Pending, host.Cloud.Stored(Id)!.Status);
+        Assert.IsEmpty(host.Bold.Shares, "Shares made before the withdrawal was known must not outlive it.");
+        Assert.AreEqual(5001, host.Cloud.Stored(Id)!.LockAccess!.BoldUserId);
+        Assert.AreEqual(2, Count(StoredStates(host), "Removed"));
+    }
+
+    [TestMethod]
+    public async Task ARetryThatReadARejectionDoesNotReportItsOwnSnapshotWhenAnApprovalCameInMeanwhile()
+    {
+        await using var host = await HostWithPendingRequestAsync();
+        using var approved = await DecideAsync(host, Approve);
+        using var rejected = await DecideAsync(host, Reject);
+        Assert.IsEmpty(host.Bold.Shares);
+        host.Bold.BeforeListAsync = async () => {
+            host.Bold.BeforeListAsync = null;
+            using var reapproved = await DecideAsync(host, Revise, Jan);
+            Assert.AreEqual(HttpStatusCode.OK, reapproved.StatusCode);
+        };
+
+        using var retried = await SyncAsync(host);
+
+        // What the retry saw (a rejection, all locks removed) equals what was recorded, but it is no longer the request.
+        Assert.AreEqual(HttpStatusCode.OK, retried.StatusCode);
+        Assert.AreEqual(AccessRequestStatus.Approved, host.Cloud.Stored(Id)!.Status);
+        Assert.HasCount(2, host.Bold.Shares);
+        var stored = host.Cloud.Stored(Id)!.LockAccess!;
+        Assert.AreEqual(2, Count(StoredStates(host), "Granted"));
+        CollectionAssert.AreEquivalent(host.Bold.Shares.Select(share => share.Id).ToArray(), stored.Locks.Select(share => share.ShareId!.Value).ToArray());
+    }
+
+    [TestMethod]
+    public async Task ARequesterWhoseAddressNowBelongsToAnotherBoldUserIsRefusedUntilTheOldAccessIsRevoked()
+    {
+        await using var host = await HostWithPendingRequestAsync();
+        using var approved = await DecideAsync(host, Approve);
+        host.Bold.RemoveUsers();
+        host.Bold.AddUser("mila@scpp.nl", 6002);
+
+        using var again = await DecideAsync(host, Revise);
+
+        Assert.AreEqual(HttpStatusCode.Conflict, again.StatusCode);
+        Assert.AreEqual("bold-user-changed", await ErrorCodeAsync(again));
+        var stored = host.Cloud.Stored(Id)!;
+        Assert.AreEqual(5001, stored.LockAccess!.BoldUserId);
+        Assert.AreEqual("Akkoord.", stored.Decision!.Comment);
+        Assert.HasCount(2, host.Bold.Shares);
+
+        // Rejecting revokes the old user's shares, and then approving binds the new one.
+        using var rejected = await DecideAsync(host, Reject);
+        Assert.AreEqual(HttpStatusCode.OK, rejected.StatusCode);
+        Assert.IsEmpty(host.Bold.Shares);
+        using var reapproved = await DecideAsync(host, Approve);
+        Assert.AreEqual(HttpStatusCode.OK, reapproved.StatusCode);
+        Assert.AreEqual(6002, host.Cloud.Stored(Id)!.LockAccess!.BoldUserId);
+        Assert.IsTrue(host.Bold.Shares.All(share => share.UserId == 6002));
+        Assert.HasCount(2, host.Bold.Shares);
+    }
+
+    [TestMethod]
+    public async Task ARequestInTheHourThatOccursTwiceCannotBeApprovedButCanBeRejected()
+    {
+        var request = AccessRequests.Pending(start: DateTimeOffset.Parse("2027-10-31T00:30:00Z"));
+        await using var host = await HostWithPendingRequestAsync(request);
+
+        using var approved = await DecideAsync(host, Approve);
+
+        Assert.AreEqual(HttpStatusCode.Conflict, approved.StatusCode);
+        Assert.AreEqual("period-not-supported", await ErrorCodeAsync(approved));
+        Assert.AreEqual(AccessRequestStatus.Pending, host.Cloud.Stored(Id)!.Status);
+        Assert.IsEmpty(host.Bold.Shares);
+        using var rejected = await DecideAsync(host, Reject);
+        Assert.AreEqual(HttpStatusCode.OK, rejected.StatusCode);
+    }
+
+    [TestMethod]
+    public async Task ARevisedApprovalForTheSameBoldUserIsNotRefused()
+    {
+        await using var host = await HostWithPendingRequestAsync();
+        using var approved = await DecideAsync(host, Approve);
+
+        using var revised = await DecideAsync(host, Revise);
+
+        Assert.AreEqual(HttpStatusCode.OK, revised.StatusCode);
+        Assert.AreEqual("Toch wel.", host.Cloud.Stored(Id)!.Decision!.Comment);
+        Assert.HasCount(2, host.Bold.Shares);
+    }
+
+    [TestMethod]
+    public async Task ARejectionThatAnotherManagerSupersededIsNotMailedAndIsReportedAsChanged()
+    {
+        await using var host = await HostWithPendingRequestAsync();
+        using var approved = await DecideAsync(host, Approve);
+        host.Bold.BeforeListAsync = async () => {
+            host.Bold.BeforeListAsync = null;
+            using var reapproved = await DecideAsync(host, Revise, Jan);
+            Assert.AreEqual(HttpStatusCode.OK, reapproved.StatusCode);
+        };
+
+        using var rejected = await DecideAsync(host, RejectAndMail);
+
+        // The rejection was saved, then replaced by the approval: no mail about either, and no revision to undo the newer one with.
+        Assert.AreEqual(HttpStatusCode.PreconditionFailed, rejected.StatusCode);
+        Assert.IsEmpty(host.Gmail.Mail);
+        Assert.AreEqual(AccessRequestStatus.Approved, host.Cloud.Stored(Id)!.Status);
+        Assert.HasCount(2, host.Bold.Shares);
+    }
+
+    [TestMethod]
+    public async Task AWithdrawalThatAnotherManagerSupersededIsReportedAsChanged()
+    {
+        await using var host = await HostWithPendingRequestAsync();
+        using var approved = await DecideAsync(host, Approve);
+        host.Bold.BeforeListAsync = async () => {
+            host.Bold.BeforeListAsync = null;
+            using var reapproved = await DecideAsync(host, Revise, Jan);
+            Assert.AreEqual(HttpStatusCode.OK, reapproved.StatusCode);
+        };
+
+        using var withdrawn = await WithdrawAsync(host);
+
+        Assert.AreEqual(HttpStatusCode.PreconditionFailed, withdrawn.StatusCode);
+        Assert.AreEqual(AccessRequestStatus.Approved, host.Cloud.Stored(Id)!.Status);
+    }
+
+    [TestMethod]
+    public async Task ASlowBoldEndsInAnAnswerAndMarksTheLocksFailed()
+    {
+        await using var host = await AccessTestHost.StartAsync(builder =>
+            builder.Services.AddSingleton(new BoldBudgets(TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(300))));
+        host.Cloud.Seed(AccessRequests.Pending(start: Start));
+        host.Bold.ShareLatency = TimeSpan.FromSeconds(30);
+        var watch = Stopwatch.StartNew();
+
+        using var response = await DecideAsync(host, Approve);
+
+        Assert.IsLessThan(10_000, watch.ElapsedMilliseconds, "Bold's slowness must not become the request's.");
+        Assert.AreEqual(HttpStatusCode.BadGateway, response.StatusCode);
+        Assert.AreEqual("lock-access-failed", await ErrorCodeAsync(response));
+        Assert.AreEqual(AccessRequestStatus.Approved, host.Cloud.Stored(Id)!.Status);
+        Assert.AreEqual(2, Count(StoredStates(host), "Failed"));
+        StringAssert.Contains(host.LogText(), "timeout");
+    }
+
+    [TestMethod]
+    public async Task ASlowBoldBeforeTheDecisionIsSavedSavesNothing()
+    {
+        await using var host = await AccessTestHost.StartAsync(builder =>
+            builder.Services.AddSingleton(new BoldBudgets(TimeSpan.FromMilliseconds(300), TimeSpan.FromSeconds(5))));
+        host.Cloud.Seed(AccessRequests.Pending(start: Start));
+        host.Bold.UserLatency = TimeSpan.FromSeconds(30);
+        var watch = Stopwatch.StartNew();
+
+        using var response = await DecideAsync(host, Approve);
+
+        Assert.IsLessThan(10_000, watch.ElapsedMilliseconds);
+        Assert.AreEqual(HttpStatusCode.BadGateway, response.StatusCode);
+        Assert.AreEqual("bold-unavailable", await ErrorCodeAsync(response));
+        Assert.AreEqual(AccessRequestStatus.Pending, host.Cloud.Stored(Id)!.Status);
     }
 
     // ---- PUT /access/requests/{id}/lock-access ----

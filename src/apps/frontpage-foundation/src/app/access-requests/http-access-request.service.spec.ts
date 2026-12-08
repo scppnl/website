@@ -8,11 +8,13 @@ import { AccessRequestDto } from './access-request-dto';
 import {
   BoldUnavailableError,
   BoldUserAmbiguousError,
+  BoldUserChangedError,
   BoldUserNotFoundError,
   ConflictError,
   ForbiddenError,
   LockAccessFailedError,
   NotFoundError,
+  PeriodNotSupportedError,
   UnavailableError,
   ValidationError,
 } from './access-request-errors';
@@ -239,6 +241,8 @@ describe('HttpAccessRequestService', () => {
     const cases: [string, new () => Error][] = [
       ['bold-user-not-found', BoldUserNotFoundError],
       ['bold-user-ambiguous', BoldUserAmbiguousError],
+      ['bold-user-changed', BoldUserChangedError],
+      ['period-not-supported', PeriodNotSupportedError],
       ['notification-unconfirmed', ConflictError],
     ];
 

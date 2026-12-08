@@ -15,11 +15,13 @@ import { AccessDecisionBody, AccessRequestDto } from './access-request-dto';
 import {
   BoldUnavailableError,
   BoldUserAmbiguousError,
+  BoldUserChangedError,
   BoldUserNotFoundError,
   ConflictError,
   ForbiddenError,
   LockAccessFailedError,
   NotFoundError,
+  PeriodNotSupportedError,
   UnavailableError,
   ValidationError,
 } from './access-request-errors';
@@ -58,6 +60,10 @@ function conflictError(code: string | null): Error {
       return new BoldUserNotFoundError();
     case 'bold-user-ambiguous':
       return new BoldUserAmbiguousError();
+    case 'bold-user-changed':
+      return new BoldUserChangedError();
+    case 'period-not-supported':
+      return new PeriodNotSupportedError();
     default:
       return new ConflictError();
   }

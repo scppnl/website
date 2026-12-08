@@ -27,6 +27,29 @@ export function hasAllLocks(request: AccessRequest): boolean {
   return accessLocks.every((lock) => request.locks.includes(lock));
 }
 
+/**
+ * Whether the access in Bold may differ from the decision, so the manager should be able to ask for it to be brought in line.
+ * A lock that failed always is. For an approval that is still running, every requested lock must be set up: a lock without a row
+ * (the record of it could not be written, or the request was approved before Bold) is not. A rejected or open request must have
+ * nothing set up: a lock that still shows access means its removal was not recorded. Nothing is synchronized when a period
+ * ends (Bold lets the shares expire by itself), so an ended approval keeps its rows and is in line unless one failed.
+ */
+export function lockAccessOutOfLine(request: AccessRequest, now: Date): boolean {
+  const rows = request.lockAccess ?? [];
+  if (rows.some((row) => row.state === 'failed')) {
+    return true;
+  }
+  if (request.status !== 'approved') {
+    return rows.some((row) => row.state === 'granted');
+  }
+  if (time(request.end) <= now.getTime()) {
+    return false;
+  }
+  return request.locks.some(
+    (lock) => !rows.some((row) => row.lock === lock && row.state === 'granted'),
+  );
+}
+
 /** Status tab, search text (name, e-mail address and reason) and lock, sorted for the list. */
 export function filterRequests(
   requests: readonly AccessRequest[],

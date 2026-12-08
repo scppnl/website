@@ -63,6 +63,8 @@ export type DecisionError =
   | 'comment'
   | 'bold-user-not-found'
   | 'bold-user-ambiguous'
+  | 'bold-user-changed'
+  | 'period-not-supported'
   | 'bold-unavailable';
 
 interface DecisionFormValue {
@@ -222,6 +224,12 @@ function decisionRules(group: AbstractControl): ValidationErrors | null {
               }
               @case ('bold-user-ambiguous') {
                 {{ errors.boldUserAmbiguous }}
+              }
+              @case ('bold-user-changed') {
+                {{ errors.boldUserChanged }}
+              }
+              @case ('period-not-supported') {
+                {{ errors.periodNotSupported }}
               }
               @case ('bold-unavailable') {
                 {{ errors.boldUnavailable }}

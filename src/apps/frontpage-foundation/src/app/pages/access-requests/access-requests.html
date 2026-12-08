@@ -80,6 +80,17 @@
               }
             }
           }
+          @if (message.lockAccess?.length) {
+            {{ message.lockAccessLabel }}
+            @for (item of message.lockAccess; track item.request.id; let last = $last) {
+              <a
+                routerLink="."
+                [queryParams]="{ aanvraag: item.request.id }"
+                queryParamsHandling="merge"
+                >{{ period(item.request) }}</a
+              >{{ last ? '.' : ', ' }}
+            }
+          }
           {{ message.detail }}
         </span>
       </span>

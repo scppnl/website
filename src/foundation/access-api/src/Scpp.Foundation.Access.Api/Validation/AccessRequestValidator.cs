@@ -35,10 +35,24 @@ internal sealed class AccessRequestValidator(TimeProvider clock)
             errors["end"] = ["The end must be after the start."];
         }
 
+        AddAmbiguousTimeErrors(request, errors);
+
         if (request.Reason.Trim().Length is < ReasonMinLength or > ReasonMaxLength) {
             errors["reason"] = [$"Give a reason of {ReasonMinLength} to {ReasonMaxLength} characters."];
         }
 
         return errors;
+    }
+
+    /// <summary>Bold takes local times, so a start or end in the hour that occurs twice when summer time ends cannot be sent.</summary>
+    private static void AddAmbiguousTimeErrors(SubmitAccessRequestDto request, Dictionary<string, string[]> errors)
+    {
+        if (VenueTime.Zone.IsAmbiguousTime(request.Start)) {
+            errors["start"] = ["That time occurs twice that day when summer time ends; choose another start."];
+        }
+
+        if (VenueTime.Zone.IsAmbiguousTime(request.End)) {
+            errors["end"] = ["That time occurs twice that day when summer time ends; choose another end."];
+        }
     }
 }

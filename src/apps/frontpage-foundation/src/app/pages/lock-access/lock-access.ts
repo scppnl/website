@@ -26,6 +26,7 @@ import {
 } from '../../lock-access/lock-access-request.service';
 import {
   clubhouseInstant,
+  isAmbiguousClubhouseTime,
   clubhouseNow,
   formatDay,
   formatDuration,
@@ -202,11 +203,15 @@ export class LockAccess {
       errors.start = messages.startMissing;
     } else if (start.getTime() < Date.now()) {
       errors.start = messages.startPast;
+    } else if (isAmbiguousClubhouseTime(period.startDate, period.startTime)) {
+      errors.start = messages.startAmbiguous;
     }
     if (!end) {
       errors.end = messages.endMissing;
     } else if (start && end <= start) {
       errors.end = messages.endBeforeStart;
+    } else if (isAmbiguousClubhouseTime(period.endDate, period.endTime)) {
+      errors.end = messages.endAmbiguous;
     }
     if (reason.trim().length < this.content.reasonMinLength) {
       errors.reason = messages.reason;

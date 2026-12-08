@@ -15,11 +15,13 @@ import { AccessRequest } from '../../access-requests/access-request';
 import {
   BoldUnavailableError,
   BoldUserAmbiguousError,
+  BoldUserChangedError,
   BoldUserNotFoundError,
   ConflictError,
   ForbiddenError,
   LockAccessFailedError,
   NotFoundError,
+  PeriodNotSupportedError,
   UnavailableError,
   ValidationError,
 } from '../../access-requests/access-request-errors';
@@ -918,6 +920,16 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
         new BoldUnavailableError(),
         'Bold is nu niet bereikbaar. Er is niets opgeslagen. Probeer het zo nog eens.',
       ],
+      [
+        'a Bold account that changed since the first approval',
+        new BoldUserChangedError(),
+        'Het Bold-account bij dit e-mailadres is gewijzigd. Wijs de aanvraag eerst af of trek het besluit in, zodat de oude toegang verdwijnt, en keur daarna opnieuw goed. Er is niets opgeslagen.',
+      ],
+      [
+        'a period in the hour that occurs twice',
+        new PeriodNotSupportedError(),
+        'Deze periode begint of eindigt in het dubbele uur bij het einde van de zomertijd, en daar kan Bold niet mee overweg. Wijs de aanvraag af en vraag de aanvrager een ander tijdstip te kiezen. Er is niets opgeslagen.',
+      ],
     ])('says in the form that nothing was saved for %s', async (_, error, message) => {
       await render('/beheer/toegangsaanvragen?aanvraag=d1', {
         configure: (fake) => fake.fail('decide:d1', error),
@@ -1000,6 +1012,160 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       expect(retryButton()).toBeUndefined();
     });
 
+    /** Another request as the API would have stored it after a decision that left Bold out of line. */
+    const storeAs = (
+      fake: FakeAccessRequestService,
+      id: string,
+      patch: Partial<AccessRequest>,
+    ): void =>
+      fake.replace(
+        fake.stored.map((request) => (request.id === id ? { ...request, ...patch } : request)),
+      );
+
+    it('offers the retry and says "nog niet ingesteld" when no record of the locks was written', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=d1', {
+        configure: (fake) =>
+          fake.fail('decide:d1', new LockAccessFailedError(), () =>
+            storeAs(fake, 'd1', {
+              status: 'approved',
+              comment: '',
+              notified: false,
+              lockAccess: [],
+            }),
+          ),
+      });
+      await decideD1();
+
+      expect(lockStates()).toEqual([
+        'Magazijn binnendeur: nog niet ingesteld',
+        'Magazijn buitendeur: nog niet ingesteld',
+      ]);
+      expect(retryButton()).toBeTruthy();
+    });
+
+    it('offers the retry on a rejected request that still shows access', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=d1', {
+        configure: (fake) =>
+          fake.fail('decide:d1', new LockAccessFailedError(), () =>
+            storeAs(fake, 'd1', {
+              status: 'rejected',
+              comment: 'Nee.',
+              notified: false,
+              lockAccess: [
+                { lock: 'Magazijn binnendeur', state: 'granted' },
+                { lock: 'Magazijn buitendeur', state: 'removed' },
+              ],
+            }),
+          ),
+      });
+      await click(button('Afwijzen'));
+      await type('#decision-comment', 'Nee.');
+      await submit();
+
+      expect(retryButton()).toBeTruthy();
+      expect(text($('.lockaccess'))).toContain('Magazijn binnendeur: staat klaar');
+    });
+
+    it('offers no retry for an approval that ended, whose rows still say granted', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=past1', {
+        configure: (fake) =>
+          fake.replace([
+            ...fake.stored,
+            {
+              id: 'past1',
+              revision: 'past1-r1',
+              name: 'Lotte Jansen',
+              email: 'lotte@scpp.nl',
+              locks: ['Voordeur grote gebouw'],
+              start: '2000-01-01T10:00:00.000Z',
+              end: '2000-01-01T11:00:00.000Z',
+              submittedAt: '1999-12-31T10:00:00.000Z',
+              reason: 'Opbouw van het winterkamp.',
+              status: 'approved',
+              decidedBy: 'Karin Willems',
+              decidedAt: '2000-01-01T08:00:00.000Z',
+              comment: '',
+              notified: true,
+              lockAccess: [{ lock: 'Voordeur grote gebouw', state: 'granted' }],
+              history: [{ event: 'submitted', at: '1999-12-31T10:00:00.000Z', revised: false }],
+            },
+          ]),
+      });
+
+      expect(lockStates()).toEqual(['Voordeur grote gebouw: staat klaar']);
+      expect(retryButton()).toBeUndefined();
+    });
+
+    it('offers the retry on an approval that is running and has no lock access at all', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=a1');
+
+      expect(lockStates()).toEqual(['Voordeur kleine gebouw: nog niet ingesteld']);
+      expect(retryButton()).toBeTruthy();
+    });
+
+    it('keeps a series that is saved but not in line in the message, with a link and Undo', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=m2', {
+        configure: (fake) =>
+          fake.fail('decide:m3', new LockAccessFailedError(), () =>
+            storeAs(fake, 'm3', {
+              status: 'rejected',
+              comment: 'Het hele weekend is verhuurd.',
+              notified: false,
+              lockAccess: [{ lock: 'Voordeur kleine gebouw', state: 'failed' }],
+            }),
+          ),
+      });
+      await click(button('Afwijzen'));
+      $<HTMLInputElement>('.series input[type="checkbox"]')!.click();
+      await settle(harness);
+      await type('#decision-comment', 'Het hele weekend is verhuurd.');
+      await submit();
+
+      const toast = $('.toast')!;
+      expect(toast.classList).toContain('toast--partial');
+      expect(text(toast)).toContain('3 aanvragen van Mila Koster afgewezen.');
+      expect(text(toast)).toContain('Toegang in Bold nog niet bijgewerkt');
+      expect(toast.querySelector('a')!.getAttribute('href')).toContain('aanvraag=m3');
+      expect($('.alert')).toBeNull();
+      expect(tabCount('Openstaand')).toBe('3');
+
+      // All three decisions are ours to take back, the one that is not in line included.
+      await click(button('Ongedaan maken'));
+      expect(service.calls.slice(-3)).toEqual(['withdraw:m2', 'withdraw:m1', 'withdraw:m3']);
+    });
+
+    it('reports saved, not saved and not in line together', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=m2', {
+        configure: (fake) => {
+          fake.fail('decide:m1', new UnavailableError(null));
+          fake.fail('decide:m3', new LockAccessFailedError(), () =>
+            storeAs(fake, 'm3', {
+              status: 'rejected',
+              comment: 'Het hele weekend is verhuurd.',
+              notified: false,
+              lockAccess: [{ lock: 'Voordeur kleine gebouw', state: 'failed' }],
+            }),
+          );
+        },
+      });
+      await click(button('Afwijzen'));
+      $<HTMLInputElement>('.series input[type="checkbox"]')!.click();
+      await settle(harness);
+      await type('#decision-comment', 'Het hele weekend is verhuurd.');
+      await submit();
+
+      const toast = $('.toast')!;
+      expect(text(toast)).toContain('2 van 3 aanvragen van Mila Koster afgewezen.');
+      expect(text(toast)).toContain('Niet opgeslagen:');
+      expect(text(toast)).toContain('Toegang in Bold nog niet bijgewerkt');
+      const links = Array.from(toast.querySelectorAll('a')).map((link) =>
+        link.getAttribute('href'),
+      );
+      expect(links.some((href) => href?.includes('aanvraag=m1'))).toBe(true);
+      expect(links.some((href) => href?.includes('aanvraag=m3'))).toBe(true);
+      expect(button('Ongedaan maken')).toBeTruthy();
+    });
+
     it('offers no retry on a request of your own, which somebody else has to settle', async () => {
       await render('/beheer/toegangsaanvragen?aanvraag=own1', {
         configure: (fake) =>
@@ -1030,8 +1196,8 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       expect(retryButton()).toBeUndefined();
     });
 
-    it('shows no lock access for a request that never reached Bold', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=a1');
+    it('shows no lock access for an open request that never reached Bold', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=d2');
       expect($('.lockaccess')).toBeNull();
     });
 
