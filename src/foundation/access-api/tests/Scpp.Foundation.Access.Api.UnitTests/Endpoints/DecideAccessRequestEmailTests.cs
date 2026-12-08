@@ -297,6 +297,7 @@ public sealed class DecideAccessRequestEmailTests
     {
         await using var host = await AccessTestHost.StartAsync();
         host.Cloud.Seed(AccessRequests.Pending(requester: "not an address"));
+        host.Bold.AddUser("not an address", 5002);
 
         using var response = await PutAsync(host, Approve);
 
@@ -312,7 +313,7 @@ public sealed class DecideAccessRequestEmailTests
     {
         await using var host = await AccessTestHost.StartAsync();
         host.Cloud.Seed(AccessRequests.Pending());
-        host.Cloud.AfterUpdates(2);
+        host.Cloud.AfterUpdates(3); // the decision, the lock access, the mail claim; then the record changes behind the API
         host.Cloud.ChangeBehindTheApi(1);
 
         using var response = await PutAsync(host, Approve);
@@ -326,7 +327,7 @@ public sealed class DecideAccessRequestEmailTests
     {
         await using var host = await AccessTestHost.StartAsync();
         host.Cloud.Seed(AccessRequests.Pending());
-        host.Cloud.AfterUpdates(2);
+        host.Cloud.AfterUpdates(3); // the decision, the lock access, the mail claim; then the record changes behind the API
         host.Cloud.ChangeBehindTheApi(3);
 
         using var response = await PutAsync(host, Approve);
@@ -375,7 +376,7 @@ public sealed class DecideAccessRequestEmailTests
     {
         await using var host = await AccessTestHost.StartAsync();
         host.Cloud.Seed(AccessRequests.Pending());
-        host.Cloud.AfterUpdates(2);
+        host.Cloud.AfterUpdates(3); // the decision, the lock access, the mail claim; then the record changes behind the API
         host.Cloud.DeleteBehindTheApi();
 
         using var response = await PutAsync(host, Approve);

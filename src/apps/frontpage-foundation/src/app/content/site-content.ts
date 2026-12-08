@@ -781,6 +781,28 @@ export const accessRequestsPage = {
     retry: 'Opnieuw proberen',
     partialFailed: 'Niet opgeslagen:',
     partialRetry: 'Open die aanvraag en probeer het opnieuw.',
+    boldUserNotFound:
+      'Er is geen Bold-account met het e-mailadres van de aanvrager, dus de toegang kan niet worden gezet. Vraag de aanvrager om Bold met dit e-mailadres te gebruiken. Er is niets opgeslagen.',
+    boldUserAmbiguous:
+      'Meerdere Bold-accounts hebben het e-mailadres van de aanvrager, dus de toegang kan niet worden gezet. Er is niets opgeslagen. Vraag de beheerder van Bold om dit na te kijken.',
+    boldUnavailable: 'Bold is nu niet bereikbaar. Er is niets opgeslagen. Probeer het zo nog eens.',
+    lockAccessFailed:
+      'Het besluit is opgeslagen, maar de toegang in Bold is nog niet bijgewerkt. Open de aanvraag en kies "Opnieuw proberen" bij de toegang in Bold.',
+  },
+  /** The access in Bold, as the details of a request show it. */
+  lockAccess: {
+    title: 'Toegang in Bold',
+    states: {
+      granted: 'staat klaar',
+      removed: 'geen toegang',
+      failed: 'bijwerken mislukt',
+    },
+    failedNote:
+      'Bold is nog niet in orde. Een goedkeuring wordt pas gemaild als de toegang klaarstaat.',
+    retry: 'Opnieuw proberen',
+    synced: 'De toegang in Bold is bijgewerkt.',
+    syncedNotMailed:
+      'De aanvrager is nog niet gemaild: laat {name} het besluit zelf weten, of keur de aanvraag opnieuw goed met e-mail.',
   },
   noMail: 'Er is geen e-mail verstuurd',
   /** What the toast says about the e-mail the manager asked for. */

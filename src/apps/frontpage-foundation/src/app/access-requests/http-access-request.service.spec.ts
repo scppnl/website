@@ -6,8 +6,12 @@ import { ACCESS_API_BASE_URL } from '../lock-access/access-api-config';
 import { SessionExpiredError } from '../lock-access/lock-access-request.service';
 import { AccessRequestDto } from './access-request-dto';
 import {
+  BoldUnavailableError,
+  BoldUserAmbiguousError,
+  BoldUserNotFoundError,
   ConflictError,
   ForbiddenError,
+  LockAccessFailedError,
   NotFoundError,
   UnavailableError,
   ValidationError,
@@ -229,6 +233,90 @@ describe('HttpAccessRequestService', () => {
     await expect(result).rejects.toBeInstanceOf(ConflictError);
   });
 
+  it('tells a requester Bold does not know apart from a request that changed, by the code of the 409', async () => {
+    const { service, http } = setup();
+    const body = { outcome: 'approved', comment: '', notify: false } as const;
+    const cases: [string, new () => Error][] = [
+      ['bold-user-not-found', BoldUserNotFoundError],
+      ['bold-user-ambiguous', BoldUserAmbiguousError],
+      ['notification-unconfirmed', ConflictError],
+    ];
+
+    for (const [code, expected] of cases) {
+      const result = service.decide('abc123', body, 'r1');
+      http
+        .expectOne(`${base}/abc123/decision`)
+        .flush(apiErrorBody(409, code), { status: 409, statusText: 'Conflict' });
+      await expect(result).rejects.toBeInstanceOf(expected);
+    }
+
+    const plain = service.decide('abc123', body, 'r1');
+    http
+      .expectOne(`${base}/abc123/decision`)
+      .flush('conflict', { status: 409, statusText: 'Conflict' });
+    await expect(plain).rejects.toBeInstanceOf(ConflictError);
+  });
+
+  it('tells Bold being down (nothing saved) from access that is not in line yet (decision saved), by the code of the 502', async () => {
+    const { service, http } = setup();
+    const body = { outcome: 'approved', comment: '', notify: false } as const;
+
+    const down = service.decide('abc123', body, 'r1');
+    http
+      .expectOne(`${base}/abc123/decision`)
+      .flush(apiErrorBody(502, 'bold-unavailable'), { status: 502, statusText: 'Bad Gateway' });
+    await expect(down).rejects.toBeInstanceOf(BoldUnavailableError);
+
+    const notInLine = service.withdraw('abc123', 'r1');
+    http
+      .expectOne(`${base}/abc123/decision`)
+      .flush(apiErrorBody(502, 'lock-access-failed'), { status: 502, statusText: 'Bad Gateway' });
+    await expect(notInLine).rejects.toBeInstanceOf(LockAccessFailedError);
+
+    const other = service.decide('abc123', body, 'r1');
+    http
+      .expectOne(`${base}/abc123/decision`)
+      .flush(apiErrorBody(502, 'something-else'), { status: 502, statusText: 'Bad Gateway' });
+    await expect(other).rejects.toBeInstanceOf(UnavailableError);
+  });
+
+  it('asks for the access in Bold to be brought in line, naming the revision and sending no body', async () => {
+    const { service, http } = setup();
+
+    const result = service.syncLockAccess('abc123', '2026-12-21T09:00:00.654321Z');
+    const call = http.expectOne(`${base}/abc123/lock-access`);
+    expect(call.request.method).toBe('PUT');
+    expect(call.request.headers.get('If-Match')).toBe('"2026-12-21T09:00:00.654321Z"');
+    expect(call.request.body).toBeNull();
+    call.flush(
+      apiBody({
+        ...decided,
+        lockAccess: { locks: [{ lock: 'voordeur-grote-gebouw', state: 'granted' }] },
+      }),
+    );
+
+    await expect(result).resolves.toMatchObject({
+      status: 'approved',
+      lockAccess: [{ lock: 'Voordeur grote gebouw', state: 'granted' }],
+    });
+  });
+
+  it('turns a failed retry into the same errors as a decision', async () => {
+    const { service, http } = setup();
+
+    const failed = service.syncLockAccess('abc123', 'r1');
+    http
+      .expectOne(`${base}/abc123/lock-access`)
+      .flush(apiErrorBody(502, 'lock-access-failed'), { status: 502, statusText: 'Bad Gateway' });
+    await expect(failed).rejects.toBeInstanceOf(LockAccessFailedError);
+
+    const stale = service.syncLockAccess('abc123', 'old');
+    http
+      .expectOne(`${base}/abc123/lock-access`)
+      .flush(apiErrorBody(412, 'precondition-failed'), { status: 412, statusText: 'Failed' });
+    await expect(stale).rejects.toBeInstanceOf(ConflictError);
+  });
+
   it('turns a 503 into "not available", with the trace id to quote', async () => {
     const { service, http } = setup();
 
@@ -259,6 +347,7 @@ describe('HttpAccessRequestService', () => {
     await expect(
       service.decide('abc123', { outcome: 'approved', comment: '', notify: false }, 'r1'),
     ).rejects.toBeInstanceOf(UnavailableError);
+    await expect(service.syncLockAccess('abc123', 'r1')).rejects.toBeInstanceOf(UnavailableError);
     http.expectNone(() => true);
   });
 });

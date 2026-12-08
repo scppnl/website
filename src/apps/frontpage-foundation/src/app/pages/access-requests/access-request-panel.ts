@@ -104,6 +104,43 @@ import { openedFromList } from './list-navigation';
         </div>
       }
 
+      @if (request().lockAccess; as access) {
+        <div class="lockaccess" [class.lockaccess--failed]="lockAccessFailed()">
+          <p class="lockaccess__title">{{ lockAccessContent.title }}</p>
+          <ul class="lockaccess__list">
+            @for (item of access; track item.lock) {
+              <li class="lockaccess__item lockaccess__item--{{ item.state }}">
+                <app-icon
+                  [name]="
+                    item.state === 'granted'
+                      ? 'check'
+                      : item.state === 'failed'
+                        ? 'alert-circle'
+                        : 'close'
+                  "
+                  [size]="16"
+                  [strokeWidth]="2.4"
+                />
+                <span>{{ item.lock }}: {{ lockAccessContent.states[item.state] }}</span>
+              </li>
+            }
+          </ul>
+          @if (lockAccessFailed()) {
+            <p class="panel__note">{{ lockAccessContent.failedNote }}</p>
+            @if (!own()) {
+              <button
+                type="button"
+                class="btn btn--outline"
+                [disabled]="saving() || blocked()"
+                (click)="retryLockAccess.emit()"
+              >
+                {{ lockAccessContent.retry }}
+              </button>
+            }
+          }
+        </div>
+      }
+
       <div class="decision">
         @if (editing()) {
           <app-access-decision-form
@@ -213,7 +250,10 @@ export class AccessRequestPanel {
   readonly decided = output<AccessDecisionDraft>();
   readonly reopen = output<void>();
   readonly cancelled = output<void>();
+  /** Asks for the access in Bold to be brought in line with the decision again. */
+  readonly retryLockAccess = output<void>();
 
+  protected readonly lockAccessContent = accessRequestsPage.lockAccess;
   protected readonly ownText = accessRequestsPage.own;
   protected readonly displayName = displayName;
   protected readonly historyLabel = historyLabel;
@@ -239,6 +279,9 @@ export class AccessRequestPanel {
       : this.reconsidering()
         ? 'Besluit herzien'
         : 'Aanvraag',
+  );
+  protected readonly lockAccessFailed = computed(
+    () => this.request().lockAccess?.some((item) => item.state === 'failed') ?? false,
   );
   protected readonly allLocks = computed(() => hasAllLocks(this.request()));
   protected readonly submitted = computed(() => formatMoment(this.request().submittedAt));

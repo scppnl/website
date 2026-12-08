@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Scpp.Foundation.Access.Api.Bold;
 using Scpp.Foundation.Access.Api.Google;
 using Scpp.Foundation.Access.Contracts;
 using Scpp.Shared.Api.Hosting.Responses;
@@ -14,5 +15,12 @@ namespace Scpp.Foundation.Access.Api.Serialization;
 [JsonSerializable(typeof(AccessHistoryEvent))]
 [JsonSerializable(typeof(AccessRequestStatus))]
 [JsonSerializable(typeof(AccessDecisionOutcome))]
+[JsonSerializable(typeof(AccessLockShareState))]
 [JsonSerializable(typeof(MetadataTokenResponse))]
+[JsonSerializable(typeof(BoldCredentials))]
+[JsonSerializable(typeof(BoldUser[]))]
+[JsonSerializable(typeof(BoldShare[]))]
+[JsonSerializable(typeof(BoldError))]
+[JsonSerializable(typeof(BoldCreateShareRequest))]
+[JsonSerializable(typeof(BoldCreateShareResponse))]
 internal partial class AccessJsonContext : JsonSerializerContext;

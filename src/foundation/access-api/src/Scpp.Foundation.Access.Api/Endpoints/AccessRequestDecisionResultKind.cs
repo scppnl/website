@@ -15,6 +15,15 @@ internal enum AccessRequestDecisionResultKind
     /// <summary>The request is not at the version the manager saw (somebody changed it since), so nothing was written.</summary>
     Stale,
 
+    /// <summary>The request is to be approved, but Bold has no user with the requester's e-mail address. Nothing was written.</summary>
+    BoldUserNotFound,
+
+    /// <summary>The request is to be approved, but Bold has several users with the requester's e-mail address. Nothing was written.</summary>
+    BoldUserAmbiguous,
+
+    /// <summary>The request is to be approved, but Bold could not be asked who the requester is. Nothing was written.</summary>
+    BoldUnavailable,
+
     /// <summary>The store could not be reached or answered with something unusable.</summary>
     Unavailable,
 }

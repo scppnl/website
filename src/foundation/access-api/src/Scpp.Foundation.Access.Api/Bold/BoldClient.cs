@@ -1,0 +1,114 @@
+using System.Net;
+using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
+using Scpp.Foundation.Access.Api.Serialization;
+
+namespace Scpp.Foundation.Access.Api.Bold;
+
+/// <summary>
+/// The only part of the Bold API this service uses. It can look up existing users, and list, make and delete shares. It
+/// has no way to create a user or an invitation, and must never get one.
+/// </summary>
+internal sealed class BoldClient(IHttpClientFactory clients, BoldSettings settings)
+{
+    private const int PageSize = 100;
+    private const int MaxPages = 20;
+    private const string DuplicateExternalId = "DuplicateShareExternalId";
+
+    /// <summary>
+    /// The ids of the users of the organization whose e-mail address is exactly <paramref name="email"/> (case aside). Bold's
+    /// search is a wildcard over names, phone numbers and e-mail addresses, so its answer is filtered here.
+    /// </summary>
+    internal async Task<IReadOnlyList<long>> FindUserIdsByEmailAsync(string email, CancellationToken cancellationToken)
+    {
+        var path = $"v2/users?organizationId={settings.OrganizationId}&search={Uri.EscapeDataString(email)}";
+        var users = await ListAsync(path, AccessJsonContext.Default.BoldUserArray, cancellationToken);
+        return [.. users.Where(user => string.Equals(user.EmailAddress, email, StringComparison.OrdinalIgnoreCase)).Select(user => user.Id).Distinct()];
+    }
+
+    /// <summary>The shares of one user on one device (of any origin; the caller recognizes its own by external id).</summary>
+    internal Task<IReadOnlyList<BoldShare>> ListSharesAsync(long userId, long deviceId, CancellationToken cancellationToken) =>
+        ListAsync($"v2/shares?organizationId={settings.OrganizationId}&userIds={userId}&deviceIds={deviceId}",
+            AccessJsonContext.Default.BoldShareArray, cancellationToken);
+
+    /// <summary>Makes the share and returns its id, or null when a share with this external id already exists.</summary>
+    internal async Task<long?> CreateShareAsync(BoldCreateShareRequest share, CancellationToken cancellationToken)
+    {
+        using var message = new HttpRequestMessage(HttpMethod.Post, "v2/shares")
+        {
+            Content = JsonContent.Create(share, AccessJsonContext.Default.BoldCreateShareRequest),
+        };
+        using var response = await SendAsync(message, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.Conflict && await ReadAsync(response, AccessJsonContext.Default.BoldError, cancellationToken) is { Code: DuplicateExternalId }) {
+            return null;
+        }
+
+        EnsureSuccess(response);
+        var created = await ReadAsync(response, AccessJsonContext.Default.BoldCreateShareResponse, cancellationToken);
+        return created is { ShareId: > 0 } ? created.ShareId : throw new BoldUnavailableException("invalid-response");
+    }
+
+    /// <summary>Deletes the share. One that is already gone counts as deleted.</summary>
+    internal async Task DeleteShareAsync(long shareId, CancellationToken cancellationToken)
+    {
+        using var message = new HttpRequestMessage(HttpMethod.Delete, $"v2/shares/{shareId}");
+        using var response = await SendAsync(message, cancellationToken);
+        if (response.StatusCode != HttpStatusCode.NotFound) {
+            EnsureSuccess(response);
+        }
+    }
+
+    /// <summary>All pages of a list, 100 at a time; Bold documents no total, so a page that is not full is the last.</summary>
+    private async Task<IReadOnlyList<T>> ListAsync<T>(string path, JsonTypeInfo<T[]> typeInfo, CancellationToken cancellationToken)
+    {
+        var all = new List<T>();
+        for (var page = 0; page < MaxPages; page++) {
+            using var message = new HttpRequestMessage(HttpMethod.Get, $"{path}&size={PageSize}&offset={page * PageSize}");
+            using var response = await SendAsync(message, cancellationToken);
+            EnsureSuccess(response);
+            var items = await ReadAsync(response, typeInfo, cancellationToken) ?? throw new BoldUnavailableException("invalid-response");
+            all.AddRange(items);
+            if (items.Length < PageSize) {
+                return all;
+            }
+        }
+
+        // More than 2000 matches is not something this organization has; do not guess from a partial list.
+        throw new BoldUnavailableException("invalid-response");
+    }
+
+    private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage message, CancellationToken cancellationToken)
+    {
+        message.Headers.Authorization = settings.Credentials.Authorization();
+        try {
+            using var client = clients.CreateClient(BoldEndpoints.Client);
+            return await client.SendAsync(message, cancellationToken);
+        } catch (HttpRequestException exception) {
+            throw new BoldUnavailableException("network", exception);
+        } catch (TaskCanceledException exception) when (!cancellationToken.IsCancellationRequested) {
+            throw new BoldUnavailableException("timeout", exception);
+        }
+    }
+
+    private static void EnsureSuccess(HttpResponseMessage response)
+    {
+        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) {
+            throw new BoldUnavailableException("unauthorized");
+        }
+
+        if (!response.IsSuccessStatusCode) {
+            throw new BoldUnavailableException("provider-error");
+        }
+    }
+
+    private static async Task<T?> ReadAsync<T>(HttpResponseMessage response, JsonTypeInfo<T> typeInfo, CancellationToken cancellationToken)
+    {
+        try {
+            return await response.Content.ReadFromJsonAsync(typeInfo, cancellationToken);
+        } catch (JsonException exception) {
+            throw new BoldUnavailableException("invalid-response", exception);
+        } catch (HttpRequestException exception) {
+            throw new BoldUnavailableException("network", exception);
+        }
+    }
+}

@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.5] - 2026-12-08
+
+Needs access API 1.0.6.
+
+### Added
+
+- The details of a request show the access in Bold per lock ("staat klaar", "geen toegang", "bijwerken
+  mislukt"). When a decision was saved but Bold is not in line yet, the page says so and offers "Opnieuw
+  proberen".
+- Clear Dutch messages when an approval cannot be saved: the requester has no Bold account with that e-mail
+  address (or several), or Bold cannot be reached. Nothing is saved in those cases.
+
 ## [1.0.4] - 2026-12-06
 
 ### Fixed

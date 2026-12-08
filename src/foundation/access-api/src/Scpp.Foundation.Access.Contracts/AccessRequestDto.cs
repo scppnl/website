@@ -30,6 +30,13 @@ public sealed class AccessRequestDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public AccessDecisionRecordDto? Decision { get; init; }
 
+    /// <summary>
+    /// The smart-lock access set up for the request; missing until the request has been approved at least once. After a
+    /// decision, a lock in <c>failed</c> state means Bold is not in line with the request yet.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public AccessLockAccessDto? LockAccess { get; init; }
+
     public required IReadOnlyList<AccessRequestHistoryEntryDto> History { get; init; }
 
     /// <summary>

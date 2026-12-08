@@ -194,6 +194,7 @@
               (decided)="decide(request, $event)"
               (reopen)="editingId.set(request.id)"
               (cancelled)="editingId.set(null)"
+              (retryLockAccess)="syncLockAccess(request)"
             />
           } @else {
             <aside class="detail__empty" aria-labelledby="no-selection">

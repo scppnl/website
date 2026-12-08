@@ -32,6 +32,9 @@ internal sealed record AccessRequestRecord
     /// <summary>The latest decision; null while the request is pending.</summary>
     public AccessRequestDecisionRecord? Decision { get; init; }
 
+    /// <summary>The access set up in Bold; null until the request is approved for the first time.</summary>
+    public AccessRequestLockAccessRecord? LockAccess { get; init; }
+
     /// <summary>When the API received the request (UTC).</summary>
     public required DateTimeOffset SubmittedAt { get; init; }
 

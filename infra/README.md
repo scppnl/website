@@ -180,6 +180,45 @@ to `latest` are resolved at instance startup; adding a version does not refresh
 already running instances. An unchanged Terraform apply does not force a revision.
 Verify the new revision before disabling an older version.
 
+### Access API smart locks (Bold)
+
+Approving an access request gives the requester a Bold share on each lock they asked for. The access API
+reads its Bold API key from the `access-bold-api-key` secret container, which Terraform creates empty
+(`production/access-bold.tf`, replica in `europe-west4`, `prevent_destroy`). The key is **not** a GitHub
+secret and Terraform never sees its value. `apis.tf` gives the access API `ACCESS_BOLD_API_KEY_JSON`, a
+secret reference to `access-bold-api-key:latest`, plus the Bold organization (`Bold__OrganizationId`) and
+the device of each lock (`Bold__Devices__<lock>`).
+
+Rollout, in this order. An empty container cannot satisfy a reference to `latest`, and the access API host
+does not start without the key, so a revision that goes out first fails its startup check and Cloud Run
+keeps serving the previous one.
+
+1. Create only the container:
+
+   ```powershell
+   terraform -chdir=infra/production apply -target=google_secret_manager_secret.access_bold_api_key
+   ```
+
+2. Upload the key. The file holds `{"key_id": "...", "secret": "..."}`, the two halves of the Bold API key.
+   Delete the file afterwards:
+
+   ```powershell
+   $boldKeyFile = "C:\secure\access-bold-api-key.json"
+   gcloud secrets versions add access-bold-api-key --project=websites-514515 --data-file="$boldKeyFile"
+   gcloud secrets versions list access-bold-api-key --project=websites-514515 --filter="state=ENABLED" --format="table(name,state,createTime)"
+   Remove-Item $boldKeyFile
+   ```
+
+3. Apply everything else: `terraform -chdir=infra/production apply`. The plan shows the access-api
+   environment and secret changes, nothing else.
+4. Merge. CI deploys access API 1.0.6, then the foundation site 1.0.5 (which needs that API).
+
+Before merging, check the key with read-only calls (`GET /v1/organization` answers organization 142540, and
+`GET /v2/devices/{id}` succeeds for all four devices, in particular 128439). After deploying, approve a test
+request for one lock, look for the share in the Bold portal, then reject the request and check the share is
+gone. The flow only ever creates and deletes shares: it never creates Bold users or invitations. Details are in
+the [access API guide](../src/foundation/access-api/README.md#bold-smart-locks).
+
 ## GitHub Actions flow
 
 [The Terraform workflow](../.github/workflows/terraform.yml) runs when a pull request

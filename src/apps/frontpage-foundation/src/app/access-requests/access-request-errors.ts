@@ -45,3 +45,38 @@ export class UnavailableError extends Error {
     this.name = 'UnavailableError';
   }
 }
+
+/** The requester has no user in Bold with their e-mail address, so access cannot be set up. Nothing was saved. */
+export class BoldUserNotFoundError extends Error {
+  constructor() {
+    super('Bold has no user with the requester’s e-mail address');
+    this.name = 'BoldUserNotFoundError';
+  }
+}
+
+/** More than one user in Bold has the requester’s e-mail address. Nothing was saved. */
+export class BoldUserAmbiguousError extends Error {
+  constructor() {
+    super('Bold has several users with the requester’s e-mail address');
+    this.name = 'BoldUserAmbiguousError';
+  }
+}
+
+/** Bold could not be reached or refused the API's key, so the requester could not be looked up. Nothing was saved. */
+export class BoldUnavailableError extends Error {
+  constructor() {
+    super('Bold is not available');
+    this.name = 'BoldUnavailableError';
+  }
+}
+
+/**
+ * The decision was saved, but the access in Bold is not in line with it yet for at least one
+ * lock. The request has to be read again to see which; trying again can fix it.
+ */
+export class LockAccessFailedError extends Error {
+  constructor() {
+    super('The access in Bold is not in line with the decision');
+    this.name = 'LockAccessFailedError';
+  }
+}

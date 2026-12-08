@@ -27,6 +27,7 @@ internal static class FirestoreAccessRequestReader
                 Reason = Text(fields, "reason"),
                 Status = Enum(Text(fields, "status"), AccessJsonContext.Default.AccessRequestStatus),
                 Decision = fields.TryGetProperty("decision", out var decision) ? Decision(decision.GetProperty("mapValue").GetProperty("fields")) : null,
+                LockAccess = fields.TryGetProperty("lockAccess", out var access) ? LockAccess(access.GetProperty("mapValue").GetProperty("fields")) : null,
                 SubmittedAt = Instant(fields, "submittedAt"),
                 ExpiresAt = Instant(fields, "expiresAt"),
                 History = [.. Values(fields, "history").Select(value => HistoryEntry(value.GetProperty("mapValue").GetProperty("fields")))],
@@ -44,6 +45,19 @@ internal static class FirestoreAccessRequestReader
         At = Instant(fields, "at"),
         Comment = Text(fields, "comment"),
         Notified = Flag(fields, "notified"),
+    };
+
+    private static AccessRequestLockAccessRecord LockAccess(JsonElement fields) => new()
+    {
+        BoldUserId = Integer(fields, "boldUserId"),
+        Locks = [.. Values(fields, "locks").Select(value => LockShare(value.GetProperty("mapValue").GetProperty("fields")))],
+    };
+
+    private static AccessRequestLockShareRecord LockShare(JsonElement fields) => new()
+    {
+        Lock = Enum(Text(fields, "lock"), AccessJsonContext.Default.AccessLockId),
+        State = Enum(Text(fields, "state"), AccessJsonContext.Default.AccessLockShareState),
+        ShareId = fields.TryGetProperty("shareId", out _) ? Integer(fields, "shareId") : null,
     };
 
     private static AccessRequestHistoryRecord HistoryEntry(JsonElement fields) => new()
@@ -64,6 +78,9 @@ internal static class FirestoreAccessRequestReader
         EnumWireName.TryParse(name, typeInfo, out var value) ? value : throw new FormatException("Unknown value.");
 
     private static string Text(JsonElement fields, string name) => fields.GetProperty(name).GetProperty("stringValue").GetString()!;
+
+    private static long Integer(JsonElement fields, string name) =>
+        long.Parse(fields.GetProperty(name).GetProperty("integerValue").GetString()!, NumberStyles.None, CultureInfo.InvariantCulture);
 
     private static bool Flag(JsonElement fields, string name) => fields.GetProperty(name).GetProperty("booleanValue").GetBoolean();
 

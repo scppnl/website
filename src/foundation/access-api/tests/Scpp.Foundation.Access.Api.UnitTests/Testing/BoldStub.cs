@@ -1,0 +1,242 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Web;
+
+namespace Scpp.Foundation.Access.Api.UnitTests.Testing;
+
+/// <summary>
+/// Stands in for the Bold API: the users it knows, the shares that exist and what it was asked. It answers like the documented
+/// API and refuses everything the service has no business doing, such as creating a user, which it records as a forbidden call.
+/// </summary>
+internal sealed class BoldStub : HttpMessageHandler
+{
+    internal const long OrganizationId = 142540;
+    internal const string KeyId = "test-key-id";
+    internal const string Secret = "test-key-secret";
+    internal const string ApiKeyJson = $$"""{"key_id":"{{KeyId}}","secret":"{{Secret}}"}""";
+
+    /// <summary>The Bold device of each lock, in the order of the <c>AccessLockId</c> values.</summary>
+    internal static readonly long[] Devices = [162489, 162680, 128439, 162672];
+
+    private readonly object gate = new();
+    private readonly List<(long Id, string? Email)> users = [];
+    private readonly List<BoldShareRecord> shares = [];
+    private readonly ConcurrentQueue<BoldCall> calls = new();
+    private readonly ConcurrentQueue<string> forbidden = new();
+    private readonly Queue<HttpStatusCode> createAnswers = new();
+    private long nextShareId = 9000;
+    private int loseNextCreateAnswers;
+
+    internal BoldStub()
+    {
+        AddUser("mila@scpp.nl", 5001);
+    }
+
+    /// <summary>Every request, in order.</summary>
+    internal IReadOnlyList<BoldCall> Calls => [.. calls];
+
+    /// <summary>Requests the API must never make (anything that creates or changes a user, invitations, ...).</summary>
+    internal IReadOnlyList<string> ForbiddenCalls => [.. forbidden];
+
+    internal IReadOnlyList<BoldShareRecord> Shares
+    {
+        get {
+            lock (gate) {
+                return [.. shares];
+            }
+        }
+    }
+
+    /// <summary>When set, every request is answered with this status, as if Bold were down or refused the key.</summary>
+    internal HttpStatusCode? Down { get; set; }
+
+    /// <summary>
+    /// When set, a list of shares leaves out the external ids, as the documented example of Bold's list does: the API must then
+    /// neither recognize its own shares by it nor ever delete one it cannot recognize.
+    /// </summary>
+    internal bool ListsOmitExternalIds { get; set; }
+
+    /// <summary>Runs before a share is made, to let something else happen in between, such as another manager deciding.</summary>
+    internal Func<Task>? BeforeCreateAsync { get; set; }
+
+    internal void AddUser(string? email, long id)
+    {
+        lock (gate) {
+            users.Add((id, email));
+        }
+    }
+
+    internal void RemoveUsers()
+    {
+        lock (gate) {
+            users.Clear();
+        }
+    }
+
+    /// <summary>A share that was made by someone else, in the Portal for example.</summary>
+    internal BoldShareRecord AddForeignShare(long deviceId, long userId, string? externalId = null)
+    {
+        lock (gate) {
+            var share = new BoldShareRecord(nextShareId++, deviceId, userId, externalId);
+            shares.Add(share);
+            return share;
+        }
+    }
+
+    /// <summary>The answers of the next share creations, in order, instead of making the share.</summary>
+    internal void FailCreates(params HttpStatusCode[] statuses)
+    {
+        lock (gate) {
+            foreach (var status in statuses) {
+                createAnswers.Enqueue(status);
+            }
+        }
+    }
+
+    /// <summary>The next share creations make the share but answer with an error, as when the answer is lost on the way.</summary>
+    internal void LoseCreateAnswers(int count) => Volatile.Write(ref loseNextCreateAnswers, count);
+
+    internal void AssertNothingForbidden() => Assert.AreEqual(0, forbidden.Count, "Forbidden Bold calls: " + string.Join("; ", forbidden));
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
+        var uri = request.RequestUri!;
+        var call = new BoldCall(request.Method.Method, uri.AbsolutePath, uri.Query, body);
+        calls.Enqueue(call);
+        if (uri.Host != "api.boldsmartlock.com" || uri.Scheme != "https") {
+            forbidden.Enqueue($"{call.Method} {uri}");
+            return Status(HttpStatusCode.BadGateway);
+        }
+
+        var expected = "Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes($"{KeyId}:{Secret}"));
+        if (request.Headers.Authorization?.ToString() != expected) {
+            return Status(HttpStatusCode.Unauthorized);
+        }
+
+        if (Down is { } down) {
+            return Status(down);
+        }
+
+        return await RouteAsync(call);
+    }
+
+    private async Task<HttpResponseMessage> RouteAsync(BoldCall call)
+    {
+        var query = HttpUtility.ParseQueryString(call.Query);
+        if (call is { Method: "GET", Path: "/v2/users" }) {
+            return ListUsers(query);
+        }
+
+        if (call is { Method: "GET", Path: "/v2/shares" }) {
+            return ListShares(query);
+        }
+
+        if (call is { Method: "POST", Path: "/v2/shares" }) {
+            return await CreateShareAsync(call.Body!);
+        }
+
+        if (call.Method == "DELETE" && call.Path.StartsWith("/v2/shares/", StringComparison.Ordinal) &&
+            long.TryParse(call.Path["/v2/shares/".Length..], out var id)) {
+            return DeleteShare(id);
+        }
+
+        forbidden.Enqueue($"{call.Method} {call.Path}");
+        return Status(HttpStatusCode.NotFound);
+    }
+
+    private HttpResponseMessage ListUsers(System.Collections.Specialized.NameValueCollection query)
+    {
+        if (query["organizationId"] != OrganizationId.ToString()) {
+            return Status(HttpStatusCode.Forbidden);
+        }
+
+        // Bold's search is a wildcard over names, phone numbers and e-mail addresses.
+        var search = query["search"] ?? "";
+        List<(long Id, string? Email)> found;
+        lock (gate) {
+            found = [.. users.Where(user => user.Email?.Contains(search, StringComparison.OrdinalIgnoreCase) == true)];
+        }
+
+        return Json(Page(found, query).Select(user => new JsonObject { ["id"] = user.Id, ["emailAddress"] = user.Email }.ToJsonString()));
+    }
+
+    private HttpResponseMessage ListShares(System.Collections.Specialized.NameValueCollection query)
+    {
+        if (query["organizationId"] != OrganizationId.ToString()) {
+            return Status(HttpStatusCode.Forbidden);
+        }
+
+        var userId = long.Parse(query["userIds"]!);
+        var deviceId = long.Parse(query["deviceIds"]!);
+        List<BoldShareRecord> found;
+        lock (gate) {
+            found = [.. shares.Where(share => share.UserId == userId && share.DeviceId == deviceId)];
+        }
+
+        return Json(Page(found, query).Select(share => Describe(ListsOmitExternalIds ? share with { ExternalId = null } : share)));
+    }
+
+    /// <summary>A share as <c>GET /v2/shares</c> lists it: the external id only when there is one, the device and the user nested.</summary>
+    private static string Describe(BoldShareRecord share)
+    {
+        var item = new JsonObject { ["id"] = share.Id };
+        if (share.ExternalId is not null) {
+            item["externalId"] = share.ExternalId;
+        }
+
+        item["source"] = new JsonObject { ["device"] = new JsonObject { ["id"] = share.DeviceId } };
+        item["receiver"] = new JsonObject { ["user"] = new JsonObject { ["id"] = share.UserId } };
+        return item.ToJsonString();
+    }
+
+    private async Task<HttpResponseMessage> CreateShareAsync(string body)
+    {
+        if (BeforeCreateAsync is { } before) {
+            await before();
+        }
+
+        using var document = JsonDocument.Parse(body);
+        var root = document.RootElement.Clone();
+        lock (gate) {
+            if (createAnswers.TryDequeue(out var status)) {
+                return Status(status);
+            }
+
+            var externalId = root.GetProperty("externalId").GetString();
+            if (shares.Exists(share => share.ExternalId == externalId)) {
+                return Json("""{"message":"A share with this external id already exists in the organization","code":"DuplicateShareExternalId"}""", HttpStatusCode.Conflict);
+            }
+
+            var share = new BoldShareRecord(nextShareId++, root.GetProperty("source").GetProperty("deviceId").GetInt64(),
+                root.GetProperty("receiver").GetProperty("userId").GetInt64(), externalId, root);
+            shares.Add(share);
+            if (Volatile.Read(ref loseNextCreateAnswers) > 0) {
+                Interlocked.Decrement(ref loseNextCreateAnswers);
+                return Status(HttpStatusCode.InternalServerError);
+            }
+
+            return Json($$"""{"shareId":{{share.Id}}}""");
+        }
+    }
+
+    private HttpResponseMessage DeleteShare(long id)
+    {
+        lock (gate) {
+            return shares.RemoveAll(share => share.Id == id) > 0 ? Json("{}") : Status(HttpStatusCode.NotFound);
+        }
+    }
+
+    private static IEnumerable<T> Page<T>(List<T> items, System.Collections.Specialized.NameValueCollection query) =>
+        items.Skip(int.Parse(query["offset"] ?? "0")).Take(int.Parse(query["size"] ?? "50"));
+
+    private static HttpResponseMessage Json(IEnumerable<string> items) => Json("[" + string.Join(',', items) + "]");
+
+    private static HttpResponseMessage Json(string json, HttpStatusCode status = HttpStatusCode.OK) =>
+        new(status) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+
+    private static HttpResponseMessage Status(HttpStatusCode status) => new(status) { Content = new StringContent("private provider body") };
+}

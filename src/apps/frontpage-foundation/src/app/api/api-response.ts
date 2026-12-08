@@ -45,3 +45,10 @@ export function apiTraceId(error: unknown): string | null {
   if (!(error instanceof HttpErrorResponse)) return null;
   return error.error?.trace?.traceId ?? error.headers?.get('X-Trace-Id') ?? null;
 }
+
+/** The stable code of a failed response (`bold-user-not-found`, ...), when the API sent one. */
+export function apiErrorCode(error: unknown): string | null {
+  if (!(error instanceof HttpErrorResponse)) return null;
+  const code = error.error?.error?.code;
+  return typeof code === 'string' ? code : null;
+}

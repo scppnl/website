@@ -8,8 +8,6 @@ namespace Scpp.Foundation.Access.Api.Email;
 /// </summary>
 internal static class DutchDateTime
 {
-    private static readonly TimeZoneInfo VenueTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Amsterdam");
-
     /// <summary>Indexed by <see cref="DayOfWeek"/>, which starts on Sunday.</summary>
     private static readonly string[] Days = ["zondag", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag"];
 
@@ -22,8 +20,8 @@ internal static class DutchDateTime
     /// </summary>
     internal static string Period(DateTimeOffset start, DateTimeOffset end)
     {
-        var from = TimeZoneInfo.ConvertTime(start, VenueTimeZone);
-        var to = TimeZoneInfo.ConvertTime(end, VenueTimeZone);
+        var from = TimeZoneInfo.ConvertTime(start, VenueTime.Zone);
+        var to = TimeZoneInfo.ConvertTime(end, VenueTime.Zone);
         return from.Date == to.Date
             ? $"{Day(from)} van {Clock(from)} tot {Clock(to)}"
             : $"{Day(from)} {Clock(from)} tot {Day(to)} {Clock(to)}";

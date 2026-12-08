@@ -50,6 +50,14 @@ export function toAccessRequest(dto: AccessRequestDto): AccessRequest {
           notified: decision.notified,
         }
       : {}),
+    ...(dto.lockAccess
+      ? {
+          lockAccess: dto.lockAccess.locks.map((share) => ({
+            lock: lockName(share.lock),
+            state: share.state,
+          })),
+        }
+      : {}),
     history: dto.history.map(toHistoryEntry),
   };
 }

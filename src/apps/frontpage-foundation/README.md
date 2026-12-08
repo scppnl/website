@@ -132,6 +132,16 @@ mailed so the manager knows whether to tell the requester themselves.
 "Ongedaan maken" only withdraws or restores the decision: it sends no mail, and the
 message warns that a mail that was sent stays sent.
 
+An approval also gives the requester access to the locks in Bold, and rejecting or withdrawing it takes
+that access away again (see the access API's [Bold section](../../foundation/access-api/README.md#bold-smart-locks)).
+The page says what the API answers:
+
+- **No Bold account with the requester's e-mail address** (or several), or **Bold cannot be reached**: the
+  form shows a Dutch message and nothing was saved, so the manager can try again.
+- **Saved, but Bold is not in line yet**: the list is read again and the details show, per lock, whether
+  the access "staat klaar", is "geen toegang" or "bijwerken mislukt", with "Opnieuw proberen"
+  (`PUT .../lock-access`). A decision is only mailed once the access stands.
+
 ## Turnstile protection
 
 Contact submissions require a current Turnstile token. Set the public site key

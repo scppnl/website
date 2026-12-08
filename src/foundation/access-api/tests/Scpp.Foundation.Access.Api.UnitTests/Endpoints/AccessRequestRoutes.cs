@@ -12,6 +12,7 @@ internal static class AccessRequestRoutes
         (HttpMethod.Get, "/access-requests/AbCdEfGhIjKlMnOpQrSt", true),
         (HttpMethod.Put, "/access-requests/AbCdEfGhIjKlMnOpQrSt/decision", true),
         (HttpMethod.Delete, "/access-requests/AbCdEfGhIjKlMnOpQrSt/decision", true),
+        (HttpMethod.Put, "/access-requests/AbCdEfGhIjKlMnOpQrSt/lock-access", true),
     ];
 
     /// <summary>The id of a request that does not exist, in the shape the API generates.</summary>

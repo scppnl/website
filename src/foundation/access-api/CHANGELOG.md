@@ -5,6 +5,34 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.6] - 2026-12-08
+
+### Added
+
+- Approving an access request gives the requester access to the locks they asked for: one Bold share per
+  lock, for exactly the requested period, in Dutch local time, opening only through the Bold app, with
+  Bold's own notification to the member. Rejecting or withdrawing the decision, or an approval whose period
+  has ended, removes the shares again. Only shares are ever created or deleted: the API never creates Bold
+  users or invitations, and never touches shares it did not create (they carry an `externalId` that starts
+  with `scpp-access:`).
+- `AccessRequestDto.lockAccess` says per lock whether the access in Bold is `granted`, `removed` or `failed`.
+  The Bold user and share ids are not exposed.
+- `PUT /access-requests/{id}/lock-access` (managers, `If-Match` required, no body) brings the access in Bold in
+  line with the stored decision again: the retry after a failure, also for a withdrawal.
+- The requester is the Bold user in organization 142540 with their exact e-mail address. Approving a request
+  of someone Bold does not know answers `409` `bold-user-not-found` (or `bold-user-ambiguous` when several
+  users share the address) and saves nothing. Bold being unreachable before the decision is saved answers
+  `502` `bold-unavailable` and saves nothing either.
+- When the decision is saved but a share could not be set or removed, the decision stays saved, the result per
+  lock is stored, and the answer is `502` `lock-access-failed`. An approval is only mailed to the requester
+  once the access stands.
+- Configuration: `Bold__OrganizationId`, `Bold__Devices__<lock>` for every lock, and `ACCESS_BOLD_API_KEY_JSON`
+  (`{"key_id", "secret"}`, from Secret Manager). The host does not start without them.
+
+### Changed
+
+- The decision's Firestore write also stores `lockAccess`, so the update mask of a decision lists it.
+
 ## [1.0.5] - 2026-12-06
 
 ### Fixed

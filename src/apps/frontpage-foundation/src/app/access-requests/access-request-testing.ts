@@ -215,7 +215,7 @@ export function sampleAccessRequests(now: Date = new Date()): AccessRequest[] {
  * page does with an error.
  */
 export class FakeAccessRequestService extends AccessRequestService {
-  /** Every call, as `list`, `decide:<id>` or `withdraw:<id>`. */
+  /** Every call, as `list`, `decide:<id>`, `withdraw:<id>` or `sync:<id>`. */
   readonly calls: string[] = [];
   private readonly failures = new Map<string, { error: Error; before?: () => void }[]>();
   private revisions = 0;
@@ -230,7 +230,7 @@ export class FakeAccessRequestService extends AccessRequestService {
     super();
   }
 
-  /** The next call with this key (`list`, `decide:<id>` or `withdraw:<id>`) rejects with `error`. */
+  /** The next call with this key (`list`, `decide:<id>`, `withdraw:<id>` or `sync:<id>`) rejects with `error`. */
   fail(key: string, error: Error, before?: () => void): void {
     this.failures.set(key, [...(this.failures.get(key) ?? []), { error, before }]);
   }
@@ -319,6 +319,17 @@ export class FakeAccessRequestService extends AccessRequestService {
         ...request.history,
         { event: 'withdrawn', at: new Date().toISOString(), revised: false, by: this.manager.name },
       ],
+    });
+  }
+
+  /** Brings the access in Bold in line with the decision: every lock granted for an approval, removed otherwise. */
+  async syncLockAccess(id: string, revision: string): Promise<AccessRequest> {
+    this.begin(`sync:${id}`);
+    const request = this.find(id, revision);
+    const state = request.status === 'approved' ? 'granted' : 'removed';
+    return this.save({
+      ...request,
+      lockAccess: request.locks.map((lock) => ({ lock, state })),
     });
   }
 

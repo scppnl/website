@@ -13,8 +13,12 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../../app.routes';
 import { AccessRequest } from '../../access-requests/access-request';
 import {
+  BoldUnavailableError,
+  BoldUserAmbiguousError,
+  BoldUserNotFoundError,
   ConflictError,
   ForbiddenError,
+  LockAccessFailedError,
   NotFoundError,
   UnavailableError,
   ValidationError,
@@ -866,6 +870,201 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       expect($('.decision__alert')).toBeNull();
       expect(text($('#decision-comment-error'))).toContain('De toelichting is te lang');
       expect($('form')).toBeTruthy();
+    });
+  });
+
+  describe('when Bold is involved in a decision', () => {
+    const decideD1 = async () => {
+      await click(button('Goedkeuren'));
+      await submit();
+    };
+    /** What the API stored when the decision was saved but a lock could not be set. */
+    const approvedWithFailedLock = (fake: FakeAccessRequestService) =>
+      fake.replace(
+        fake.stored.map((request) =>
+          request.id === 'd1'
+            ? {
+                ...request,
+                status: 'approved',
+                decidedBy: 'Jan Jansen',
+                decidedAt: '2026-11-20T10:00:00.000Z',
+                comment: '',
+                notified: false,
+                lockAccess: [
+                  { lock: 'Magazijn binnendeur', state: 'granted' },
+                  { lock: 'Magazijn buitendeur', state: 'failed' },
+                ],
+              }
+            : request,
+        ),
+      );
+    const retryButton = () =>
+      Array.from($$('.lockaccess button')).find((el) => text(el) === 'Opnieuw proberen');
+    const lockStates = () => $$('.lockaccess__item').map(text);
+
+    it.each([
+      [
+        'a requester Bold does not know',
+        new BoldUserNotFoundError(),
+        'Er is geen Bold-account met het e-mailadres van de aanvrager, dus de toegang kan niet worden gezet. Vraag de aanvrager om Bold met dit e-mailadres te gebruiken. Er is niets opgeslagen.',
+      ],
+      [
+        'a requester with several Bold accounts',
+        new BoldUserAmbiguousError(),
+        'Meerdere Bold-accounts hebben het e-mailadres van de aanvrager, dus de toegang kan niet worden gezet. Er is niets opgeslagen. Vraag de beheerder van Bold om dit na te kijken.',
+      ],
+      [
+        'Bold being down',
+        new BoldUnavailableError(),
+        'Bold is nu niet bereikbaar. Er is niets opgeslagen. Probeer het zo nog eens.',
+      ],
+    ])('says in the form that nothing was saved for %s', async (_, error, message) => {
+      await render('/beheer/toegangsaanvragen?aanvraag=d1', {
+        configure: (fake) => fake.fail('decide:d1', error),
+      });
+      await decideD1();
+
+      expect(text($('.decision__alert'))).toBe(message);
+      expect($('form')).toBeTruthy();
+      expect($('.toast')).toBeNull();
+      expect($('.alert:not(.decision__alert)')).toBeNull();
+      expect(tabCount('Openstaand')).toBe('6');
+    });
+
+    it('keeps the decision when a lock could not be set, shows which one, and says to try again', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=d1', {
+        configure: (fake) =>
+          fake.fail('decide:d1', new LockAccessFailedError(), () => approvedWithFailedLock(fake)),
+      });
+      await decideD1();
+
+      expect(text($('.alert'))).toBe(
+        'Het besluit is opgeslagen, maar de toegang in Bold is nog niet bijgewerkt. Open de aanvraag en kies "Opnieuw proberen" bij de toegang in Bold.',
+      );
+      expect($('.toast')).toBeNull();
+      expect(tabCount('Openstaand')).toBe('5');
+      expect($('form')).toBeNull();
+      expect(text($('app-access-request-panel'))).toContain('Goedgekeurd door Jan Jansen');
+      expect(lockStates()).toEqual([
+        'Magazijn binnendeur: staat klaar',
+        'Magazijn buitendeur: bijwerken mislukt',
+      ]);
+      expect(text($('.lockaccess'))).toContain(
+        'Een goedkeuring wordt pas gemaild als de toegang klaarstaat.',
+      );
+    });
+
+    it('asks Bold again with the retry button, and says the access is in line when that works', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=d1', {
+        configure: (fake) =>
+          fake.fail('decide:d1', new LockAccessFailedError(), () => approvedWithFailedLock(fake)),
+      });
+      await decideD1();
+
+      await click(retryButton()!);
+
+      expect(service.calls).toEqual(['list', 'decide:d1', 'list', 'sync:d1']);
+      expect($('.alert')).toBeNull();
+      expect(text($('.toast'))).toContain('De toegang in Bold is bijgewerkt.');
+      expect(text($('.toast'))).toContain('De aanvrager is nog niet gemaild');
+      expect(lockStates()).toEqual([
+        'Magazijn binnendeur: staat klaar',
+        'Magazijn buitendeur: staat klaar',
+      ]);
+      expect(retryButton()).toBeUndefined();
+      expect($('.lockaccess--failed')).toBeNull();
+    });
+
+    it('keeps the retry in view when Bold is still not in line, and when it cannot be reached', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=d1', {
+        configure: (fake) => {
+          fake.fail('decide:d1', new LockAccessFailedError(), () => approvedWithFailedLock(fake));
+          fake.fail('sync:d1', new LockAccessFailedError());
+          fake.fail('sync:d1', new BoldUnavailableError());
+        },
+      });
+      await decideD1();
+
+      await click(retryButton()!);
+      expect(text($('.alert'))).toContain('de toegang in Bold is nog niet bijgewerkt');
+      expect(retryButton()).toBeTruthy();
+
+      await click(retryButton()!);
+      expect(text($('.alert'))).toBe(
+        'Bold is nu niet bereikbaar. Er is niets opgeslagen. Probeer het zo nog eens.',
+      );
+      expect(retryButton()).toBeTruthy();
+
+      await click(retryButton()!);
+      expect($('.alert')).toBeNull();
+      expect(retryButton()).toBeUndefined();
+    });
+
+    it('offers no retry on a request of your own, which somebody else has to settle', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=own1', {
+        configure: (fake) =>
+          fake.replace([
+            ...fake.stored,
+            {
+              id: 'own1',
+              revision: 'own1-r1',
+              name: 'Jan Jansen',
+              email: 'jan@scpp.nl',
+              locks: ['Voordeur grote gebouw'],
+              start: '2000-01-01T10:00:00.000Z',
+              end: '2000-01-01T11:00:00.000Z',
+              submittedAt: '1999-12-31T10:00:00.000Z',
+              reason: 'Opbouw van het bestuursweekend.',
+              status: 'approved',
+              decidedBy: 'Karin Willems',
+              decidedAt: '2000-01-01T08:00:00.000Z',
+              comment: '',
+              notified: false,
+              lockAccess: [{ lock: 'Voordeur grote gebouw', state: 'failed' }],
+              history: [{ event: 'submitted', at: '1999-12-31T10:00:00.000Z', revised: false }],
+            },
+          ]),
+      });
+
+      expect(lockStates()).toEqual(['Voordeur grote gebouw: bijwerken mislukt']);
+      expect(retryButton()).toBeUndefined();
+    });
+
+    it('shows no lock access for a request that never reached Bold', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=a1');
+      expect($('.lockaccess')).toBeNull();
+    });
+
+    it('says so when an undo took the decision back but Bold is not in line yet', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=d1', {
+        configure: (fake) =>
+          fake.fail('withdraw:d1', new LockAccessFailedError(), () =>
+            fake.replace(
+              fake.stored.map((request) =>
+                request.id === 'd1'
+                  ? {
+                      ...request,
+                      status: 'pending',
+                      lockAccess: [
+                        { lock: 'Magazijn binnendeur', state: 'failed' },
+                        { lock: 'Magazijn buitendeur', state: 'removed' },
+                      ],
+                    }
+                  : request,
+              ),
+            ),
+          ),
+      });
+      await decideD1();
+      await click(button('Ongedaan maken'));
+
+      expect($('.toast')).toBeNull();
+      expect(text($('.alert'))).toContain('de toegang in Bold is nog niet bijgewerkt');
+      expect(tabCount('Openstaand')).toBe('6');
+      expect(lockStates()).toEqual([
+        'Magazijn binnendeur: bijwerken mislukt',
+        'Magazijn buitendeur: geen toegang',
+      ]);
     });
   });
 

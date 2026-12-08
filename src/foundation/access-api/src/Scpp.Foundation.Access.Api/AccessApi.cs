@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Scpp.Foundation.Access.Api.Authentication;
+using Scpp.Foundation.Access.Api.Bold;
 using Scpp.Foundation.Access.Api.Decisions;
 using Scpp.Foundation.Access.Api.Email;
 using Scpp.Foundation.Access.Api.Configuration;
@@ -69,6 +70,8 @@ internal static class AccessApi
             endpoint.GetAsync(id, cancellationToken));
         managed.MapPut("/{id}/decision", (string id, AccessRequestDecisionDto decision, [FromHeader(Name = "If-Match")] string? ifMatch, ClaimsPrincipal user, AccessRequestDecisionEndpoint endpoint, CancellationToken cancellationToken) =>
             endpoint.PutAsync(id, decision, ifMatch, user, cancellationToken));
+        managed.MapPut("/{id}/lock-access", (string id, [FromHeader(Name = "If-Match")] string? ifMatch, ClaimsPrincipal user, AccessRequestLockAccessEndpoint endpoint, CancellationToken cancellationToken) =>
+            endpoint.PutAsync(id, ifMatch, user, cancellationToken));
         managed.MapDelete("/{id}/decision", (string id, [FromHeader(Name = "If-Match")] string? ifMatch, ClaimsPrincipal user, AccessRequestDecisionEndpoint endpoint, CancellationToken cancellationToken) =>
             endpoint.DeleteAsync(id, ifMatch, user, cancellationToken));
     }
@@ -78,10 +81,11 @@ internal static class AccessApi
         builder.Services.AddSingleton(AccessSettings.Load(builder.Configuration, builder.Environment));
         builder.Services.AddSingleton(FirestoreSettings.Load(builder.Configuration, builder.Environment));
         builder.Services.AddSingleton(AccessEmailSettings.Load(builder.Configuration, builder.Environment));
+        builder.Services.AddSingleton(BoldSettings.Load(builder.Configuration));
     }
 
     /// <summary>
-    /// The services behind submitting, deciding and the mail they lead to. The settings are read from the container when first needed, like the authentication's, so a
+    /// The services behind submitting, deciding, the mail and the smart-lock access they lead to. The settings are read from the container when first needed, like the authentication's, so a
     /// test can still change the configuration and replace the HTTP transport after this has run.
     /// </summary>
     private static void AddStorage(WebApplicationBuilder builder)
@@ -95,9 +99,26 @@ internal static class AccessApi
         builder.Services.AddGmail(provider => provider.GetRequiredService<AccessEmailSettings>().Credentials);
         // Transient: the sender holds a typed HTTP client, which must be renewed with its handler.
         builder.Services.AddTransient<IAccessRequestEmailSender, GmailAccessRequestEmailSender>();
+        AddBold(builder);
         builder.Services.AddScoped<AccessDecisionNotifier>();
         builder.Services.AddScoped<AccessRequestsEndpoint>();
         builder.Services.AddScoped<AccessRequestDecisionEndpoint>();
+        builder.Services.AddScoped<AccessRequestLockAccessEndpoint>();
+    }
+
+    /// <summary>
+    /// The smart locks: Bold's API through a named HTTP client, so tests can replace Bold, and what keeps its shares in line with the
+    /// decisions. The client can only look users up, never create them.
+    /// </summary>
+    private static void AddBold(WebApplicationBuilder builder)
+    {
+        builder.Services.AddHttpClient(BoldEndpoints.Client, client => {
+                client.BaseAddress = BoldEndpoints.BaseAddress;
+                client.Timeout = TimeSpan.FromSeconds(10);
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        builder.Services.AddTransient<BoldClient>();
+        builder.Services.AddScoped<LockAccessSynchronizer>();
     }
 
     private static void AddCors(WebApplicationBuilder builder)

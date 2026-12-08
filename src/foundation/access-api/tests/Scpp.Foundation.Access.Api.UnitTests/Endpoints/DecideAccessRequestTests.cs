@@ -95,7 +95,8 @@ public sealed class DecideAccessRequestTests
         Assert.AreEqual(HttpStatusCode.OK, first.StatusCode);
         Assert.AreEqual(HttpStatusCode.OK, second.StatusCode);
         Assert.AreEqual((await ApiBody.DataAsync(first)).ToString(), (await ApiBody.DataAsync(second)).ToString());
-        Assert.AreEqual(1, host.Cloud.Writes);
+        // The first decision is two writes (the decision, then the lock access in Bold); the same decision again adds none.
+        Assert.AreEqual(2, host.Cloud.Writes);
         Assert.AreEqual(2, host.Cloud.Stored(AccessRequests.Id)!.History.Count);
         Assert.AreEqual("karin@scpp.nl", host.Cloud.Stored(AccessRequests.Id)!.Decision!.By.Email);
     }
@@ -112,7 +113,8 @@ public sealed class DecideAccessRequestTests
         var stored = host.Cloud.Stored(AccessRequests.Id)!;
         Assert.AreEqual("Akkoord, tot 22:00.", stored.Decision!.Comment);
         Assert.IsTrue(stored.History.Last().Revised);
-        Assert.AreEqual(1, host.Cloud.Writes);
+        // The decision, and the lock access of an approval that had none (it was approved before Bold was connected).
+        Assert.AreEqual(2, host.Cloud.Writes);
     }
 
     [TestMethod]
@@ -154,17 +156,20 @@ public sealed class DecideAccessRequestTests
         using var response = await host.SendWithTokenAsync(HttpMethod.Put, Path, TestTokens.Karin(), """{"outcome":"approved","comment":"Akkoord."}""");
 
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+        // The decision (with the Bold user it is for), then what was set up in Bold for each lock: both only if nobody changed the request.
         var calls = host.Cloud.FirestoreCalls.ToArray();
-        CollectionAssert.AreEqual(new[] { "GET", "PATCH" }, calls.Select(call => call.Method).ToArray());
-        var patch = calls[1];
-        foreach (var field in new[] { "status", "decision", "history" }) {
-            StringAssert.Contains(patch.Query, $"updateMask.fieldPaths={field}");
-        }
+        CollectionAssert.AreEqual(new[] { "GET", "PATCH", "GET", "PATCH" }, calls.Select(call => call.Method).ToArray());
+        string[] decisionFields = ["status", "decision", "lockAccess", "history"];
+        foreach (var patch in new[] { calls[1], calls[3] }) {
+            foreach (var field in decisionFields) {
+                StringAssert.Contains(patch.Query, $"updateMask.fieldPaths={field}");
+            }
 
-        StringAssert.Contains(patch.Query, "currentDocument.updateTime=");
-        using var body = JsonDocument.Parse(patch.Body);
-        CollectionAssert.AreEquivalent(new[] { "status", "decision", "history" }, body.RootElement.GetProperty("fields").EnumerateObject().Select(field => field.Name).ToArray());
-        Assert.AreEqual("Bearer service-account-token", patch.Authorization);
+            StringAssert.Contains(patch.Query, "currentDocument.updateTime=");
+            using var body = JsonDocument.Parse(patch.Body);
+            CollectionAssert.AreEquivalent(decisionFields, body.RootElement.GetProperty("fields").EnumerateObject().Select(field => field.Name).ToArray());
+            Assert.AreEqual("Bearer service-account-token", patch.Authorization);
+        }
     }
 
     [TestMethod]
@@ -212,6 +217,7 @@ public sealed class DecideAccessRequestTests
     {
         await using var host = await AccessTestHost.StartAsync();
         host.Cloud.Seed(AccessRequests.Pending(requester: "karin@scpp.nl"));
+        host.Bold.AddUser("karin@scpp.nl", 5002);
 
         using var response = await host.SendWithTokenAsync(HttpMethod.Put, Path, TestTokens.ManagerNamed("jan@scpp.nl", "Jan de Vries"), """{"outcome":"approved"}""");
 
@@ -361,10 +367,10 @@ public sealed class DecideAccessRequestTests
     public async Task ARepeatedDecisionNamingTheCurrentVersionChangesNothingAndKeepsTheRevision()
     {
         await using var host = await AccessTestHost.StartAsync();
-        host.Cloud.Seed(AccessRequests.Decided(AccessDecisionOutcome.Approved, "Akkoord."));
+        host.Cloud.Seed(AccessRequests.Decided(AccessDecisionOutcome.Rejected, "Helaas."));
         var current = host.Cloud.Revision(AccessRequests.Id);
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Put, Path, TestTokens.Karin(), """{"outcome":"approved","comment":"Akkoord."}""");
+        using var response = await host.SendWithTokenAsync(HttpMethod.Put, Path, TestTokens.Karin(), """{"outcome":"rejected","comment":"Helaas."}""");
 
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
         Assert.AreEqual(current, (await ApiBody.DataAsync(response)).GetProperty("revision").GetString());

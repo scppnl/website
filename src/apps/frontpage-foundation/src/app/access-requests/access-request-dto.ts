@@ -31,6 +31,19 @@ export type AccessRequestHistoryEntryDto = {
   readonly notified?: boolean;
 };
 
+/** Whether a lock's access in Bold is in place (`granted`), not set up (`removed`) or could not be brought in line (`failed`). */
+export type AccessLockShareState = 'granted' | 'removed' | 'failed';
+
+export type AccessLockShareDto = {
+  readonly lock: LockId;
+  readonly state: AccessLockShareState;
+};
+
+/** What the API has set up in the smart-lock system for a request, one entry per lock. */
+export type AccessLockAccessDto = {
+  readonly locks: readonly AccessLockShareDto[];
+};
+
 export type AccessRequestDto = {
   readonly id: string;
   readonly requester: AccessRequestPersonDto;
@@ -42,6 +55,8 @@ export type AccessRequestDto = {
   readonly submittedAt: string;
   /** The latest decision; missing while the request is pending. */
   readonly decision?: AccessDecisionRecordDto;
+  /** The access in Bold; missing until the request was approved at least once. */
+  readonly lockAccess?: AccessLockAccessDto;
   readonly history: readonly AccessRequestHistoryEntryDto[];
   /** The version of the request this answer shows; sent back in `If-Match` when changing the decision. */
   readonly revision: string;
