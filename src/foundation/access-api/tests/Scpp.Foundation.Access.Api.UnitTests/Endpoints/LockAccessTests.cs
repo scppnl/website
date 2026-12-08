@@ -86,6 +86,8 @@ public sealed class LockAccessTests
             }
 
             Assert.IsTrue(body.GetProperty("sendNotifications").GetBoolean());
+            // Bold requires the receiver's own settings; the member is told about the share by sendNotifications, not by these.
+            Assert.IsFalse(body.GetProperty("personalSettings").GetProperty("notifications").GetBoolean());
         }
 
         Assert.AreEqual(162489, front.GetProperty("source").GetProperty("deviceId").GetInt64());
@@ -294,10 +296,10 @@ public sealed class LockAccessTests
     }
 
     [TestMethod]
-    public async Task ARefusedShareIsLoggedWithBoldsStatusAndCodeButNotItsMessage()
+    public async Task ARefusedShareKeepsBoldsStatusAndCodeOnTheLockLine()
     {
         await using var host = await HostWithPendingRequestAsync();
-        host.Bold.FailCreate(HttpStatusCode.BadRequest, """{"code":"InvalidDevice","message":"Mila Jansen has no access to device 162489"}""");
+        host.Bold.FailCreate(HttpStatusCode.BadRequest, """{"code":"InvalidDevice","message":"Device 162489 is not yours"}""");
 
         using var response = await DecideAsync(host, Approve);
 
@@ -305,21 +307,18 @@ public sealed class LockAccessTests
         var log = host.LogText();
         StringAssert.Contains(log, "BoldStatus=400");
         StringAssert.Contains(log, "BoldErrorCode=\"InvalidDevice\"");
-        Assert.DoesNotContain("Mila Jansen", log);
     }
 
     [TestMethod]
-    public async Task ARefusalWhoseCodeIsNotAnIdentifierIsLoggedWithItsStatusOnly()
+    public async Task ACodeThatIsNotAPlainIdentifierIsNotKeptOnTheLockLine()
     {
         await using var host = await HostWithPendingRequestAsync();
-        host.Bold.FailCreate(HttpStatusCode.UnprocessableEntity, """{"code":"Mila Jansen is not allowed"}""");
+        host.Bold.FailCreate(HttpStatusCode.UnprocessableEntity, """{"code":"Not an identifier at all"}""");
 
         using var response = await DecideAsync(host, Approve);
 
         Assert.AreEqual(HttpStatusCode.BadGateway, response.StatusCode);
-        var log = host.LogText();
-        StringAssert.Contains(log, "BoldStatus=422");
-        Assert.DoesNotContain("Mila Jansen", log);
+        StringAssert.Contains(host.LogText(), "status 422, code null");
     }
 
     [TestMethod]
@@ -1003,7 +1002,7 @@ public sealed class LockAccessTests
     // ---- logging ----
 
     [TestMethod]
-    public async Task TheLogHoldsNoAddressesKeysOrAnswersOfBold()
+    public async Task TheLogNeverHoldsTheKeyOrAHeaderOfBold()
     {
         await using var host = await HostWithPendingRequestAsync();
         host.Bold.FailCreates(HttpStatusCode.InternalServerError);
@@ -1014,12 +1013,16 @@ public sealed class LockAccessTests
 
         var log = host.LogText();
         var basic = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes($"{BoldStub.KeyId}:{BoldStub.Secret}"));
-        foreach (var secret in new[] { "mila@scpp.nl", "Mila", "karin@scpp.nl", BoldStub.KeyId, BoldStub.Secret, basic, "private provider body", "5001" }) {
+        // Failed calls to Bold log their request and Bold's answer, but never a header, so never the key. Nobody's name is in them either.
+        foreach (var secret in new[] { "Mila", "karin@scpp.nl", BoldStub.KeyId, BoldStub.Secret, basic, "Authorization", "Basic " }) {
             Assert.IsFalse(log.Contains(secret, StringComparison.Ordinal), $"The log holds '{secret}'.");
         }
 
         StringAssert.Contains(log, "could not be brought in line in Bold");
         StringAssert.Contains(log, "provider-error");
         StringAssert.Contains(log, "unauthorized");
+        StringAssert.Contains(log, "Bold call was not successful");
+        StringAssert.Contains(log, "BoldMethod=\"POST\" BoldUrl=\"https://api.boldsmartlock.com/v2/shares\"");
+        StringAssert.Contains(log, "BoldResponseJson=\"private provider body\"");
     }
 }

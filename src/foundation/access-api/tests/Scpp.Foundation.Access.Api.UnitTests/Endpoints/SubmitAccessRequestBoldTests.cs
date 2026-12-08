@@ -75,7 +75,12 @@ public sealed class SubmitAccessRequestBoldTests
         Assert.HasCount(1, host.Gmail.Mail);
         var log = host.LogText();
         Assert.Contains("let through", log);
-        Assert.DoesNotContain(Stranger, log);
+        // The failed lookup is logged as it was sent, with Bold's answer, and without a header or the key.
+        Assert.Contains("Bold call was not successful", log);
+        Assert.Contains("BoldUrl=\"https://api.boldsmartlock.com/v2/users?organizationId=142540&search=nieuw.lid%40scpp.nl", log);
+        Assert.Contains($"BoldStatus={(int)boldStatus}", log);
+        Assert.DoesNotContain(BoldStub.Secret, log);
+        Assert.DoesNotContain("Authorization", log);
     }
 
     [TestMethod]
@@ -88,8 +93,12 @@ public sealed class SubmitAccessRequestBoldTests
 
         Assert.AreEqual(HttpStatusCode.Created, response.StatusCode, "a list with a null entry is Bold being unusable, not a crash");
         Assert.AreEqual(1, host.Cloud.Writes);
-        Assert.Contains("let through", host.LogText());
-        Assert.DoesNotContain(Stranger, host.LogText());
+        var log = host.LogText();
+        Assert.Contains("let through", log);
+        // A success status is logged, but never its body, which for a list of users holds names and phone numbers.
+        Assert.Contains("invalid-response", log);
+        Assert.Contains("BoldResponseJson=\"(not logged: success status)\"", log);
+        Assert.DoesNotContain(BoldStub.Secret, log);
     }
 
     [TestMethod]

@@ -58,6 +58,9 @@ internal sealed class BoldStub : HttpMessageHandler
     /// <summary>When set, the lists of users and of shares hold a <c>null</c> entry: a successful answer that is not usable.</summary>
     internal bool ListsHoldNull { get; set; }
 
+    /// <summary>When set, no request gets an answer at all: the connection fails, as when Bold cannot be reached.</summary>
+    internal bool Unreachable { get; set; }
+
     /// <summary>When set, every request is answered with this status, as if Bold were down or refused the key.</summary>
     internal HttpStatusCode? Down { get; set; }
 
@@ -148,6 +151,10 @@ internal sealed class BoldStub : HttpMessageHandler
         var expected = "Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes($"{KeyId}:{Secret}"));
         if (request.Headers.Authorization?.ToString() != expected) {
             return Status(HttpStatusCode.Unauthorized);
+        }
+
+        if (Unreachable) {
+            throw new HttpRequestException("Bold cannot be reached.");
         }
 
         if (Down is { } down) {
@@ -249,6 +256,11 @@ internal sealed class BoldStub : HttpMessageHandler
                 return answer.Body is { } json ? Json(json, answer.Status) : Status(answer.Status);
             }
 
+            // Like Bold, refuse a share that leaves out what its reference requires, instead of accepting any body.
+            if (!HasRequiredShareFields(root)) {
+                return Json("""{"message":"Invalid input","code":"invalidInputErrorError","errorMessage":"Invalid input","errorCode":"invalidInputErrorError"}""", HttpStatusCode.BadRequest);
+            }
+
             var externalId = root.GetProperty("externalId").GetString();
             if (shares.Exists(share => share.ExternalId == externalId)) {
                 return Json("""{"message":"A share with this external id already exists in the organization","code":"DuplicateShareExternalId"}""", HttpStatusCode.Conflict);
@@ -265,6 +277,19 @@ internal sealed class BoldStub : HttpMessageHandler
             return Json($$"""{"shareId":{{share.Id}}}""");
         }
     }
+
+    /// <summary>What <c>POST /v2/shares</c> requires according to Bold's API reference.</summary>
+    private static bool HasRequiredShareFields(JsonElement root) =>
+        root.ValueKind == JsonValueKind.Object
+        && root.TryGetProperty("organizationId", out var organization) && organization.ValueKind == JsonValueKind.Number
+        && Has(root, "permissions", "administrate", "remoteActivate", "assignKeyfob", "setPinCode")
+        && (Has(root, "source", "deviceId") || Has(root, "source", "deviceGroupId"))
+        && (Has(root, "receiver", "userId") || Has(root, "receiver", "userGroupId"))
+        && Has(root, "personalSettings", "notifications");
+
+    /// <summary>Whether <paramref name="name"/> is an object that holds every one of <paramref name="members"/>.</summary>
+    private static bool Has(JsonElement root, string name, params string[] members) =>
+        root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Object && members.All(member => value.TryGetProperty(member, out _));
 
     private HttpResponseMessage DeleteShare(long id)
     {
