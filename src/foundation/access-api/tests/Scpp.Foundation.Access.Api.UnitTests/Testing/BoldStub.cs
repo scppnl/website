@@ -33,6 +33,11 @@ internal sealed class BoldStub : HttpMessageHandler
     internal BoldStub()
     {
         AddUser("mila@scpp.nl", 5001);
+        // The requesters of the submit tests: the default test token's, and the other members that submit.
+        AddUser("member@scpp.nl", 5101);
+        AddUser("private.person@scpp.nl", 5102);
+        AddUser("daan@scpp.nl", 5103);
+        AddUser("mila-other@scpp.nl", 5104);
     }
 
     /// <summary>Every request, in order.</summary>

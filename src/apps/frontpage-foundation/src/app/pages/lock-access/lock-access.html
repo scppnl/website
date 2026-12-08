@@ -82,6 +82,16 @@
               </p>
             }
 
+            @if (status() === 'bold-user-not-found') {
+              <p class="alert alert--error" role="alert">
+                {{ boldUserNotFound() }} {{ content.errors.boldUserNotFoundFix }}
+                <a routerLink="/contact" target="_blank" rel="noopener">{{
+                  content.errors.contactLink
+                }}</a>
+                {{ content.errors.contactLinkNote }}.
+              </p>
+            }
+
             <fieldset id="field-locks" class="locks" aria-describedby="locks-hint">
               <legend>Sloten</legend>
               <button

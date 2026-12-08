@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.8] - 2026-12-08
+
+### Added
+
+- `POST /access/requests` first looks the requester up in Bold, by the e-mail address of the signed-in user (never one from
+  the body). When Bold has no user with that address the answer is `409` `bold-user-not-found`, nothing is stored and the
+  board is not mailed, so a member without a Bold account is told in the request form, before they submit. The lookup is
+  read-only: nothing is written to Bold before a manager approves, and no user or invitation is ever created.
+
+### Changed
+
+- When Bold cannot be asked (unreachable, or it refuses the API key), or answers with several users for the address, the
+  request is still stored and mailed as before (`503` only when it cannot be stored). The check when a manager approves
+  still applies. The logs hold only a failure category, never an e-mail address.
+
 ## [1.0.7] - 2026-12-08
 
 ### Added

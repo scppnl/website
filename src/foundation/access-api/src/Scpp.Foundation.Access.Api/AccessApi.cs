@@ -118,6 +118,7 @@ internal static class AccessApi
             })
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         builder.Services.AddTransient<BoldClient>();
+        builder.Services.AddScoped<BoldRequesterCheck>();
         builder.Services.AddScoped<LockAccessSynchronizer>();
     }
 

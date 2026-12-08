@@ -11,7 +11,10 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { map } from 'rxjs';
+import { BoldUserNotFoundError } from '../../access-requests/access-request-errors';
+import { AuthSessionService } from '../../auth/auth-session.service';
 import { currentDate } from '../../../current-date';
 import { AUTH_API_BASE_URL } from '../../auth/auth-api-config';
 import { signInUrl } from '../../auth/sign-in-url';
@@ -32,7 +35,8 @@ import {
 import { MemberBar } from '../../layout/member-bar/member-bar';
 import { Icon } from '../../shared/icon/icon';
 
-type SubmitStatus = 'idle' | 'submitting' | 'success' | 'error' | 'session-expired';
+type SubmitStatus =
+  'idle' | 'submitting' | 'success' | 'error' | 'session-expired' | 'bold-user-not-found';
 type FieldKey = 'locks' | 'start' | 'end' | 'reason';
 type Errors = Partial<Record<FieldKey, string>>;
 
@@ -60,7 +64,7 @@ const FIELD_ORDER: readonly FieldKey[] = ['locks', 'start', 'end', 'reason'];
 
 @Component({
   selector: 'app-lock-access',
-  imports: [ReactiveFormsModule, MemberBar, Icon],
+  imports: [ReactiveFormsModule, RouterLink, MemberBar, Icon],
   styleUrl: './lock-access.scss',
   templateUrl: './lock-access.html',
 })
@@ -68,6 +72,7 @@ export class LockAccess {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly service = inject(LockAccessRequestService);
   private readonly injector = inject(Injector);
+  private readonly auth = inject(AuthSessionService);
 
   protected readonly content = lockAccessPage;
   /**
@@ -85,6 +90,12 @@ export class LockAccess {
    */
   protected readonly ready = signal(false);
   protected readonly status = signal<SubmitStatus>('idle');
+  /** Shown when Bold does not know the visitor: with the address they are signed in with, which is the one Bold must know. */
+  protected readonly boldUserNotFound = computed(() => {
+    const { boldUserNotFound, boldUserNotFoundFor } = this.content.errors;
+    const email = this.auth.session()?.email;
+    return email ? boldUserNotFoundFor.replace('{email}', email) : boldUserNotFound;
+  });
   protected readonly sent = signal<SentRequest | null>(null);
   /** Errors only show once the visitor tried to submit. */
   private readonly submitted = signal(false);
@@ -237,7 +248,7 @@ export class LockAccess {
     try {
       await this.service.submit(request);
     } catch (error) {
-      this.status.set(error instanceof SessionExpiredError ? 'session-expired' : 'error');
+      this.status.set(this.failureStatus(error));
       return;
     } finally {
       this.form.enable({ emitEvent: false });
@@ -245,6 +256,11 @@ export class LockAccess {
     this.sent.set(this.toSent(request, local));
     this.status.set('success');
     afterNextRender(() => this.sentHeading()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  private failureStatus(error: unknown): SubmitStatus {
+    if (error instanceof SessionExpiredError) return 'session-expired';
+    return error instanceof BoldUserNotFoundError ? 'bold-user-not-found' : 'error';
   }
 
   /** Start over with nothing filled in. */

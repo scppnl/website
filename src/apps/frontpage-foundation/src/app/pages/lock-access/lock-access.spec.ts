@@ -1,7 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
+import { BoldUserNotFoundError } from '../../access-requests/access-request-errors';
 import { AUTH_API_BASE_URL } from '../../auth/auth-api-config';
+import { provideSessionStatus } from '../../auth/auth-session-testing';
 import {
   LockAccessRequestService,
   SessionExpiredError,
@@ -26,6 +28,7 @@ describe('LockAccess', () => {
         provideRouter([]),
         { provide: LockAccessRequestService, useValue: { submit } },
         { provide: AUTH_API_BASE_URL, useValue: 'https://auth.example.org' },
+        provideSessionStatus(),
       ],
     }).compileComponents();
   });
@@ -248,6 +251,29 @@ describe('LockAccess', () => {
     await submitForm();
 
     expect(text('.alert--error')).toBe('Het versturen is niet gelukt. Probeer het later opnieuw.');
+    expect(element.querySelector('.sent')).toBeNull();
+    expect(field('#reason').value).toBe('Tenten drogen en opbergen na het najaarskamp.');
+    expect((element.querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(
+      false,
+    );
+  });
+
+  it('tells a member Bold does not know which address to fix, keeps the input and links the contact form', async () => {
+    submit.mockRejectedValue(new BoldUserNotFoundError());
+    const { fillValidForm, submitForm, element, field, text } = await setup();
+    await fillValidForm();
+    await submitForm();
+
+    const alert = text('.alert--error');
+    expect(alert).toContain('Je aanvraag is niet verstuurd');
+    expect(alert).toContain('Bold kent geen account');
+    expect(alert).toContain('(jan@scpp.nl)');
+    expect(alert).toContain('Gebruik in Bold hetzelfde e-mailadres');
+    expect(alert).not.toContain('Het versturen is niet gelukt');
+    const link = element.querySelector('.alert--error a') as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toBe('/contact');
+    expect(link.target).toBe('_blank');
+    expect(link.rel).toContain('noopener');
     expect(element.querySelector('.sent')).toBeNull();
     expect(field('#reason').value).toBe('Tenten drogen en opbergen na het najaarskamp.');
     expect((element.querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(

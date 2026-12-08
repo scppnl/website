@@ -670,6 +670,13 @@ export const lockAccessPage = {
     sessionExpired:
       'Je bent niet meer ingelogd, dus je aanvraag is niet verstuurd. Log opnieuw in en verstuur hem daarna nog een keer.',
     signInAgain: 'Opnieuw inloggen (opent in een nieuw tabblad)',
+    boldUserNotFound:
+      'Je aanvraag is niet verstuurd, want Bold kent geen account met het e-mailadres waarmee je bent ingelogd.',
+    boldUserNotFoundFor:
+      'Je aanvraag is niet verstuurd, want Bold kent geen account met het e-mailadres waarmee je bent ingelogd ({email}).',
+    boldUserNotFoundFix: 'Gebruik in Bold hetzelfde e-mailadres, of laat het ons weten via het',
+    contactLink: 'contactformulier',
+    contactLinkNote: '(opent in een nieuw tabblad)',
   },
   sent: {
     title: 'Aanvraag verstuurd',

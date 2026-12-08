@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Scpp.Foundation.Access.Api.Authentication;
+using Scpp.Foundation.Access.Api.Bold;
 using Scpp.Foundation.Access.Api.Email;
 using Scpp.Foundation.Access.Api.Google;
 using Scpp.Foundation.Access.Api.Serialization;
@@ -16,12 +17,16 @@ namespace Scpp.Foundation.Access.Api.Endpoints;
 /// The collection of access requests. Submitting is open to every signed-in user; reading is for managers.
 /// </summary>
 internal sealed class AccessRequestsEndpoint(
-    AccessRequestValidator validator, IAccessRequestStore store, IAccessRequestEmailSender email, TimeProvider clock, ILogger<AccessRequestsEndpoint> logger)
+    AccessRequestValidator validator, IAccessRequestStore store, IAccessRequestEmailSender email, BoldRequesterCheck boldCheck, TimeProvider clock,
+    ILogger<AccessRequestsEndpoint> logger)
 {
     /// <summary>
     /// <c>POST /access/requests</c>: 201 with <c>Location</c> and the request, 400 for invalid input, 403 when the session has no
-    /// e-mail address, or 503 when the request could not be stored. The requester is the signed-in user, never the body. Once it is
-    /// stored the board can be mailed once per requester per UTC hour. E-mail does not change the answer.
+    /// e-mail address, 409 <c>bold-user-not-found</c> when Bold has no user with the requester's e-mail address (nothing is stored
+    /// and the board is not mailed), or 503 when the request could not be stored. The requester is the signed-in user, never the
+    /// body, and is the only address ever looked up in Bold (read-only). Bold being unreachable does not stop the request: the
+    /// check at approval still applies. Once it is stored the board can be mailed once per requester per UTC hour. E-mail does not
+    /// change the answer.
     /// </summary>
     internal async Task<Results<ApiResult<AccessRequestDto>, ApiErrorResult>> PostAsync(
         SubmitAccessRequestDto request, ClaimsPrincipal user, CancellationToken cancellationToken)
@@ -33,6 +38,10 @@ internal sealed class AccessRequestsEndpoint(
         var errors = validator.Validate(request);
         if (errors.Count > 0) {
             return ApiResults.Validation(errors);
+        }
+
+        if (await boldCheck.HasNoUserAsync(requester.Email, cancellationToken)) {
+            return BoldProblems.UserNotFound();
         }
 
         StoredAccessRequest created;
