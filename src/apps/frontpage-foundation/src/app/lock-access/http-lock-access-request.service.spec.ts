@@ -36,7 +36,7 @@ describe('HttpLockAccessRequestService', () => {
     const { service, http } = setup();
 
     const result = service.submit(request);
-    const call = http.expectOne('https://api.example.org/access-requests');
+    const call = http.expectOne('https://api.example.org/access/requests');
     expect(call.request.method).toBe('POST');
     expect(call.request.body).toEqual(request);
     expect(Object.keys(call.request.body as object).sort()).toEqual([
@@ -55,7 +55,7 @@ describe('HttpLockAccessRequestService', () => {
 
     const result = service.submit(request);
     http
-      .expectOne('https://api.example.org/access-requests')
+      .expectOne('https://api.example.org/access/requests')
       .flush(
         apiErrorBody(400, 'validation-failed', { start: ['The start cannot be in the past.'] }),
         { status: 400, statusText: 'Bad Request' },
@@ -68,7 +68,7 @@ describe('HttpLockAccessRequestService', () => {
     const { service, http } = setup();
 
     const result = service.submit(request);
-    http.expectOne('https://api.example.org/access-requests').error(new ProgressEvent('error'));
+    http.expectOne('https://api.example.org/access/requests').error(new ProgressEvent('error'));
 
     await expect(result).rejects.toBeTruthy();
   });
@@ -78,7 +78,7 @@ describe('HttpLockAccessRequestService', () => {
 
     const result = service.submit(request);
     http
-      .expectOne('https://api.example.org/access-requests')
+      .expectOne('https://api.example.org/access/requests')
       .flush('', { status: 401, statusText: 'Unauthorized' });
 
     await expect(result).rejects.toBeInstanceOf(SessionExpiredError);

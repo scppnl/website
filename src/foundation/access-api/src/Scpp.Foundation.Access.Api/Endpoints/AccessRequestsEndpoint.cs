@@ -19,7 +19,7 @@ internal sealed class AccessRequestsEndpoint(
     AccessRequestValidator validator, IAccessRequestStore store, IAccessRequestEmailSender email, TimeProvider clock, ILogger<AccessRequestsEndpoint> logger)
 {
     /// <summary>
-    /// <c>POST /access-requests</c>: 201 with <c>Location</c> and the request, 400 for invalid input, 403 when the session has no
+    /// <c>POST /access/requests</c>: 201 with <c>Location</c> and the request, 400 for invalid input, 403 when the session has no
     /// e-mail address, or 503 when the request could not be stored. The requester is the signed-in user, never the body. Once it is
     /// stored the board can be mailed once per requester per UTC hour. E-mail does not change the answer.
     /// </summary>
@@ -45,7 +45,7 @@ internal sealed class AccessRequestsEndpoint(
 
         logger.LogInformation("Access request {AccessRequestId} submitted for {LockCount} locks", created.Request.Id, created.Request.Locks.Count);
         await NotifyBoardAsync(created.Request, memberId);
-        return ApiResults.Created($"/access-requests/{created.Request.Id}", created.ToDto(), AccessJsonContext.Default.ApiResponseAccessRequestDto);
+        return ApiResults.Created($"/access/requests/{created.Request.Id}", created.ToDto(), AccessJsonContext.Default.ApiResponseAccessRequestDto);
     }
 
     private AccessRequestRecord NewRequest(SubmitAccessRequestDto request, AccessRequestPerson requester)
@@ -80,7 +80,7 @@ internal sealed class AccessRequestsEndpoint(
     }
 
     /// <summary>
-    /// <c>GET /access-requests?status=</c>: 200 with the requests, the ones that start first first, optionally only those of
+    /// <c>GET /access/requests?status=</c>: 200 with the requests, the ones that start first first, optionally only those of
     /// one status; 400 for any other status; or 503 when they could not be read.
     /// </summary>
     internal async Task<Results<ApiResult<AccessRequestDto[]>, ApiErrorResult>> ListAsync(
@@ -111,7 +111,7 @@ internal sealed class AccessRequestsEndpoint(
         }
     }
 
-    /// <summary><c>GET /access-requests/{id}</c>: 200 with the request, 404, or 503 when it could not be read.</summary>
+    /// <summary><c>GET /access/requests/{id}</c>: 200 with the request, 404, or 503 when it could not be read.</summary>
     internal async Task<Results<ApiResult<AccessRequestDto>, ApiErrorResult>> GetAsync(string id, CancellationToken cancellationToken)
     {
         try {

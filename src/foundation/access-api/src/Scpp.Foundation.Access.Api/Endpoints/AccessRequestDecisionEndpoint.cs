@@ -20,7 +20,7 @@ internal sealed class AccessRequestDecisionEndpoint(
     IAccessRequestStore store, AccessDecisionNotifier notifier, TimeProvider clock, ILogger<AccessRequestDecisionEndpoint> logger)
 {
     /// <summary>
-    /// <c>PUT /access-requests/{id}/decision</c>: sets or replaces the decision, if the request is still at the version in
+    /// <c>PUT /access/requests/{id}/decision</c>: sets or replaces the decision, if the request is still at the version in
     /// <c>If-Match</c>. Idempotent. 200 with the updated request (and its new <c>revision</c>), 400 for invalid input, 403 for the
     /// manager's own request, 404, 412 when the request changed since the manager saw it, 428 without <c>If-Match</c>, or 503.
     /// With <c>notify</c>, a saved decision is mailed once. A 409 means the notifier could not confirm the final decision.
@@ -59,7 +59,7 @@ internal sealed class AccessRequestDecisionEndpoint(
     }
 
     /// <summary>
-    /// <c>DELETE /access-requests/{id}/decision</c>: withdraws the decision, so the request is pending again, if the request is
+    /// <c>DELETE /access/requests/{id}/decision</c>: withdraws the decision, so the request is pending again, if the request is
     /// still at the version in <c>If-Match</c>. 200 with the updated request (and its new <c>revision</c>); 403 for the manager's own
     /// request; 404 when the request does not exist or has no decision; 412; 428 without <c>If-Match</c>; or 503.
     /// </summary>

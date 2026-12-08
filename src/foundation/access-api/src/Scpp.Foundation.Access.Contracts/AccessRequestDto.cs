@@ -33,7 +33,7 @@ public sealed class AccessRequestDto
     public required IReadOnlyList<AccessRequestHistoryEntryDto> History { get; init; }
 
     /// <summary>
-    /// The version of the request this answer shows. <c>PUT</c> and <c>DELETE</c> on <c>/access-requests/{id}/decision</c> must
+    /// The version of the request this answer shows. <c>PUT</c> and <c>DELETE</c> on <c>/access/requests/{id}/decision</c> must
     /// send it back in <c>If-Match</c> (quoted), and are refused with 412 when the request has changed since. Opaque: compare, never parse.
     /// </summary>
     public required string Revision { get; init; }

@@ -5,7 +5,7 @@ using Scpp.Foundation.Access.Contracts;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Endpoints;
 
-/// <summary><c>GET /access-requests</c>: managers read the requests, the ones that start first first.</summary>
+/// <summary><c>GET /access/requests</c>: managers read the requests, the ones that start first first.</summary>
 [TestClass]
 public sealed class ListAccessRequestsTests
 {
@@ -16,7 +16,7 @@ public sealed class ListAccessRequestsTests
     {
         await using var host = await AccessTestHost.StartAsync();
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests", TestTokens.Karin());
+        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access/requests", TestTokens.Karin());
 
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
         Assert.AreEqual(0, (await ApiBody.DataAsync(response)).GetArrayLength());
@@ -97,7 +97,7 @@ public sealed class ListAccessRequestsTests
     {
         await using var host = await AccessTestHost.StartAsync();
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests?" + query, TestTokens.Karin());
+        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access/requests?" + query, TestTokens.Karin());
 
         Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.IsTrue((await ApiBody.FieldsAsync(response)).TryGetProperty("status", out _));
@@ -168,7 +168,7 @@ public sealed class ListAccessRequestsTests
         await using var host = await AccessTestHost.StartAsync();
         host.Cloud.FirestoreFailure = new HttpRequestException("connection refused");
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests", TestTokens.Karin());
+        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access/requests", TestTokens.Karin());
 
         Assert.AreEqual(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         Assert.DoesNotContain("connection refused", await response.Content.ReadAsStringAsync());
@@ -181,7 +181,7 @@ public sealed class ListAccessRequestsTests
         host.Cloud.Seed(AccessRequests.Pending());
         host.Cloud.CorruptStored(AccessRequests.Id, "status", "stringValue", "archived");
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests", TestTokens.Karin());
+        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access/requests", TestTokens.Karin());
 
         Assert.AreEqual(HttpStatusCode.ServiceUnavailable, response.StatusCode);
     }
@@ -203,7 +203,7 @@ public sealed class ListAccessRequestsTests
 
     private static async Task<JsonElement[]> ListAsync(AccessTestHost host, string query)
     {
-        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests" + query, TestTokens.Karin());
+        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access/requests" + query, TestTokens.Karin());
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
         var data = await ApiBody.DataAsync(response);
         return [.. data.EnumerateArray()];

@@ -7,11 +7,11 @@ internal static class AccessRequestRoutes
 {
     internal static readonly (HttpMethod Method, string Path, bool ManagersOnly)[] All =
     [
-        (HttpMethod.Post, "/access-requests", false),
-        (HttpMethod.Get, "/access-requests", true),
-        (HttpMethod.Get, "/access-requests/AbCdEfGhIjKlMnOpQrSt", true),
-        (HttpMethod.Put, "/access-requests/AbCdEfGhIjKlMnOpQrSt/decision", true),
-        (HttpMethod.Delete, "/access-requests/AbCdEfGhIjKlMnOpQrSt/decision", true),
+        (HttpMethod.Post, "/access/requests", false),
+        (HttpMethod.Get, "/access/requests", true),
+        (HttpMethod.Get, "/access/requests/AbCdEfGhIjKlMnOpQrSt", true),
+        (HttpMethod.Put, "/access/requests/AbCdEfGhIjKlMnOpQrSt/decision", true),
+        (HttpMethod.Delete, "/access/requests/AbCdEfGhIjKlMnOpQrSt/decision", true),
     ];
 
     /// <summary>The id of a request that does not exist, in the shape the API generates.</summary>
@@ -23,7 +23,7 @@ internal static class AccessRequestRoutes
     /// </summary>
     internal static HttpStatusCode Allowed(HttpMethod method, string path)
     {
-        if (path == "/access-requests") {
+        if (path == "/access/requests") {
             return method == HttpMethod.Post ? HttpStatusCode.Created : HttpStatusCode.OK;
         }
 

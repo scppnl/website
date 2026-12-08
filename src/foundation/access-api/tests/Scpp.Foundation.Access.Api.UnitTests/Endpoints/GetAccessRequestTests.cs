@@ -4,7 +4,7 @@ using Scpp.Foundation.Access.Contracts;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Endpoints;
 
-/// <summary><c>GET /access-requests/{id}</c>: managers read one request.</summary>
+/// <summary><c>GET /access/requests/{id}</c>: managers read one request.</summary>
 [TestClass]
 public sealed class GetAccessRequestTests
 {
@@ -15,7 +15,7 @@ public sealed class GetAccessRequestTests
         var request = AccessRequests.Pending();
         host.Cloud.Seed(request);
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests/" + AccessRequests.Id, TestTokens.Karin());
+        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access/requests/" + AccessRequests.Id, TestTokens.Karin());
 
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
         var body = await ApiBody.DataAsync(response);
@@ -44,7 +44,7 @@ public sealed class GetAccessRequestTests
         await using var host = await AccessTestHost.StartAsync();
         host.Cloud.Seed(AccessRequests.Decided(AccessDecisionOutcome.Rejected, "Dan is het gebouw verhuurd."));
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests/" + AccessRequests.Id, TestTokens.Karin());
+        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access/requests/" + AccessRequests.Id, TestTokens.Karin());
 
         var body = await ApiBody.DataAsync(response);
         Assert.AreEqual("rejected", body.GetProperty("status").GetString());
@@ -57,7 +57,7 @@ public sealed class GetAccessRequestTests
         await using var host = await AccessTestHost.StartAsync();
         host.Cloud.Seed(AccessRequests.Pending());
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests/" + AccessRequests.Id, TestTokens.Karin());
+        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access/requests/" + AccessRequests.Id, TestTokens.Karin());
 
         var call = host.Cloud.FirestoreCalls.Single();
         Assert.AreEqual("GET", call.Method);
@@ -70,7 +70,7 @@ public sealed class GetAccessRequestTests
     {
         await using var host = await AccessTestHost.StartAsync();
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests/" + AccessRequests.Id, TestTokens.Karin());
+        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access/requests/" + AccessRequests.Id, TestTokens.Karin());
 
         Assert.AreEqual(HttpStatusCode.NotFound, response.StatusCode);
         var error = await ApiBody.ErrorAsync(response);
@@ -89,7 +89,7 @@ public sealed class GetAccessRequestTests
     {
         await using var host = await AccessTestHost.StartAsync();
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests/" + id, TestTokens.Karin());
+        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access/requests/" + id, TestTokens.Karin());
 
         Assert.AreEqual(HttpStatusCode.NotFound, response.StatusCode);
         Assert.IsEmpty(host.Cloud.FirestoreCalls);
@@ -101,7 +101,7 @@ public sealed class GetAccessRequestTests
         await using var host = await AccessTestHost.StartAsync();
         host.Cloud.Seed(AccessRequests.Pending() with { ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(-1) });
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests/" + AccessRequests.Id, TestTokens.Karin());
+        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access/requests/" + AccessRequests.Id, TestTokens.Karin());
 
         Assert.AreEqual(HttpStatusCode.NotFound, response.StatusCode);
     }
@@ -112,7 +112,7 @@ public sealed class GetAccessRequestTests
         await using var host = await AccessTestHost.StartAsync();
         host.Cloud.FirestoreAnswers(HttpStatusCode.InternalServerError);
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests/" + AccessRequests.Id, TestTokens.Karin());
+        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access/requests/" + AccessRequests.Id, TestTokens.Karin());
 
         Assert.AreEqual(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         StringAssert.Contains(host.LogText(), "provider-error");
@@ -124,7 +124,7 @@ public sealed class GetAccessRequestTests
         await using var host = await AccessTestHost.StartAsync();
         host.Cloud.FirestoreAnswers(HttpStatusCode.OK);
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests/" + AccessRequests.Id, TestTokens.Karin());
+        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access/requests/" + AccessRequests.Id, TestTokens.Karin());
 
         Assert.AreEqual(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         StringAssert.Contains(host.LogText(), "invalid-response");

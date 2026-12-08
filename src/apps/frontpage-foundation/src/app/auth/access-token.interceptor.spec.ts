@@ -32,10 +32,10 @@ describe('accessTokenInterceptor', () => {
 
   it('adds the bearer token to requests to the access API', async () => {
     get.mockResolvedValue('abc');
-    const result = firstValueFrom(http().post('https://api.example.org/access-requests', {}));
+    const result = firstValueFrom(http().post('https://api.example.org/access/requests', {}));
     await settle();
 
-    const request = controller().expectOne('https://api.example.org/access-requests');
+    const request = controller().expectOne('https://api.example.org/access/requests');
     expect(request.request.headers.get('Authorization')).toBe('Bearer abc');
     request.flush({});
     await result;
@@ -43,7 +43,7 @@ describe('accessTokenInterceptor', () => {
 
   it.each([
     'https://auth.example.org/auth/session',
-    'https://api.example.org.evil.example/access-requests',
+    'https://api.example.org.evil.example/access/requests',
     'https://contact.example.org/contact',
   ])('leaves %s alone, so the token goes nowhere else', async (url) => {
     const result = firstValueFrom(http().get(url));
@@ -57,16 +57,16 @@ describe('accessTokenInterceptor', () => {
 
   it('fetches a fresh token and sends the request again after a 401', async () => {
     get.mockResolvedValueOnce('stale').mockResolvedValueOnce('fresh');
-    const result = firstValueFrom(http().post('https://api.example.org/access-requests', {}));
+    const result = firstValueFrom(http().post('https://api.example.org/access/requests', {}));
     await settle();
 
     controller()
-      .expectOne('https://api.example.org/access-requests')
+      .expectOne('https://api.example.org/access/requests')
       .flush('', { status: 401, statusText: 'Unauthorized' });
     await settle();
 
     expect(invalidate).toHaveBeenCalledOnce();
-    const retry = controller().expectOne('https://api.example.org/access-requests');
+    const retry = controller().expectOne('https://api.example.org/access/requests');
     expect(retry.request.headers.get('Authorization')).toBe('Bearer fresh');
     retry.flush({ id: 'x' });
     expect(await result).toEqual({ id: 'x' });
@@ -74,16 +74,16 @@ describe('accessTokenInterceptor', () => {
 
   it('gives up after a second 401', async () => {
     get.mockResolvedValueOnce('stale').mockResolvedValueOnce('also refused');
-    const result = firstValueFrom(http().post('https://api.example.org/access-requests', {}));
+    const result = firstValueFrom(http().post('https://api.example.org/access/requests', {}));
     const failed = expect(result).rejects.toMatchObject({ status: 401 });
     await settle();
 
     controller()
-      .expectOne('https://api.example.org/access-requests')
+      .expectOne('https://api.example.org/access/requests')
       .flush('', { status: 401, statusText: 'Unauthorized' });
     await settle();
     controller()
-      .expectOne('https://api.example.org/access-requests')
+      .expectOne('https://api.example.org/access/requests')
       .flush('', { status: 401, statusText: 'Unauthorized' });
 
     await failed;
@@ -92,11 +92,11 @@ describe('accessTokenInterceptor', () => {
 
   it.each([400, 403, 503])('does not retry a %s', async (status) => {
     get.mockResolvedValue('abc');
-    const result = firstValueFrom(http().post('https://api.example.org/access-requests', {}));
+    const result = firstValueFrom(http().post('https://api.example.org/access/requests', {}));
     const failed = expect(result).rejects.toMatchObject({ status });
     await settle();
 
-    controller().expectOne('https://api.example.org/access-requests').flush('', {
+    controller().expectOne('https://api.example.org/access/requests').flush('', {
       status,
       statusText: 'Error',
     });
@@ -109,8 +109,8 @@ describe('accessTokenInterceptor', () => {
     get.mockRejectedValue({ status: 401 });
 
     await expect(
-      firstValueFrom(http().post('https://api.example.org/access-requests', {})),
+      firstValueFrom(http().post('https://api.example.org/access/requests', {})),
     ).rejects.toMatchObject({ status: 401 });
-    controller().expectNone('https://api.example.org/access-requests');
+    controller().expectNone('https://api.example.org/access/requests');
   });
 });

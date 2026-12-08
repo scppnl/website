@@ -8,7 +8,7 @@ mappings cannot route by path, so this Worker does it.
 | --- | --- |
 | `/contact`, `/contact/...` | `CONTACT_API_ORIGIN` (contact API) |
 | `/bookings`, `/bookings/...` | `BOOKING_API_ORIGIN` (booking API) |
-| `/access-requests`, `/access-requests/...` | `ACCESS_API_ORIGIN` (access API) |
+| `/access`, `/access/...` | `ACCESS_API_ORIGIN` (access API) |
 | anything else | `404`, an `application/json` error envelope (`not-found`) |
 
 The origins are plain `vars` in `wrangler.json`. A missing or non-HTTPS origin answers
@@ -57,7 +57,7 @@ curl -i -X OPTIONS http://localhost:8787/contact \
 
 CI publishes the Worker on pushes to `main` that affect this project (a **sites_only**
 dispatch does not). `eng/gateway.mjs` deploys with the pinned Wrangler and then checks the
-live `workers.dev` URL: a CORS preflight for `/contact`, `/bookings` and `/access-requests` must return `204`
+live `workers.dev` URL: a CORS preflight for `/contact`, `/bookings` and `/access/requests` must return `204`
 with the allowed origin, and an unknown path must return `404`.
 
 ### One-time setup (administrator)

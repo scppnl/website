@@ -70,7 +70,7 @@ async function preflightProblem(url, origin, method, fetchImpl) {
 // so a mismatch is retried before it fails the publication.
 export async function checkAccessApi(baseUrl, { fetchImpl = fetch, attempts = 12, pause = setTimeout } = {}) {
   const origin = preflightOrigin;
-  const url = new URL('access-requests/preflight/decision', baseUrl.replace(/\/+$/, '') + '/');
+  const url = new URL('access/requests/preflight/decision', baseUrl.replace(/\/+$/, '') + '/');
   for (let attempt = 1; ; attempt++) {
     let problem;
     try {

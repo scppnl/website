@@ -5,11 +5,11 @@ using Scpp.Foundation.Access.Contracts;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Endpoints;
 
-/// <summary><c>DELETE /access-requests/{id}/decision</c>: a manager takes a decision back, so the request is pending again.</summary>
+/// <summary><c>DELETE /access/requests/{id}/decision</c>: a manager takes a decision back, so the request is pending again.</summary>
 [TestClass]
 public sealed class WithdrawDecisionTests
 {
-    private const string Path = "/access-requests/" + AccessRequests.Id + "/decision";
+    private const string Path = "/access/requests/" + AccessRequests.Id + "/decision";
 
     [TestMethod]
     public async Task WithdrawingMakesTheRequestPendingAgainAndRemovesTheDecision()
@@ -47,7 +47,7 @@ public sealed class WithdrawDecisionTests
         host.Cloud.Seed(AccessRequests.Decided(AccessDecisionOutcome.Rejected));
         await (await host.SendWithTokenAsync(HttpMethod.Delete, Path, TestTokens.Karin())).Content.ReadAsStringAsync();
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests/" + AccessRequests.Id, TestTokens.Karin());
+        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access/requests/" + AccessRequests.Id, TestTokens.Karin());
 
         var body = await ApiBody.DataAsync(response);
         Assert.AreEqual("pending", body.GetProperty("status").GetString());
@@ -114,7 +114,7 @@ public sealed class WithdrawDecisionTests
     {
         await using var host = await AccessTestHost.StartAsync();
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Delete, "/access-requests/abc123/decision", TestTokens.Karin());
+        using var response = await host.SendWithTokenAsync(HttpMethod.Delete, "/access/requests/abc123/decision", TestTokens.Karin());
 
         Assert.AreEqual(HttpStatusCode.NotFound, response.StatusCode);
         Assert.IsEmpty(host.Cloud.FirestoreCalls);

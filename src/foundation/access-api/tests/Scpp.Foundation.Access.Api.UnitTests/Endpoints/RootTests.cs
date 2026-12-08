@@ -41,10 +41,14 @@ public sealed class RootTests
     }
 
     [TestMethod]
-    [DataRow("/api/access-requests")]
-    [DataRow("/API/access-requests")]
-    [DataRow("/access-requests/abc123/decisions")]
-    public async Task PathsWithAnApiSegmentOrAVerbAreNotRoutes(string path)
+    [DataRow("/api/access/requests")]
+    [DataRow("/API/access/requests")]
+    [DataRow("/access/requests/abc123/decisions")]
+    [DataRow("/access-requests")]
+    [DataRow("/access-requests/abc123")]
+    [DataRow("/access")]
+    [DataRow("/access/requests-x")]
+    public async Task PathsWithAnApiSegmentAVerbOrTheOldNameAreNotRoutes(string path)
     {
         await using var host = await AccessTestHost.StartAsync();
 
@@ -54,11 +58,11 @@ public sealed class RootTests
     }
 
     [TestMethod]
-    [DataRow("PATCH", "/access-requests/abc123")]
-    [DataRow("PUT", "/access-requests/abc123")]
-    [DataRow("DELETE", "/access-requests")]
-    [DataRow("POST", "/access-requests/abc123/decision")]
-    [DataRow("GET", "/access-requests/abc123/decision")]
+    [DataRow("PATCH", "/access/requests/abc123")]
+    [DataRow("PUT", "/access/requests/abc123")]
+    [DataRow("DELETE", "/access/requests")]
+    [DataRow("POST", "/access/requests/abc123/decision")]
+    [DataRow("GET", "/access/requests/abc123/decision")]
     public async Task MethodsThatAResourceDoesNotOfferAreNotAllowed(string method, string path)
     {
         await using var host = await AccessTestHost.StartAsync();

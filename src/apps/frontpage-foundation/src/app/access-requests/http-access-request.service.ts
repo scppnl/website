@@ -44,7 +44,7 @@ function ifMatch(revision: string): HttpHeaders {
 }
 
 /**
- * Reads and decides requests at the access API's `/access-requests`. The bearer token is added by
+ * Reads and decides requests at the access API's `/access/requests`. The bearer token is added by
  * `accessTokenInterceptor`, and the API takes who decides from it, so no body holds a name. A
  * decision names the revision it was based on in `If-Match`, so the API can refuse it when the
  * request changed since.
@@ -109,6 +109,6 @@ export class HttpAccessRequestService extends AccessRequestService {
 
   private url(id?: string, suffix?: string): string {
     const path = id ? `/${encodeURIComponent(id)}${suffix ? `/${suffix}` : ''}` : '';
-    return `${this.baseUrl}/access-requests${path}`;
+    return `${this.baseUrl}/access/requests${path}`;
   }
 }

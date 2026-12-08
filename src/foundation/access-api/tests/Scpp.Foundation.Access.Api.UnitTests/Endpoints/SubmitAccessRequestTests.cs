@@ -4,7 +4,7 @@ using Scpp.Foundation.Access.Api.UnitTests.Testing;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Endpoints;
 
-/// <summary><c>POST /access-requests</c>: any signed-in user submits, the requester comes from the token, the request is stored.</summary>
+/// <summary><c>POST /access/requests</c>: any signed-in user submits, the requester comes from the token, the request is stored.</summary>
 [TestClass]
 public sealed class SubmitAccessRequestTests
 {
@@ -17,13 +17,13 @@ public sealed class SubmitAccessRequestTests
         var token = TestTokens.Create(new TokenSpec { Email = "mila@scpp.nl", Name = "Mila Koster" });
         var before = DateTimeOffset.UtcNow.AddSeconds(-1);
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access-requests", token, AccessTestHost.SubmitJson(Start, TimeSpan.FromHours(6)));
+        using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access/requests", token, AccessTestHost.SubmitJson(Start, TimeSpan.FromHours(6)));
 
         Assert.AreEqual(HttpStatusCode.Created, response.StatusCode);
         var body = await ApiBody.DataAsync(response);
         var root = body;
         var id = root.GetProperty("id").GetString()!;
-        Assert.AreEqual($"/access-requests/{id}", response.Headers.Location!.OriginalString);
+        Assert.AreEqual($"/access/requests/{id}", response.Headers.Location!.OriginalString);
         Assert.AreEqual(host.Cloud.Revision(id), root.GetProperty("revision").GetString(), "the member's request starts at the version a manager will see");
         Assert.AreEqual("mila@scpp.nl", root.GetProperty("requester").GetProperty("email").GetString());
         Assert.AreEqual("Mila Koster", root.GetProperty("requester").GetProperty("name").GetString());
@@ -47,7 +47,7 @@ public sealed class SubmitAccessRequestTests
     {
         await using var host = await AccessTestHost.StartAsync();
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access-requests", TestTokens.Valid());
+        using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access/requests", TestTokens.Valid());
 
         var body = await ApiBody.DataAsync(response);
         Assert.IsFalse(body.TryGetProperty("decision", out _));
@@ -62,7 +62,7 @@ public sealed class SubmitAccessRequestTests
         var body = AccessTestHost.SubmitJson(Start, TimeSpan.FromHours(2))[..^1] +
             ""","requester":{"email":"karin@scpp.nl","name":"Karin Willems"},"status":"approved","submittedAt":"2020-01-01T00:00:00Z","id":"chosen"}""";
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access-requests", token, body);
+        using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access/requests", token, body);
 
         Assert.AreEqual(HttpStatusCode.Created, response.StatusCode);
         var created = await ApiBody.DataAsync(response);
@@ -80,7 +80,7 @@ public sealed class SubmitAccessRequestTests
         await using var host = await AccessTestHost.StartAsync();
         var token = TestTokens.Create(new TokenSpec { Email = "mila@scpp.nl", Name = "Mila Koster" });
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access-requests", token, AccessTestHost.SubmitJson(Start, TimeSpan.FromHours(6), "  Winterkamp welpen: opbouw.  "));
+        using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access/requests", token, AccessTestHost.SubmitJson(Start, TimeSpan.FromHours(6), "  Winterkamp welpen: opbouw.  "));
 
         var created = await ApiBody.DataAsync(response);
         var call = host.Cloud.FirestoreCalls.Single();
@@ -109,7 +109,7 @@ public sealed class SubmitAccessRequestTests
         await using var host = await AccessTestHost.StartAsync();
         var start = new DateTimeOffset(DateTime.UtcNow.Year + 1, 12, 28, 16, 0, 0, TimeSpan.Zero);
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access-requests", TestTokens.Valid(), AccessTestHost.SubmitJson(start, TimeSpan.FromHours(6)));
+        using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access/requests", TestTokens.Valid(), AccessTestHost.SubmitJson(start, TimeSpan.FromHours(6)));
 
         Assert.AreEqual(HttpStatusCode.Created, response.StatusCode);
         var expiresAt = StoredFields(host.Cloud.FirestoreCalls.Single()).GetProperty("expiresAt").GetProperty("timestampValue").GetString();
@@ -121,7 +121,7 @@ public sealed class SubmitAccessRequestTests
     {
         await using var host = await AccessTestHost.StartAsync();
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access-requests", TestTokens.Valid());
+        using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access/requests", TestTokens.Valid());
 
         var created = await ApiBody.DataAsync(response);
         Assert.AreEqual(JsonValueKind.Null, created.GetProperty("requester").GetProperty("name").ValueKind);
@@ -136,7 +136,7 @@ public sealed class SubmitAccessRequestTests
         var start = Start.ToOffset(TimeSpan.FromHours(1));
         var body = $$"""{"locks":["voordeur-grote-gebouw"],"start":"{{start:yyyy-MM-dd'T'HH:mm:sszzz}}","end":"{{start.AddHours(1):yyyy-MM-dd'T'HH:mm:sszzz}}","reason":"Opruimen na de kerstmarkt"}""";
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access-requests", TestTokens.Valid(), body);
+        using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access/requests", TestTokens.Valid(), body);
 
         Assert.AreEqual(HttpStatusCode.Created, response.StatusCode);
         var fields = StoredFields(host.Cloud.FirestoreCalls.Single());
@@ -148,8 +148,8 @@ public sealed class SubmitAccessRequestTests
     {
         await using var host = await AccessTestHost.StartAsync();
 
-        using var first = await host.SendWithTokenAsync(HttpMethod.Post, "/access-requests", TestTokens.Valid());
-        using var second = await host.SendWithTokenAsync(HttpMethod.Post, "/access-requests", TestTokens.Valid());
+        using var first = await host.SendWithTokenAsync(HttpMethod.Post, "/access/requests", TestTokens.Valid());
+        using var second = await host.SendWithTokenAsync(HttpMethod.Post, "/access/requests", TestTokens.Valid());
 
         Assert.AreEqual(2, host.Cloud.FirestoreCalls.Count);
         foreach (var call in host.Cloud.FirestoreCalls) {
@@ -169,7 +169,7 @@ public sealed class SubmitAccessRequestTests
         await using var host = await AccessTestHost.StartAsync();
         host.Cloud.FirestoreAnswers(HttpStatusCode.Conflict);
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access-requests", TestTokens.Valid());
+        using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access/requests", TestTokens.Valid());
 
         Assert.AreEqual(HttpStatusCode.Created, response.StatusCode);
         Assert.AreEqual(2, host.Cloud.FirestoreCalls.Count);
@@ -185,7 +185,7 @@ public sealed class SubmitAccessRequestTests
         await using var host = await AccessTestHost.StartAsync();
         host.Cloud.FirestoreAnswers(HttpStatusCode.Conflict, HttpStatusCode.Conflict, HttpStatusCode.Conflict);
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access-requests", TestTokens.Valid());
+        using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access/requests", TestTokens.Valid());
 
         Assert.AreEqual(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         Assert.AreEqual(3, host.Cloud.FirestoreCalls.Count);
@@ -197,7 +197,7 @@ public sealed class SubmitAccessRequestTests
         await using var host = await AccessTestHost.StartAsync();
         host.Cloud.FirestoreAnswers(HttpStatusCode.InternalServerError);
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access-requests", TestTokens.Valid());
+        using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access/requests", TestTokens.Valid());
 
         Assert.AreEqual(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         Assert.AreEqual("application/json", response.Content.Headers.ContentType!.MediaType);
@@ -214,7 +214,7 @@ public sealed class SubmitAccessRequestTests
         await using var host = await AccessTestHost.StartAsync();
         host.Cloud.FirestoreFailure = new HttpRequestException("connection refused");
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access-requests", TestTokens.Valid());
+        using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access/requests", TestTokens.Valid());
 
         Assert.AreEqual(HttpStatusCode.ServiceUnavailable, response.StatusCode);
     }
@@ -225,7 +225,7 @@ public sealed class SubmitAccessRequestTests
         await using var host = await AccessTestHost.StartAsync();
         host.Cloud.MetadataStatus = HttpStatusCode.InternalServerError;
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access-requests", TestTokens.Valid());
+        using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access/requests", TestTokens.Valid());
 
         Assert.AreEqual(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         Assert.IsEmpty(host.Cloud.FirestoreCalls);
@@ -236,7 +236,7 @@ public sealed class SubmitAccessRequestTests
     {
         await using var host = await AccessTestHost.StartAsync();
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access-requests", TestTokens.Valid(),
+        using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access/requests", TestTokens.Valid(),
             AccessTestHost.SubmitJson(DateTimeOffset.UtcNow.AddDays(-1), TimeSpan.FromHours(2), "kort"));
 
         Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
@@ -255,8 +255,8 @@ public sealed class SubmitAccessRequestTests
         var token = TestTokens.Create(new TokenSpec { Email = "private.person@scpp.nl", Name = "Private Person" });
         host.Cloud.FirestoreAnswers(HttpStatusCode.InternalServerError);
 
-        using var failed = await host.SendWithTokenAsync(HttpMethod.Post, "/access-requests", token);
-        using var created = await host.SendWithTokenAsync(HttpMethod.Post, "/access-requests", token);
+        using var failed = await host.SendWithTokenAsync(HttpMethod.Post, "/access/requests", token);
+        using var created = await host.SendWithTokenAsync(HttpMethod.Post, "/access/requests", token);
 
         Assert.AreEqual(HttpStatusCode.ServiceUnavailable, failed.StatusCode);
         Assert.AreEqual(HttpStatusCode.Created, created.StatusCode);

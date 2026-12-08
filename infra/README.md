@@ -360,7 +360,7 @@ Rollout, in this order (the auth API 0.0.5 does not start without the key ring):
    before Terraform adds `bestuur` to `Auth__Permissions__0__Groups__1`. If both workflows would
    start automatically on the same merge, land and deploy the auth API fix separately first.
 4. After the new configuration is serving traffic, sign in with a fresh session as a user
-   in neither group. Confirm sign-in and token issuance succeed and `GET /access-requests`
+   in neither group. Confirm sign-in and token issuance succeed and `GET /access/requests`
    returns `403`. Confirm that a `bestuur`-only member and a `stichting`-only member can each
    sign in and load the request list.
 
