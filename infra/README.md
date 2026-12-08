@@ -180,6 +180,31 @@ to `latest` are resolved at instance startup; adding a version does not refresh
 already running instances. An unchanged Terraform apply does not force a revision.
 Verify the new revision before disabling an older version.
 
+### Access API smart locks (Bold)
+
+The access API will give approved requesters a Bold share on the locks they asked for. It reads its Bold
+API key from the `access-bold-api-key` secret container, which Terraform creates empty
+(`production/access-bold.tf`, replica in `europe-west4`, `prevent_destroy`). The key is **not** a GitHub
+secret and Terraform never sees its value.
+
+This change only creates the container. The access API does not reference it yet, so nothing running
+changes. Roll out in this order, because an empty container cannot satisfy a Cloud Run reference to
+`latest`:
+
+1. Merge, and approve the apply in the `infrastructure` environment. The plan shows one new secret and
+   nothing else.
+2. Upload the key. The file holds `{"key_id": "...", "secret": "..."}`, the two halves of the Bold API
+   key. Delete the file afterwards:
+
+   ```powershell
+   $boldKeyFile = "C:\secure\access-bold-api-key.json"
+   gcloud secrets versions add access-bold-api-key --project=websites-514515 --data-file="$boldKeyFile"
+   gcloud secrets versions list access-bold-api-key --project=websites-514515 --filter="state=ENABLED" --format="table(name,state,createTime)"
+   Remove-Item $boldKeyFile
+   ```
+
+3. Only then merge the change that wires the secret and the Bold settings into the access API.
+
 ## GitHub Actions flow
 
 [The Terraform workflow](../.github/workflows/terraform.yml) runs when a pull request
