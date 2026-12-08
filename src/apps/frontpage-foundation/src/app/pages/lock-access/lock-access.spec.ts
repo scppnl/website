@@ -161,6 +161,35 @@ describe('LockAccess', () => {
     expect(text('#field-start .error')).toBe('De starttijd ligt in het verleden.');
   });
 
+  it('refuses a start or an end in the hour that occurs twice when the clocks go back', async () => {
+    const { toggleLock, setPeriod, setValue, submitForm, text, element } = await setup();
+    await toggleLock(0);
+    await setValue('#reason', 'Tenten drogen en opbergen.');
+
+    await setPeriod('02:30', '08:00', '2099-10-25');
+    await submitForm();
+    expect(text('#field-start .error')).toContain('twee keer voor');
+    expect(submit).not.toHaveBeenCalled();
+
+    await setPeriod('01:00', '02:30', '2099-10-25');
+    await submitForm();
+    expect(text('#field-end .error')).toContain('twee keer voor');
+    expect(element.querySelector('#field-start .error')).toBeNull();
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it('accepts a period that spans the repeated hour with ends outside it', async () => {
+    const { toggleLock, setPeriod, setValue, submitForm, element } = await setup();
+    await toggleLock(0);
+    await setValue('#reason', 'Tenten drogen en opbergen.');
+    await setPeriod('01:00', '08:00', '2099-10-25');
+    await submitForm();
+
+    expect(element.querySelector('#field-start .error')).toBeNull();
+    expect(element.querySelector('#field-end .error')).toBeNull();
+    expect(submit).toHaveBeenCalled();
+  });
+
   it('wants a reason of at least ten characters and counts them', async () => {
     const { toggleLock, setPeriod, setValue, submitForm, text } = await setup();
     await toggleLock(0);

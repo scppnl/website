@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.6] - 2026-12-08
+
+Needs access API 1.0.7.
+
+### Added
+
+- The details of a request show the access in Bold per lock ("staat klaar", "geen toegang", "bijwerken
+  mislukt"). When a decision was saved but Bold is not in line yet, the page says so and offers "Opnieuw
+  proberen".
+- Clear Dutch messages when an approval cannot be saved: the requester has no Bold account with that e-mail
+  address (or several), the account changed since an earlier approval, the period starts or ends in the repeated
+  hour of the autumn clock change, or Bold cannot be reached. Nothing is saved in those cases.
+- The request form refuses a start or end in the hour that occurs twice when the clocks go back.
+
+### Changed
+
+- "Opnieuw proberen" stays available whenever the access in Bold may differ from the decision: a failed lock, a
+  lock without a record, an approval that still has locks to set up, or a rejection that still shows access.
+  Approvals whose period has ended are left alone.
+- A series with a lock that is not in line yet is reported together with the other results, and its decisions
+  can still be undone.
+
 ## [1.0.5] - 2026-12-08
 
 ### Changed

@@ -250,3 +250,44 @@ blockquote {
     display: none;
   }
 }
+
+.lockaccess {
+  margin-top: 1.125rem;
+  padding: 0.875rem 1rem;
+  border-radius: 0.75rem;
+  background: var(--color-tint);
+
+  .btn {
+    margin-top: 0.75rem;
+  }
+}
+
+.lockaccess--failed {
+  border: 1px solid var(--color-error);
+}
+
+.lockaccess__title {
+  margin: 0 0 0.375rem;
+  font-weight: 700;
+  color: var(--color-primary-dark);
+}
+
+.lockaccess__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lockaccess__item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9375rem;
+}
+
+.lockaccess__item--failed {
+  font-weight: 700;
+}

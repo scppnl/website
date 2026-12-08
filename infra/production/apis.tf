@@ -79,9 +79,18 @@ locals {
         AccessEmail__BoardTo = "bestuur@blokhutdewildert.nl"
         # Where the board mail links to: the manager page of the foundation site.
         AccessEmail__ManageUrl = "https://blokhutdewildert.nl/beheer/toegangsaanvragen"
+        # The smart locks: an approval gives the requester a Bold share on each lock they asked for.
+        # The organization, and the Bold device of each lock (the lock ids are the API's own).
+        Bold__OrganizationId                  = "142540"
+        Bold__Devices__FrontDoorLargeBuilding = "162489"
+        Bold__Devices__FrontDoorSmallBuilding = "162680"
+        Bold__Devices__WarehouseInnerDoor     = "128439"
+        Bold__Devices__WarehouseOuterDoor     = "162672"
       }
       additional_secrets = {
         ACCESS_GMAIL_OAUTH_JSON = google_secret_manager_secret.access_gmail_oauth.secret_id
+        # The Bold API key, as JSON: {"key_id": "...", "secret": "..."}.
+        ACCESS_BOLD_API_KEY_JSON = google_secret_manager_secret.access_bold_api_key.secret_id
       }
       # Only used when the service is first created; CI deploys every later image.
       image = "us-docker.pkg.dev/cloudrun/container/hello"

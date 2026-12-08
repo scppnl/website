@@ -4,6 +4,7 @@ import {
   formatDay,
   formatDuration,
   formatPeriod,
+  isAmbiguousClubhouseTime,
   toLocalIso,
 } from './period';
 
@@ -23,6 +24,18 @@ describe('period helpers', () => {
     expect(at('2099-10-25', '02:30').toISOString()).toBe('2099-10-25T01:30:00.000Z');
     // The spring night is one hour shorter.
     expect(formatDuration(at('2099-03-28', '22:00'), at('2099-03-29', '06:00'))).toBe('7 uur');
+  });
+
+  it('knows which clubhouse times occur twice', () => {
+    // The clocks go back on 2099-10-25: 02:00 to 03:00 happens twice. Spring (2099-03-29) skips 02:00 to 03:00 instead.
+    expect(isAmbiguousClubhouseTime('2099-10-25', '01:59')).toBe(false);
+    expect(isAmbiguousClubhouseTime('2099-10-25', '02:00')).toBe(true);
+    expect(isAmbiguousClubhouseTime('2099-10-25', '02:59')).toBe(true);
+    expect(isAmbiguousClubhouseTime('2099-10-25', '03:00')).toBe(false);
+    expect(isAmbiguousClubhouseTime('2099-10-24', '02:30')).toBe(false);
+    expect(isAmbiguousClubhouseTime('2099-03-29', '02:30')).toBe(false);
+    expect(isAmbiguousClubhouseTime('2099-07-15', '02:30')).toBe(false);
+    expect(isAmbiguousClubhouseTime('', '02:30')).toBe(false);
   });
 
   it('rejects missing or impossible values', () => {

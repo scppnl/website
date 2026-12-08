@@ -6,6 +6,7 @@ import {
   firstName,
   hasAllLocks,
   isOwnRequest,
+  lockAccessOutOfLine,
   nextPending,
   overlapsOf,
   seriesOf,
@@ -92,5 +93,52 @@ describe('access request queries', () => {
   it('recognises a request for every lock', () => {
     expect(hasAllLocks(byId('m1'))).toBe(true);
     expect(hasAllLocks(byId('d1'))).toBe(false);
+  });
+
+  describe('whether the access in Bold may differ from the decision', () => {
+    const now = new Date('2026-11-20T12:00:00Z');
+    const base = {
+      ...byId('a1'),
+      locks: ['Voordeur grote gebouw', 'Magazijn buitendeur'],
+      start: '2026-11-25T10:00:00.000Z',
+      end: '2026-11-25T12:00:00.000Z',
+    } as AccessRequest;
+    const granted = base.locks.map((lock) => ({ lock, state: 'granted' as const }));
+    const removed = base.locks.map((lock) => ({ lock, state: 'removed' as const }));
+
+    it('is not the case for an approval with every lock granted', () => {
+      expect(lockAccessOutOfLine({ ...base, lockAccess: granted }, now)).toBe(false);
+    });
+
+    it('is the case for a failed lock, whatever the status', () => {
+      const failed = [{ lock: base.locks[0], state: 'failed' as const }, granted[1]];
+      expect(lockAccessOutOfLine({ ...base, lockAccess: failed }, now)).toBe(true);
+      expect(lockAccessOutOfLine({ ...base, status: 'rejected', lockAccess: failed }, now)).toBe(
+        true,
+      );
+      const ended = { ...base, end: '2026-11-19T12:00:00.000Z', lockAccess: failed };
+      expect(lockAccessOutOfLine(ended, now)).toBe(true);
+    });
+
+    it('is the case for a running approval with a lock that has no row, or no rows at all', () => {
+      expect(lockAccessOutOfLine({ ...base, lockAccess: [granted[0]] }, now)).toBe(true);
+      expect(lockAccessOutOfLine({ ...base, lockAccess: [] }, now)).toBe(true);
+      expect(lockAccessOutOfLine({ ...base, lockAccess: undefined }, now)).toBe(true);
+      expect(lockAccessOutOfLine({ ...base, lockAccess: removed }, now)).toBe(true);
+    });
+
+    it('is not the case for an approval that ended: nothing is synchronized then and its rows stay', () => {
+      const ended = { ...base, end: '2026-11-19T12:00:00.000Z' };
+      expect(lockAccessOutOfLine({ ...ended, lockAccess: granted }, now)).toBe(false);
+      expect(lockAccessOutOfLine({ ...ended, lockAccess: undefined }, now)).toBe(false);
+    });
+
+    it('is the case for a rejected or open request that still shows granted access', () => {
+      for (const status of ['rejected', 'pending'] as const) {
+        expect(lockAccessOutOfLine({ ...base, status, lockAccess: granted }, now)).toBe(true);
+        expect(lockAccessOutOfLine({ ...base, status, lockAccess: removed }, now)).toBe(false);
+        expect(lockAccessOutOfLine({ ...base, status, lockAccess: undefined }, now)).toBe(false);
+      }
+    });
   });
 });

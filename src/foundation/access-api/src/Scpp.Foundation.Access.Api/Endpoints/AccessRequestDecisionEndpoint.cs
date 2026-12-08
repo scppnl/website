@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Scpp.Foundation.Access.Api.Authentication;
+using Scpp.Foundation.Access.Api.Bold;
 using Scpp.Foundation.Access.Api.Decisions;
 using Scpp.Foundation.Access.Api.Google;
 using Scpp.Foundation.Access.Api.Storage;
@@ -17,13 +18,20 @@ namespace Scpp.Foundation.Access.Api.Endpoints;
 /// a decision (or an undo) is only ever applied to the request the manager looked at.
 /// </summary>
 internal sealed class AccessRequestDecisionEndpoint(
-    IAccessRequestStore store, AccessDecisionNotifier notifier, TimeProvider clock, ILogger<AccessRequestDecisionEndpoint> logger)
+    IAccessRequestStore store, AccessDecisionNotifier notifier, LockAccessSynchronizer synchronizer, BoldClient bold, TimeProvider clock,
+    ILogger<AccessRequestDecisionEndpoint> logger)
 {
     /// <summary>
     /// <c>PUT /access/requests/{id}/decision</c>: sets or replaces the decision, if the request is still at the version in
     /// <c>If-Match</c>. Idempotent. 200 with the updated request (and its new <c>revision</c>), 400 for invalid input, 403 for the
     /// manager's own request, 404, 412 when the request changed since the manager saw it, 428 without <c>If-Match</c>, or 503.
     /// With <c>notify</c>, a saved decision is mailed once. A 409 means the notifier could not confirm the final decision.
+    /// An approval first looks the requester up in Bold by e-mail address (never creating anyone): 409 <c>bold-user-not-found</c> or
+    /// <c>bold-user-ambiguous</c>, 409 <c>bold-user-changed</c> (the address now belongs to another Bold user than the one earlier shares
+    /// were made for, which a rejection or withdrawal has to revoke first), 409 <c>period-not-supported</c> (the period starts or ends in
+    /// the hour that occurs twice when summer time ends), or 502 <c>bold-unavailable</c>, and nothing is saved. After a saved decision the shares in Bold are
+    /// brought in line with it; 502 <c>lock-access-failed</c> means the decision is saved but a lock is not in line yet (an approval
+    /// that is not in line yet is not mailed), which <c>PUT /access/requests/{id}/lock-access</c> or a repeat of this call fixes.
     /// </summary>
     internal async Task<Results<ApiResult<AccessRequestDto>, ApiErrorResult>> PutAsync(
         string id, AccessRequestDecisionDto decision, string? ifMatch, ClaimsPrincipal user, CancellationToken cancellationToken)
@@ -36,19 +44,19 @@ internal sealed class AccessRequestDecisionEndpoint(
             });
         }
 
-        if (RevisionOf(ifMatch) is not { } revision) {
-            return PreconditionRequired();
+        if (ConditionalRequests.RevisionOf(ifMatch) is not { } revision) {
+            return ConditionalRequests.PreconditionRequired();
         }
 
-        var result = await ApplyAsync(id, revision, user, (request, manager) =>
-            AccessRequestDecisions.Decide(request, decision.Outcome, comment, manager, clock.GetUtcNow()), cancellationToken);
+        var approving = decision.Outcome == AccessDecisionOutcome.Approved;
+        var result = await ApplyAsync(id, revision, user, new DecisionChange
+        {
+            Apply = (request, manager) => AccessRequestDecisions.Decide(request, decision.Outcome, comment, manager, clock.GetUtcNow()),
+            NeedsBoldUser = approving,
+        }, cancellationToken);
         if (result is { Kind: AccessRequestDecisionResultKind.Applied, Stored: { } decided }) {
             logger.LogInformation("Access request {AccessRequestId} is {Status}", decided.Request.Id, decided.Request.Status);
-            // The decision is stored: finish the mail even when the manager's browser goes away.
-            var current = decision.Notify ? await notifier.NotifyAsync(decided.Request, CancellationToken.None) : decided;
-            return current is { } saved
-                ? ApiResults.Ok(saved.ToDto(), AccessJsonContext.Default.ApiResponseAccessRequestDto)
-                : ApiResults.Conflict("The decision was saved but its final state could not be confirmed; reload the request");
+            return await FinishAsync(decided, decision.Notify, approving);
         }
 
         if (result.Kind == AccessRequestDecisionResultKind.NotFound) {
@@ -60,23 +68,33 @@ internal sealed class AccessRequestDecisionEndpoint(
 
     /// <summary>
     /// <c>DELETE /access/requests/{id}/decision</c>: withdraws the decision, so the request is pending again, if the request is
-    /// still at the version in <c>If-Match</c>. 200 with the updated request (and its new <c>revision</c>); 403 for the manager's own
-    /// request; 404 when the request does not exist or has no decision; 412; 428 without <c>If-Match</c>; or 503.
+    /// still at the version in <c>If-Match</c>, and removes its shares from Bold. 200 with the updated request (and its new
+    /// <c>revision</c>); 403 for the manager's own request; 404 when the request does not exist or has no decision; 412; 428 without
+    /// <c>If-Match</c>; 412 when another manager decided meanwhile; 502 <c>lock-access-failed</c> when the withdrawal is saved but a share could not be removed yet; or 503.
     /// </summary>
     internal async Task<Results<ApiResult<AccessRequestDto>, ApiErrorResult>> DeleteAsync(
         string id, string? ifMatch, ClaimsPrincipal user, CancellationToken cancellationToken)
     {
-        if (RevisionOf(ifMatch) is not { } revision) {
-            return PreconditionRequired();
+        if (ConditionalRequests.RevisionOf(ifMatch) is not { } revision) {
+            return ConditionalRequests.PreconditionRequired();
         }
 
-        var result = await ApplyAsync(id, revision, user, (request, manager) =>
-            AccessRequestDecisions.Withdraw(request, manager, clock.GetUtcNow()) is { } withdrawn
+        var result = await ApplyAsync(id, revision, user, new DecisionChange
+        {
+            Apply = (request, manager) => AccessRequestDecisions.Withdraw(request, manager, clock.GetUtcNow()) is { } withdrawn
                 ? new AccessRequestChange { Request = withdrawn, Changed = true }
-                : null, cancellationToken);
+                : null,
+        }, cancellationToken);
         if (result is { Kind: AccessRequestDecisionResultKind.Applied, Stored: { } withdrawnRequest }) {
             logger.LogInformation("Access request {AccessRequestId} decision withdrawn", id);
-            return ApiResults.Ok(withdrawnRequest.ToDto(), AccessJsonContext.Default.ApiResponseAccessRequestDto);
+            var sync = await synchronizer.SyncAsync(id, CancellationToken.None);
+            if (Superseded(withdrawnRequest, sync)) {
+                return ConditionalRequests.Stale();
+            }
+
+            return sync.Outcome == LockAccessSyncOutcome.InSync
+                ? ApiResults.Ok((sync.Request ?? withdrawnRequest).ToDto(), AccessJsonContext.Default.ApiResponseAccessRequestDto)
+                : BoldProblems.LockAccessFailed();
         }
 
         if (result.Kind == AccessRequestDecisionResultKind.NotFound) {
@@ -87,16 +105,42 @@ internal sealed class AccessRequestDecisionEndpoint(
     }
 
     /// <summary>
-    /// The version in an <c>If-Match</c> header: one strong entity tag, which is the quoted <c>revision</c> the API handed out.
-    /// Null when there is none, or when it is anything else (a weak tag, a list, <c>*</c>), because none of those names the
-    /// request the manager saw.
+    /// After a saved decision: brings Bold in line with it, then mails it when asked. Runs to the end even when the manager's browser
+    /// goes away. Nobody is told they have access that is not in place yet, so an approval that is not in line in Bold is not mailed:
+    /// the manager repeats the decision once Bold is in line.
     /// </summary>
-    private static string? RevisionOf(string? ifMatch)
+    private async Task<Results<ApiResult<AccessRequestDto>, ApiErrorResult>> FinishAsync(StoredAccessRequest decided, bool notify, bool approving)
     {
-        var value = ifMatch?.Trim();
-        return value is { Length: > 2 } && value[0] == '"' && value[^1] == '"' && value.IndexOf('"', 1) == value.Length - 1
-            ? value[1..^1]
-            : null;
+        var sync = await synchronizer.SyncAsync(decided.Request.Id, CancellationToken.None);
+        if (Superseded(decided, sync)) {
+            return ConditionalRequests.Stale();
+        }
+
+        var inLine = sync.Outcome == LockAccessSyncOutcome.InSync;
+        var latest = sync.Request ?? decided;
+        var current = notify && (inLine || !approving) ? await notifier.NotifyAsync(latest.Request, CancellationToken.None) : latest;
+        if (current is not { } saved) {
+            return ApiResults.Conflict("The decision was saved but its final state could not be confirmed; reload the request");
+        }
+
+        return inLine
+            ? ApiResults.Ok(saved.ToDto(), AccessJsonContext.Default.ApiResponseAccessRequestDto)
+            : BoldProblems.LockAccessFailed();
+    }
+
+    /// <summary>
+    /// Whether another manager decided on the request while its shares were being synchronized. The sync brings Bold in line with
+    /// whatever is stored then, so its result can describe their decision, not the one this manager saved: that one is neither mailed
+    /// nor reported as this manager's (and its revision would let them undo the newer decision). Every decision adds a history entry.
+    /// </summary>
+    private bool Superseded(StoredAccessRequest saved, LockAccessSyncResult sync)
+    {
+        if (sync.Request is not { } latest || latest.Request.History.Count == saved.Request.History.Count) {
+            return false;
+        }
+
+        logger.LogInformation("Access request {AccessRequestId}: the decision was replaced by a newer one while Bold was brought in line", saved.Request.Id);
+        return true;
     }
 
     /// <summary>
@@ -105,7 +149,7 @@ internal sealed class AccessRequestDecisionEndpoint(
     /// is retried on a newer state: the manager has to look at what changed first.
     /// </summary>
     private async Task<AccessRequestDecisionResult> ApplyAsync(
-        string id, string revision, ClaimsPrincipal user, Func<AccessRequestRecord, AccessRequestPerson, AccessRequestChange?> change, CancellationToken cancellationToken)
+        string id, string revision, ClaimsPrincipal user, DecisionChange change, CancellationToken cancellationToken)
     {
         if (user.ToPerson() is not { } manager) {
             return AccessRequestDecisionResult.Of(AccessRequestDecisionResultKind.OwnRequest);
@@ -116,11 +160,14 @@ internal sealed class AccessRequestDecisionEndpoint(
         } catch (GoogleUnavailableException exception) {
             logger.LogError(exception, "Access request {AccessRequestId} could not be changed: {FailureCategory}", id, exception.Category);
             return AccessRequestDecisionResult.Of(AccessRequestDecisionResultKind.Unavailable);
+        } catch (BoldUnavailableException exception) {
+            logger.LogError(exception, "Access request {AccessRequestId} could not be approved, Bold could not be asked: {FailureCategory}", id, exception.Category);
+            return AccessRequestDecisionResult.Of(AccessRequestDecisionResultKind.BoldUnavailable);
         }
     }
 
     private async Task<AccessRequestDecisionResult> TryApplyAsync(
-        string id, string revision, AccessRequestPerson manager, Func<AccessRequestRecord, AccessRequestPerson, AccessRequestChange?> change, CancellationToken cancellationToken)
+        string id, string revision, AccessRequestPerson manager, DecisionChange change, CancellationToken cancellationToken)
     {
         if (await store.GetAsync(id, cancellationToken) is not { } stored) {
             return AccessRequestDecisionResult.Of(AccessRequestDecisionResultKind.NotFound);
@@ -137,33 +184,88 @@ internal sealed class AccessRequestDecisionEndpoint(
             return AccessRequestDecisionResult.Of(AccessRequestDecisionResultKind.Stale);
         }
 
-        if (change(stored.Request, manager) is not { } next) {
+        // An approval needs the requester's Bold user, found by e-mail address and never created. Without it nothing is written.
+        var (boldUserId, refusal) = change.NeedsBoldUser ? await FindBoldUserAsync(stored, cancellationToken) : (null, null);
+        if (refusal is { } kind) {
+            return AccessRequestDecisionResult.Of(kind);
+        }
+
+        if (change.Apply(stored.Request, manager) is not { } changed) {
             return AccessRequestDecisionResult.Of(AccessRequestDecisionResultKind.NotFound);
         }
 
-        if (!next.Changed) {
-            return new(AccessRequestDecisionResultKind.Applied, stored);
+        var next = boldUserId is { } userId ? WithBoldUser(changed, userId) : changed;
+        return next.Changed ? await WriteAsync(next.Request, stored, cancellationToken) : new(AccessRequestDecisionResultKind.Applied, stored);
+    }
+
+    private async Task<(long? UserId, AccessRequestDecisionResultKind? Refusal)> FindBoldUserAsync(StoredAccessRequest stored, CancellationToken cancellationToken)
+    {
+        var request = stored.Request;
+        if (!BoldSharePeriod.IsRepresentable(request.Start, request.End)) {
+            logger.LogInformation("Access request {AccessRequestId}: the period starts or ends in the hour that occurs twice, Bold cannot take it", request.Id);
+            return (null, AccessRequestDecisionResultKind.PeriodNotSupported);
         }
 
-        var update = await store.UpdateAsync(next.Request, stored.UpdateTime, cancellationToken);
+        var found = await bold.FindUserIdsByEmailAsync(request.Requester.Email, cancellationToken);
+        if (found.Count == 1) {
+            return IsOtherUser(request, found[0]) ? (null, AccessRequestDecisionResultKind.BoldUserChanged) : (found[0], null);
+        }
+
+        logger.LogInformation("Access request {AccessRequestId}: {BoldUserCount} Bold users have the requester's e-mail address", request.Id, found.Count);
+        return (null, found.Count == 0 ? AccessRequestDecisionResultKind.BoldUserNotFound : AccessRequestDecisionResultKind.BoldUserAmbiguous);
+    }
+
+    /// <summary>
+    /// Whether the shares of an earlier approval were made for another Bold user than <paramref name="userId"/>, and may still be there.
+    /// They are only out of the way once every lock of the request is recorded as removed: a rejection or withdrawal does that.
+    /// </summary>
+    private bool IsOtherUser(AccessRequestRecord request, long userId)
+    {
+        if (request.LockAccess is not { } access || access.BoldUserId == userId) {
+            return false;
+        }
+
+        var revoked = request.Locks.All(requested => access.Locks.Any(row => row.Lock == requested && row.State == AccessLockShareState.Removed));
+        if (!revoked) {
+            logger.LogWarning("Access request {AccessRequestId}: the requester's e-mail address belongs to another Bold user than the one its shares were made for", request.Id);
+        }
+
+        return !revoked;
+    }
+
+    private async Task<AccessRequestDecisionResult> WriteAsync(AccessRequestRecord next, StoredAccessRequest stored, CancellationToken cancellationToken)
+    {
+        var update = await store.UpdateAsync(next, stored.UpdateTime, cancellationToken);
         return update switch
         {
             { Result: AccessRequestUpdateResult.Updated, UpdateTime: { } updateTime } =>
-                new(AccessRequestDecisionResultKind.Applied, new StoredAccessRequest(next.Request, updateTime)),
+                new(AccessRequestDecisionResultKind.Applied, new StoredAccessRequest(next, updateTime)),
             { Result: AccessRequestUpdateResult.NotFound } => AccessRequestDecisionResult.Of(AccessRequestDecisionResultKind.NotFound),
             _ => AccessRequestDecisionResult.Of(AccessRequestDecisionResultKind.Stale),
         };
     }
 
-    private static ApiErrorResult PreconditionRequired() =>
-        ApiResults.Error(StatusCodes.Status428PreconditionRequired, "precondition-required",
-            "Send the revision of the request you saw in the If-Match header.");
+    /// <summary>The change with the Bold user to share with stored along, which is a change to write even when the decision is in place.</summary>
+    private static AccessRequestChange WithBoldUser(AccessRequestChange change, long boldUserId)
+    {
+        var stored = change.Request.LockAccess;
+        var access = (stored ?? new AccessRequestLockAccessRecord { BoldUserId = boldUserId, Locks = [] }) with { BoldUserId = boldUserId };
+        return new()
+        {
+            Request = change.Request with { LockAccess = access },
+            Changed = change.Changed || stored?.BoldUserId != boldUserId,
+        };
+    }
 
     private static ApiErrorResult Problem(AccessRequestDecisionResultKind kind) => kind switch
     {
         AccessRequestDecisionResultKind.OwnRequest => ApiResults.Forbidden("You cannot decide on your own request"),
-        AccessRequestDecisionResultKind.Stale => ApiResults.Error(StatusCodes.Status412PreconditionFailed, "precondition-failed",
-            "The request was changed by someone else since you loaded it; reload it and decide again"),
+        AccessRequestDecisionResultKind.Stale => ConditionalRequests.Stale(),
+        AccessRequestDecisionResultKind.BoldUserNotFound => BoldProblems.UserNotFound(),
+        AccessRequestDecisionResultKind.BoldUserAmbiguous => BoldProblems.UserAmbiguous(),
+        AccessRequestDecisionResultKind.BoldUserChanged => BoldProblems.UserChanged(),
+        AccessRequestDecisionResultKind.PeriodNotSupported => BoldProblems.PeriodNotSupported(),
+        AccessRequestDecisionResultKind.BoldUnavailable => BoldProblems.Unavailable(),
         _ => ApiResults.Unavailable("The decision could not be saved"),
     };
 }

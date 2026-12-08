@@ -4,7 +4,9 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Scpp.Foundation.Access.Api.Authentication;
+using Scpp.Foundation.Access.Api.Bold;
 using Scpp.Foundation.Access.Api.Google;
+using Scpp.Foundation.Access.Contracts;
 using Scpp.Shared.Gmail;
 using Serilog.Core;
 
@@ -35,13 +37,14 @@ internal sealed class AccessTestHost : IAsyncDisposable
     private readonly WebApplication app;
     private readonly HttpClient client;
 
-    private AccessTestHost(WebApplication app, HttpClient client, (JwksStub Jwks, GoogleCloudStub Cloud, GmailStub Gmail, CollectingSink Sink) stubs)
+    private AccessTestHost(WebApplication app, HttpClient client, (JwksStub Jwks, GoogleCloudStub Cloud, GmailStub Gmail, BoldStub Bold, CollectingSink Sink) stubs)
     {
         this.app = app;
         this.client = client;
         Jwks = stubs.Jwks;
         Cloud = stubs.Cloud;
         Gmail = stubs.Gmail;
+        Bold = stubs.Bold;
         Sink = stubs.Sink;
     }
 
@@ -61,6 +64,9 @@ internal sealed class AccessTestHost : IAsyncDisposable
     /// <summary>Google's mail side: the messages it accepted, and what it should refuse.</summary>
     internal GmailStub Gmail { get; }
 
+    /// <summary>Bold's side: its users and shares, and everything the API asked of it.</summary>
+    internal BoldStub Bold { get; }
+
     internal CollectingSink Sink { get; }
 
     /// <summary>Everything that was logged, as one text: messages, properties and exceptions.</summary>
@@ -76,6 +82,7 @@ internal sealed class AccessTestHost : IAsyncDisposable
         var jwks = new JwksStub();
         var cloud = new GoogleCloudStub();
         var gmail = new GmailStub();
+        var bold = new BoldStub();
         var sink = new CollectingSink();
         var app = AccessApi.Build(["--urls", "http://127.0.0.1:0", "--environment", "Testing"], builder => {
             Configure(builder);
@@ -84,6 +91,7 @@ internal sealed class AccessTestHost : IAsyncDisposable
             builder.Services.AddHttpClient(GoogleEndpoints.CloudClient).ConfigurePrimaryHttpMessageHandler(() => cloud);
             builder.Services.AddHttpClient(GmailClients.OAuth).ConfigurePrimaryHttpMessageHandler(() => gmail);
             builder.Services.AddHttpClient(GmailClients.Send).ConfigurePrimaryHttpMessageHandler(() => gmail);
+            builder.Services.AddHttpClient(BoldEndpoints.Client).ConfigurePrimaryHttpMessageHandler(() => bold);
             configure?.Invoke(builder);
         });
         await app.StartAsync();
@@ -91,13 +99,15 @@ internal sealed class AccessTestHost : IAsyncDisposable
         {
             BaseAddress = new Uri(app.Urls.Single()),
         };
-        return new(app, client, (jwks, cloud, gmail, sink));
+        return new(app, client, (jwks, cloud, gmail, bold, sink));
     }
 
     public async ValueTask DisposeAsync()
     {
         client.Dispose();
         await app.DisposeAsync();
+        // Whatever a test is about, the API never creates or changes a user in Bold, and never asks anything else of it.
+        Bold.AssertNothingForbidden();
     }
 
     /// <summary>Sends a request. A JSON body is sent as given; <paramref name="authorization"/> is the whole header value.</summary>
@@ -136,7 +146,8 @@ internal sealed class AccessTestHost : IAsyncDisposable
     /// <summary>The <c>If-Match</c> of a manager who has the request as it is stored now; null for requests that take none.</summary>
     internal string? CurrentIfMatch(HttpMethod method, string path)
     {
-        if ((method != HttpMethod.Put && method != HttpMethod.Delete) || !path.EndsWith("/decision", StringComparison.Ordinal)) {
+        if ((method != HttpMethod.Put && method != HttpMethod.Delete) ||
+            !(path.EndsWith("/decision", StringComparison.Ordinal) || path.EndsWith("/lock-access", StringComparison.Ordinal))) {
             return null;
         }
 
@@ -174,6 +185,12 @@ internal sealed class AccessTestHost : IAsyncDisposable
         configuration["AccessEmail:BoardTo"] = BoardTo;
         configuration["AccessEmail:ManageUrl"] = ManageUrl;
         configuration["ACCESS_GMAIL_OAUTH_JSON"] = GmailCredentials;
+        configuration["ACCESS_BOLD_API_KEY_JSON"] = BoldStub.ApiKeyJson;
+        configuration["Bold:OrganizationId"] = BoldStub.OrganizationId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        foreach (var (lockId, device) in Enum.GetValues<AccessLockId>().Zip(BoldStub.Devices)) {
+            configuration[$"Bold:Devices:{lockId}"] = device.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
         configuration["Cors:AllowedOrigins:0"] = FrontendOrigin;
     }
 }

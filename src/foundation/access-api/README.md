@@ -24,8 +24,9 @@ for the contract and the tracing setup. `GET /` is plain text.
 | `POST /access/requests` | any signed-in user | creates a request (`SubmitAccessRequestDto`: `locks`, `start`, `end`, `reason`) and mails the board: `201` with `Location` and an `AccessRequestDto`; `400` for an invalid body; `503` when it could not be stored |
 | `GET /access/requests?status=` | managers | the requests, optionally filtered by `pending`, `approved` or `rejected`, soonest `start` first; `400` for another status; `503` |
 | `GET /access/requests/{id}` | managers | one request; `404` when unknown; `503` |
-| `PUT /access/requests/{id}/decision` | managers | sets or replaces the decision (`AccessRequestDecisionDto`: `outcome`, `comment`, `notify`); idempotent; with `notify` the requester is emailed; needs `If-Match` with the `revision` the manager saw; `200` with the updated request; `400` for an invalid body; `403` for the manager's own request; `404`; `412` when the request changed since; `428` without `If-Match`; `409` if email processing cannot confirm the saved decision; `503` |
-| `DELETE /access/requests/{id}/decision` | managers | withdraws the decision, so the request is pending again; needs `If-Match` like `PUT`; `200` with the updated request (pending, with its new `revision`); `403` for the manager's own request; `404` when there is no request or no decision; `412`; `428`; `503` |
+| `PUT /access/requests/{id}/decision` | managers | sets or replaces the decision (`AccessRequestDecisionDto`: `outcome`, `comment`, `notify`); idempotent; with `notify` the requester is emailed; needs `If-Match` with the `revision` the manager saw; `200` with the updated request; `400` for an invalid body; `403` for the manager's own request; `404`; `412` when the request changed since; `428` without `If-Match`; `409` if email processing cannot confirm the saved decision; `409` `bold-user-not-found` / `bold-user-ambiguous` / `bold-user-changed` / `period-not-supported` and `502` `bold-unavailable` (nothing saved) or `502` `lock-access-failed` (saved) for the smart locks, see [Bold](#bold-smart-locks); `503` |
+| `DELETE /access/requests/{id}/decision` | managers | withdraws the decision, so the request is pending again; needs `If-Match` like `PUT`; `200` with the updated request (pending, with its new `revision`); `403` for the manager's own request; `404` when there is no request or no decision; `412` (also when another manager decided while the shares were brought in line); `428`; `503`; `502` `lock-access-failed` (see [Bold](#bold-smart-locks)) |
+| `PUT /access/requests/{id}/lock-access` | managers | brings the access in Bold in line with the stored decision again, without a body: the retry after a failure; needs `If-Match` like the decision routes; `200` with the updated request; `403` for the manager's own request; `404`; `412`; `428`; `409` `bold-user-not-found` / `bold-user-ambiguous` / `bold-user-changed`; `502` `bold-unavailable` / `lock-access-failed`; `503` |
 
 ### Submitting a request
 
@@ -108,7 +109,7 @@ Each request is a document in the `access-requests` collection of the project's 
 database (the document id is the request id), written with the Firestore REST API and the Cloud
 Run service account's token from the metadata server (scope `datastore`). The document has the
 fields of the response, with timestamps as Firestore timestamps, and `expiresAt`: three months
-after `end`. A decision changes only `status`, `decision` and `history`: the update names those
+after `end`. A decision changes only `status`, `decision`, `lockAccess` and `history`: the update names those
 fields in its update mask (a pending request has no `decision`, which removes the field) and
 carries the precondition above, and Firestore's answer gives the new `revision`. Reads are a document `GET` and a `runQuery` with at most one
 equality filter on `status`, which needs no composite index. A document that does not have the
@@ -176,6 +177,54 @@ later bounces, so verify delivery to the group.
 `blokhutdewildert.nl` has no DMARC record yet; adding one makes the mail more likely to be accepted
 by other providers.
 
+## Bold smart locks
+
+The doors are Bold smart locks. A manager's decision decides who may open them: the API makes Bold match the
+stored decision, with Bold's own API and shares.
+
+- **Only shares.** The API searches users (`GET /v2/users`) and creates, lists and deletes shares
+  (`/v2/shares`). It never creates Bold users or invitations, and a test fails if any call to Bold tries.
+- **The requester** is the user of organization `Bold__OrganizationId` whose e-mail address equals the
+  requester's (ignoring case; Bold's search is a wildcard, so the matches are filtered). Nobody found is
+  `409` `bold-user-not-found`; several are `409` `bold-user-ambiguous`. Nothing is saved then, and nothing is
+  written to Bold. Checking this when the request is submitted is not part of this API.
+- **Approved** gives one share per requested lock for exactly `start` to `end`: one unbroken window in Dutch
+  local time (`Europe/Amsterdam`), only via the Bold app (administrate, remote activation, key fobs and PIN
+  codes are all off), and Bold tells the member (`sendNotifications`). Nothing goes into Bold before a manager
+  approves.
+- **A changed Bold account.** When the e-mail address now belongs to another Bold user than the one the
+  request's shares were made for, approving is refused (`409` `bold-user-changed`, nothing saved) until every
+  lock of the request is recorded as removed, which a rejection or withdrawal does for the old user. Approving
+  again then binds the new user.
+- **The repeated hour.** Bold takes local dates and times without an offset, so a start or end in the hour that
+  occurs twice when summer time ends (02:00 to 03:00 local, for example on 31 October 2027) cannot be sent. The
+  request is refused on submit (`400` on `start` or `end`), and a stored request like that cannot be approved
+  (`409` `period-not-supported`, nothing saved) but can be rejected. Periods that only span the hour are fine.
+- **Anything else** (rejected, withdrawn, or an approved request whose period has ended) removes the shares.
+  Bold removes expired shares itself; the API runs no clean-up.
+- **Ownership.** Every share carries `externalId = scpp-access:{requestId}:{n}:{lock}`. The API only ever
+  deletes shares it recognises by that id (or whose id it stored), never a share somebody made in the Bold
+  portal, and a lost answer to a create is recovered by adopting the share Bold reports as a duplicate.
+  When a create may have succeeded without being heard of and Bold's list shows a share for that person and
+  door without an `externalId`, the API cannot tell whether it is its own: it deletes nothing, keeps the lock
+  `failed` (log category `unidentifiable-share`) and a manager checks that door in the Bold portal.
+- **The order.** For an approval the Bold user is looked up first (nothing is saved if that fails: `502`
+  `bold-unavailable`), then the decision is stored together with the Bold user, then the shares are made, and
+  only when the access stands is the requester mailed. The Bold user is also stored (`lockAccess` with no locks yet)
+  before the first share is made, also for an approval that was decided before Bold, so a withdrawal that
+  arrives meanwhile finds it and removes what was made. A retry that finds nothing to change checks the
+  revision once more, so an older retry never reports on a newer decision. When another manager decided while the
+  shares were being brought in line, the answer is `412` and no mail is sent about either decision. If a share could not be set or removed after the
+  decision was stored, the decision stays saved, each lock's result is stored in `lockAccess`
+  (`granted`, `removed` or `failed`) and the answer is `502` `lock-access-failed`. `PUT .../lock-access`
+  tries again. Two managers deciding at once end with Bold matching the last stored decision.
+- **Time.** Cloud Run ends a request after 30 seconds, so the locks are brought in line in parallel within a
+  shared budget of about 12 seconds, and the user lookup before a decision is saved has its own of about 6.
+  A lock that runs out of time is recorded `failed` and the answer is `502` `lock-access-failed`; an
+  unreachable Bold before the decision is saved is `502` `bold-unavailable`.
+- **Logs** hold the request id, the lock, the Bold share id and a failure category: never an address, a name
+  or the key.
+
 ## Authentication and authorization
 
 The session cookie of the auth API is host-only, so this API never sees it. Callers send the
@@ -219,6 +268,9 @@ routing table, so a route added later cannot be reachable without a policy. Toke
 | `AccessEmail__BoardTo` | Cloud Run env | recipient of the new-request mail (`bestuur@blokhutdewildert.nl`) |
 | `AccessEmail__ManageUrl` | Cloud Run env | link to the manager page in the board mail (`https://blokhutdewildert.nl/beheer/toegangsaanvragen`); `https` and no credentials, loopback only in Development |
 | `ACCESS_GMAIL_OAUTH_JSON` | Secret Manager `access-gmail-oauth` | Gmail credential JSON (see [E-mail](#the-mailbox-and-its-credential)) |
+| `Bold__OrganizationId` | Cloud Run env | the Bold organization the locks and users belong to (`142540`) |
+| `Bold__Devices__<lock>` | Cloud Run env | the Bold device id of each lock, for all four: `FrontDoorLargeBuilding`, `FrontDoorSmallBuilding`, `WarehouseInnerDoor`, `WarehouseOuterDoor` |
+| `ACCESS_BOLD_API_KEY_JSON` | Secret Manager `access-bold-api-key` | the Bold API key as JSON, `{"key_id": "...", "secret": "..."}` (see [infra](../../../infra/README.md#access-api-smart-locks-bold)) |
 | `Cors__AllowedOrigins__0..n` | Cloud Run env | explicit origins, no `*` |
 
 Origins must be `https`, without a path; loopback `http` is only allowed in Development. The
@@ -239,6 +291,12 @@ an emulator on `localhost:8085` (project `demo-scpp`). Start it first, for examp
 `gcloud emulators firestore start --host-port=localhost:8085` (needs Java and the
 `cloud-firestore-emulator` component). Run the published binary from its own folder: the content
 root is the working directory, which is where `appsettings.Development.json` is read.
+
+The host does not start without Bold settings either. `appsettings.Development.json` holds placeholder
+organization and device ids; set `ACCESS_BOLD_API_KEY_JSON` to a dummy (`{"key_id":"x","secret":"x"}`) and
+approving a request answers `502` `bold-unavailable` (Bold refuses the key), which is also how the page
+looks when Bold is down. The ids are not the real ones, so even a real key should not reach the real locks from a
+development machine.
 
 The host does not start without a Gmail credential. Locally set `ACCESS_GMAIL_OAUTH_JSON` to a dummy
 (`{"client_id":"x","client_secret":"x","refresh_token":"x"}`): mails then fail with `oauth-rejected`

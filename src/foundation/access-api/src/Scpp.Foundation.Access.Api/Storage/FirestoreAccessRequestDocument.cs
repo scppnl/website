@@ -13,7 +13,7 @@ namespace Scpp.Foundation.Access.Api.Storage;
 internal static class FirestoreAccessRequestDocument
 {
     /// <summary>The names of the fields a decision changes, which is what an update writes and nothing else.</summary>
-    internal static readonly string[] DecisionFields = ["status", "decision", "history"];
+    internal static readonly string[] DecisionFields = ["status", "decision", "lockAccess", "history"];
 
     /// <summary>The whole document, for a new request.</summary>
     internal static HttpContent ToContent(AccessRequestRecord request) => Content(writer => WriteFields(writer, request));
@@ -65,11 +65,34 @@ internal static class FirestoreAccessRequestDocument
             Map(writer, "decision", fields => WriteDecision(fields, decision));
         }
 
+        if (request.LockAccess is { } access) {
+            Map(writer, "lockAccess", fields => WriteLockAccess(fields, access));
+        }
+
         Array(writer, "history", values => {
             foreach (var entry in request.History) {
                 MapElement(values, fields => WriteHistoryEntry(fields, entry));
             }
         });
+    }
+
+    private static void WriteLockAccess(Utf8JsonWriter fields, AccessRequestLockAccessRecord access)
+    {
+        Integer(fields, "boldUserId", access.BoldUserId);
+        Array(fields, "locks", values => {
+            foreach (var share in access.Locks) {
+                MapElement(values, shareFields => WriteLockShare(shareFields, share));
+            }
+        });
+    }
+
+    private static void WriteLockShare(Utf8JsonWriter fields, AccessRequestLockShareRecord share)
+    {
+        Text(fields, "lock", EnumWireName.Of(share.Lock, AccessJsonContext.Default.AccessLockId));
+        Text(fields, "state", EnumWireName.Of(share.State, AccessJsonContext.Default.AccessLockShareState));
+        if (share.ShareId is { } shareId) {
+            Integer(fields, "shareId", shareId);
+        }
     }
 
     private static void WriteDecision(Utf8JsonWriter fields, AccessRequestDecisionRecord decision)
@@ -107,6 +130,14 @@ internal static class FirestoreAccessRequestDocument
         if (entry.NotificationClaim is { } claim) {
             Text(fields, "notificationClaim", claim);
         }
+    }
+
+    /// <summary>Firestore sends and expects 64-bit integers as decimal strings.</summary>
+    private static void Integer(Utf8JsonWriter writer, string name, long value)
+    {
+        writer.WriteStartObject(name);
+        writer.WriteString("integerValue", value.ToString(CultureInfo.InvariantCulture));
+        writer.WriteEndObject();
     }
 
     private static void Flag(Utf8JsonWriter writer, string name, bool value)

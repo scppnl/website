@@ -1,15 +1,27 @@
 import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom, Observable } from 'rxjs';
-import { apiFieldErrors, ApiResponse, apiTraceId, unwrapApiData } from '../api/api-response';
+import {
+  apiErrorCode,
+  apiFieldErrors,
+  ApiResponse,
+  apiTraceId,
+  unwrapApiData,
+} from '../api/api-response';
 import { ACCESS_API_BASE_URL } from '../lock-access/access-api-config';
 import { SessionExpiredError } from '../lock-access/lock-access-request.service';
 import { AccessRequest, AccessRequestDecision } from './access-request';
 import { AccessDecisionBody, AccessRequestDto } from './access-request-dto';
 import {
+  BoldUnavailableError,
+  BoldUserAmbiguousError,
+  BoldUserChangedError,
+  BoldUserNotFoundError,
   ConflictError,
   ForbiddenError,
+  LockAccessFailedError,
   NotFoundError,
+  PeriodNotSupportedError,
   UnavailableError,
   ValidationError,
 } from './access-request-errors';
@@ -31,11 +43,42 @@ function toAccessError(error: unknown): Error {
         return new NotFoundError();
       // A 409 after email delivery also requires a fresh read of the decision.
       case 409:
+        return conflictError(apiErrorCode(error));
       case 412:
         return new ConflictError();
+      case 502:
+        return badGatewayError(error);
     }
   }
   return new UnavailableError(apiTraceId(error));
+}
+
+/** A `409`: Bold does not know the requester (nothing was saved), or the request changed. */
+function conflictError(code: string | null): Error {
+  switch (code) {
+    case 'bold-user-not-found':
+      return new BoldUserNotFoundError();
+    case 'bold-user-ambiguous':
+      return new BoldUserAmbiguousError();
+    case 'bold-user-changed':
+      return new BoldUserChangedError();
+    case 'period-not-supported':
+      return new PeriodNotSupportedError();
+    default:
+      return new ConflictError();
+  }
+}
+
+/** A `502`: Bold is down (nothing was saved), or the decision was saved but Bold is not in line yet. */
+function badGatewayError(error: HttpErrorResponse): Error {
+  switch (apiErrorCode(error)) {
+    case 'bold-unavailable':
+      return new BoldUnavailableError();
+    case 'lock-access-failed':
+      return new LockAccessFailedError();
+    default:
+      return new UnavailableError(apiTraceId(error));
+  }
 }
 
 /** The revision as the API wants it in `If-Match`: one quoted strong entity tag. */
@@ -89,6 +132,17 @@ export class HttpAccessRequestService extends AccessRequestService {
       this.http.delete<ApiResponse<AccessRequestDto> | AccessRequestDto>(this.url(id, 'decision'), {
         headers: ifMatch(revision),
       }),
+    );
+    return this.mapped(request);
+  }
+
+  async syncLockAccess(id: string, revision: string): Promise<AccessRequest> {
+    const request = await this.send(
+      this.http.put<ApiResponse<AccessRequestDto> | AccessRequestDto>(
+        this.url(id, 'lock-access'),
+        null,
+        { headers: ifMatch(revision) },
+      ),
     );
     return this.mapped(request);
   }

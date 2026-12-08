@@ -102,6 +102,23 @@ export function clubhouseInstant(date: string, time: string): Date | null {
   return new Date(second);
 }
 
+/**
+ * Whether a clubhouse date and time occurs twice, in the hour the clocks are put back in autumn. Bold takes local times without
+ * an offset, so such a time cannot be sent: it would name two moments.
+ */
+export function isAmbiguousClubhouseTime(date: string, time: string): boolean {
+  const wall = wallClockAsUtc(date, time);
+  if (wall === null) {
+    return false;
+  }
+  const day = 24 * 60 * 60 * 1000;
+  const [before, after] = [clubhouseOffset(wall - day), clubhouseOffset(wall + day)];
+  if (before === after) {
+    return false;
+  }
+  return [before, after].every((offset) => clubhouseOffset(wall - offset) === offset);
+}
+
 /** `2026-11-25T19:00`, the wall-clock time the API receives. */
 export function toLocalIso(date: string, time: string): string {
   return `${date}T${time.slice(0, 5)}`;

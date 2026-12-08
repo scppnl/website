@@ -21,9 +21,15 @@ import {
   StatusTab,
 } from '../../access-requests/access-request';
 import {
+  BoldUnavailableError,
+  BoldUserAmbiguousError,
+  BoldUserChangedError,
+  BoldUserNotFoundError,
   ConflictError,
   ForbiddenError,
+  LockAccessFailedError,
   NotFoundError,
+  PeriodNotSupportedError,
   UnavailableError,
   ValidationError,
 } from '../../access-requests/access-request-errors';
@@ -53,8 +59,24 @@ import { openedFromList } from './list-navigation';
 /** `forbidden`: the signed-in user may not manage access requests. `failed`: the API did not answer. */
 type LoadState = 'loading' | 'ready' | 'failed' | 'forbidden';
 
-/** Shown above the list when somebody else changed things first. */
-type PageAlert = 'conflict' | 'not-found';
+/**
+ * Shown above the list: somebody else changed things first, a decision is saved but Bold is not in line with it yet, or
+ * a change that is not made from the decision form (asking Bold again) could not be done.
+ */
+type PageAlert = 'conflict' | 'not-found' | 'lock-access' | Exclude<DecisionError, 'comment'>;
+
+/** Why a decision could not be saved, for the form to say. */
+function toDecisionError(error: unknown): DecisionError {
+  if (error instanceof SessionExpiredError) return 'session-expired';
+  if (error instanceof ForbiddenError) return 'forbidden';
+  if (error instanceof ValidationError && error.fields['comment']) return 'comment';
+  if (error instanceof BoldUserNotFoundError) return 'bold-user-not-found';
+  if (error instanceof BoldUserAmbiguousError) return 'bold-user-ambiguous';
+  if (error instanceof BoldUserChangedError) return 'bold-user-changed';
+  if (error instanceof PeriodNotSupportedError) return 'period-not-supported';
+  if (error instanceof BoldUnavailableError) return 'bold-unavailable';
+  return 'unavailable';
+}
 
 /** One request a decision was saved for, to undo it. */
 interface UndoEntry {
@@ -85,6 +107,10 @@ interface Toast {
   readonly failedLabel: string;
   /** The requests of a series that were not saved (or not undone). */
   readonly failed: readonly MemberOfMessage[];
+  /** Introduces `lockAccess`. */
+  readonly lockAccessLabel?: string;
+  /** The requests that were saved, but whose access in Bold is not in line yet: open one to try again. */
+  readonly lockAccess?: readonly MemberOfMessage[];
 }
 
 /** Review the access requests from the form: filter the list, open one, approve or reject it. */
@@ -134,9 +160,33 @@ export class AccessRequests {
   protected readonly listStale = signal(false);
 
   protected readonly email = computed(() => this.authSession.session()?.email);
-  protected readonly alertText = computed(() =>
-    this.alert() === 'conflict' ? this.content.errors.conflict : this.content.errors.notFound,
-  );
+  protected readonly alertText = computed(() => {
+    const { errors } = this.content;
+    switch (this.alert()) {
+      case 'conflict':
+        return errors.conflict;
+      case 'lock-access':
+        return errors.lockAccessFailed;
+      case 'session-expired':
+        return errors.sessionExpired;
+      case 'forbidden':
+        return errors.forbidden;
+      case 'bold-user-not-found':
+        return errors.boldUserNotFound;
+      case 'bold-user-ambiguous':
+        return errors.boldUserAmbiguous;
+      case 'bold-user-changed':
+        return errors.boldUserChanged;
+      case 'period-not-supported':
+        return errors.periodNotSupported;
+      case 'bold-unavailable':
+        return errors.boldUnavailable;
+      case 'unavailable':
+        return errors.unavailable;
+      default:
+        return errors.notFound;
+    }
+  });
   /** The tabs and filters only make sense with requests to filter. */
   protected readonly showFilters = computed(
     () => this.loadState() === 'loading' || this.loadState() === 'ready',
@@ -277,7 +327,8 @@ export class AccessRequests {
     const saved: UndoEntry[] = [];
     const errors: unknown[] = [];
     const removed: string[] = [];
-    let changed = false;
+    // Saved, but Bold is not in line with the decision yet: not a failure to save, so not in `errors`.
+    const notInLine: AccessRequest[] = [];
     let refreshed = true;
     try {
       for (const target of targets) {
@@ -290,31 +341,81 @@ export class AccessRequests {
           this.replace(after);
           saved.push({ before: target, after });
         } catch (error) {
+          if (error instanceof LockAccessFailedError) {
+            notInLine.push(target);
+            continue;
+          }
           errors.push(error);
           if (error instanceof NotFoundError) removed.push(target.id);
           if (error instanceof SessionExpiredError) break;
         }
       }
-      changed = removed.length > 0 || errors.some((error) => error instanceof ConflictError);
+      const changed =
+        removed.length > 0 ||
+        notInLine.length > 0 ||
+        errors.some((error) => error instanceof ConflictError);
       if (changed) refreshed = await this.reload();
     } finally {
       this.saving.set(false);
     }
 
-    if (saved.some((entry) => entry.before.id === request.id)) this.editingId.set(null);
+    if (saved.some((entry) => entry.before.id === request.id) || notInLine.includes(request)) {
+      this.editingId.set(null);
+    }
+    if (targets.length === 1 && notInLine.length === 1) {
+      // A single request: the details of the request say which lock, and offer to try again.
+      this.alert.set('lock-access');
+      return;
+    }
+    // A decision that is saved but not in line in Bold is a saved decision, so it can be undone: the reloaded request is what
+    // the decision left (and carries its revision). Without a reloaded list there is nothing to name.
+    const lockAccess = refreshed ? this.keepSaved(notInLine, saved) : [];
+    if (notInLine.length > lockAccess.length) this.alert.set('lock-access');
+    this.reportDecision({ request, draft, targets, saved, errors, removed, refreshed, lockAccess });
+  }
+
+  /** Adds the requests that are saved but not in line in Bold to what can be undone, as the reloaded list has them. */
+  private keepSaved(notInLine: readonly AccessRequest[], saved: UndoEntry[]): AccessRequest[] {
+    const lockAccess: AccessRequest[] = [];
+    for (const target of notInLine) {
+      const current = this.all().find((candidate) => candidate.id === target.id);
+      if (current) {
+        saved.push({ before: target, after: current });
+        lockAccess.push(current);
+      }
+    }
+    return lockAccess;
+  }
+
+  /** The message about a series that was decided: what is saved (with Undo), what is not, and what needs another try in Bold. */
+  private reportDecision(outcome: {
+    readonly request: AccessRequest;
+    readonly draft: AccessDecisionDraft;
+    readonly targets: readonly AccessRequest[];
+    readonly saved: readonly UndoEntry[];
+    readonly errors: readonly unknown[];
+    readonly removed: readonly string[];
+    readonly refreshed: boolean;
+    readonly lockAccess: readonly AccessRequest[];
+  }): void {
+    const { request, draft, targets, saved, errors, removed, refreshed, lockAccess } = outcome;
     const mailed = saved.map(({ after }) => after.notified === true);
     const who = displayName(request);
     const result = draft.outcome === 'approved' ? 'goedgekeurd' : 'afgewezen';
+    const lockAccessLabel = this.content.errors.lockAccessPendingLabel;
+    const pendingInBold = lockAccess.map((member) => ({ request: member, removed: false }));
 
     if (errors.length === 0) {
       const count = targets.length;
       this.toast.set({
-        kind: 'success',
+        kind: pendingInBold.length > 0 ? 'partial' : 'success',
         entries: saved,
         text: `${count > 1 ? `${count} aanvragen van ${who}` : `Aanvraag van ${who}`} ${result}.`,
         detail: this.mailDetail(draft.notify, mailed, firstName(request)),
         failedLabel: '',
         failed: [],
+        lockAccessLabel,
+        lockAccess: pendingInBold,
       });
     } else if (saved.length > 0) {
       const failed = this.membersOf(
@@ -332,8 +433,10 @@ export class AccessRequests {
         detail: `${retry}${this.mailDetail(draft.notify, mailed, firstName(request))}`,
         failedLabel: this.content.errors.partialFailed,
         failed,
+        lockAccessLabel,
+        lockAccess: pendingInBold,
       });
-    } else if (changed) {
+    } else if (removed.length > 0 || errors.some((error) => error instanceof ConflictError)) {
       // Without a fresh list there is nothing to look at: the notice about the stale list says so.
       if (refreshed) {
         this.alert.set(
@@ -341,16 +444,52 @@ export class AccessRequests {
         );
       }
     } else {
-      const [first] = errors;
-      this.decisionError.set(
-        first instanceof SessionExpiredError
-          ? 'session-expired'
-          : first instanceof ForbiddenError
-            ? 'forbidden'
-            : first instanceof ValidationError && first.fields['comment']
-              ? 'comment'
-              : 'unavailable',
-      );
+      this.decisionError.set(toDecisionError(errors[0]));
+    }
+  }
+
+  /**
+   * Asks for the access in Bold to be brought in line with the decision again, after an attempt that
+   * could not finish. The decision itself stays as it is.
+   */
+  protected async syncLockAccess(request: AccessRequest): Promise<void> {
+    if (this.saving() || this.listStale()) return;
+    this.toast.set(null);
+    this.alert.set(null);
+    this.decisionError.set(null);
+    this.saving.set(true);
+    try {
+      const after = await this.service.syncLockAccess(request.id, request.revision);
+      this.replace(after);
+      const { synced, syncedNotMailed } = this.content.lockAccess;
+      this.toast.set({
+        kind: 'success',
+        entries: [],
+        text: synced,
+        detail:
+          after.status === 'approved' && after.notified !== true
+            ? syncedNotMailed.replace('{name}', firstName(after))
+            : '',
+        failedLabel: '',
+        failed: [],
+      });
+    } catch (error) {
+      await this.explainSyncFailure(error);
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  private async explainSyncFailure(error: unknown): Promise<void> {
+    if (error instanceof ConflictError || error instanceof NotFoundError) {
+      if (await this.reload())
+        this.alert.set(error instanceof NotFoundError ? 'not-found' : 'conflict');
+    } else if (error instanceof LockAccessFailedError) {
+      await this.reload();
+      this.alert.set('lock-access');
+    } else {
+      const reason = toDecisionError(error);
+      this.alert.set(reason === 'comment' ? 'unavailable' : reason);
     }
   }
 
@@ -369,6 +508,7 @@ export class AccessRequests {
     const remaining: UndoEntry[] = [];
     let refreshed = true;
     const inTheWay: { readonly entry: UndoEntry; readonly gone: boolean }[] = [];
+    let notInLine = false;
     try {
       for (const [index, entry] of toast.entries.entries()) {
         const { before, after } = entry;
@@ -383,7 +523,10 @@ export class AccessRequests {
                 ),
           );
         } catch (error) {
-          if (error instanceof ConflictError || error instanceof NotFoundError) {
+          if (error instanceof LockAccessFailedError) {
+            // Taken back, but Bold is not in line yet: the details of the request say so.
+            notInLine = true;
+          } else if (error instanceof ConflictError || error instanceof NotFoundError) {
             // Somebody else changed it: the decision is not ours to take back any more.
             inTheWay.push({ entry, gone: error instanceof NotFoundError });
           } else {
@@ -395,7 +538,7 @@ export class AccessRequests {
           }
         }
       }
-      if (inTheWay.length > 0) refreshed = await this.reload();
+      if (inTheWay.length > 0 || notInLine) refreshed = await this.reload();
     } finally {
       this.saving.set(false);
     }
@@ -421,6 +564,7 @@ export class AccessRequests {
     }
     this.toast.set(null);
     this.editingId.set(null);
+    if (notInLine) this.alert.set('lock-access');
     await this.router.navigate([], {
       queryParams: { aanvraag: toast.entries[0].before.id },
       queryParamsHandling: 'merge',

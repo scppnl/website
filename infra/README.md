@@ -182,19 +182,20 @@ Verify the new revision before disabling an older version.
 
 ### Access API smart locks (Bold)
 
-The access API will give approved requesters a Bold share on the locks they asked for. It reads its Bold
-API key from the `access-bold-api-key` secret container, which Terraform creates empty
+Approving an access request gives the requester a Bold share on each lock they asked for. The access API
+reads its Bold API key from the `access-bold-api-key` secret container, which Terraform creates empty
 (`production/access-bold.tf`, replica in `europe-west4`, `prevent_destroy`). The key is **not** a GitHub
-secret and Terraform never sees its value.
+secret and Terraform never sees its value. `apis.tf` gives the access API `ACCESS_BOLD_API_KEY_JSON`, a
+secret reference to `access-bold-api-key:latest`, plus the Bold organization (`Bold__OrganizationId`) and
+the device of each lock (`Bold__Devices__<lock>`).
 
-This change only creates the container. The access API does not reference it yet, so nothing running
-changes. Roll out in this order, because an empty container cannot satisfy a Cloud Run reference to
-`latest`:
+Rollout, in this order. An empty container cannot satisfy a Cloud Run reference to `latest`, and the access
+API host does not start without the key, so the container and the key come first, in their own change:
 
-1. Merge, and approve the apply in the `infrastructure` environment. The plan shows one new secret and
-   nothing else.
-2. Upload the key. The file holds `{"key_id": "...", "secret": "..."}`, the two halves of the Bold API
-   key. Delete the file afterwards:
+1. Merge the change that creates the container (`access-bold.tf` only) and approve its apply in the
+   `infrastructure` environment.
+2. Upload the key. The file holds `{"key_id": "...", "secret": "..."}`, the two halves of the Bold API key.
+   Delete the file afterwards:
 
    ```powershell
    $boldKeyFile = "C:\secure\access-bold-api-key.json"
@@ -203,7 +204,18 @@ changes. Roll out in this order, because an empty container cannot satisfy a Clo
    Remove-Item $boldKeyFile
    ```
 
-3. Only then merge the change that wires the secret and the Bold settings into the access API.
+3. Merge the change that wires it in. CI plans the access-api environment and secret reference (check the plan
+   shows only that) and, after your approval, applies it; the same merge deploys access API 1.0.7 and then the
+   foundation site 1.0.6, which needs that API. The apply and the deploy are not ordered. A deploy that
+   finishes first fails its startup check (the Bold settings are missing) and Cloud Run keeps the previous
+   revision: approve the apply, then re-run the deploy. An apply that finishes first only adds settings
+   to the service, which still runs the old image.
+
+Before step 3, check the key with read-only calls (`GET /v1/organization` answers organization 142540, and
+`GET /v2/devices/{id}` succeeds for all four devices, in particular 128439). After deploying, approve a test
+request for one lock, look for the share in the Bold portal, then reject the request and check the share is
+gone. The flow only ever creates and deletes shares: it never creates Bold users or invitations. Details are in
+the [access API guide](../src/foundation/access-api/README.md#bold-smart-locks).
 
 ## GitHub Actions flow
 

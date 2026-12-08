@@ -56,7 +56,16 @@ const SEEN_HINT = 'De aanvrager krijgt dit in de e-mail.';
  * Why the decision could not be saved, while the form stays as it is. `comment`: the API refused the
  * explanation, which is shown beside it and not as a failure to save.
  */
-export type DecisionError = 'unavailable' | 'session-expired' | 'forbidden' | 'comment';
+export type DecisionError =
+  | 'unavailable'
+  | 'session-expired'
+  | 'forbidden'
+  | 'comment'
+  | 'bold-user-not-found'
+  | 'bold-user-ambiguous'
+  | 'bold-user-changed'
+  | 'period-not-supported'
+  | 'bold-unavailable';
 
 interface DecisionFormValue {
   readonly outcome: AccessOutcome | '';
@@ -209,6 +218,21 @@ function decisionRules(group: AbstractControl): ValidationErrors | null {
               }
               @case ('forbidden') {
                 {{ errors.forbidden }}
+              }
+              @case ('bold-user-not-found') {
+                {{ errors.boldUserNotFound }}
+              }
+              @case ('bold-user-ambiguous') {
+                {{ errors.boldUserAmbiguous }}
+              }
+              @case ('bold-user-changed') {
+                {{ errors.boldUserChanged }}
+              }
+              @case ('period-not-supported') {
+                {{ errors.periodNotSupported }}
+              }
+              @case ('bold-unavailable') {
+                {{ errors.boldUnavailable }}
               }
               @default {
                 {{ errors.unavailable }}

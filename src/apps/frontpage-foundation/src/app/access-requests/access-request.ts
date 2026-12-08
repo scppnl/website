@@ -26,6 +26,15 @@ export interface AccessRequestHistoryEntry {
   readonly notified?: boolean;
 }
 
+/** Whether the access in Bold is in place, not set up, or could not be brought in line with the decision. */
+export type LockAccessState = 'granted' | 'removed' | 'failed';
+
+/** The access in Bold of one lock of a request. */
+export interface LockAccess {
+  readonly lock: AccessLock;
+  readonly state: LockAccessState;
+}
+
 /** The longest explanation the access API accepts, after trimming. */
 export const MAX_COMMENT_LENGTH = 1000;
 
@@ -52,6 +61,8 @@ export interface AccessRequest {
   readonly comment?: string;
   /** Whether the requester was e-mailed the decision: true once the API's mail was accepted. */
   readonly notified?: boolean;
+  /** What is set up in Bold, per lock; missing until the request was approved at least once. */
+  readonly lockAccess?: readonly LockAccess[];
   readonly history: readonly AccessRequestHistoryEntry[];
 }
 

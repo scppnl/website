@@ -86,6 +86,26 @@ describe('access request mapping', () => {
     ]);
   });
 
+  it('maps what Bold was told, per lock, and leaves it out for a request that never reached Bold', () => {
+    expect(toAccessRequest(pending)).not.toHaveProperty('lockAccess');
+
+    const request = toAccessRequest({
+      ...pending,
+      status: 'approved',
+      lockAccess: {
+        locks: [
+          { lock: 'voordeur-grote-gebouw', state: 'granted' },
+          { lock: 'magazijn-buitendeur', state: 'failed' },
+        ],
+      },
+    });
+
+    expect(request.lockAccess).toEqual([
+      { lock: 'Voordeur grote gebouw', state: 'granted' },
+      { lock: 'Magazijn buitendeur', state: 'failed' },
+    ]);
+  });
+
   it('uses the e-mail address where there is no name', () => {
     expect(personName({ email: 'daan@scpp.nl', name: null })).toBe('daan@scpp.nl');
     expect(personName({ email: 'daan@scpp.nl', name: '  ' })).toBe('daan@scpp.nl');

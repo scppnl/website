@@ -18,6 +18,7 @@ internal static class AccessRequestMapping
         Status = record.Status,
         Decision = record.Decision?.ToDto(),
         SubmittedAt = record.SubmittedAt,
+        LockAccess = record.LockAccess?.ToDto(),
         History = [.. record.History.Select(entry => new AccessRequestHistoryEntryDto
         {
             Event = entry.Event,
@@ -27,6 +28,11 @@ internal static class AccessRequestMapping
             Notified = entry.Notified,
         })],
         Revision = revision,
+    };
+
+    private static AccessLockAccessDto ToDto(this AccessRequestLockAccessRecord access) => new()
+    {
+        Locks = [.. access.Locks.Select(share => new AccessLockShareDto { Lock = share.Lock, State = share.State })],
     };
 
     private static AccessDecisionRecordDto ToDto(this AccessRequestDecisionRecord decision) => new()

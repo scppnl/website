@@ -5,6 +5,48 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.7] - 2026-12-08
+
+### Added
+
+- Approving an access request gives the requester access to the locks they asked for: one Bold share per
+  lock, for exactly the requested period, in Dutch local time, opening only through the Bold app, with
+  Bold's own notification to the member. Rejecting or withdrawing the decision, or an approval whose period
+  has ended, removes the shares again. Only shares are ever created or deleted: the API never creates Bold
+  users or invitations, and never touches shares it did not create (they carry an `externalId` that starts
+  with `scpp-access:`).
+- `AccessRequestDto.lockAccess` says per lock whether the access in Bold is `granted`, `removed` or `failed`.
+  The Bold user and share ids are not exposed.
+- `PUT /access/requests/{id}/lock-access` (managers, `If-Match` required, no body) brings the access in Bold in
+  line with the stored decision again: the retry after a failure, also for a withdrawal.
+- The requester is the Bold user in organization 142540 with their exact e-mail address. Approving a request
+  of someone Bold does not know answers `409` `bold-user-not-found` (or `bold-user-ambiguous` when several
+  users share the address) and saves nothing. Bold being unreachable before the decision is saved answers
+  `502` `bold-unavailable` and saves nothing either.
+- When the decision is saved but a share could not be set or removed, the decision stays saved, the result per
+  lock is stored, and the answer is `502` `lock-access-failed`. An approval is only mailed to the requester
+  once the access stands.
+- Configuration: `Bold__OrganizationId`, `Bold__Devices__<lock>` for every lock, and `ACCESS_BOLD_API_KEY_JSON`
+  (`{"key_id", "secret"}`, from Secret Manager). The host does not start without them.
+
+- A stored request whose period starts or ends in the hour that occurs twice when summer time ends cannot be
+  approved (`409` `period-not-supported`, nothing saved), and submitting one is a `400` on `start` or `end`:
+  Bold takes local times without an offset and cannot tell the two moments apart.
+- Approving for another Bold user than the one the request's shares were made for is refused (`409`
+  `bold-user-changed`, nothing saved) until a rejection or withdrawal has removed the old access.
+- A decision that another manager replaced while the shares were being brought in line answers `412` and is not
+  mailed.
+- Bold calls run under a time budget (locks in parallel, about 12 seconds; the user lookup about 6), so a slow
+  Bold ends in `lock-access-failed` or `bold-unavailable` within Cloud Run's 30-second limit.
+- When a lost answer leaves it unclear whether a share was made and the list shows a share without an
+  `externalId` on that door, the lock stays `failed` instead of being recorded as removed.
+
+### Changed
+
+- The Bold user is stored before the first share is made, also for an approval decided before Bold existed.
+- A retry that finds nothing to change checks that the request did not move on meanwhile.
+- The decision's Firestore write also stores `lockAccess`, so the update mask of a decision lists it.
+
 ## [1.0.6] - 2026-12-08
 
 ### Changed

@@ -22,6 +22,7 @@ import {
   AccessOverlap,
   displayName,
   hasAllLocks,
+  lockAccessOutOfLine,
   SeriesMember,
 } from '../../access-requests/access-request-queries';
 import { accessRequestsPage } from '../../content/site-content';
@@ -100,6 +101,43 @@ import { openedFromList } from './list-navigation';
               <strong>{{ displayName(overlap.request) }}</strong> · {{ period(overlap.request) }} ·
               {{ overlap.locks.join(', ') }}
             </p>
+          }
+        </div>
+      }
+
+      @if (showLockAccess()) {
+        <div class="lockaccess" [class.lockaccess--failed]="lockAccessFailed()">
+          <p class="lockaccess__title">{{ lockAccessContent.title }}</p>
+          <ul class="lockaccess__list">
+            @for (item of lockAccessRows(); track item.lock) {
+              <li class="lockaccess__item lockaccess__item--{{ item.state }}">
+                <app-icon
+                  [name]="
+                    item.state === 'granted'
+                      ? 'check'
+                      : item.state === 'failed' || (item.state === 'missing' && lockAccessFailed())
+                        ? 'alert-circle'
+                        : 'close'
+                  "
+                  [size]="16"
+                  [strokeWidth]="2.4"
+                />
+                <span>{{ item.lock }}: {{ lockAccessContent.states[item.state] }}</span>
+              </li>
+            }
+          </ul>
+          @if (lockAccessFailed()) {
+            <p class="panel__note">{{ lockAccessContent.failedNote }}</p>
+            @if (!own()) {
+              <button
+                type="button"
+                class="btn btn--outline"
+                [disabled]="saving() || blocked()"
+                (click)="retryLockAccess.emit()"
+              >
+                {{ lockAccessContent.retry }}
+              </button>
+            }
           }
         </div>
       }
@@ -213,7 +251,10 @@ export class AccessRequestPanel {
   readonly decided = output<AccessDecisionDraft>();
   readonly reopen = output<void>();
   readonly cancelled = output<void>();
+  /** Asks for the access in Bold to be brought in line with the decision again. */
+  readonly retryLockAccess = output<void>();
 
+  protected readonly lockAccessContent = accessRequestsPage.lockAccess;
   protected readonly ownText = accessRequestsPage.own;
   protected readonly displayName = displayName;
   protected readonly historyLabel = historyLabel;
@@ -240,6 +281,21 @@ export class AccessRequestPanel {
         ? 'Besluit herzien'
         : 'Aanvraag',
   );
+  /** The access in Bold is not (or may not be) as the decision says: the retry is offered, whatever the rows say. */
+  protected readonly lockAccessFailed = computed(() =>
+    lockAccessOutOfLine(this.request(), this.now()),
+  );
+  protected readonly showLockAccess = computed(
+    () => this.request().lockAccess !== undefined || this.lockAccessFailed(),
+  );
+  /** Each requested lock with what is recorded for it; a lock without a record is shown as not set up yet. */
+  protected readonly lockAccessRows = computed(() => {
+    const rows = this.request().lockAccess ?? [];
+    return this.request().locks.map((lock) => ({
+      lock,
+      state: rows.find((row) => row.lock === lock)?.state ?? ('missing' as const),
+    }));
+  });
   protected readonly allLocks = computed(() => hasAllLocks(this.request()));
   protected readonly submitted = computed(() => formatMoment(this.request().submittedAt));
   protected readonly start = computed(() => formatDateTime(this.request().start));
