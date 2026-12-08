@@ -40,7 +40,7 @@ public sealed class EndpointAuthorizationTests
                 case "GET /":
                     Assert.IsTrue(anonymous, description);
                     break;
-                case "POST /access-requests":
+                case "POST /access/requests":
                     Assert.IsFalse(anonymous, description);
                     Assert.IsEmpty(policies, "signed in is enough, and it comes from the fallback policy");
                     break;

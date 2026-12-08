@@ -140,7 +140,8 @@ internal sealed class AccessTestHost : IAsyncDisposable
             return null;
         }
 
-        var id = path.Split('/')[2];
+        // /access/requests/{id}/decision: the id is the segment in front of the last one.
+        var id = path.Split('/')[^2];
         return Quoted(Cloud.Revision(id) ?? "unknown");
     }
 
@@ -159,7 +160,7 @@ internal sealed class AccessTestHost : IAsyncDisposable
 
     /// <summary>A valid body for the routes that take one, so a test about access is not answered by a binding error first.</summary>
     internal static string? BodyFor(HttpMethod method, string path) =>
-        method == HttpMethod.Post && path == "/access-requests" ? SubmitBody :
+        method == HttpMethod.Post && path == "/access/requests" ? SubmitBody :
         method == HttpMethod.Put && path.EndsWith("/decision", StringComparison.Ordinal) ? DecisionBody : null;
 
     private static void Configure(WebApplicationBuilder builder)

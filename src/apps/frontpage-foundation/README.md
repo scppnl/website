@@ -102,7 +102,7 @@ rebuild to disable submissions if email delivery fails persistently.
 the locks, a period and a reason. The page is `noindex` and not linked from the menu or footer,
 and it sits outside the site layout like `/inloggen`. Only signed-in visitors reach it
 (`requireSession`).
-Submitting calls `POST /access-requests` of the [access API](../../foundation/access-api/README.md)
+Submitting calls `POST /access/requests` of the [access API](../../foundation/access-api/README.md)
 through `HttpLockAccessRequestService`, which the route provides for `LockAccessRequestService`.
 The API sits behind the gateway, which never sees the host-only session cookie, so
 `AccessTokenService` first trades the session for a short-lived bearer token (`POST /auth/token`

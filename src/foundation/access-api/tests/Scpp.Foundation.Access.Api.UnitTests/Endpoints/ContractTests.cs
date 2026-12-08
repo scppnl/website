@@ -25,7 +25,7 @@ public sealed class ContractTests
     {
         await using var host = await AccessTestHost.StartAsync();
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access-requests", TestTokens.Valid(), body);
+        using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access/requests", TestTokens.Valid(), body);
 
         Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -42,7 +42,7 @@ public sealed class ContractTests
     {
         await using var host = await AccessTestHost.StartAsync();
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Put, "/access-requests/" + AccessRequests.Id + "/decision", TestTokens.Manager(), body);
+        using var response = await host.SendWithTokenAsync(HttpMethod.Put, "/access/requests/" + AccessRequests.Id + "/decision", TestTokens.Manager(), body);
 
         Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -55,7 +55,7 @@ public sealed class ContractTests
         await using var host = await AccessTestHost.StartAsync();
         host.Cloud.Seed(AccessRequests.Pending());
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Put, "/access-requests/" + AccessRequests.Id + "/decision", TestTokens.Manager(), body);
+        using var response = await host.SendWithTokenAsync(HttpMethod.Put, "/access/requests/" + AccessRequests.Id + "/decision", TestTokens.Manager(), body);
 
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
     }
@@ -71,7 +71,7 @@ public sealed class ContractTests
     {
         await using var host = await AccessTestHost.StartAsync();
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests?" + query, TestTokens.Manager());
+        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access/requests?" + query, TestTokens.Manager());
 
         Assert.AreEqual(expected, response.StatusCode);
     }

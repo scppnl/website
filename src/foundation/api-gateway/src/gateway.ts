@@ -6,7 +6,7 @@ type FetchLike = (request: Request) => Promise<Response>;
 const routes: Readonly<Record<string, 'CONTACT_API_ORIGIN' | 'BOOKING_API_ORIGIN' | 'ACCESS_API_ORIGIN'>> = {
   contact: 'CONTACT_API_ORIGIN',
   bookings: 'BOOKING_API_ORIGIN',
-  'access-requests': 'ACCESS_API_ORIGIN',
+  access: 'ACCESS_API_ORIGIN',
 };
 
 /** A W3C `traceparent` header: version, 32 hex trace id, 16 hex parent id, flags. */
@@ -51,7 +51,7 @@ function upstreamOrigin(value: string | undefined): URL | undefined {
 }
 
 /**
- * Forwards /contact, /bookings and /access-requests (and anything below them) to the matching Cloud Run API.
+ * Forwards /contact, /bookings and /access (and anything below them) to the matching Cloud Run API.
  * CORS, validation, Turnstile and bearer-token checks stay in the APIs; preflights pass straight through,
  * and the `Authorization` header is forwarded untouched.
  */

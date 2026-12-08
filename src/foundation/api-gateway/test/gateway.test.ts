@@ -15,11 +15,11 @@ function recorder(response = () => new Response('upstream', { status: 201 })) {
   return { calls, fetchImpl: async (request: Request) => { calls.push(request); return response(); } };
 }
 
-test('routes /contact, /bookings and /access-requests to their own origin and returns the upstream response', async () => {
+test('routes /contact, /bookings and /access to their own origin and returns the upstream response', async () => {
   for (const [path, origin] of [
     ['/contact', env.CONTACT_API_ORIGIN],
     ['/bookings', env.BOOKING_API_ORIGIN],
-    ['/access-requests', env.ACCESS_API_ORIGIN],
+    ['/access/requests', env.ACCESS_API_ORIGIN],
   ] as const) {
     const { calls, fetchImpl } = recorder();
     const response = await handle(new Request(`https://api.example.test${path}`, { method: 'POST', body: '{"a":1}' }), env, fetchImpl);
@@ -64,11 +64,11 @@ test('never forwards cookies and keeps other headers', async () => {
 
 test('forwards the bearer token and the nested decision routes of the access API, but still no cookie', async () => {
   const { calls, fetchImpl } = recorder();
-  await handle(new Request('https://api.example.test/access-requests/abc123/decision?x=1', {
+  await handle(new Request('https://api.example.test/access/requests/abc123/decision?x=1', {
     method: 'PUT', body: '{"outcome":"approved"}',
     headers: { authorization: 'Bearer token-value', cookie: '__Host-scpp-session=secret', 'content-type': 'application/json', origin: 'https://blokhutdewildert.nl' },
   }), env, fetchImpl);
-  assert.equal(calls[0]!.url, `${env.ACCESS_API_ORIGIN}/access-requests/abc123/decision?x=1`);
+  assert.equal(calls[0]!.url, `${env.ACCESS_API_ORIGIN}/access/requests/abc123/decision?x=1`);
   assert.equal(calls[0]!.method, 'PUT');
   assert.equal(calls[0]!.headers.get('authorization'), 'Bearer token-value');
   assert.equal(calls[0]!.headers.get('cookie'), null);
@@ -82,7 +82,7 @@ test('does not follow upstream redirects', async () => {
 });
 
 test('unknown and look-alike paths answer 404 without calling upstream', async () => {
-  for (const path of ['/', '/auth/session', '/contactx', '/bookingsx', '/contacts', '//contact', '/access-request', '/access-requestsx', '/access-requests-x', '/api/access-requests', '/constructor', '/__proto__', '/toString']) {
+  for (const path of ['/', '/auth/session', '/contactx', '/bookingsx', '/contacts', '//contact', '/access-requests', '/access-request', '/accessx', '/access-x', '/api/access', '/api/access/requests', '/constructor', '/__proto__', '/toString']) {
     const { calls, fetchImpl } = recorder();
     const response = await handle(new Request(`https://api.example.test${path}`), env, fetchImpl);
     assert.equal(response.status, 404, path);

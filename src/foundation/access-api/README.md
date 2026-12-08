@@ -8,8 +8,9 @@ requests, approve or reject them, and withdraw decisions.
 
 ## Endpoints
 
-All paths are lowercase with no `/api` segment. The gateway forwards `/access-requests` to
-this API (`https://api.blokhutdewildert.nl/access-requests`).
+All paths are lowercase with no `/api` segment. Everything this API serves sits below
+`/access`, so later resources such as `/access/locks` join `/access/requests`. The gateway forwards `/access` to
+this API (`https://api.blokhutdewildert.nl/access/requests`).
 
 Every JSON response uses the shared envelope `{"data": …, "error": null, "trace": {"traceId": "…"}}`:
 the DTOs named below are the `data` value, an error has `"data": null` and
@@ -20,11 +21,11 @@ for the contract and the tracing setup. `GET /` is plain text.
 | Method and path | Who | Behaviour |
 | --- | --- | --- |
 | `GET /` | anyone | plain text `Access API` (deployment smoke check) |
-| `POST /access-requests` | any signed-in user | creates a request (`SubmitAccessRequestDto`: `locks`, `start`, `end`, `reason`) and mails the board: `201` with `Location` and an `AccessRequestDto`; `400` for an invalid body; `503` when it could not be stored |
-| `GET /access-requests?status=` | managers | the requests, optionally filtered by `pending`, `approved` or `rejected`, soonest `start` first; `400` for another status; `503` |
-| `GET /access-requests/{id}` | managers | one request; `404` when unknown; `503` |
-| `PUT /access-requests/{id}/decision` | managers | sets or replaces the decision (`AccessRequestDecisionDto`: `outcome`, `comment`, `notify`); idempotent; with `notify` the requester is emailed; needs `If-Match` with the `revision` the manager saw; `200` with the updated request; `400` for an invalid body; `403` for the manager's own request; `404`; `412` when the request changed since; `428` without `If-Match`; `409` if email processing cannot confirm the saved decision; `503` |
-| `DELETE /access-requests/{id}/decision` | managers | withdraws the decision, so the request is pending again; needs `If-Match` like `PUT`; `200` with the updated request (pending, with its new `revision`); `403` for the manager's own request; `404` when there is no request or no decision; `412`; `428`; `503` |
+| `POST /access/requests` | any signed-in user | creates a request (`SubmitAccessRequestDto`: `locks`, `start`, `end`, `reason`) and mails the board: `201` with `Location` and an `AccessRequestDto`; `400` for an invalid body; `503` when it could not be stored |
+| `GET /access/requests?status=` | managers | the requests, optionally filtered by `pending`, `approved` or `rejected`, soonest `start` first; `400` for another status; `503` |
+| `GET /access/requests/{id}` | managers | one request; `404` when unknown; `503` |
+| `PUT /access/requests/{id}/decision` | managers | sets or replaces the decision (`AccessRequestDecisionDto`: `outcome`, `comment`, `notify`); idempotent; with `notify` the requester is emailed; needs `If-Match` with the `revision` the manager saw; `200` with the updated request; `400` for an invalid body; `403` for the manager's own request; `404`; `412` when the request changed since; `428` without `If-Match`; `409` if email processing cannot confirm the saved decision; `503` |
+| `DELETE /access/requests/{id}/decision` | managers | withdraws the decision, so the request is pending again; needs `If-Match` like `PUT`; `200` with the updated request (pending, with its new `revision`); `403` for the manager's own request; `404` when there is no request or no decision; `412`; `428`; `503` |
 
 ### Submitting a request
 
@@ -44,7 +45,7 @@ minutes in the past (the form checks it when the button is pressed); `end` after
 most two years ahead.
 
 The API sets `status` (`pending`), `submittedAt` and a `history` with one `submitted` entry, and
-answers `201` with `Location: /access-requests/{id}`:
+answers `201` with `Location: /access/requests/{id}`:
 
 ```json
 { "id": "BBVjr4TU7Jtyj5c47tWd",
@@ -65,7 +66,7 @@ compared and sent back, never parsed. Every answer that carries a request carrie
 
 Managers are the holders of the permission `Access:ManagePermission`; see
 [Authentication and authorization](#authentication-and-authorization). A member without it gets
-`403` on every route but `POST /access-requests`.
+`403` on every route but `POST /access/requests`.
 
 - **The list** is sorted by `start` (soonest first), then `submittedAt`, then `id`. The status is
   matched exactly (`pending`, `approved`, `rejected`); a missing value, another case or any other
@@ -150,7 +151,7 @@ The texts are plain Dutch text, with dates in `Europe/Amsterdam`.
     stays in place to prevent a duplicate.
   - A withdrawal (`DELETE`) never mails.
   - A requester address that is not a plain mailbox is not mailed (category `invalid-recipient`).
-- **A new request** (`POST /access-requests`). The board (`AccessEmail:BoardTo`) can be mailed
+- **A new request** (`POST /access/requests`). The board (`AccessEmail:BoardTo`) can be mailed
   once per signed-in member per UTC hour, with Reply-To the requester and a link to
   `AccessEmail:ManageUrl`. Firestore coordinates the limit across API instances and expires
   the claims. All valid requests are stored and return `201` regardless of e-mail delivery.

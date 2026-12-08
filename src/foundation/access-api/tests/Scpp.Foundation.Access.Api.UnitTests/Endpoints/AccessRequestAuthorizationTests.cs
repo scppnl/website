@@ -58,7 +58,7 @@ public sealed class AccessRequestAuthorizationTests
     {
         await using var host = await AccessTestHost.StartAsync();
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests", TestTokens.WithPermissions(permission));
+        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access/requests", TestTokens.WithPermissions(permission));
 
         Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.AreEqual("forbidden", (await ApiBody.ErrorAsync(response)).GetProperty("code").GetString());
@@ -69,7 +69,7 @@ public sealed class AccessRequestAuthorizationTests
     {
         await using var host = await AccessTestHost.StartAsync();
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests",
+        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access/requests",
             TestTokens.WithPermissions("bookings.manage", AccessTestHost.ManagePermission, "contact.read"));
 
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
@@ -80,8 +80,8 @@ public sealed class AccessRequestAuthorizationTests
     {
         await using var host = await AccessTestHost.StartAsync(builder => builder.Configuration["Access:ManagePermission"] = "toegang.beheer");
 
-        using var oldPermission = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests", TestTokens.Manager());
-        using var newPermission = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests", TestTokens.WithPermissions("toegang.beheer"));
+        using var oldPermission = await host.SendWithTokenAsync(HttpMethod.Get, "/access/requests", TestTokens.Manager());
+        using var newPermission = await host.SendWithTokenAsync(HttpMethod.Get, "/access/requests", TestTokens.WithPermissions("toegang.beheer"));
 
         Assert.AreEqual(HttpStatusCode.Forbidden, oldPermission.StatusCode);
         Assert.AreEqual(HttpStatusCode.OK, newPermission.StatusCode);
