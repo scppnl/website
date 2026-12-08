@@ -657,7 +657,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       await decideD1();
 
       expect(text($('.decision__alert'))).toBe(
-        'Het opslaan is niet gelukt. Er is niets gewijzigd. Probeer het zo nog eens.',
+        'Het opslaan kon niet worden bevestigd. Controleer de aanvraag in de lijst en probeer het daarna nog eens.',
       );
       expect($('form')).toBeTruthy();
       expect($('.toast')).toBeNull();
@@ -964,6 +964,64 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       expect(text($('.lockaccess'))).toContain(
         'Een goedkeuring wordt pas gemaild als de toegang klaarstaat.',
       );
+    });
+
+    it('does not say nothing was saved when the answer to an approval is lost and the list shows it was saved', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=d1', {
+        configure: (fake) =>
+          fake.fail('decide:d1', new UnavailableError('t1'), () => approvedWithFailedLock(fake)),
+      });
+      await decideD1();
+
+      expect(text($('.alert'))).toContain('Het besluit is opgeslagen');
+      expect($('.decision__alert')).toBeNull();
+      expect(tabCount('Openstaand')).toBe('5');
+      expect(lockStates()).toEqual([
+        'Magazijn binnendeur: staat klaar',
+        'Magazijn buitendeur: bijwerken mislukt',
+      ]);
+
+      // The retry names the revision that was read again, so the API does not refuse it as out of date.
+      await click(retryButton()!);
+      expect(service.calls).toEqual(['list', 'decide:d1', 'list', 'sync:d1']);
+      expect(text($('.toast'))).toContain('De toegang in Bold is bijgewerkt.');
+    });
+
+    it('reports an approval whose answer was lost as saved when the list shows it is in line', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=d1', {
+        configure: (fake) =>
+          fake.fail('decide:d1', new UnavailableError(null), () =>
+            storeAs(fake, 'd1', {
+              status: 'approved',
+              comment: '',
+              notified: false,
+              lockAccess: [
+                { lock: 'Magazijn binnendeur', state: 'granted' },
+                { lock: 'Magazijn buitendeur', state: 'granted' },
+              ],
+            }),
+          ),
+      });
+      await decideD1();
+
+      expect($('.decision__alert')).toBeNull();
+      expect($('.toast')).toBeTruthy();
+      expect(text($('.toast'))).toContain('goedgekeurd');
+      expect(tabCount('Openstaand')).toBe('5');
+      expect(button('Ongedaan maken')).toBeTruthy();
+    });
+
+    it('says a colleague decided when the answer is lost and the list shows another decision', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=d1', {
+        configure: (fake) =>
+          fake.fail('decide:d1', new UnavailableError(null), () =>
+            storeAs(fake, 'd1', { status: 'rejected', comment: 'Dicht.', notified: false }),
+          ),
+      });
+      await decideD1();
+
+      expect(text($('.alert'))).toContain('Deze aanvraag is net door iemand anders gewijzigd.');
+      expect($('.toast')).toBeNull();
     });
 
     it('asks Bold again with the retry button, and says the access is in line when that works', async () => {

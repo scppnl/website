@@ -141,6 +141,25 @@ test('answers of the upstream pass through without an envelope or an extra trace
   assert.equal(response.headers.get('x-trace-id'), null);
 });
 
+test('a 502 of the upstream passes through with its envelope, trace id and CORS headers', async () => {
+  // The access API answers 502 for "the decision is saved, but Bold is not in line yet": the site tells that apart by its code.
+  const body = JSON.stringify({ data: null, error: { status: 502, code: 'lock-access-failed', message: 'x' }, trace: { traceId: 'abc' } });
+  const { fetchImpl } = recorder(() => new Response(body, {
+    status: 502,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': 'https://scpp.nl', 'x-trace-id': 'abc' },
+  }));
+  const response = await handle(new Request('https://api.example.test/access/requests/r1/decision', {
+    method: 'PUT',
+    body: '{}',
+    headers: { origin: 'https://scpp.nl', 'if-match': '"1"' },
+  }), env, fetchImpl);
+  assert.equal(response.status, 502);
+  assert.equal(await response.text(), body);
+  assert.equal(response.headers.get('content-type'), 'application/json; charset=utf-8');
+  assert.equal(response.headers.get('access-control-allow-origin'), 'https://scpp.nl');
+  assert.equal(response.headers.get('x-trace-id'), 'abc');
+});
+
 test('an error of the gateway is readable by the site that asked: CORS headers and the exposed trace id', async () => {
   const failing = async () => { throw new Error('connect ECONNREFUSED'); };
   for (const [path, upstream, status] of [['/contact', failing, 502], ['/nowhere', recorder().fetchImpl, 404]] as const) {

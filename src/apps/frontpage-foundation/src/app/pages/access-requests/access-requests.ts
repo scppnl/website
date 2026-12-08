@@ -329,6 +329,8 @@ export class AccessRequests {
     const removed: string[] = [];
     // Saved, but Bold is not in line with the decision yet: not a failure to save, so not in `errors`.
     const notInLine: AccessRequest[] = [];
+    // The answer never came or could not be read: the decision may be saved all the same, which only the list can tell.
+    const unconfirmed: { readonly target: AccessRequest; readonly error: unknown }[] = [];
     let refreshed = true;
     try {
       for (const target of targets) {
@@ -346,6 +348,7 @@ export class AccessRequests {
             continue;
           }
           errors.push(error);
+          if (error instanceof UnavailableError) unconfirmed.push({ target, error });
           if (error instanceof NotFoundError) removed.push(target.id);
           if (error instanceof SessionExpiredError) break;
         }
@@ -353,8 +356,10 @@ export class AccessRequests {
       const changed =
         removed.length > 0 ||
         notInLine.length > 0 ||
+        unconfirmed.length > 0 ||
         errors.some((error) => error instanceof ConflictError);
       if (changed) refreshed = await this.reload();
+      if (refreshed) this.settleUnconfirmed(unconfirmed, draft, { errors, saved, notInLine });
     } finally {
       this.saving.set(false);
     }
@@ -372,6 +377,37 @@ export class AccessRequests {
     const lockAccess = refreshed ? this.keepSaved(notInLine, saved) : [];
     if (notInLine.length > lockAccess.length) this.alert.set('lock-access');
     this.reportDecision({ request, draft, targets, saved, errors, removed, refreshed, lockAccess });
+  }
+
+  /**
+   * A decision whose answer did not arrive is not "nothing changed": the API saves it before it brings Bold in line, and a
+   * failure on the way back (or in Bold) can hide that it did. The reloaded list tells. The revision moved to the decision that
+   * was sent: it is saved (and may need another try in Bold); to something else: a colleague decided meanwhile; not at all:
+   * the error stands. The revision the next action names is then the reloaded one, never the one that was on screen.
+   */
+  private settleUnconfirmed(
+    unconfirmed: readonly { readonly target: AccessRequest; readonly error: unknown }[],
+    draft: AccessDecisionDraft,
+    outcome: {
+      readonly errors: unknown[];
+      readonly saved: UndoEntry[];
+      readonly notInLine: AccessRequest[];
+    },
+  ): void {
+    for (const { target, error } of unconfirmed) {
+      const current = this.all().find((candidate) => candidate.id === target.id);
+      const position = outcome.errors.indexOf(error);
+      if (!current || current.revision === target.revision || position < 0) continue;
+      if (current.status !== draft.outcome) {
+        outcome.errors[position] = new ConflictError();
+      } else if (current.lockAccess?.some((lock) => lock.state === 'failed')) {
+        outcome.errors.splice(position, 1);
+        outcome.notInLine.push(target);
+      } else {
+        outcome.errors.splice(position, 1);
+        outcome.saved.push({ before: target, after: current });
+      }
+    }
   }
 
   /** Adds the requests that are saved but not in line in Bold to what can be undone, as the reloaded list has them. */
@@ -488,6 +524,8 @@ export class AccessRequests {
       await this.reload();
       this.alert.set('lock-access');
     } else {
+      // No answer is not "nothing happened": read the list again, so the next try names the revision that is there.
+      if (error instanceof UnavailableError) await this.reload();
       const reason = toDecisionError(error);
       this.alert.set(reason === 'comment' ? 'unavailable' : reason);
     }

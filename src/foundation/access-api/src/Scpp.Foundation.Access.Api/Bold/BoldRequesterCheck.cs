@@ -23,7 +23,8 @@ internal sealed class BoldRequesterCheck(BoldClient bold, ILogger<BoldRequesterC
 
             return found.Count == 0;
         } catch (BoldUnavailableException exception) {
-            logger.LogWarning(exception, "Bold could not be asked whether the requester has an account; the request is let through ({FailureCategory})", exception.Category);
+            logger.LogWarning(exception, "Bold could not be asked whether the requester has an account; the request is let through ({FailureCategory}, status {BoldStatus}, code {BoldErrorCode})",
+                exception.Category, exception.ProviderStatus, exception.ProviderCode);
             return false;
         }
     }

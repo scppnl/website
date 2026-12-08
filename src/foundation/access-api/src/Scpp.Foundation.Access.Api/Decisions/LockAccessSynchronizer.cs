@@ -33,7 +33,8 @@ internal sealed class LockAccessSynchronizer(
                 }
             }
         } catch (BoldUnavailableException exception) {
-            logger.LogWarning(exception, "Access request {AccessRequestId}: Bold could not be asked for the user ({FailureCategory})", id, exception.Category);
+            logger.LogWarning(exception, "Access request {AccessRequestId}: Bold could not be asked for the user ({FailureCategory}, status {BoldStatus}, code {BoldErrorCode})",
+                id, exception.Category, exception.ProviderStatus, exception.ProviderCode);
             return new(LockAccessSyncOutcome.BoldUnavailable, last);
         } catch (GoogleUnavailableException exception) {
             logger.LogWarning(exception, "Access request {AccessRequestId}: the lock access could not be recorded ({FailureCategory})", id, exception.Category);
@@ -182,8 +183,9 @@ internal sealed class LockAccessSynchronizer(
 
     private AccessRequestLockShareRecord Failed(LockAccessTarget target, AccessRequestLockShareRecord? recorded, string category, Exception? exception = null)
     {
-        logger.LogWarning(exception, "Access request {AccessRequestId}: lock {Lock} could not be brought in line in Bold ({FailureCategory})",
-            target.Request.Id, target.WireName, category);
+        var refusal = exception as BoldUnavailableException;
+        logger.LogWarning(exception, "Access request {AccessRequestId}: lock {Lock} could not be brought in line in Bold ({FailureCategory}, status {BoldStatus}, code {BoldErrorCode})",
+            target.Request.Id, target.WireName, category, refusal?.ProviderStatus, refusal?.ProviderCode);
         return new AccessRequestLockShareRecord { Lock = target.Lock, State = AccessLockShareState.Failed, ShareId = recorded?.ShareId };
     }
 

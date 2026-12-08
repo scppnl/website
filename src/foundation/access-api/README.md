@@ -235,7 +235,9 @@ stored decision, with Bold's own API and shares.
   A lock that runs out of time is recorded `failed` and the answer is `502` `lock-access-failed`; an
   unreachable Bold before the decision is saved is `502` `bold-unavailable`.
 - **Logs** hold the request id, the lock, the Bold share id and a failure category: never an address, a name
-  or the key.
+  or the key. When Bold itself refuses a call, the log also holds its HTTP status (`BoldStatus`) and the `code` of its
+  error body (`BoldErrorCode`, only when that is a plain identifier of at most 64 characters); Bold's message is never
+  logged, as it can name people. That is how a refused share is told apart from an unreachable Bold.
 
 ## Authentication and authorization
 
