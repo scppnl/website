@@ -770,7 +770,8 @@ export const accessRequestsPage = {
     tag: 'Eigen aanvraag',
   },
   errors: {
-    unavailable: 'Het opslaan is niet gelukt. Er is niets gewijzigd. Probeer het zo nog eens.',
+    unavailable:
+      'Het opslaan kon niet worden bevestigd. Controleer de aanvraag in de lijst en probeer het daarna nog eens.',
     sessionExpired:
       'Je bent niet meer ingelogd, dus het besluit is niet opgeslagen. Log opnieuw in en sla het daarna nog een keer op.',
     signInAgain: 'Opnieuw inloggen (opent in een nieuw tabblad)',

@@ -294,6 +294,50 @@ public sealed class LockAccessTests
     }
 
     [TestMethod]
+    public async Task ARefusedShareIsLoggedWithBoldsStatusAndCodeButNotItsMessage()
+    {
+        await using var host = await HostWithPendingRequestAsync();
+        host.Bold.FailCreate(HttpStatusCode.BadRequest, """{"code":"InvalidDevice","message":"Mila Jansen has no access to device 162489"}""");
+
+        using var response = await DecideAsync(host, Approve);
+
+        Assert.AreEqual(HttpStatusCode.BadGateway, response.StatusCode);
+        var log = host.LogText();
+        StringAssert.Contains(log, "BoldStatus=400");
+        StringAssert.Contains(log, "BoldErrorCode=\"InvalidDevice\"");
+        Assert.DoesNotContain("Mila Jansen", log);
+    }
+
+    [TestMethod]
+    public async Task ARefusalWhoseCodeIsNotAnIdentifierIsLoggedWithItsStatusOnly()
+    {
+        await using var host = await HostWithPendingRequestAsync();
+        host.Bold.FailCreate(HttpStatusCode.UnprocessableEntity, """{"code":"Mila Jansen is not allowed"}""");
+
+        using var response = await DecideAsync(host, Approve);
+
+        Assert.AreEqual(HttpStatusCode.BadGateway, response.StatusCode);
+        var log = host.LogText();
+        StringAssert.Contains(log, "BoldStatus=422");
+        Assert.DoesNotContain("Mila Jansen", log);
+    }
+
+    [TestMethod]
+    public async Task AConflictThatIsNotADuplicateIsAFailedLockWithItsCode()
+    {
+        await using var host = await HostWithPendingRequestAsync();
+        host.Bold.FailCreate(HttpStatusCode.Conflict, """{"code":"ShareOverlaps","message":"x"}""");
+
+        using var response = await DecideAsync(host, Approve);
+
+        Assert.AreEqual(HttpStatusCode.BadGateway, response.StatusCode);
+        Assert.AreEqual("lock-access-failed", await ErrorCodeAsync(response));
+        var log = host.LogText();
+        StringAssert.Contains(log, "BoldStatus=409");
+        StringAssert.Contains(log, "BoldErrorCode=\"ShareOverlaps\"");
+    }
+
+    [TestMethod]
     public async Task TryingAgainMakesTheMissingShareAndNoSecondOne()
     {
         await using var host = await HostWithPendingRequestAsync();

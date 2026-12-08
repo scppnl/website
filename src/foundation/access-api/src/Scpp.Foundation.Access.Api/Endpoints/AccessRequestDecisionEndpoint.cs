@@ -161,7 +161,8 @@ internal sealed class AccessRequestDecisionEndpoint(
             logger.LogError(exception, "Access request {AccessRequestId} could not be changed: {FailureCategory}", id, exception.Category);
             return AccessRequestDecisionResult.Of(AccessRequestDecisionResultKind.Unavailable);
         } catch (BoldUnavailableException exception) {
-            logger.LogError(exception, "Access request {AccessRequestId} could not be approved, Bold could not be asked: {FailureCategory}", id, exception.Category);
+            logger.LogError(exception, "Access request {AccessRequestId} could not be approved, Bold could not be asked: {FailureCategory} (status {BoldStatus}, code {BoldErrorCode})",
+                id, exception.Category, exception.ProviderStatus, exception.ProviderCode);
             return AccessRequestDecisionResult.Of(AccessRequestDecisionResultKind.BoldUnavailable);
         }
     }

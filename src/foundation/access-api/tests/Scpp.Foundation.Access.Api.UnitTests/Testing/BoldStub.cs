@@ -26,7 +26,7 @@ internal sealed class BoldStub : HttpMessageHandler
     private readonly List<BoldShareRecord> shares = [];
     private readonly ConcurrentQueue<BoldCall> calls = new();
     private readonly ConcurrentQueue<string> forbidden = new();
-    private readonly Queue<HttpStatusCode> createAnswers = new();
+    private readonly Queue<(HttpStatusCode Status, string? Body)> createAnswers = new();
     private long nextShareId = 9000;
     private int loseNextCreateAnswers;
 
@@ -116,8 +116,16 @@ internal sealed class BoldStub : HttpMessageHandler
     {
         lock (gate) {
             foreach (var status in statuses) {
-                createAnswers.Enqueue(status);
+                createAnswers.Enqueue((status, null));
             }
+        }
+    }
+
+    /// <summary>The next share creation is refused with this status and JSON body, as Bold does with a reason.</summary>
+    internal void FailCreate(HttpStatusCode status, string json)
+    {
+        lock (gate) {
+            createAnswers.Enqueue((status, json));
         }
     }
 
@@ -237,8 +245,8 @@ internal sealed class BoldStub : HttpMessageHandler
         using var document = JsonDocument.Parse(body);
         var root = document.RootElement.Clone();
         lock (gate) {
-            if (createAnswers.TryDequeue(out var status)) {
-                return Status(status);
+            if (createAnswers.TryDequeue(out var answer)) {
+                return answer.Body is { } json ? Json(json, answer.Status) : Status(answer.Status);
             }
 
             var externalId = root.GetProperty("externalId").GetString();

@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.8] - 2026-12-08
+
+Works with access API 1.0.8 and later; 1.0.9 logs why Bold refuses a share.
+
+### Fixed
+
+- A decision whose answer does not arrive (the call fails, or the answer cannot be read) is no longer reported as "nothing
+  changed". The API saves a decision before it brings Bold in line, so it can be saved all the same: this happened with the
+  first approvals in production, where the page said "Het opslaan is niet gelukt. Er is niets gewijzigd.", kept the old
+  version of the request, and refused the next try as out of date. The list is now read again. When it shows the decision was
+  saved, the page says so, with the lock that is not in line and the "Opnieuw proberen" button (or the usual message when
+  everything is in line); when it shows another decision, it says a colleague decided first.
+- Asking Bold again for the access of a request, when that call gets no answer, reads the list again too, so the next try
+  names the version that is there.
+
+### Changed
+
+- The message in the decision form for a decision that could not be saved no longer says nothing was changed, as it cannot
+  know: "Het opslaan kon niet worden bevestigd. Controleer de aanvraag in de lijst en probeer het daarna nog eens."
+
 ## [1.0.7] - 2026-12-08
 
 Needs access API 1.0.8.

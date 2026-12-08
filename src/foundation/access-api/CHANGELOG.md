@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.9] - 2026-12-08
+
+### Fixed
+
+- When Bold refuses a call, the log now says what it answered: its HTTP status (`BoldStatus`) and the `code` of its error
+  body (`BoldErrorCode`, only when it is a plain identifier), next to the failure category. Before, a refused share was only
+  logged as `provider-error`, so the first approvals in production (every `POST /v2/shares` refused, no access given)
+  could not be explained. Bold's message is not logged, as it can name people. A `409` from Bold that is not a duplicate of
+  the share's external id is now a failed lock like any other refusal, also when its body is not JSON.
+
 ## [1.0.8] - 2026-12-08
 
 ### Added
