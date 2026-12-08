@@ -11,7 +11,7 @@ import {
 } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../../app.routes';
-import { AccessRequest } from '../../access-requests/access-request';
+import { AccessLock, AccessRequest } from '../../access-requests/access-request';
 import {
   BoldUnavailableError,
   BoldUserAmbiguousError,
@@ -1097,6 +1097,70 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       expect($('.lockaccess__item--granted')).toBeNull();
       expect(retryButton()).toBeUndefined();
       expect($('.lockaccess--failed')).toBeNull();
+    });
+
+    /** An approval of one lock that ends at the given moment, whose stored result still says granted. */
+    const approvalEndingAt = (end: string) => ({
+      id: 'live1',
+      revision: 'live1-r1',
+      name: 'Noor Vermeer',
+      email: 'noor@scpp.nl',
+      locks: ['Voordeur grote gebouw'] as AccessLock[],
+      start: '2026-12-08T08:00:00.000Z',
+      end,
+      submittedAt: '2026-12-07T10:00:00.000Z',
+      reason: 'Opbouw van het winterkamp.',
+      status: 'approved' as const,
+      decidedBy: 'Karin Willems',
+      decidedAt: '2026-12-07T12:00:00.000Z',
+      comment: '',
+      notified: true,
+      lockAccess: [{ lock: 'Voordeur grote gebouw' as AccessLock, state: 'granted' as const }],
+      history: [{ event: 'submitted' as const, at: '2026-12-07T10:00:00.000Z', revised: false }],
+    });
+
+    it('reads the clock when a request is opened, not only when the list was read', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        vi.setSystemTime(new Date('2026-12-08T10:59:00Z'));
+        await render('/beheer/toegangsaanvragen', {
+          configure: (fake) =>
+            fake.replace([...fake.stored, approvalEndingAt('2026-12-08T11:00:00.000Z')]),
+        });
+
+        // Two minutes after the list was read the share has run out.
+        await click(button('Goedgekeurd'));
+        vi.setSystemTime(new Date('2026-12-08T11:01:00Z'));
+        await click(
+          rows()
+            .find((row) => text(row).includes('Noor Vermeer'))!
+            .querySelector('a')!,
+        );
+
+        expect(lockStates()).toEqual(['Voordeur grote gebouw: verlopen']);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('turns ready into expired when the period ends while the request is open', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        vi.setSystemTime(new Date('2026-12-08T10:59:30Z'));
+        await render('/beheer/toegangsaanvragen?aanvraag=live1', {
+          configure: (fake) =>
+            fake.replace([...fake.stored, approvalEndingAt('2026-12-08T11:00:00.000Z')]),
+        });
+        expect(lockStates()).toEqual(['Voordeur grote gebouw: staat klaar']);
+
+        await vi.advanceTimersByTimeAsync(31_000);
+        await settle(harness);
+
+        expect(lockStates()).toEqual(['Voordeur grote gebouw: verlopen']);
+        expect(retryButton()).toBeUndefined();
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('offers the retry on an approval that is running and has no lock access at all', async () => {

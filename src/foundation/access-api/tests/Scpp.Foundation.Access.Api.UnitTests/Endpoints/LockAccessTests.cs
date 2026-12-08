@@ -414,6 +414,66 @@ public sealed class LockAccessTests
     }
 
     [TestMethod]
+    public async Task AReplacementWhoseAnswerWasLostIsNotCalledRemovedByAWithdrawal()
+    {
+        await using var host = await HostWithPendingRequestAsync();
+        using var approved = await DecideAsync(host, Approve);
+        foreach (var share in host.Bold.Shares) {
+            host.Bold.RemoveShare(share.Id);
+        }
+
+        host.Bold.ListsOmitExternalIds = true;
+        host.Bold.LoseCreateAnswers(1);
+        using var retried = await SyncAsync(host);
+
+        // One replacement was made and heard of, the other was made and its answer lost.
+        Assert.AreEqual(HttpStatusCode.BadGateway, retried.StatusCode);
+        Assert.AreEqual(1, Count(StoredStates(host), "Failed"));
+        Assert.IsNull(host.Cloud.Stored(Id)!.LockAccess!.Locks.Single(share => share.State == AccessLockShareState.Failed).ShareId,
+            "the id that is gone does not stand for the share that may exist");
+        Assert.HasCount(2, host.Bold.Shares);
+
+        using var withdrawn = await WithdrawAsync(host);
+
+        // Removing the gone id finds nothing, which is no proof about the replacement: the lock stays failed, and no share that
+        // cannot be told from somebody else's is deleted.
+        Assert.AreEqual(HttpStatusCode.BadGateway, withdrawn.StatusCode);
+        Assert.AreEqual("lock-access-failed", await ErrorCodeAsync(withdrawn));
+        Assert.AreEqual(1, Count(StoredStates(host), "Failed"));
+        Assert.AreEqual(1, Count(StoredStates(host), "Removed"));
+        Assert.HasCount(1, host.Bold.Shares);
+    }
+
+    [TestMethod]
+    public async Task AnApprovalWhenBoldAnswersTheUserListWithANullEntryIsBadGatewayAndSavesNothing()
+    {
+        await using var host = await HostWithPendingRequestAsync();
+        host.Bold.ListsHoldNull = true;
+
+        using var response = await DecideAsync(host, Approve);
+
+        Assert.AreEqual(HttpStatusCode.BadGateway, response.StatusCode);
+        Assert.AreEqual("bold-unavailable", await ErrorCodeAsync(response));
+        Assert.AreEqual(AccessRequestStatus.Pending, host.Cloud.Stored(Id)!.Status);
+        Assert.IsEmpty(host.Bold.Shares);
+    }
+
+    [TestMethod]
+    public async Task ASharesListWithANullEntryLeavesTheLockFailedInsteadOfCrashing()
+    {
+        await using var host = await HostWithPendingRequestAsync();
+        using var approved = await DecideAsync(host, Approve);
+        host.Bold.ListsHoldNull = true;
+
+        using var retried = await SyncAsync(host);
+
+        Assert.AreEqual(HttpStatusCode.BadGateway, retried.StatusCode);
+        Assert.AreEqual("lock-access-failed", await ErrorCodeAsync(retried));
+        Assert.AreEqual(2, Count(StoredStates(host), "Failed"));
+        Assert.HasCount(2, host.Bold.Shares);
+    }
+
+    [TestMethod]
     public async Task ARequestThatKeepsChangingWhileItsUserIsClaimedIsReportedAsNotInLineAndGetsNoShares()
     {
         // An approval from before Bold was connected has no user stored: that is stored first, before any share is made.

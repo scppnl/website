@@ -25,6 +25,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Repeating an approval, or revising its comment, no longer fails or makes a second share when Bold's list of shares
   leaves out external ids: the share recorded for the lock is recognised by its id while it is still listed for that
   person and door. A recorded share that is no longer listed (removed in the Bold portal) is made again.
+- When the recorded share is gone and the answer to its replacement is lost, the lock stays `failed` without the gone
+  id: a later withdrawal no longer deletes the gone id, hears that it is not there and records the lock as removed while
+  the replacement still opens the door.
+- A list from Bold (users or shares) with a `null` entry is an unusable answer (`invalid-response`), like any other: a
+  submit is let through, an approval is `502` `bold-unavailable` with nothing saved, and a lock is left `failed`. It no
+  longer ends in a `500`.
 
 ## [1.0.7] - 2026-12-08
 

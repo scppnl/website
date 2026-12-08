@@ -74,7 +74,12 @@ internal sealed class BoldClient(IHttpClientFactory clients, BoldSettings settin
             using var message = new HttpRequestMessage(HttpMethod.Get, $"{path}&size={PageSize}&offset={page * PageSize}");
             using var response = await SendAsync(message, cancellationToken);
             EnsureSuccess(response);
-            var items = await ReadAsync(response, typeInfo, cancellationToken) ?? throw new BoldUnavailableException("invalid-response");
+            var items = await ReadAsync(response, typeInfo, cancellationToken);
+            // JSON can say `null` for the list or for an entry of it: neither is something to guess a user or a share from.
+            if (items is null || items.Any(item => item is null)) {
+                throw new BoldUnavailableException("invalid-response");
+            }
+
             all.AddRange(items);
             if (items.Length < PageSize) {
                 return all;

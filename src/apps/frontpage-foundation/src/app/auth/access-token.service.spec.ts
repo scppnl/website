@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
-import { AccessTokenService } from './access-token.service';
+import { AccessTokenService, tokenEmail } from './access-token.service';
 import { AUTH_API_BASE_URL } from './auth-api-config';
 import { apiBody, apiErrorBody } from '../api/api-response-testing';
 
@@ -59,6 +59,58 @@ describe('AccessTokenService', () => {
     request.flush(token('first'));
 
     expect(await result).toBe('first');
+  });
+
+  /** A token the way the auth API makes one: three base64url parts, the middle one holding the claims. */
+  const jwt = (claims: object) => {
+    const part = (value: object) =>
+      btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(value))))
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_')
+        .replace(/=+$/, '');
+    return `${part({ alg: 'RS256' })}.${part(claims)}.signature`;
+  };
+
+  it('knows the account of the token it fetched', async () => {
+    const { service, http } = setup();
+    expect(service.email()).toBeNull();
+
+    const result = service.get();
+    http
+      .expectOne('https://auth.example.org/auth/token')
+      .flush(token(jwt({ email: 'lotte@scpp.nl', sub: '1' })));
+    await result;
+
+    expect(service.email()).toBe('lotte@scpp.nl');
+  });
+
+  it('follows the account when the next token is for somebody else', async () => {
+    const { service, http } = setup();
+    const first = service.get();
+    http
+      .expectOne('https://auth.example.org/auth/token')
+      .flush(token(jwt({ email: 'lotte@scpp.nl' }), 60));
+    await first;
+
+    vi.setSystemTime(now.getTime() + 61_000);
+    const second = service.get();
+    http
+      .expectOne('https://auth.example.org/auth/token')
+      .flush(token(jwt({ email: 'daan@scpp.nl' })));
+    await second;
+
+    expect(service.email()).toBe('daan@scpp.nl');
+  });
+
+  it('reads the e-mail claim of a token, and nothing from one it cannot read', () => {
+    setup(); // the spec's afterEach verifies the HTTP testing module
+    expect(tokenEmail(jwt({ email: 'zoë@scpp.nl' }))).toBe('zoë@scpp.nl');
+    expect(tokenEmail(jwt({ sub: '1' }))).toBeNull();
+    expect(tokenEmail(jwt({ email: '' }))).toBeNull();
+    expect(tokenEmail(jwt({ email: 42 }))).toBeNull();
+    expect(tokenEmail('not-a-token')).toBeNull();
+    expect(tokenEmail('a.%%%.c')).toBeNull();
+    expect(tokenEmail('')).toBeNull();
   });
 
   it('shares one request between overlapping calls', async () => {

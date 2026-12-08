@@ -69,10 +69,12 @@
               </div>
             }
             @if (status() === 'error') {
-              <p class="alert alert--error" role="alert">{{ content.errors.submit }}</p>
+              <p #failure class="alert alert--error" role="alert" tabindex="-1">
+                {{ content.errors.submit }}
+              </p>
             }
             @if (status() === 'session-expired') {
-              <p class="alert alert--error" role="alert">
+              <p #failure class="alert alert--error" role="alert" tabindex="-1">
                 {{ content.errors.sessionExpired }}
                 @if (signInHref; as href) {
                   <a [href]="href" target="_blank" rel="noopener">{{
@@ -83,7 +85,7 @@
             }
 
             @if (status() === 'bold-user-not-found') {
-              <p class="alert alert--error" role="alert">
+              <p #failure class="alert alert--error" role="alert" tabindex="-1">
                 {{ boldUserNotFound() }} {{ content.errors.boldUserNotFoundFix }}
                 <a routerLink="/contact" target="_blank" rel="noopener">{{
                   content.errors.contactLink

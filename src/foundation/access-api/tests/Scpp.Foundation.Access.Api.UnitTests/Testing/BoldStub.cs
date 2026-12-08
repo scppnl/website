@@ -55,6 +55,9 @@ internal sealed class BoldStub : HttpMessageHandler
         }
     }
 
+    /// <summary>When set, the lists of users and of shares hold a <c>null</c> entry: a successful answer that is not usable.</summary>
+    internal bool ListsHoldNull { get; set; }
+
     /// <summary>When set, every request is answered with this status, as if Bold were down or refused the key.</summary>
     internal HttpStatusCode? Down { get; set; }
 
@@ -149,6 +152,10 @@ internal sealed class BoldStub : HttpMessageHandler
     private async Task<HttpResponseMessage> RouteAsync(BoldCall call, CancellationToken cancellationToken)
     {
         var query = HttpUtility.ParseQueryString(call.Query);
+        if (ListsHoldNull && call is { Method: "GET", Path: "/v2/users" or "/v2/shares" }) {
+            return Json(["null"]);
+        }
+
         if (call is { Method: "GET", Path: "/v2/users" }) {
             await Task.Delay(UserLatency, cancellationToken);
             return ListUsers(query);

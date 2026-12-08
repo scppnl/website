@@ -79,6 +79,20 @@ public sealed class SubmitAccessRequestBoldTests
     }
 
     [TestMethod]
+    public async Task AnAnswerFromBoldThatCannotBeUsedDoesNotStopTheRequestEither()
+    {
+        await using var host = await AccessTestHost.StartAsync();
+        host.Bold.ListsHoldNull = true;
+
+        using var response = await SubmitAsync(host, Stranger);
+
+        Assert.AreEqual(HttpStatusCode.Created, response.StatusCode, "a list with a null entry is Bold being unusable, not a crash");
+        Assert.AreEqual(1, host.Cloud.Writes);
+        Assert.Contains("let through", host.LogText());
+        Assert.DoesNotContain(Stranger, host.LogText());
+    }
+
+    [TestMethod]
     public async Task WhenBoldCannotBeAskedAndTheRequestCannotBeStoredTheAnswerIsServiceUnavailable()
     {
         await using var host = await AccessTestHost.StartAsync();

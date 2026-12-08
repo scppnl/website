@@ -191,7 +191,8 @@ stored decision, with Bold's own API and shares.
 - **At submit** (`POST /access/requests`) the same lookup runs, read-only and for the signed-in user's own address from the
   token, after the body is validated and before anything is stored, so the form can tell a member without a Bold account
   straight away: nobody found is `409` `bold-user-not-found`, nothing is stored and the board is not mailed. Bold being
-  unreachable (or refusing the key), or answering with several users (an e-mail address is a Bold login, so that should not
+  unreachable (or refusing the key, or answering with something unusable, such as a list with a `null` entry), or
+  answering with several users (an e-mail address is a Bold login, so that should not
   happen), does **not** stop the request: it is stored and mailed as usual (and still `503` if it cannot be stored), and the
   check at approval has the last word. Nothing is written to Bold at submit.
 - **Approved** gives one share per requested lock for exactly `start` to `end`: one unbroken window in Dutch
@@ -216,7 +217,9 @@ stored decision, with Bold's own API and shares.
   `failed` (log category `unidentifiable-share`) and a manager checks that door in the Bold portal.
   The share recorded for a lock is recognised by its id too: when Bold's list leaves out external ids, repeating
   or revising an approval keeps the recorded share while it is still listed for that person and door (no
-  duplicate conflict, no second share, no lock marked `failed`); one that is no longer listed is made again.
+  duplicate conflict, no second share, no lock marked `failed`); one that is no longer listed is made again. If the
+  answer to that new share is lost, the lock stays `failed` without the gone id, so a later removal does not take
+  deleting the gone id for removing the share that may exist.
 - **The order.** For an approval the Bold user is looked up first (nothing is saved if that fails: `502`
   `bold-unavailable`), then the decision is stored together with the Bold user, then the shares are made, and
   only when the access stands is the requester mailed. The Bold user is also stored (`lockAccess` with no locks yet)

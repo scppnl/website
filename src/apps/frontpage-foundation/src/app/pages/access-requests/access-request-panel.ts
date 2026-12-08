@@ -7,6 +7,7 @@ import {
   inject,
   input,
   output,
+  signal,
   viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
@@ -33,6 +34,9 @@ import { AccessStatusBadge } from './access-status-badge';
 import { openedFromList } from './list-navigation';
 
 /** The details of one request, with the decision form while it is open, or the decision once made. */
+/** The longest a timer can wait; a period that ends later than this is not waited for. */
+const MAX_TIMER_MS = 2 ** 31 - 1;
+
 @Component({
   selector: 'app-access-request-panel',
   imports: [RouterLink, Icon, AccessStatusBadge, AccessDecisionForm],
@@ -286,8 +290,16 @@ export class AccessRequestPanel {
         : 'Aanvraag',
   );
   /** The access in Bold is not (or may not be) as the decision says: the retry is offered, whatever the rows say. */
+  /**
+   * The page's `now` is from when the list was last read, so a request opened later, or one whose period ends while it is open,
+   * would show access that has run out as ready. The panel reads the clock itself when a request is opened and when its period ends.
+   */
+  private readonly clock = signal(new Date());
+  private readonly lockNow = computed(
+    () => new Date(Math.max(this.now().getTime(), this.clock().getTime())),
+  );
   protected readonly lockAccessFailed = computed(() =>
-    lockAccessOutOfLine(this.request(), this.now()),
+    lockAccessOutOfLine(this.request(), this.lockNow()),
   );
   protected readonly showLockAccess = computed(
     () => this.request().lockAccess !== undefined || this.lockAccessFailed(),
@@ -300,7 +312,7 @@ export class AccessRequestPanel {
       state: lockAccessDisplayState(
         this.request(),
         rows.find((row) => row.lock === lock)?.state ?? 'missing',
-        this.now(),
+        this.lockNow(),
       ),
     }));
   });
@@ -323,6 +335,15 @@ export class AccessRequestPanel {
     afterRenderEffect(() => {
       requestId();
       this.title()?.nativeElement.focus();
+    });
+    afterRenderEffect((onCleanup) => {
+      const { end, status } = this.request();
+      this.clock.set(new Date());
+      const wait = Date.parse(end) - Date.now();
+      if (status === 'approved' && wait > 0 && wait <= MAX_TIMER_MS) {
+        const timer = setTimeout(() => this.clock.set(new Date()), wait + 250);
+        onCleanup(() => clearTimeout(timer));
+      }
     });
   }
 

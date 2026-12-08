@@ -14,7 +14,6 @@ import { FormControl, NonNullableFormBuilder, ReactiveFormsModule } from '@angul
 import { RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { BoldUserNotFoundError } from '../../access-requests/access-request-errors';
-import { AuthSessionService } from '../../auth/auth-session.service';
 import { currentDate } from '../../../current-date';
 import { AUTH_API_BASE_URL } from '../../auth/auth-api-config';
 import { signInUrl } from '../../auth/sign-in-url';
@@ -73,7 +72,6 @@ export class LockAccess {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly service = inject(LockAccessRequestService);
   private readonly injector = inject(Injector);
-  private readonly auth = inject(AuthSessionService);
 
   protected readonly content = lockAccessPage;
   /**
@@ -91,10 +89,12 @@ export class LockAccess {
    */
   protected readonly ready = signal(false);
   protected readonly status = signal<SubmitStatus>('idle');
-  /** Shown when Bold does not know the visitor: with the address they are signed in with, which is the one Bold must know. */
+  /** The address the rejected request was made with, when that is known: the account Bold has no user for. */
+  private readonly rejectedEmail = signal<string | null>(null);
+  /** Shown when Bold does not know the visitor, with the address that was looked up, or without one when that cannot be told. */
   protected readonly boldUserNotFound = computed(() => {
     const { boldUserNotFound, boldUserNotFoundFor } = this.content.errors;
-    const email = this.auth.session()?.email;
+    const email = this.rejectedEmail();
     return email ? boldUserNotFoundFor.replace('{email}', email) : boldUserNotFound;
   });
   protected readonly sent = signal<SentRequest | null>(null);
@@ -105,6 +105,8 @@ export class LockAccess {
 
   private readonly summary = viewChild<ElementRef<HTMLElement>>('summary');
   private readonly sentHeading = viewChild<ElementRef<HTMLElement>>('sentHeading');
+  /** The alert about a submit that failed; only one of them is shown at a time. */
+  private readonly failure = viewChild<ElementRef<HTMLElement>>('failure');
 
   protected readonly form = this.fb.group({
     locks: this.fb.group(
@@ -253,7 +255,7 @@ export class LockAccess {
     try {
       await this.service.submit(request);
     } catch (error) {
-      this.status.set(this.failureStatus(error));
+      this.fail(error);
       return;
     } finally {
       this.form.enable({ emitEvent: false });
@@ -263,9 +265,15 @@ export class LockAccess {
     afterNextRender(() => this.sentHeading()?.nativeElement.focus(), { injector: this.injector });
   }
 
-  private failureStatus(error: unknown): SubmitStatus {
-    if (error instanceof SessionExpiredError) return 'session-expired';
-    return error instanceof BoldUserNotFoundError ? 'bold-user-not-found' : 'error';
+  /** Shows why the submit failed and moves focus to it: the button is below the form, where the message would go unseen. */
+  private fail(error: unknown): void {
+    if (error instanceof BoldUserNotFoundError) {
+      this.rejectedEmail.set(error.email);
+      this.status.set('bold-user-not-found');
+    } else {
+      this.status.set(error instanceof SessionExpiredError ? 'session-expired' : 'error');
+    }
+    afterNextRender(() => this.failure()?.nativeElement.focus(), { injector: this.injector });
   }
 
   /** Start over with nothing filled in. */

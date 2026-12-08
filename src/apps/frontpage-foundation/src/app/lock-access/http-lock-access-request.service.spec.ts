@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { AccessTokenService } from '../auth/access-token.service';
 import { ACCESS_API_BASE_URL } from './access-api-config';
 import { HttpLockAccessRequestService } from './http-lock-access-request.service';
 import { LockAccessRequest } from './lock-access-request';
@@ -16,11 +17,12 @@ describe('HttpLockAccessRequestService', () => {
     reason: 'Winterkamp welpen: opbouw.',
   };
 
-  function setup(baseUrl = 'https://api.example.org/') {
+  function setup(baseUrl = 'https://api.example.org/', tokenEmail: string | null = null) {
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        { provide: AccessTokenService, useValue: { email: () => tokenEmail } },
         HttpLockAccessRequestService,
         { provide: ACCESS_API_BASE_URL, useValue: baseUrl },
       ],
@@ -94,6 +96,28 @@ describe('HttpLockAccessRequestService', () => {
       .flush(apiErrorBody(409, 'bold-user-not-found'), { status: 409, statusText: 'Conflict' });
 
     await expect(result).rejects.toBeInstanceOf(BoldUserNotFoundError);
+  });
+
+  it('names the account the rejected request was made with, when it can be told', async () => {
+    const { service, http } = setup('https://api.example.org/', 'lotte@scpp.nl');
+
+    const result = service.submit(request);
+    http
+      .expectOne('https://api.example.org/access/requests')
+      .flush(apiErrorBody(409, 'bold-user-not-found'), { status: 409, statusText: 'Conflict' });
+
+    await expect(result).rejects.toMatchObject({ email: 'lotte@scpp.nl' });
+  });
+
+  it('names no account when the token cannot say which one it was', async () => {
+    const { service, http } = setup();
+
+    const result = service.submit(request);
+    http
+      .expectOne('https://api.example.org/access/requests')
+      .flush(apiErrorBody(409, 'bold-user-not-found'), { status: 409, statusText: 'Conflict' });
+
+    await expect(result).rejects.toMatchObject({ email: null });
   });
 
   it('leaves any other 409 to the caller', async () => {

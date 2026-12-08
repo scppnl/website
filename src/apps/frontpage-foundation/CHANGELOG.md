@@ -19,7 +19,12 @@ Needs access API 1.0.8.
 ### Fixed
 
 - The access in Bold of an approval whose period has ended is shown as "verlopen" with a clock, no longer as "staat klaar"
-  with a check: Bold lets the share expire at the end, and the stored result is not updated then.
+  with a check: Bold lets the share expire at the end, and the stored result is not updated then. The panel reads the clock
+  itself when a request is opened and when its period ends while it is open, not only when the list was read.
+- The request form names the account the rejected request was made with (the `email` of its access token), not the one this
+  tab was signed in with when it was opened, which can differ after signing in again in another tab. When that cannot be
+  told, the message has no address.
+- A failed submit moves focus to its message, so it is seen below a long form on a phone.
 
 ## [1.0.6] - 2026-12-08
 

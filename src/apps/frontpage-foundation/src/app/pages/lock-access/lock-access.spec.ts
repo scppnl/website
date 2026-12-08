@@ -3,7 +3,6 @@ import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { BoldUserNotFoundError } from '../../access-requests/access-request-errors';
 import { AUTH_API_BASE_URL } from '../../auth/auth-api-config';
-import { provideSessionStatus } from '../../auth/auth-session-testing';
 import {
   LockAccessRequestService,
   SessionExpiredError,
@@ -28,7 +27,6 @@ describe('LockAccess', () => {
         provideRouter([]),
         { provide: LockAccessRequestService, useValue: { submit } },
         { provide: AUTH_API_BASE_URL, useValue: 'https://auth.example.org' },
-        provideSessionStatus(),
       ],
     }).compileComponents();
   });
@@ -288,7 +286,7 @@ describe('LockAccess', () => {
   });
 
   it('tells a member Bold does not know which address to fix, keeps the input and links the contact form', async () => {
-    submit.mockRejectedValue(new BoldUserNotFoundError());
+    submit.mockRejectedValue(new BoldUserNotFoundError('jan@scpp.nl'));
     const { fillValidForm, submitForm, element, field, text } = await setup();
     await fillValidForm();
     await submitForm();
@@ -308,6 +306,41 @@ describe('LockAccess', () => {
     expect((element.querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(
       false,
     );
+  });
+
+  it('names the account of the rejected request, not another one this tab knows of', async () => {
+    // Signing in again in a second tab may have changed the account: only what the request was made with is told.
+    submit.mockRejectedValue(new BoldUserNotFoundError('nieuw.account@scpp.nl'));
+    const { fillValidForm, submitForm, text } = await setup();
+    await fillValidForm();
+    await submitForm();
+
+    expect(text('.alert--error')).toContain('(nieuw.account@scpp.nl)');
+    expect(text('.alert--error')).not.toContain('jan@scpp.nl');
+  });
+
+  it('gives the message without an address when the account of the request is not known', async () => {
+    submit.mockRejectedValue(new BoldUserNotFoundError());
+    const { fillValidForm, submitForm, text } = await setup();
+    await fillValidForm();
+    await submitForm();
+
+    const alert = text('.alert--error');
+    expect(alert).toContain('Bold kent geen account met het e-mailadres waarmee je bent ingelogd.');
+    expect(alert).not.toContain('@');
+  });
+
+  it.each([
+    ['Bold does not know the member', new BoldUserNotFoundError('jan@scpp.nl')],
+    ['sending fails', new Error('down')],
+    ['the session has ended', new SessionExpiredError()],
+  ])('moves focus to the message when %s, so it is seen below a long form', async (_, error) => {
+    submit.mockRejectedValue(error);
+    const { fillValidForm, submitForm, element } = await setup();
+    await fillValidForm();
+    await submitForm();
+
+    expect(document.activeElement).toBe(element.querySelector('.alert--error'));
   });
 
   it('sends winter times as UTC+1', async () => {
