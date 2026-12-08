@@ -22,6 +22,7 @@ import {
   AccessOverlap,
   displayName,
   hasAllLocks,
+  lockAccessDisplayState,
   lockAccessOutOfLine,
   SeriesMember,
 } from '../../access-requests/access-request-queries';
@@ -115,9 +116,12 @@ import { openedFromList } from './list-navigation';
                   [name]="
                     item.state === 'granted'
                       ? 'check'
-                      : item.state === 'failed' || (item.state === 'missing' && lockAccessFailed())
-                        ? 'alert-circle'
-                        : 'close'
+                      : item.state === 'expired'
+                        ? 'clock'
+                        : item.state === 'failed' ||
+                            (item.state === 'missing' && lockAccessFailed())
+                          ? 'alert-circle'
+                          : 'close'
                   "
                   [size]="16"
                   [strokeWidth]="2.4"
@@ -293,7 +297,11 @@ export class AccessRequestPanel {
     const rows = this.request().lockAccess ?? [];
     return this.request().locks.map((lock) => ({
       lock,
-      state: rows.find((row) => row.lock === lock)?.state ?? ('missing' as const),
+      state: lockAccessDisplayState(
+        this.request(),
+        rows.find((row) => row.lock === lock)?.state ?? 'missing',
+        this.now(),
+      ),
     }));
   });
   protected readonly allLocks = computed(() => hasAllLocks(this.request()));

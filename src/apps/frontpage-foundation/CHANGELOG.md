@@ -16,6 +16,11 @@ Needs access API 1.0.8.
   with, the advice to use the same address in Bold, and a link to the contact form (which opens in a new tab, so what they
   filled in is kept). The manager's own check when approving stays as a safety net.
 
+### Fixed
+
+- The access in Bold of an approval whose period has ended is shown as "verlopen" with a clock, no longer as "staat klaar"
+  with a check: Bold lets the share expire at the end, and the stored result is not updated then.
+
 ## [1.0.6] - 2026-12-08
 
 Needs access API 1.0.7.

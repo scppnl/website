@@ -356,6 +356,64 @@ public sealed class LockAccessTests
     }
 
     [TestMethod]
+    public async Task RepeatingAnApprovalWhenBoldDoesNotListExternalIdsKeepsTheRecordedShares()
+    {
+        await using var host = await HostWithPendingRequestAsync();
+        using var approved = await DecideAsync(host, Approve);
+        var shareIds = host.Bold.Shares.Select(share => share.Id).ToArray();
+        host.Bold.ListsOmitExternalIds = true;
+
+        using var repeated = await DecideAsync(host, Approve);
+
+        // The recorded shares are still on the doors, so they are the access: no duplicate conflict, no failed lock, no second share.
+        Assert.AreEqual(HttpStatusCode.OK, repeated.StatusCode);
+        Assert.AreEqual(2, Count(StoredStates(host), "Granted"));
+        CollectionAssert.AreEquivalent(shareIds, host.Bold.Shares.Select(share => share.Id).ToArray());
+        Assert.AreEqual(2, host.Bold.Calls.Count(call => call is { Method: "POST", Path: "/v2/shares" }), "only the first approval made shares");
+        host.Bold.AssertNothingForbidden();
+    }
+
+    [TestMethod]
+    public async Task RevisingAnApprovalWhenBoldDoesNotListExternalIdsMakesNoSecondShare()
+    {
+        await using var host = await HostWithPendingRequestAsync();
+        using var approved = await DecideAsync(host, Approve);
+        var shareIds = host.Bold.Shares.Select(share => share.Id).ToArray();
+        host.Bold.ListsOmitExternalIds = true;
+
+        using var revised = await DecideAsync(host, Revise);
+
+        // A revision is a new history entry, so the external id a new share would get differs: the recorded share is used instead.
+        Assert.AreEqual(HttpStatusCode.OK, revised.StatusCode);
+        Assert.AreEqual("Toch wel.", host.Cloud.Stored(Id)!.Decision!.Comment);
+        CollectionAssert.AreEquivalent(shareIds, host.Bold.Shares.Select(share => share.Id).ToArray());
+        CollectionAssert.AreEquivalent(shareIds, host.Cloud.Stored(Id)!.LockAccess!.Locks.Select(share => share.ShareId!.Value).ToArray());
+        Assert.AreEqual(2, host.Bold.Calls.Count(call => call is { Method: "POST", Path: "/v2/shares" }));
+    }
+
+    [TestMethod]
+    public async Task ARecordedShareThatIsNoLongerOnTheDoorIsMadeAgain()
+    {
+        await using var host = await HostWithPendingRequestAsync();
+        using var approved = await DecideAsync(host, Approve);
+        var oldIds = host.Bold.Shares.Select(share => share.Id).ToArray();
+        foreach (var id in oldIds) {
+            host.Bold.RemoveShare(id);
+        }
+
+        host.Bold.ListsOmitExternalIds = true;
+
+        using var retried = await SyncAsync(host);
+
+        // A recorded id is only trusted while the share is still listed: one removed in the Portal is not access any more.
+        Assert.AreEqual(HttpStatusCode.OK, retried.StatusCode);
+        Assert.HasCount(2, host.Bold.Shares);
+        Assert.IsFalse(host.Bold.Shares.Any(share => oldIds.Contains(share.Id)));
+        CollectionAssert.AreEquivalent(host.Bold.Shares.Select(share => share.Id).ToArray(),
+            host.Cloud.Stored(Id)!.LockAccess!.Locks.Select(share => share.ShareId!.Value).ToArray());
+    }
+
+    [TestMethod]
     public async Task ARequestThatKeepsChangingWhileItsUserIsClaimedIsReportedAsNotInLineAndGetsNoShares()
     {
         // An approval from before Bold was connected has no user stored: that is stored first, before any share is made.

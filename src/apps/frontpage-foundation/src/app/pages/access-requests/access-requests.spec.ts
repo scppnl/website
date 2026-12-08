@@ -1066,7 +1066,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       expect(text($('.lockaccess'))).toContain('Magazijn binnendeur: staat klaar');
     });
 
-    it('offers no retry for an approval that ended, whose rows still say granted', async () => {
+    it('shows an approval that ended as expired, not as ready, and offers no retry', async () => {
       await render('/beheer/toegangsaanvragen?aanvraag=past1', {
         configure: (fake) =>
           fake.replace([
@@ -1092,8 +1092,11 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
           ]),
       });
 
-      expect(lockStates()).toEqual(['Voordeur grote gebouw: staat klaar']);
+      // Bold lets the share expire at the end and nothing updates the stored row, so the row says granted: the page must not.
+      expect(lockStates()).toEqual(['Voordeur grote gebouw: verlopen']);
+      expect($('.lockaccess__item--granted')).toBeNull();
       expect(retryButton()).toBeUndefined();
+      expect($('.lockaccess--failed')).toBeNull();
     });
 
     it('offers the retry on an approval that is running and has no lock access at all', async () => {

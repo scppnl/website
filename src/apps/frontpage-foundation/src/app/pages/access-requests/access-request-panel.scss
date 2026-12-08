@@ -288,6 +288,10 @@ blockquote {
   font-size: 0.9375rem;
 }
 
+.lockaccess__item--expired {
+  color: var(--color-muted);
+}
+
 .lockaccess__item--failed {
   font-weight: 700;
 }

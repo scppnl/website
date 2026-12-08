@@ -214,6 +214,9 @@ stored decision, with Bold's own API and shares.
   When a create may have succeeded without being heard of and Bold's list shows a share for that person and
   door without an `externalId`, the API cannot tell whether it is its own: it deletes nothing, keeps the lock
   `failed` (log category `unidentifiable-share`) and a manager checks that door in the Bold portal.
+  The share recorded for a lock is recognised by its id too: when Bold's list leaves out external ids, repeating
+  or revising an approval keeps the recorded share while it is still listed for that person and door (no
+  duplicate conflict, no second share, no lock marked `failed`); one that is no longer listed is made again.
 - **The order.** For an approval the Bold user is looked up first (nothing is saved if that fails: `502`
   `bold-unavailable`), then the decision is stored together with the Bold user, then the shares are made, and
   only when the access stands is the requester mailed. The Bold user is also stored (`lockAccess` with no locks yet)

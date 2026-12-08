@@ -161,7 +161,7 @@ internal sealed class LockAccessSynchronizer(
         try {
             var listed = await ListSharesAsync(target);
             return grant
-                ? await GrantAsync(target, listed.Own)
+                ? await GrantAsync(target, recorded, listed)
                 : await RemoveAsync(target, recorded, listed);
         } catch (BoldUnavailableException exception) {
             return Failed(target, recorded, exception.Category, exception);
@@ -178,10 +178,17 @@ internal sealed class LockAccessSynchronizer(
         return new AccessRequestLockShareRecord { Lock = target.Lock, State = AccessLockShareState.Failed, ShareId = recorded?.ShareId };
     }
 
-    private async Task<AccessRequestLockShareRecord> GrantAsync(LockAccessTarget target, IReadOnlyList<BoldShare> own)
+    private async Task<AccessRequestLockShareRecord> GrantAsync(LockAccessTarget target, AccessRequestLockShareRecord? recorded, ListedShares listed)
     {
-        if (own.Count > 0) {
-            return Granted(target.Lock, own[0].Id);
+        if (listed.Own.Count > 0) {
+            return Granted(target.Lock, listed.Own[0].Id);
+        }
+
+        // Bold may not show external ids. The share recorded for the lock is this API's own, for this very period (a request's period
+        // never changes), so while it is still on the door it is the access: repeating the approval, or revising its comment (which
+        // changes the external id), must neither fail on a duplicate nor make a second share.
+        if (recorded?.ShareId is { } recordedId && listed.Ids.Contains(recordedId)) {
+            return Granted(target.Lock, recordedId);
         }
 
         var request = target.Request;
@@ -241,7 +248,7 @@ internal sealed class LockAccessSynchronizer(
         var shares = await bold.ListSharesAsync(target.UserId, target.DeviceId, target.Budget);
         var own = shares.Where(share => share.ExternalId is { } externalId &&
             externalId.StartsWith(prefix, StringComparison.Ordinal) && externalId.EndsWith(suffix, StringComparison.Ordinal));
-        return new ListedShares { Own = [.. own], HasUnidentifiable = shares.Any(share => string.IsNullOrEmpty(share.ExternalId)) };
+        return new ListedShares { Own = [.. own], Ids = shares.Select(share => share.Id).ToHashSet(), HasUnidentifiable = shares.Any(share => string.IsNullOrEmpty(share.ExternalId)) };
     }
 
     private static AccessRequestLockShareRecord Granted(AccessLockId lockId, long shareId) =>

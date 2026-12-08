@@ -20,6 +20,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   request is still stored and mailed as before (`503` only when it cannot be stored). The check when a manager approves
   still applies. The logs hold only a failure category, never an e-mail address.
 
+### Fixed
+
+- Repeating an approval, or revising its comment, no longer fails or makes a second share when Bold's list of shares
+  leaves out external ids: the share recorded for the lock is recognised by its id while it is still listed for that
+  person and door. A recorded share that is no longer listed (removed in the Bold portal) is made again.
+
 ## [1.0.7] - 2026-12-08
 
 ### Added

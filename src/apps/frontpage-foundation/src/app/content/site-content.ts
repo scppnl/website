@@ -811,6 +811,7 @@ export const accessRequestsPage = {
     title: 'Toegang in Bold',
     states: {
       granted: 'staat klaar',
+      expired: 'verlopen',
       removed: 'geen toegang',
       failed: 'bijwerken mislukt',
       missing: 'nog niet ingesteld',
