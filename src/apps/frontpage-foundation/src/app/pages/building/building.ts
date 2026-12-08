@@ -9,7 +9,7 @@ import { PhotoLightbox } from '../../shared/photo-lightbox/photo-lightbox';
 
 @Component({
   selector: 'app-building',
-  imports: [RouterLink, PageHeader, Photo, PhotoLightbox, CtaBanner, Icon],
+  imports: [RouterLink, PageHeader,Photo, PhotoLightbox, CtaBanner, Icon],
   styleUrl: './building.scss',
   templateUrl: './building.html',
 })

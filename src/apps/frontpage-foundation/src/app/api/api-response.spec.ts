@@ -49,9 +49,7 @@ describe('api response', () => {
   describe('apiTraceId', () => {
     it('reads the trace id of the body, then of the header', () => {
       expect(
-        apiTraceId(
-          new HttpErrorResponse({ status: 500, error: apiErrorBody(500, 'internal-error') }),
-        ),
+        apiTraceId(new HttpErrorResponse({ status: 500, error: apiErrorBody(500, 'internal-error') })),
       ).toBe('4bf92f3577b34da6a3ce929d0e0e4736');
       expect(
         apiTraceId(

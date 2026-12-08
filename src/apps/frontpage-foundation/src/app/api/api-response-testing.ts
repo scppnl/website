@@ -13,11 +13,6 @@ export function apiErrorBody(
   code: string,
   fields?: Record<string, string[]>,
 ): ApiResponse<null> {
-  const error: ApiError = {
-    status,
-    code,
-    message: 'Something went wrong.',
-    ...(fields && { fields }),
-  };
+  const error: ApiError = { status, code, message: 'Something went wrong.', ...(fields && { fields }) };
   return { data: null, error, trace: { traceId: TRACE_ID } };
 }

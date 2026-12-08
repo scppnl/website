@@ -15,16 +15,13 @@ export class BookingRequestService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = inject(BOOKING_API_BASE_URL);
 
-  readonly available =
-    this.baseUrl.trim().length > 0 && inject(BOOKING_TURNSTILE_SITE_KEY).length > 0;
+  readonly available = this.baseUrl.trim().length > 0 && inject(BOOKING_TURNSTILE_SITE_KEY).length > 0;
 
   async submit(request: BookingRequest, turnstileToken: string): Promise<void> {
     const baseUrl = this.baseUrl.trim().replace(/\/+$/, '');
     if (!this.available) {
       throw new Error('The booking API base URL is not configured.');
     }
-    await firstValueFrom(
-      this.http.post<unknown>(`${baseUrl}/bookings`, { ...request, turnstileToken }),
-    );
+    await firstValueFrom(this.http.post<unknown>(`${baseUrl}/bookings`, { ...request, turnstileToken }));
   }
 }

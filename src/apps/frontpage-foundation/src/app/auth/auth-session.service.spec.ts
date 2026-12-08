@@ -138,9 +138,7 @@ describe('AuthSessionService', () => {
     expect(service.signedOut()).toBe(false);
 
     const pending = service.signOut();
-    TestBed.inject(HttpTestingController)
-      .expectOne(url)
-      .flush(apiBody(), { status: 200, statusText: 'OK' });
+    TestBed.inject(HttpTestingController).expectOne(url).flush(apiBody(), { status: 200, statusText: 'OK' });
     await pending;
 
     expect(service.signedOut()).toBe(true);

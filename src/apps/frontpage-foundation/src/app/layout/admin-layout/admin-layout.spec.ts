@@ -48,9 +48,7 @@ describe('foundation /beheer protection', () => {
     await harness.fixture.whenStable();
     const http = TestBed.inject(HttpTestingController);
     // Until the answer arrives, the page is the placeholder and no management page exists.
-    expect(
-      (harness.routeNativeElement as HTMLElement).querySelector('app-access-requests'),
-    ).toBeNull();
+    expect((harness.routeNativeElement as HTMLElement).querySelector('app-access-requests')).toBeNull();
     answer(http, kind);
     await settle(harness);
     return { harness, element: harness.routeNativeElement as HTMLElement, http };
@@ -114,9 +112,7 @@ describe('foundation /beheer protection', () => {
     const { harness, element, http } = await open('unavailable');
 
     expect(element.querySelector('app-access-requests')).toBeNull();
-    expect(element.querySelector('[role="alert"]')?.textContent).toContain(
-      'konden niet controleren',
-    );
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain('konden niet controleren');
 
     (element.querySelector('main .btn') as HTMLButtonElement).click();
     answer(http, 'signed-in');

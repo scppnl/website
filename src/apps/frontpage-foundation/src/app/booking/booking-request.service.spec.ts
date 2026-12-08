@@ -65,9 +65,7 @@ describe('BookingRequestService', () => {
   it('rejects network failures', async () => {
     service = TestBed.inject(BookingRequestService);
     http = TestBed.inject(HttpTestingController);
-    const result = expect(service.submit(request, 'fresh-token')).rejects.toMatchObject({
-      status: 0,
-    });
+    const result = expect(service.submit(request, 'fresh-token')).rejects.toMatchObject({ status: 0 });
     http.expectOne('https://booking.example.org/bookings').error(new ProgressEvent('error'));
     await result;
   });
