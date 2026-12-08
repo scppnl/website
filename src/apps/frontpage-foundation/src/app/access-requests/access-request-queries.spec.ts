@@ -6,6 +6,7 @@ import {
   firstName,
   hasAllLocks,
   isOwnRequest,
+  lockAccessDisplayState,
   lockAccessOutOfLine,
   nextPending,
   overlapsOf,
@@ -139,6 +140,40 @@ describe('access request queries', () => {
         expect(lockAccessOutOfLine({ ...base, status, lockAccess: removed }, now)).toBe(false);
         expect(lockAccessOutOfLine({ ...base, status, lockAccess: undefined }, now)).toBe(false);
       }
+    });
+  });
+
+  describe('how the access of one lock is shown', () => {
+    const now = new Date('2026-11-20T12:00:00Z');
+    const running = {
+      ...byId('a1'),
+      start: '2026-11-20T10:00:00.000Z',
+      end: '2026-11-20T14:00:00.000Z',
+    } as AccessRequest;
+    const ended = { ...running, end: '2026-11-20T11:00:00.000Z' } as AccessRequest;
+
+    it('keeps granted for an approval that is still running', () => {
+      expect(lockAccessDisplayState(running, 'granted', now)).toBe('granted');
+    });
+
+    it('shows granted as expired once the approval has ended, at the end itself too', () => {
+      expect(lockAccessDisplayState(ended, 'granted', now)).toBe('expired');
+      expect(lockAccessDisplayState({ ...running, end: now.toISOString() }, 'granted', now)).toBe(
+        'expired',
+      );
+    });
+
+    it('leaves every other state alone, ended or not', () => {
+      for (const state of ['removed', 'failed', 'missing'] as const) {
+        expect(lockAccessDisplayState(ended, state, now)).toBe(state);
+        expect(lockAccessDisplayState(running, state, now)).toBe(state);
+      }
+    });
+
+    it('does not call the access of a request that is not approved expired', () => {
+      expect(lockAccessDisplayState({ ...ended, status: 'rejected' }, 'granted', now)).toBe(
+        'granted',
+      );
     });
   });
 });

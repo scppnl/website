@@ -48,7 +48,10 @@ export class UnavailableError extends Error {
 
 /** The requester has no user in Bold with their e-mail address, so access cannot be set up. Nothing was saved. */
 export class BoldUserNotFoundError extends Error {
-  constructor() {
+  constructor(
+    /** The address that was looked up, when the sender of the request knows it: the account the request was made with. */
+    readonly email: string | null = null,
+  ) {
     super('Bold has no user with the requester’s e-mail address');
     this.name = 'BoldUserNotFoundError';
   }

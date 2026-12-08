@@ -3,6 +3,7 @@ import {
   accessLocks,
   AccessRequest,
   AccessRequestStatus,
+  LockAccessState,
   StatusTab,
 } from './access-request';
 
@@ -48,6 +49,23 @@ export function lockAccessOutOfLine(request: AccessRequest, now: Date): boolean 
   return request.locks.some(
     (lock) => !rows.some((row) => row.lock === lock && row.state === 'granted'),
   );
+}
+
+/** What a lock's access is shown as: the recorded state, a lock without a record, or access that has run out. */
+export type LockAccessDisplayState = LockAccessState | 'missing' | 'expired';
+
+/**
+ * The state of one lock as the manager should read it. Bold lets a share expire when the period ends and nothing updates the stored
+ * result then, so a recorded `granted` of an approval that has ended is shown as expired, not as access that stands ready.
+ */
+export function lockAccessDisplayState(
+  request: AccessRequest,
+  state: LockAccessState | 'missing',
+  now: Date,
+): LockAccessDisplayState {
+  return state === 'granted' && request.status === 'approved' && time(request.end) <= now.getTime()
+    ? 'expired'
+    : state;
 }
 
 /** Status tab, search text (name, e-mail address and reason) and lock, sorted for the list. */

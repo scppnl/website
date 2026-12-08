@@ -158,16 +158,25 @@ internal sealed class LockAccessSynchronizer(
     private async Task<AccessRequestLockShareRecord> SyncLockAsync(LockAccessTarget target, bool grant, CancellationToken cancellationToken)
     {
         var recorded = target.Request.LockAccess?.Locks.FirstOrDefault(share => share.Lock == target.Lock);
+        // What a failure keeps of the lock's record.
+        var kept = recorded;
         try {
             var listed = await ListSharesAsync(target);
+            if (grant && recorded?.ShareId is { } recordedId && !listed.Ids.Contains(recordedId)) {
+                // The recorded share is gone, so a share made now is a replacement. If its creation fails without an answer it may
+                // exist all the same, and the gone id must not stand for it: a removal would "delete" the gone id, hear that it is
+                // not there, and call the lock removed. Without an id the lock is unconfirmed, as after any lost answer.
+                kept = recorded with { ShareId = null };
+            }
+
             return grant
-                ? await GrantAsync(target, listed.Own)
+                ? await GrantAsync(target, recorded, listed)
                 : await RemoveAsync(target, recorded, listed);
         } catch (BoldUnavailableException exception) {
-            return Failed(target, recorded, exception.Category, exception);
+            return Failed(target, kept, exception.Category, exception);
         } catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested) {
             // The time for Bold ran out. A share that was being made may exist all the same, which a later removal accounts for.
-            return Failed(target, recorded, "timeout", exception);
+            return Failed(target, kept, "timeout", exception);
         }
     }
 
@@ -178,10 +187,17 @@ internal sealed class LockAccessSynchronizer(
         return new AccessRequestLockShareRecord { Lock = target.Lock, State = AccessLockShareState.Failed, ShareId = recorded?.ShareId };
     }
 
-    private async Task<AccessRequestLockShareRecord> GrantAsync(LockAccessTarget target, IReadOnlyList<BoldShare> own)
+    private async Task<AccessRequestLockShareRecord> GrantAsync(LockAccessTarget target, AccessRequestLockShareRecord? recorded, ListedShares listed)
     {
-        if (own.Count > 0) {
-            return Granted(target.Lock, own[0].Id);
+        if (listed.Own.Count > 0) {
+            return Granted(target.Lock, listed.Own[0].Id);
+        }
+
+        // Bold may not show external ids. The share recorded for the lock is this API's own, for this very period (a request's period
+        // never changes), so while it is still on the door it is the access: repeating the approval, or revising its comment (which
+        // changes the external id), must neither fail on a duplicate nor make a second share.
+        if (recorded?.ShareId is { } recordedId && listed.Ids.Contains(recordedId)) {
+            return Granted(target.Lock, recordedId);
         }
 
         var request = target.Request;
@@ -241,7 +257,7 @@ internal sealed class LockAccessSynchronizer(
         var shares = await bold.ListSharesAsync(target.UserId, target.DeviceId, target.Budget);
         var own = shares.Where(share => share.ExternalId is { } externalId &&
             externalId.StartsWith(prefix, StringComparison.Ordinal) && externalId.EndsWith(suffix, StringComparison.Ordinal));
-        return new ListedShares { Own = [.. own], HasUnidentifiable = shares.Any(share => string.IsNullOrEmpty(share.ExternalId)) };
+        return new ListedShares { Own = [.. own], Ids = shares.Select(share => share.Id).ToHashSet(), HasUnidentifiable = shares.Any(share => string.IsNullOrEmpty(share.ExternalId)) };
     }
 
     private static AccessRequestLockShareRecord Granted(AccessLockId lockId, long shareId) =>

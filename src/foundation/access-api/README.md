@@ -21,7 +21,7 @@ for the contract and the tracing setup. `GET /` is plain text.
 | Method and path | Who | Behaviour |
 | --- | --- | --- |
 | `GET /` | anyone | plain text `Access API` (deployment smoke check) |
-| `POST /access/requests` | any signed-in user | creates a request (`SubmitAccessRequestDto`: `locks`, `start`, `end`, `reason`) and mails the board: `201` with `Location` and an `AccessRequestDto`; `400` for an invalid body; `503` when it could not be stored |
+| `POST /access/requests` | any signed-in user | creates a request (`SubmitAccessRequestDto`: `locks`, `start`, `end`, `reason`) and mails the board: `201` with `Location` and an `AccessRequestDto`; `400` for an invalid body; `409` `bold-user-not-found` when Bold has no user with the requester's e-mail address (nothing is stored or mailed), see [Bold](#bold-smart-locks); `503` when it could not be stored |
 | `GET /access/requests?status=` | managers | the requests, optionally filtered by `pending`, `approved` or `rejected`, soonest `start` first; `400` for another status; `503` |
 | `GET /access/requests/{id}` | managers | one request; `404` when unknown; `503` |
 | `PUT /access/requests/{id}/decision` | managers | sets or replaces the decision (`AccessRequestDecisionDto`: `outcome`, `comment`, `notify`); idempotent; with `notify` the requester is emailed; needs `If-Match` with the `revision` the manager saw; `200` with the updated request; `400` for an invalid body; `403` for the manager's own request; `404`; `412` when the request changed since; `428` without `If-Match`; `409` if email processing cannot confirm the saved decision; `409` `bold-user-not-found` / `bold-user-ambiguous` / `bold-user-changed` / `period-not-supported` and `502` `bold-unavailable` (nothing saved) or `502` `lock-access-failed` (saved) for the smart locks, see [Bold](#bold-smart-locks); `503` |
@@ -187,7 +187,14 @@ stored decision, with Bold's own API and shares.
 - **The requester** is the user of organization `Bold__OrganizationId` whose e-mail address equals the
   requester's (ignoring case; Bold's search is a wildcard, so the matches are filtered). Nobody found is
   `409` `bold-user-not-found`; several are `409` `bold-user-ambiguous`. Nothing is saved then, and nothing is
-  written to Bold. Checking this when the request is submitted is not part of this API.
+  written to Bold.
+- **At submit** (`POST /access/requests`) the same lookup runs, read-only and for the signed-in user's own address from the
+  token, after the body is validated and before anything is stored, so the form can tell a member without a Bold account
+  straight away: nobody found is `409` `bold-user-not-found`, nothing is stored and the board is not mailed. Bold being
+  unreachable (or refusing the key, or answering with something unusable, such as a list with a `null` entry), or
+  answering with several users (an e-mail address is a Bold login, so that should not
+  happen), does **not** stop the request: it is stored and mailed as usual (and still `503` if it cannot be stored), and the
+  check at approval has the last word. Nothing is written to Bold at submit.
 - **Approved** gives one share per requested lock for exactly `start` to `end`: one unbroken window in Dutch
   local time (`Europe/Amsterdam`), only via the Bold app (administrate, remote activation, key fobs and PIN
   codes are all off), and Bold tells the member (`sendNotifications`). Nothing goes into Bold before a manager
@@ -208,6 +215,11 @@ stored decision, with Bold's own API and shares.
   When a create may have succeeded without being heard of and Bold's list shows a share for that person and
   door without an `externalId`, the API cannot tell whether it is its own: it deletes nothing, keeps the lock
   `failed` (log category `unidentifiable-share`) and a manager checks that door in the Bold portal.
+  The share recorded for a lock is recognised by its id too: when Bold's list leaves out external ids, repeating
+  or revising an approval keeps the recorded share while it is still listed for that person and door (no
+  duplicate conflict, no second share, no lock marked `failed`); one that is no longer listed is made again. If the
+  answer to that new share is lost, the lock stays `failed` without the gone id, so a later removal does not take
+  deleting the gone id for removing the share that may exist.
 - **The order.** For an approval the Bold user is looked up first (nothing is saved if that fails: `502`
   `bold-unavailable`), then the decision is stored together with the Bold user, then the shares are made, and
   only when the access stands is the requester mailed. The Bold user is also stored (`lockAccess` with no locks yet)

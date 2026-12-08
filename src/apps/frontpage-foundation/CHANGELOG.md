@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.7] - 2026-12-08
+
+Needs access API 1.0.8.
+
+### Added
+
+- The request form tells a member whose e-mail address Bold does not know, before anything is sent: "Je aanvraag is niet
+  verstuurd, want Bold kent geen account met het e-mailadres waarmee je bent ingelogd", with the address they are signed in
+  with, the advice to use the same address in Bold, and a link to the contact form (which opens in a new tab, so what they
+  filled in is kept). The manager's own check when approving stays as a safety net.
+
+### Fixed
+
+- The access in Bold of an approval whose period has ended is shown as "verlopen" with a clock, no longer as "staat klaar"
+  with a check: Bold lets the share expire at the end, and the stored result is not updated then. The panel reads the clock
+  itself when a request is opened and when its period ends while it is open, not only when the list was read.
+- The request form names the account the rejected request was made with (the `email` of its access token), not the one this
+  tab was signed in with when it was opened, which can differ after signing in again in another tab. When that cannot be
+  told, the message has no address.
+- A failed submit moves focus to its message, so it is seen below a long form on a phone.
+
 ## [1.0.6] - 2026-12-08
 
 Needs access API 1.0.7.
