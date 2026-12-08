@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.10] - 2026-12-08
+
+### Fixed
+
+- Every share was refused by Bold with `400`, so an approval was saved but gave no access. The share request lacked
+  `personalSettings`, which Bold's API reference lists as required; it is now sent as `{"notifications": false}` (the
+  member is still told about the share by `sendNotifications`). The test double of Bold now refuses a share without the
+  fields Bold requires, as Bold does.
+
+### Added
+
+- Every unsuccessful call to Bold logs one `Bold call was not successful` line with the method, the URL as sent, the
+  request JSON, the status and Bold's answer (`BoldMethod`, `BoldUrl`, `BoldRequestJson`, `BoldStatus`,
+  `BoldResponseJson`), cut on one line and at 4000 characters. Never a header or the key, and never the body of a 2xx
+  answer. The URL of a failed user lookup holds the requester's e-mail address. A duplicate share and a share that is
+  already gone are logged at Information.
+
 ## [1.0.9] - 2026-12-08
 
 ### Fixed

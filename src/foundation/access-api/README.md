@@ -197,7 +197,8 @@ stored decision, with Bold's own API and shares.
   check at approval has the last word. Nothing is written to Bold at submit.
 - **Approved** gives one share per requested lock for exactly `start` to `end`: one unbroken window in Dutch
   local time (`Europe/Amsterdam`), only via the Bold app (administrate, remote activation, key fobs and PIN
-  codes are all off), and Bold tells the member (`sendNotifications`). Nothing goes into Bold before a manager
+  codes are all off), and Bold tells the member (`sendNotifications`). Bold requires the receiver's own settings
+  as well; they are sent as `personalSettings.notifications = false`. Nothing goes into Bold before a manager
   approves.
 - **A changed Bold account.** When the e-mail address now belongs to another Bold user than the one the
   request's shares were made for, approving is refused (`409` `bold-user-changed`, nothing saved) until every
@@ -234,10 +235,16 @@ stored decision, with Bold's own API and shares.
   shared budget of about 12 seconds, and the user lookup before a decision is saved has its own of about 6.
   A lock that runs out of time is recorded `failed` and the answer is `502` `lock-access-failed`; an
   unreachable Bold before the decision is saved is `502` `bold-unavailable`.
-- **Logs** hold the request id, the lock, the Bold share id and a failure category: never an address, a name
-  or the key. When Bold itself refuses a call, the log also holds its HTTP status (`BoldStatus`) and the `code` of its
-  error body (`BoldErrorCode`, only when that is a plain identifier of at most 64 characters); Bold's message is never
-  logged, as it can name people. That is how a refused share is told apart from an unreachable Bold.
+- **Logs** hold the request id, the lock, the Bold share id and a failure category: never the key or any header of a
+  call to Bold. When Bold itself refuses a call, the log also holds its HTTP status (`BoldStatus`) and the `code` of its
+  error body (`BoldErrorCode`, only when that is a plain identifier of at most 64 characters). That is how a refused
+  share is told apart from an unreachable Bold.
+- **Unsuccessful calls to Bold** (not 2xx, no answer, or a 2xx that cannot be used) log one line, `Bold call was not
+  successful`, with the method and URL as sent (`BoldMethod`, `BoldUrl`), the request body (`BoldRequestJson`, `(none)` for
+  a `GET` or `DELETE`) and what Bold answered (`BoldResponseJson`, `(no response)` when there was none). Both are cut on one
+  line and at 4000 characters. The URL of a failed user lookup holds the requester's e-mail address, and Bold's error
+  body can echo what it was sent. The body of a 2xx answer is never logged (user lists, a share's `webKey`), and a
+  duplicate share or a share that is already gone is logged at Information, as it is recovered from.
 
 ## Authentication and authorization
 

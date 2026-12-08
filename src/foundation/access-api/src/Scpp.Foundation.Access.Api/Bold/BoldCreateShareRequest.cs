@@ -12,6 +12,9 @@ internal sealed class BoldCreateShareRequest
     public required string EndTime { get; init; }
     public BoldSharePermissions Permissions { get; init; } = new();
 
+    /// <summary>Required by Bold: a share made without it is refused as invalid input (<c>400</c>).</summary>
+    public BoldPersonalSettings PersonalSettings { get; init; } = new();
+
     /// <summary>Recognizes the share as the API's own, and makes a repeated attempt a duplicate instead of a second share.</summary>
     public required string ExternalId { get; init; }
 
