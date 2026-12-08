@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.6] - 2026-12-08
+## [1.0.7] - 2026-12-08
 
 ### Added
 
@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with `scpp-access:`).
 - `AccessRequestDto.lockAccess` says per lock whether the access in Bold is `granted`, `removed` or `failed`.
   The Bold user and share ids are not exposed.
-- `PUT /access-requests/{id}/lock-access` (managers, `If-Match` required, no body) brings the access in Bold in
+- `PUT /access/requests/{id}/lock-access` (managers, `If-Match` required, no body) brings the access in Bold in
   line with the stored decision again: the retry after a failure, also for a withdrawal.
 - The requester is the Bold user in organization 142540 with their exact e-mail address. Approving a request
   of someone Bold does not know answers `409` `bold-user-not-found` (or `bold-user-ambiguous` when several
@@ -32,6 +32,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The decision's Firestore write also stores `lockAccess`, so the update mask of a decision lists it.
+
+## [1.0.6] - 2026-12-08
+
+### Changed
+
+- **Breaking:** the access requests moved from `/access-requests` to `/access/requests`
+  (`/access/requests/{id}` and `/access/requests/{id}/decision` follow). Everything the access API serves now
+  sits below `/access`, so future resources such as `/access/locks` fit beside them. `/access-requests` is gone and
+  answers `404`; the `Location` header of a new request uses the new path. The permission `access-requests.manage` and
+  the Firestore collection keep their names.
 
 ## [1.0.5] - 2026-12-06
 

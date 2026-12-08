@@ -40,7 +40,7 @@ test('contact API activation uses a public HTTPS origin for both forms', () => {
 test('access API activation defaults off and accepts only an HTTPS origin', () => {
   assert.equal(accessApiUrl({}), '');
   assert.equal(accessApiUrl({ ACCESS_API_BASE_URL: ' https://api.blokhutdewildert.nl/ ' }), 'https://api.blokhutdewildert.nl');
-  for (const value of ['api.example.org', 'http://example.org', 'https://example.org/access-requests', 'https://user:password@example.org', 'https://example.org?x=1'])
+  for (const value of ['api.example.org', 'http://example.org', 'https://example.org/access/requests', 'https://user:password@example.org', 'https://example.org?x=1'])
     assert.throws(() => accessApiUrl({ ACCESS_API_BASE_URL: value }), /ACCESS_API_BASE_URL must be an HTTPS origin/);
 });
 

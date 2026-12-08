@@ -66,12 +66,12 @@ public sealed class LoggingTests
     {
         await using var host = await AccessTestHost.StartAsync();
 
-        foreach (var path in new[] { "/", "/missing", "/access-requests" }) {
+        foreach (var path in new[] { "/", "/missing", "/access/requests" }) {
             using var response = await host.SendAsync(HttpMethod.Get, path);
         }
 
         var requests = RequestEvents(host.Sink).OrderBy(Path, StringComparer.Ordinal).ToArray();
-        CollectionAssert.AreEqual(new[] { "/", "/access-requests", "/missing" }, requests.Select(Path).ToArray());
+        CollectionAssert.AreEqual(new[] { "/", "/access/requests", "/missing" }, requests.Select(Path).ToArray());
         // Anonymous callers get 401 for unknown paths as well: they learn nothing about which routes exist.
         CollectionAssert.AreEqual(new[] { 200, 401, 401 },
             requests.Select(logEvent => (int)((ScalarValue)logEvent.Properties["StatusCode"]).Value!).ToArray());
@@ -89,8 +89,8 @@ public sealed class LoggingTests
         var expired = TestTokens.Create(new TokenSpec { Email = "private.person@scpp.nl", NotBefore = TimeSpan.FromHours(-1), Lifetime = TimeSpan.FromMinutes(5) });
         var accepted = TestTokens.Create(new TokenSpec { Email = "private.person@scpp.nl", Permissions = [AccessTestHost.ManagePermission] });
 
-        using var first = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests", expired);
-        using var second = await host.SendWithTokenAsync(HttpMethod.Post, "/access-requests", accepted, json: AccessTestHost.SubmitBody);
+        using var first = await host.SendWithTokenAsync(HttpMethod.Get, "/access/requests", expired);
+        using var second = await host.SendWithTokenAsync(HttpMethod.Post, "/access/requests", accepted, json: AccessTestHost.SubmitBody);
 
         var rejection = host.Sink.Events.Single(logEvent => logEvent.MessageTemplate.Text == "Bearer token rejected with {FailureType}");
         Assert.AreEqual(LogEventLevel.Information, rejection.Level);

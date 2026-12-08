@@ -1,7 +1,7 @@
 import { LockId } from '../lock-access/lock-access-request';
 
 /**
- * What the access API sends and receives for `/access-requests`. It mirrors the contracts in
+ * What the access API sends and receives for `/access/requests`. It mirrors the contracts in
  * `Scpp.Foundation.Access.Contracts`. The page works with `AccessRequest`, which
  * `toAccessRequest` makes from these.
  */
@@ -62,7 +62,7 @@ export type AccessRequestDto = {
   readonly revision: string;
 };
 
-/** The body of `PUT /access-requests/{id}/decision`. */
+/** The body of `PUT /access/requests/{id}/decision`. */
 export type AccessDecisionBody = {
   readonly outcome: 'approved' | 'rejected';
   readonly comment: string;

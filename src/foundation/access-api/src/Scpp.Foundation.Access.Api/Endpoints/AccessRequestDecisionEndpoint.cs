@@ -22,14 +22,14 @@ internal sealed class AccessRequestDecisionEndpoint(
     ILogger<AccessRequestDecisionEndpoint> logger)
 {
     /// <summary>
-    /// <c>PUT /access-requests/{id}/decision</c>: sets or replaces the decision, if the request is still at the version in
+    /// <c>PUT /access/requests/{id}/decision</c>: sets or replaces the decision, if the request is still at the version in
     /// <c>If-Match</c>. Idempotent. 200 with the updated request (and its new <c>revision</c>), 400 for invalid input, 403 for the
     /// manager's own request, 404, 412 when the request changed since the manager saw it, 428 without <c>If-Match</c>, or 503.
     /// With <c>notify</c>, a saved decision is mailed once. A 409 means the notifier could not confirm the final decision.
     /// An approval first looks the requester up in Bold by e-mail address (never creating anyone): 409 <c>bold-user-not-found</c> or
     /// <c>bold-user-ambiguous</c>, or 502 <c>bold-unavailable</c>, and nothing is saved. After a saved decision the shares in Bold are
     /// brought in line with it; 502 <c>lock-access-failed</c> means the decision is saved but a lock is not in line yet (an approval
-    /// that is not in line yet is not mailed), which <c>PUT /access-requests/{id}/lock-access</c> or a repeat of this call fixes.
+    /// that is not in line yet is not mailed), which <c>PUT /access/requests/{id}/lock-access</c> or a repeat of this call fixes.
     /// </summary>
     internal async Task<Results<ApiResult<AccessRequestDto>, ApiErrorResult>> PutAsync(
         string id, AccessRequestDecisionDto decision, string? ifMatch, ClaimsPrincipal user, CancellationToken cancellationToken)
@@ -65,7 +65,7 @@ internal sealed class AccessRequestDecisionEndpoint(
     }
 
     /// <summary>
-    /// <c>DELETE /access-requests/{id}/decision</c>: withdraws the decision, so the request is pending again, if the request is
+    /// <c>DELETE /access/requests/{id}/decision</c>: withdraws the decision, so the request is pending again, if the request is
     /// still at the version in <c>If-Match</c>, and removes its shares from Bold. 200 with the updated request (and its new
     /// <c>revision</c>); 403 for the manager's own request; 404 when the request does not exist or has no decision; 412; 428 without
     /// <c>If-Match</c>; 502 <c>lock-access-failed</c> when the withdrawal is saved but a share could not be removed yet; or 503.

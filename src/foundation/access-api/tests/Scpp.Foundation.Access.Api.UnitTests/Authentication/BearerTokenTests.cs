@@ -14,7 +14,7 @@ public sealed class BearerTokenTests
     {
         await using var host = await AccessTestHost.StartAsync();
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests", TestTokens.Create(Manager));
+        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access/requests", TestTokens.Create(Manager));
 
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
         Assert.AreEqual("https://auth.example.org/auth/jwks", host.Jwks.LastRequestUri);
@@ -26,7 +26,7 @@ public sealed class BearerTokenTests
         await using var host = await AccessTestHost.StartAsync();
         var token = TestTokens.Create(Manager with { NotBefore = TimeSpan.FromMinutes(-5), Lifetime = TimeSpan.FromSeconds(4 * 60 + 30) });
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests", token);
+        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access/requests", token);
 
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
     }
@@ -109,7 +109,7 @@ public sealed class BearerTokenTests
         await using var host = await AccessTestHost.StartAsync();
         host.Jwks.OtherKeyMembers = members;
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests",
+        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access/requests",
             TestTokens.Create(Manager with { SignedWithPublishedKey = false }));
 
         Assert.AreEqual(HttpStatusCode.Unauthorized, response.StatusCode);
@@ -121,7 +121,7 @@ public sealed class BearerTokenTests
         await using var host = await AccessTestHost.StartAsync();
         host.Jwks.OtherKeyMembers = "\"kty\":\"EC\",\"crv\":\"P-256\",\"use\":\"sig\",\"alg\":\"ES256\"";
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests",
+        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access/requests",
             TestTokens.Create(Manager with { SignedWithPublishedKey = false }));
 
         Assert.AreNotEqual(HttpStatusCode.Unauthorized, response.StatusCode);
@@ -132,7 +132,7 @@ public sealed class BearerTokenTests
     {
         await using var host = await AccessTestHost.StartAsync();
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests", TestTokens.Create(Manager with { Email = "" }));
+        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access/requests", TestTokens.Create(Manager with { Email = "" }));
 
         Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode);
     }
@@ -153,7 +153,7 @@ public sealed class BearerTokenTests
     {
         await using var host = await AccessTestHost.StartAsync();
 
-        using var response = await host.SendAsync(HttpMethod.Get, "/access-requests", header);
+        using var response = await host.SendAsync(HttpMethod.Get, "/access/requests", header);
 
         Assert.AreEqual(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -164,7 +164,7 @@ public sealed class BearerTokenTests
         await using var host = await AccessTestHost.StartAsync();
         host.Jwks.Failure = HttpStatusCode.ServiceUnavailable;
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests", TestTokens.Create(Manager));
+        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access/requests", TestTokens.Create(Manager));
 
         Assert.AreEqual(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -175,7 +175,7 @@ public sealed class BearerTokenTests
         await using var host = await AccessTestHost.StartAsync();
 
         for (var attempt = 0; attempt < 3; attempt++) {
-            using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests", TestTokens.Create(Manager));
+            using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access/requests", TestTokens.Create(Manager));
             Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
         }
 
@@ -186,7 +186,7 @@ public sealed class BearerTokenTests
     {
         await using var host = await AccessTestHost.StartAsync();
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests", token);
+        using var response = await host.SendWithTokenAsync(HttpMethod.Get, "/access/requests", token);
 
         Assert.AreEqual(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.AreEqual("Bearer", response.Headers.WwwAuthenticate.Single().Scheme);

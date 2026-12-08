@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Scpp.Foundation.Access.Contracts;
 
 /// <summary>
-/// The body of <c>POST /access-requests</c>: what a member asks for. Who asks is never part of it: the API takes the
+/// The body of <c>POST /access/requests</c>: what a member asks for. Who asks is never part of it: the API takes the
 /// requester from the signed-in session.
 /// </summary>
 public sealed class SubmitAccessRequestDto

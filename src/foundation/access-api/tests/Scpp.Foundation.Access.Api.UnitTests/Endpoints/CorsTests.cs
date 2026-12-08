@@ -31,7 +31,7 @@ public sealed class CorsTests
     {
         await using var host = await AccessTestHost.StartAsync();
 
-        using var response = await host.PreflightAsync("/access-requests", "https://evil.example", "POST");
+        using var response = await host.PreflightAsync("/access/requests", "https://evil.example", "POST");
 
         Assert.IsFalse(response.Headers.Contains("Access-Control-Allow-Origin"));
     }
@@ -41,8 +41,8 @@ public sealed class CorsTests
     {
         await using var host = await AccessTestHost.StartAsync();
 
-        using var refused = await host.SendAsync(HttpMethod.Get, "/access-requests", origin: AccessTestHost.FrontendOrigin);
-        using var allowed = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests", TestTokens.Manager(), origin: AccessTestHost.FrontendOrigin);
+        using var refused = await host.SendAsync(HttpMethod.Get, "/access/requests", origin: AccessTestHost.FrontendOrigin);
+        using var allowed = await host.SendWithTokenAsync(HttpMethod.Get, "/access/requests", TestTokens.Manager(), origin: AccessTestHost.FrontendOrigin);
 
         Assert.AreEqual(HttpStatusCode.Unauthorized, refused.StatusCode);
         Assert.AreEqual(AccessTestHost.FrontendOrigin, refused.Headers.GetValues("Access-Control-Allow-Origin").Single());

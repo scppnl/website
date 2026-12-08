@@ -9,7 +9,7 @@ namespace Scpp.Foundation.Access.Api.UnitTests.Endpoints;
 [TestClass]
 public sealed class DecideAccessRequestEmailTests
 {
-    private const string Path = "/access-requests/" + AccessRequests.Id + "/decision";
+    private const string Path = "/access/requests/" + AccessRequests.Id + "/decision";
     private const string Approve = """{"outcome":"approved","comment":"Akkoord.","notify":true}""";
     private const string Reject = """{"outcome":"rejected","comment":"Dan is het gebouw al bezet.","notify":true}""";
 
@@ -247,7 +247,7 @@ public sealed class DecideAccessRequestEmailTests
         host.Cloud.Seed(AccessRequests.Pending("OTHERidOTHERidOTHERi", requester: "karin@scpp.nl"));
 
         using var missing = await PutAsync(host, Approve);
-        using var own = await host.SendWithTokenAsync(HttpMethod.Put, "/access-requests/OTHERidOTHERidOTHERi/decision", TestTokens.Karin(), Approve);
+        using var own = await host.SendWithTokenAsync(HttpMethod.Put, "/access/requests/OTHERidOTHERidOTHERi/decision", TestTokens.Karin(), Approve);
 
         Assert.AreEqual(HttpStatusCode.NotFound, missing.StatusCode);
         Assert.AreEqual(HttpStatusCode.Forbidden, own.StatusCode);

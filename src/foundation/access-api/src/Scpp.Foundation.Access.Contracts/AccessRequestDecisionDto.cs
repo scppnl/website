@@ -1,6 +1,6 @@
 namespace Scpp.Foundation.Access.Contracts;
 
-/// <summary>The body of <c>PUT /access-requests/{id}/decision</c>: the decision on one request.</summary>
+/// <summary>The body of <c>PUT /access/requests/{id}/decision</c>: the decision on one request.</summary>
 public sealed class AccessRequestDecisionDto
 {
     public required AccessDecisionOutcome Outcome { get; init; }

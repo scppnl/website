@@ -59,7 +59,7 @@ internal static class AccessApi
         app.MapGet("/", DummyEndpoint.Get).AllowAnonymous();
 
         // Resources, not operations: the HTTP method says what happens. Anyone signed in may submit; the rest is for managers.
-        var requests = app.MapGroup("/access-requests");
+        var requests = app.MapGroup("/access/requests");
         requests.MapPost("/", (SubmitAccessRequestDto request, ClaimsPrincipal user, AccessRequestsEndpoint endpoint, CancellationToken cancellationToken) =>
             endpoint.PostAsync(request, user, cancellationToken));
 

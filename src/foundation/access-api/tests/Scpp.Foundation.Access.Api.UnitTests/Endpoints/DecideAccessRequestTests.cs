@@ -5,11 +5,11 @@ using Scpp.Foundation.Access.Contracts;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Endpoints;
 
-/// <summary><c>PUT /access-requests/{id}/decision</c>: a manager approves or rejects a request.</summary>
+/// <summary><c>PUT /access/requests/{id}/decision</c>: a manager approves or rejects a request.</summary>
 [TestClass]
 public sealed class DecideAccessRequestTests
 {
-    private const string Path = "/access-requests/" + AccessRequests.Id + "/decision";
+    private const string Path = "/access/requests/" + AccessRequests.Id + "/decision";
 
     [TestMethod]
     public async Task ApprovingStoresTheDecisionAndTheHistory()
@@ -258,7 +258,7 @@ public sealed class DecideAccessRequestTests
     {
         await using var host = await AccessTestHost.StartAsync();
 
-        using var response = await host.SendWithTokenAsync(HttpMethod.Put, $"/access-requests/{id}/decision", TestTokens.Karin(), """{"outcome":"approved"}""");
+        using var response = await host.SendWithTokenAsync(HttpMethod.Put, $"/access/requests/{id}/decision", TestTokens.Karin(), """{"outcome":"approved"}""");
 
         Assert.AreEqual(HttpStatusCode.NotFound, response.StatusCode);
         Assert.IsEmpty(host.Cloud.FirestoreCalls);

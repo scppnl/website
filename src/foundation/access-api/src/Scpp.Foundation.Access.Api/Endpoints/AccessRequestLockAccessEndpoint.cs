@@ -19,7 +19,7 @@ internal sealed class AccessRequestLockAccessEndpoint(
     IAccessRequestStore store, LockAccessSynchronizer synchronizer, ILogger<AccessRequestLockAccessEndpoint> logger)
 {
     /// <summary>
-    /// <c>PUT /access-requests/{id}/lock-access</c>: brings the shares in Bold in line with the request's current decision, if the
+    /// <c>PUT /access/requests/{id}/lock-access</c>: brings the shares in Bold in line with the request's current decision, if the
     /// request is still at the version in <c>If-Match</c>. Idempotent. 200 with the request, 403 for the manager's own request, 404,
     /// 409 <c>bold-user-not-found</c> or <c>bold-user-ambiguous</c>, 412, 428 without <c>If-Match</c>, 502 <c>bold-unavailable</c> or
     /// <c>lock-access-failed</c>, or 503.

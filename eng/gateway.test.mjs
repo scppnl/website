@@ -42,7 +42,7 @@ test('smoke checks every preflight and the 404', async () => {
   const seen = [];
   const fetchImpl = good();
   await smoke({ fetchImpl: async (url, options) => { seen.push(`${options.method ?? 'GET'} ${url.pathname}`); return fetchImpl(url, options); } });
-  assert.deepEqual(seen, ['OPTIONS /contact', 'OPTIONS /bookings', 'OPTIONS /access-requests', 'GET /__ci_missing__']);
+  assert.deepEqual(seen, ['OPTIONS /contact', 'OPTIONS /bookings', 'OPTIONS /access/requests', 'GET /__ci_missing__']);
 });
 
 test('smoke retries a propagation error', async () => {

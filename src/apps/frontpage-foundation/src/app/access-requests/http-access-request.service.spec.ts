@@ -43,7 +43,7 @@ describe('HttpAccessRequestService', () => {
     },
     revision: '2026-12-21T09:00:00.654321Z',
   });
-  const base = 'https://api.example.org/access-requests';
+  const base = 'https://api.example.org/access/requests';
 
   function setup(baseUrl = 'https://api.example.org/') {
     TestBed.configureTestingModule({

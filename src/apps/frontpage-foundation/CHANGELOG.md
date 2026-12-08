@@ -5,9 +5,9 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.5] - 2026-12-08
+## [1.0.6] - 2026-12-08
 
-Needs access API 1.0.6.
+Needs access API 1.0.7.
 
 ### Added
 
@@ -16,6 +16,13 @@ Needs access API 1.0.6.
   proberen".
 - Clear Dutch messages when an approval cannot be saved: the requester has no Bold account with that e-mail
   address (or several), or Bold cannot be reached. Nothing is saved in those cases.
+
+## [1.0.5] - 2026-12-08
+
+### Changed
+
+- The site calls the access API at `/access/requests` instead of `/access-requests`, to submit a lock access request
+  and to list and decide on requests.
 
 ## [1.0.4] - 2026-12-06
 

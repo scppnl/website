@@ -14,7 +14,7 @@ public sealed class SubmitAccessRequestEmailTests
     private static string Mila => TestTokens.Create(new TokenSpec { Email = "mila@scpp.nl", Name = "Mila Koster" });
 
     private static Task<HttpResponseMessage> SubmitAsync(AccessTestHost host, string token, string? json = null) =>
-        host.SendWithTokenAsync(HttpMethod.Post, "/access-requests", token, json ?? AccessTestHost.SubmitJson(Start, TimeSpan.FromHours(6)));
+        host.SendWithTokenAsync(HttpMethod.Post, "/access/requests", token, json ?? AccessTestHost.SubmitJson(Start, TimeSpan.FromHours(6)));
 
     [TestMethod]
     public async Task TheBoardIsToldAboutANewRequest()

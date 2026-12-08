@@ -208,7 +208,7 @@ API deployment. Main runs remain serialized.
 | `contact-api` | https://contact-api-979979719406.europe-west4.run.app | `Contact API` | `POST /contact` |
 | `booking-api` | https://booking-api-979979719406.europe-west4.run.app | `Booking API` | `POST /bookings` |
 | `auth-api` | https://auth-api-979979719406.europe-west4.run.app | `Auth API` | `GET /auth/google` |
-| `access-api` | https://access-api-979979719406.europe-west4.run.app | `Access API` | `POST /access-requests` |
+| `access-api` | https://access-api-979979719406.europe-west4.run.app | `Access API` | `POST /access/requests` |
 
 Cloud Run uses the exact verified manifest digest through the Artifact Registry
 Docker Hub mirror:
@@ -340,10 +340,10 @@ The foundation access API (toegangsverzoeken) is in `src/foundation/access-api/`
 solution `Scpp.Foundation.Access.Api.slnx`: the host `Scpp.Foundation.Access.Api` (Native AOT), the DTO
 library `Scpp.Foundation.Access.Contracts` and the MSTest project `Scpp.Foundation.Access.Api.UnitTests`,
 all also in `Scpp.slnx` and in the `access-api` Nx project. Members ask for access to the clubhouse locks
-(`POST /access-requests`, any signed-in user); managers, members of the configured Google Workspace
-group, list and decide on them (`/access-requests`, `/access-requests/{id}/decision`). It is reached
-through the gateway at `https://api.blokhutdewildert.nl/access-requests` and authenticates callers with
-the bearer token the auth API hands out (`POST /auth/token`). Submitting (`POST /access-requests`)
+(`POST /access/requests`, any signed-in user); managers, members of the configured Google Workspace
+group, list and decide on them (`/access/requests`, `/access/requests/{id}/decision`). It is reached
+through the gateway at `https://api.blokhutdewildert.nl/access/requests` and authenticates callers with
+the bearer token the auth API hands out (`POST /auth/token`). Submitting (`POST /access/requests`)
 validates the request and stores it in Firestore with the requester from the token; managers list,
 read, decide and withdraw decisions, which the foundation site's `/beheer/toegangsaanvragen` page uses.
 Changing a decision names the request's `revision` in `If-Match` and is refused (`412`) when the request

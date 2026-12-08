@@ -14,8 +14,8 @@ namespace Scpp.Foundation.Access.Api.UnitTests.Endpoints;
 public sealed class LockAccessTests
 {
     private const string Id = AccessRequests.Id;
-    private const string DecisionPath = "/access-requests/" + Id + "/decision";
-    private const string LockAccessPath = "/access-requests/" + Id + "/lock-access";
+    private const string DecisionPath = "/access/requests/" + Id + "/decision";
+    private const string LockAccessPath = "/access/requests/" + Id + "/lock-access";
     private const string Approve = """{"outcome":"approved","comment":"Akkoord."}""";
     private const string Reject = """{"outcome":"rejected","comment":"Helaas."}""";
     private const string FrontDoor = "voordeur-grote-gebouw";
@@ -132,7 +132,7 @@ public sealed class LockAccessTests
     {
         await using var host = await HostWithPendingRequestAsync();
 
-        using var list = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests", TestTokens.Karin());
+        using var list = await host.SendWithTokenAsync(HttpMethod.Get, "/access/requests", TestTokens.Karin());
         using var rejected = await DecideAsync(host, Reject);
 
         Assert.AreEqual(HttpStatusCode.OK, rejected.StatusCode);
@@ -284,7 +284,7 @@ public sealed class LockAccessTests
         // Nobody is told they can get in while the door does not know them yet.
         Assert.IsEmpty(host.Gmail.Mail);
         // The manager sees it when the request is loaded again.
-        using var loaded = await host.SendWithTokenAsync(HttpMethod.Get, "/access-requests/" + Id, TestTokens.Karin());
+        using var loaded = await host.SendWithTokenAsync(HttpMethod.Get, "/access/requests/" + Id, TestTokens.Karin());
         CollectionAssert.AreEqual(new[] { $"{FrontDoor}=failed", $"{WarehouseOuterDoor}=granted" }, States(await ApiBody.DataAsync(loaded)));
     }
 
@@ -485,7 +485,7 @@ public sealed class LockAccessTests
         CollectionAssert.AreEqual(new[] { "FrontDoorLargeBuilding=Removed", "WarehouseOuterDoor=Removed" }, StoredStates(host));
     }
 
-    // ---- PUT /access-requests/{id}/lock-access ----
+    // ---- PUT /access/requests/{id}/lock-access ----
 
     [TestMethod]
     public async Task AnApprovalFromBeforeBoldWasConnectedGetsItsSharesWhenTheManagerSyncs()

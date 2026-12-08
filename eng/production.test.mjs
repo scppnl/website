@@ -36,7 +36,7 @@ test('deployment rejects absent credentials, wrong account and invalid commit be
 
 function preflight(allowHeaders, { methods = [] } = {}) {
   return (url, options) => {
-    assert.equal(url.href, 'https://gateway.example/access-requests/preflight/decision');
+    assert.equal(url.href, 'https://gateway.example/access/requests/preflight/decision');
     assert.equal(options.method, 'OPTIONS');
     const method = options.headers['Access-Control-Request-Method'];
     methods.push(method);
