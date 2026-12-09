@@ -115,13 +115,16 @@
 }
 
 .toast {
+  position: relative;
+  container: banner / inline-size;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem 1.25rem;
   margin-bottom: 1.25rem;
-  padding: 0.875rem 1.125rem;
+  /* The close button sits in the corner, so the text never runs under it. */
+  padding: 0.875rem 3.5rem 0.875rem 1.125rem;
   border-radius: var(--radius-sm);
   background: var(--color-primary-dark);
   color: #fff;
@@ -134,6 +137,7 @@
 
 .toast__text {
   display: flex;
+  flex: 1 1 20rem;
   align-items: flex-start;
   gap: 0.75rem;
   min-width: 0;
@@ -141,6 +145,47 @@
 
 .toast__undo {
   min-height: 2.75rem;
+}
+
+/* Like the close button of a window: the same place on every banner and at every width. */
+.toast__close {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+
+  &:hover {
+    background: color-mix(in srgb, currentColor 14%, transparent);
+  }
+
+  &:focus-visible {
+    outline-color: currentColor;
+  }
+
+  .toast & app-icon {
+    margin: 0;
+    color: inherit;
+  }
+}
+
+/* A narrow banner: the text takes the whole line and the button sits under it, in line with the text. */
+@container banner (max-width: 35rem) {
+  .toast__text {
+    flex-basis: 100%;
+  }
+
+  .toast__undo {
+    margin-left: 2.125rem;
+  }
 }
 
 /* Part of a series was saved: amber, like the open status. */
@@ -156,17 +201,6 @@
 
   a {
     font-weight: 700;
-  }
-}
-
-.toast--undo-failed,
-.toast--undo-conflict {
-  border: 1px solid var(--color-error);
-  background: #fbe9e7;
-  color: var(--color-text);
-
-  app-icon {
-    color: var(--color-error);
   }
 }
 
