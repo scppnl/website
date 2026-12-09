@@ -208,14 +208,14 @@ export function sampleAccessRequests(now: Date = new Date()): AccessRequest[] {
 
 /**
  * An in-memory `AccessRequestService` for tests, which answers like the API: a decision is
- * recorded with who made it, a different decision on a decided request is a revision, taking it
- * back adds a `withdrawn` entry, and nobody decides their own request. Every change gives the
+ * recorded with who made it, a different decision on a decided request is a revision, and nobody
+ * decides their own request. Every change gives the
  * request a new `revision`, and a change that names another one than the stored one is refused
  * with a `ConflictError`, as the API's `412` is. `fail()` makes a call fail once, to test what the
  * page does with an error.
  */
 export class FakeAccessRequestService extends AccessRequestService {
-  /** Every call, as `list`, `decide:<id>`, `withdraw:<id>` or `sync:<id>`. */
+  /** Every call, as `list`, `decide:<id>` or `sync:<id>`. */
   readonly calls: string[] = [];
   private readonly failures = new Map<string, { error: Error; before?: () => void }[]>();
   private revisions = 0;
@@ -230,7 +230,7 @@ export class FakeAccessRequestService extends AccessRequestService {
     super();
   }
 
-  /** The next call with this key (`list`, `decide:<id>`, `withdraw:<id>` or `sync:<id>`) rejects with `error`. */
+  /** The next call with this key (`list`, `decide:<id>` or `sync:<id>`) rejects with `error`. */
   fail(key: string, error: Error, before?: () => void): void {
     this.failures.set(key, [...(this.failures.get(key) ?? []), { error, before }]);
   }
@@ -302,22 +302,6 @@ export class FakeAccessRequestService extends AccessRequestService {
           by: this.manager.name,
           notified,
         },
-      ],
-    });
-  }
-
-  async withdraw(id: string, revision: string): Promise<AccessRequest> {
-    this.begin(`withdraw:${id}`);
-    const request = this.find(id, revision);
-    if (request.status === 'pending') throw new NotFoundError();
-    const { decidedBy, decidedAt, comment, notified, ...open } = request;
-    (void decidedBy, decidedAt, comment, notified);
-    return this.save({
-      ...open,
-      status: 'pending',
-      history: [
-        ...request.history,
-        { event: 'withdrawn', at: new Date().toISOString(), revised: false, by: this.manager.name },
       ],
     });
   }

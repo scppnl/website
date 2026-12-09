@@ -119,39 +119,6 @@ describe('HttpAccessRequestService', () => {
     });
   });
 
-  it('withdraws a decision, naming the revision, and takes the request from the answer', async () => {
-    const { service, http } = setup();
-
-    const result = service.withdraw('abc123', '2026-12-21T09:00:00.654321Z');
-    const withdrawal = http.expectOne(`${base}/abc123/decision`);
-    expect(withdrawal.request.method).toBe('DELETE');
-    expect(withdrawal.request.headers.get('If-Match')).toBe('"2026-12-21T09:00:00.654321Z"');
-    withdrawal.flush(
-      apiBody(
-        dto({
-          revision: '2026-12-21T09:05:00.000001Z',
-          history: [
-            ...dto().history,
-            {
-              event: 'withdrawn',
-              at: '2026-12-21T09:05:00.000Z',
-              revised: false,
-              by: { email: 'karin@scpp.nl', name: 'Karin Willems' },
-            },
-          ],
-        }),
-      ),
-    );
-
-    // One call is all it takes: a withdrawal that succeeded has nothing left to retry.
-    http.expectNone(`${base}/abc123`);
-    const request = await result;
-    expect(request.status).toBe('pending');
-    expect(request.revision).toBe('2026-12-21T09:05:00.000001Z');
-    expect(request.decidedBy).toBeUndefined();
-    expect(request.history.at(-1)).toMatchObject({ event: 'withdrawn', by: 'Karin Willems' });
-  });
-
   it('leaves out characters of the id that would change the address', async () => {
     const { service, http } = setup();
 
@@ -224,17 +191,6 @@ describe('HttpAccessRequestService', () => {
     ]);
   });
 
-  it('turns a withdrawal that conflicts into a conflict too', async () => {
-    const { service, http } = setup();
-
-    const result = service.withdraw('abc123', 'old');
-    http
-      .expectOne(`${base}/abc123/decision`)
-      .flush(apiErrorBody(412, 'precondition-failed'), { status: 412, statusText: 'Failed' });
-
-    await expect(result).rejects.toBeInstanceOf(ConflictError);
-  });
-
   it('tells a requester Bold does not know apart from a request that changed, by the code of the 409', async () => {
     const { service, http } = setup();
     const body = { outcome: 'approved', comment: '', notify: false } as const;
@@ -271,7 +227,7 @@ describe('HttpAccessRequestService', () => {
       .flush(apiErrorBody(502, 'bold-unavailable'), { status: 502, statusText: 'Bad Gateway' });
     await expect(down).rejects.toBeInstanceOf(BoldUnavailableError);
 
-    const notInLine = service.withdraw('abc123', 'r1');
+    const notInLine = service.decide('abc123', body, 'r1');
     http
       .expectOne(`${base}/abc123/decision`)
       .flush(apiErrorBody(502, 'lock-access-failed'), { status: 502, statusText: 'Bad Gateway' });

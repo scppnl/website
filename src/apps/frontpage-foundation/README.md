@@ -129,8 +129,12 @@ the decision is stored, and answers with `notified` (see its
 the decision. The message after saving uses the returned delivery state, including decisions that
 were already mailed when the checkbox was off. For a series, it shows how many decisions were
 mailed so the manager knows whether to tell the requester themselves.
-"Ongedaan maken" only withdraws or restores the decision: it sends no mail, and the
-message warns that a mail that was sent stays sent.
+The message after saving has a close button, and closes by itself when the open request changes (not for
+a change of tab or filter). "Ongedaan maken" does not act at once: it opens the decision form, under "Besluit
+terugdraaien", with the opposite of the decision just saved (the earlier explanation when a revision is taken
+back, and the rest of the series). It is saved like any other decision, on the revision the decision left, and
+the mail checkbox is ticked when the decision that is taken back was mailed. The page does not withdraw
+decisions: undoing an approval of a new request records a rejection, and a mail that was sent stays sent.
 
 An approval also gives the requester access to the locks in Bold, and rejecting or withdrawing it takes
 that access away again (see the access API's [Bold section](../../foundation/access-api/README.md#bold-smart-locks)).

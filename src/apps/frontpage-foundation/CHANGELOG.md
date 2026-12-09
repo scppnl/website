@@ -5,6 +5,38 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.9] - 2026-12-09
+
+Works with access API 1.0.8 and later. The API is unchanged.
+
+### Added
+
+- The banner after a decision has a close button in its top-right corner (and closes with Escape). Closing it only hides the
+  message: the decision stands, and "Besluit herzien" still changes it. Focus moves to the open request, or to the list.
+- The banner closes by itself when the open request changes: the "Aanvragen" link, the browser's Back button, another request in
+  the list, "Volgende openstaande". Changing the tab, the search or the lock filter keeps it, and so does following a link in the
+  banner to a request that still needs attention.
+- On a narrow screen the banner puts "Ongedaan maken" under the text, in line with it, instead of floating beside it.
+
+### Changed
+
+- "Ongedaan maken" no longer acts at once. It opens the decision form, under "Besluit terugdraaien", with the opposite of the
+  decision just saved: undoing an approval prefills "Afwijzen", undoing a rejection prefills "Goedkeuren". The manager checks it,
+  can change the choice, the explanation and the e-mail, and saves like any other decision; "Annuleren" brings the banner back.
+  When a revision is taken back, the earlier explanation is filled in too. The e-mail box is ticked when the decision that is
+  taken back was mailed. For a series the other requests are listed and taken back together, unless the box is turned off. The
+  form saves on the revision the decision left, so it can never overwrite a colleague's later decision.
+- A decision that cannot be saved while taking one back (no answer, a colleague changed the request) is reported like any other
+  decision, in the form or above the list, instead of in the banner with "Opnieuw proberen".
+- The message for a requester whose Bold account changed no longer suggests withdrawing the decision: the page cannot do that
+  any more. It says to reject the request first and approve it again afterwards.
+
+### Removed
+
+- Withdrawing a decision from the page. A decided request can no longer go back to open from here: undoing an approval of a new
+  request records a rejection (the history shows approved, then rejected) and the requester may be e-mailed, which the form says
+  before it is saved. The access API still offers `DELETE .../decision`; the page does not call it.
+
 ## [1.0.8] - 2026-12-08
 
 Works with access API 1.0.8 and later; 1.0.9 logs why Bold refuses a share.

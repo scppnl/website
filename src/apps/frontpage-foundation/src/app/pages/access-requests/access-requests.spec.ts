@@ -253,7 +253,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     expect($('.toast')).toBeTruthy();
   });
 
-  it('rejects a whole series at once and can undo it', async () => {
+  it('rejects a whole series at once and can take it back', async () => {
     await render('/beheer/toegangsaanvragen?aanvraag=m2');
     await click(button('Afwijzen'));
 
@@ -279,12 +279,19 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     expect(text($('app-access-request-panel'))).toContain('Afgewezen door Jan Jansen');
     expect(text($('app-access-request-panel'))).toContain('Het hele weekend is verhuurd.');
 
+    // "Ongedaan maken" opens the form with the opposite decision for the whole series: nothing is sent yet.
     await click(button('Ongedaan maken'));
-    expect(service.calls.slice(4)).toEqual(['withdraw:m2', 'withdraw:m1', 'withdraw:m3']);
-    // Withdrawing sends nothing.
-    expect(service.notifies).toEqual([true, true, true]);
+    expect(service.calls).toHaveLength(4);
     expect($('.toast')).toBeNull();
-    expect(tabCount('Openstaand')).toBe('6');
+    expect(text($('.series'))).toContain('Ook de 2 andere aanvragen van Mila goedkeuren');
+    expect(button('Goedkeuren').getAttribute('aria-pressed')).toBe('true');
+    expect(text($('button[type="submit"]'))).toBe('Goedkeuren (3) en opslaan');
+
+    await submit();
+    expect(service.calls.slice(4)).toEqual(['decide:m2', 'decide:m1', 'decide:m3']);
+    expect(text($('.toast'))).toContain('3 aanvragen van Mila Koster goedgekeurd.');
+    expect(tabCount('Openstaand')).toBe('3');
+    expect(tabCount('Goedgekeurd')).toBe('6');
     expect(tabCount('Afgewezen')).toBe('1');
     expect(url()).toContain('aanvraag=m2');
   });
@@ -376,7 +383,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     );
   });
 
-  it('never mails an undo, and says what an undo cannot take back', async () => {
+  it('mails the other way round only when asked: the box follows whether the decision was mailed', async () => {
     await render('/beheer/toegangsaanvragen?aanvraag=a1');
     await click(button('Besluit herzien'));
     await click(button('Afwijzen'));
@@ -386,8 +393,16 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
 
     await click(button('Ongedaan maken'));
 
-    // The earlier decision is put back by deciding again, which sends no mail.
+    // The rejection was mailed, so taking it back is mailed too, until the manager turns it off.
+    const box = $<HTMLInputElement>('.check--plain input')!;
+    expect(box.checked).toBe(true);
+    box.click();
+    await settle(harness);
+    await submit();
     expect(service.notifies).toEqual([true, false]);
+    expect(text($('.toast'))).toContain(
+      'Er is geen e-mail verstuurd: laat Lotte het besluit zelf weten.',
+    );
   });
 
   it('asks nothing about a name it does not have', async () => {
@@ -711,10 +726,13 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       expect(tabCount('Openstaand')).toBe('4');
       expect(tabCount('Afgewezen')).toBe('3');
 
-      // What was saved can still be undone.
+      // What was saved can still be taken back, and only that.
       await click(button('Ongedaan maken'));
-      expect(tabCount('Openstaand')).toBe('6');
-      expect(service.calls.slice(-2)).toEqual(['withdraw:m2', 'withdraw:m1']);
+      expect(text($('.series'))).toContain('Ook de andere aanvraag van Mila goedkeuren');
+      await submit();
+      expect(service.calls.slice(-2)).toEqual(['decide:m2', 'decide:m1']);
+      expect(tabCount('Goedgekeurd')).toBe('5');
+      expect(tabCount('Afgewezen')).toBe('1');
     });
 
     it('refuses a decision based on a screen that a colleague has changed since, and shows what changed', async () => {
@@ -923,7 +941,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       [
         'a Bold account that changed since the first approval',
         new BoldUserChangedError(),
-        'Het Bold-account bij dit e-mailadres is gewijzigd. Wijs de aanvraag eerst af of trek het besluit in, zodat de oude toegang verdwijnt, en keur daarna opnieuw goed. Er is niets opgeslagen.',
+        'Het Bold-account bij dit e-mailadres is gewijzigd. Wijs de aanvraag eerst af, zodat de oude toegang verdwijnt, en keur daarna opnieuw goed. Er is niets opgeslagen.',
       ],
       [
         'a period in the hour that occurs twice',
@@ -1228,7 +1246,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       expect(retryButton()).toBeTruthy();
     });
 
-    it('keeps a series that is saved but not in line in the message, with a link and Undo', async () => {
+    it('keeps a series that is saved but not in line in the message, with a link and "Ongedaan maken"', async () => {
       await render('/beheer/toegangsaanvragen?aanvraag=m2', {
         configure: (fake) =>
           fake.fail('decide:m3', new LockAccessFailedError(), () =>
@@ -1256,7 +1274,8 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
 
       // All three decisions are ours to take back, the one that is not in line included.
       await click(button('Ongedaan maken'));
-      expect(service.calls.slice(-3)).toEqual(['withdraw:m2', 'withdraw:m1', 'withdraw:m3']);
+      await submit();
+      expect(service.calls.slice(-3)).toEqual(['decide:m2', 'decide:m1', 'decide:m3']);
     });
 
     it('reports saved, not saved and not in line together', async () => {
@@ -1326,32 +1345,27 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       expect($('.lockaccess')).toBeNull();
     });
 
-    it('says so when an undo took the decision back but Bold is not in line yet', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1', {
-        configure: (fake) =>
-          fake.fail('withdraw:d1', new LockAccessFailedError(), () =>
-            fake.replace(
-              fake.stored.map((request) =>
-                request.id === 'd1'
-                  ? {
-                      ...request,
-                      status: 'pending',
-                      lockAccess: [
-                        { lock: 'Magazijn binnendeur', state: 'failed' },
-                        { lock: 'Magazijn buitendeur', state: 'removed' },
-                      ],
-                    }
-                  : request,
-              ),
-            ),
-          ),
-      });
+    it('says so when a reversal is saved but Bold is not in line yet', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=d1');
       await decideD1();
+      service.fail('decide:d1', new LockAccessFailedError(), () =>
+        storeAs(service, 'd1', {
+          status: 'rejected',
+          comment: 'Toch niet.',
+          notified: false,
+          lockAccess: [
+            { lock: 'Magazijn binnendeur', state: 'failed' },
+            { lock: 'Magazijn buitendeur', state: 'removed' },
+          ],
+        }),
+      );
       await click(button('Ongedaan maken'));
+      await type('#decision-comment', 'Toch niet.');
+      await submit();
 
       expect($('.toast')).toBeNull();
       expect(text($('.alert'))).toContain('de toegang in Bold is nog niet bijgewerkt');
-      expect(tabCount('Openstaand')).toBe('6');
+      expect(tabCount('Openstaand')).toBe('5');
       expect(lockStates()).toEqual([
         'Magazijn binnendeur: bijwerken mislukt',
         'Magazijn buitendeur: geen toegang',
@@ -1360,55 +1374,11 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
   });
 
   describe('undoing a decision', () => {
-    it('withdraws a first decision', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+    const approveD1 = async () => {
       await click(button('Goedkeuren'));
       await submit();
-      await click(button('Ongedaan maken'));
-
-      expect(service.calls).toEqual(['list', 'decide:d1', 'withdraw:d1']);
-      expect($('.toast')).toBeNull();
-      expect(tabCount('Openstaand')).toBe('6');
-      expect($('form')).toBeTruthy();
-      expect(url()).toContain('aanvraag=d1');
-    });
-
-    it('puts the earlier decision back when it undoes a revision', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=a1');
-      await click(button('Besluit herzien'));
-      await click(button('Afwijzen'));
-      await type('#decision-comment', 'De vergadering is verplaatst.');
-      await submit();
-      expect(text($('app-access-request-panel'))).toContain('Afgewezen door Jan Jansen');
-
-      await click(button('Ongedaan maken'));
-
-      expect(service.calls).toEqual(['list', 'decide:a1', 'decide:a1']);
-      const panel = text($('app-access-request-panel'));
-      expect(panel).toContain('Goedgekeurd door Jan Jansen');
-      expect(panel).toContain('Akkoord. Wil je na afloop de verwarming terugzetten');
-    });
-
-    it('keeps what it could not undo in view, to try again', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1', {
-        configure: (fake) => fake.fail('withdraw:d1', new UnavailableError(null)),
-      });
-      await click(button('Goedkeuren'));
-      await submit();
-      await click(button('Ongedaan maken'));
-
-      const toast = $('.toast')!;
-      expect(toast.getAttribute('role')).toBe('alert');
-      expect(text(toast)).toContain(
-        'Ongedaan maken is niet gelukt. Het besluit is nog van kracht.',
-      );
-      expect(tabCount('Openstaand')).toBe('5');
-
-      await click(button('Opnieuw proberen'));
-      expect($('.toast')).toBeNull();
-      expect(tabCount('Openstaand')).toBe('6');
-    });
-
+    };
+    const eyebrow = () => text($('app-access-request-panel .eyebrow'));
     const rejectedByColleague = (id: string) =>
       service.replace(
         service.stored.map((request) =>
@@ -1425,98 +1395,314 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
         ),
       );
 
-    it("does not take back a colleague's later decision, and says the undo did not happen", async () => {
+    it('opens the form with the opposite decision instead of acting, and says what saving it does', async () => {
       await render('/beheer/toegangsaanvragen?aanvraag=d1');
-      await click(button('Goedkeuren'));
+      await approveD1();
+      await click(button('Ongedaan maken'));
+
+      // Nothing is sent: the manager checks the form first.
+      expect(service.calls).toEqual(['list', 'decide:d1']);
+      expect($('.toast')).toBeNull();
+      expect(eyebrow()).toBe('Besluit terugdraaien');
+      expect(text($('.reversal'))).toContain('Je draait het besluit van zojuist terug.');
+      expect(text($('.reversal'))).toContain('tegenovergestelde besluit: afwijzen');
+      // A first approval can only be taken back as a rejection, and the form says the request does not become open again.
+      expect(text($('.reversal__warning'))).toContain(
+        'De aanvraag gaat niet terug naar openstaand',
+      );
+      expect(button('Afwijzen').getAttribute('aria-pressed')).toBe('true');
+      expect($<HTMLTextAreaElement>('#decision-comment')!.value).toBe('');
+      expect(text($('button[type="submit"]'))).toBe('Afwijzen en opslaan');
+      expect(url()).toContain('aanvraag=d1');
+    });
+
+    it('rejects when the rejection is confirmed, with the explanation the manager gives', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await approveD1();
+      await click(button('Ongedaan maken'));
+      await type('#decision-comment', 'Het magazijn is dicht.');
       await submit();
-      expect(text($('.toast'))).toContain('Aanvraag van Daan Smit goedgekeurd.');
-      rejectedByColleague('d1');
+
+      expect(service.calls).toEqual(['list', 'decide:d1', 'decide:d1']);
+      expect(text($('.toast'))).toContain('Aanvraag van Daan Smit afgewezen.');
+      expect(text($('app-access-request-panel'))).toContain('Afgewezen door Jan Jansen');
+      expect(text($('app-access-request-panel'))).toContain('Het magazijn is dicht.');
+      expect(tabCount('Openstaand')).toBe('5');
+      expect(tabCount('Afgewezen')).toBe('2');
+      // The result can be taken back again.
+      expect(button('Ongedaan maken')).toBeTruthy();
+    });
+
+    it('still needs an explanation for a rejection', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await approveD1();
+      await click(button('Ongedaan maken'));
+      await submit();
+
+      expect(service.calls).toEqual(['list', 'decide:d1']);
+      expect(text($('.error'))).toContain('Geef een toelichting bij een afwijzing.');
+    });
+
+    it('prefills an approval when it takes a rejection back, without the warning', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await click(button('Afwijzen'));
+      await type('#decision-comment', 'Het magazijn is dicht.');
+      await submit();
+      await click(button('Ongedaan maken'));
+
+      expect(button('Goedkeuren').getAttribute('aria-pressed')).toBe('true');
+      expect($('.reversal__warning')).toBeNull();
+      expect(text($('label[for="decision-comment"]'))).toContain('(optioneel)');
+      expect($<HTMLTextAreaElement>('#decision-comment')!.value).toBe('');
+      await submit();
+      expect(text($('app-access-request-panel'))).toContain('Goedgekeurd door Jan Jansen');
+      expect(tabCount('Goedgekeurd')).toBe('4');
+    });
+
+    it('puts the earlier decision and its explanation in the form when it takes back a revision', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=a1');
+      await click(button('Besluit herzien'));
+      await click(button('Afwijzen'));
+      await type('#decision-comment', 'De vergadering is verplaatst.');
+      await submit();
+      expect(text($('app-access-request-panel'))).toContain('Afgewezen door Jan Jansen');
 
       await click(button('Ongedaan maken'));
 
-      // The colleague's decision is untouched, and the page shows it.
-      expect(service.stored.find((request) => request.id === 'd1')?.status).toBe('rejected');
-      expect(text($('app-access-request-panel'))).toContain('Afgewezen door Karin Willems');
-      const toast = $('.toast')!;
-      expect(toast.classList).toContain('toast--undo-conflict');
-      expect(toast.getAttribute('role')).toBe('alert');
-      expect(text(toast)).toContain('Ongedaan maken is niet gelukt.');
-      expect(text(toast)).toContain('Iemand anders heeft deze aanvragen intussen gewijzigd');
-      expect(toast.querySelector('a')!.getAttribute('href')).toContain('aanvraag=d1');
-      // Nothing is left to try again: another click would only be refused again.
-      expect($('.toast__undo')).toBeNull();
-      expect(service.calls.filter((call) => call.startsWith('withdraw'))).toEqual(['withdraw:d1']);
+      expect(button('Goedkeuren').getAttribute('aria-pressed')).toBe('true');
+      expect($<HTMLTextAreaElement>('#decision-comment')!.value).toContain(
+        'Akkoord. Wil je na afloop de verwarming terugzetten',
+      );
+      // It was an earlier decision that is put back, not a rejection of a new request.
+      expect($('.reversal__warning')).toBeNull();
+      await submit();
+      expect(service.calls).toEqual(['list', 'decide:a1', 'decide:a1']);
+      const panel = text($('app-access-request-panel'));
+      expect(panel).toContain('Goedgekeurd door Jan Jansen');
+      expect(panel).toContain('Akkoord. Wil je na afloop de verwarming terugzetten');
     });
 
-    it('names every request it left alone when only part of a series can be undone', async () => {
+    it('asks for the e-mail only when the decision it takes back was mailed', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      $<HTMLInputElement>('.check--plain input')!.click();
+      await settle(harness);
+      await approveD1();
+      await click(button('Ongedaan maken'));
+
+      expect($<HTMLInputElement>('.check--plain input')!.checked).toBe(false);
+      expect(text($('#decision-mail-note'))).toBe(
+        'Er wordt geen e-mail verstuurd. Laat Daan het besluit zelf weten.',
+      );
+    });
+
+    it('brings the banner back unchanged when the form is cancelled', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await approveD1();
+      await click(button('Ongedaan maken'));
+      await click(button('Annuleren'));
+
+      expect(service.calls).toEqual(['list', 'decide:d1']);
+      expect($('form')).toBeNull();
+      expect(text($('.toast'))).toContain('Aanvraag van Daan Smit goedgekeurd.');
+      expect(text($('app-access-request-panel'))).toContain('Goedgekeurd door Jan Jansen');
+      expect(button('Ongedaan maken')).toBeTruthy();
+    });
+
+    it('takes back a whole series, or only the open request when the box is turned off', async () => {
       await render('/beheer/toegangsaanvragen?aanvraag=m2');
       await click(button('Afwijzen'));
       $<HTMLInputElement>('.series input[type="checkbox"]')!.click();
       await settle(harness);
       await type('#decision-comment', 'Het hele weekend is verhuurd.');
       await submit();
-      // Somebody else approves m3 and removes m1 afterwards.
-      service.replace(
-        service.stored
-          .filter((request) => request.id !== 'm1')
-          .map((request) => (request.id === 'm3' ? { ...request, status: 'approved' } : request)),
-      );
-
       await click(button('Ongedaan maken'));
 
-      const toast = text($('.toast'));
-      expect(toast).toContain('Ongedaan maken is niet gelukt.');
-      expect(toast).toContain('(verwijderd)');
-      expect($$('.toast a')).toHaveLength(1);
-      expect($('.toast a')!.getAttribute('href')).toContain('aanvraag=m3');
-      // m2 could be undone, so it is open again.
-      expect(service.stored.find((request) => request.id === 'm2')?.status).toBe('pending');
+      const box = $<HTMLInputElement>('.series input[type="checkbox"]')!;
+      expect(box.checked).toBe(true);
+      box.click();
+      await settle(harness);
+      expect(text($('button[type="submit"]'))).toBe('Goedkeuren en opslaan');
+      await submit();
+
+      expect(service.calls.slice(4)).toEqual(['decide:m2']);
+      expect(text($('.toast'))).toContain('Aanvraag van Mila Koster goedgekeurd.');
+      expect(tabCount('Afgewezen')).toBe('3');
     });
 
-    it('keeps the retry for what failed and lists what somebody else changed', async () => {
+    it('lets the manager choose the same outcome again instead', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=a1');
+      await click(button('Besluit herzien'));
+      await click(button('Afwijzen'));
+      await type('#decision-comment', 'Toch niet.');
+      await submit();
+      await click(button('Ongedaan maken'));
+      await click(button('Afwijzen'));
+      await type('#decision-comment', 'Echt niet.');
+      await submit();
+
+      expect(text($('app-access-request-panel'))).toContain('Echt niet.');
+      expect(text($('app-access-request-panel'))).toContain('Afgewezen door Jan Jansen');
+    });
+
+    it('keeps the form, filled in, when saving cannot be confirmed, and saves on the next try', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await approveD1();
+      service.fail('decide:d1', new UnavailableError(null));
+      await click(button('Ongedaan maken'));
+      await type('#decision-comment', 'Het magazijn is dicht.');
+      await submit();
+
+      expect(text($('.decision__alert'))).toContain('Het opslaan kon niet worden bevestigd.');
+      expect($<HTMLTextAreaElement>('#decision-comment')!.value).toBe('Het magazijn is dicht.');
+      expect(eyebrow()).toBe('Besluit terugdraaien');
+
+      await submit();
+      expect(text($('.toast'))).toContain('Aanvraag van Daan Smit afgewezen.');
+    });
+
+    it("does not overwrite a colleague's later decision, and shows it", async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await approveD1();
+      rejectedByColleague('d1');
+      await click(button('Ongedaan maken'));
+      await type('#decision-comment', 'Het magazijn is dicht.');
+      await submit();
+
+      // The reversal named the revision the approval left, so the API refused it.
+      expect(service.stored.find((request) => request.id === 'd1')?.comment).toBe('Dicht.');
+      expect(text($('.alert'))).toContain('Deze aanvraag is net door iemand anders gewijzigd');
+      expect(text($('app-access-request-panel'))).toContain('Afgewezen door Karin Willems');
+      expect($('form')).toBeNull();
+      expect($('.toast')).toBeNull();
+    });
+
+    it('says the list could not be read again when a reversal met a change and the list is out of reach', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await approveD1();
+      rejectedByColleague('d1');
+      service.fail('list', new UnavailableError(null));
+      await click(button('Ongedaan maken'));
+      await type('#decision-comment', 'Het magazijn is dicht.');
+      await submit();
+
+      expect(text($('#list-stale'))).toContain('De lijst kon niet worden bijgewerkt');
+    });
+
+    it('goes to the decided request first when the banner is followed to another one', async () => {
       await render('/beheer/toegangsaanvragen?aanvraag=m2', {
-        configure: (fake) => fake.fail('withdraw:m1', new UnavailableError(null)),
+        configure: (fake) => fake.fail('decide:m3', new UnavailableError(null)),
       });
       await click(button('Afwijzen'));
       $<HTMLInputElement>('.series input[type="checkbox"]')!.click();
       await settle(harness);
       await type('#decision-comment', 'Het hele weekend is verhuurd.');
       await submit();
-      service.replace(
-        service.stored.map((request) =>
-          request.id === 'm3' ? { ...request, status: 'approved' } : request,
-        ),
-      );
+
+      // The banner names m3, which was not saved: following it keeps the banner.
+      await click($('.toast a')!);
+      expect(url()).toContain('aanvraag=m3');
+      expect($('.toast')).toBeTruthy();
 
       await click(button('Ongedaan maken'));
-
-      const toast = $('.toast')!;
-      expect(toast.classList).toContain('toast--undo-failed');
-      expect(text(toast)).toContain('Het besluit is nog van kracht. Probeer het opnieuw.');
-      expect(toast.querySelector('a')!.getAttribute('href')).toContain('aanvraag=m3');
-      expect(text($('.toast__undo'))).toBe('Opnieuw proberen');
-
-      // Only m1 is tried again: m2 is open, and m3 is not ours to take back.
-      await click(button('Opnieuw proberen'));
-      expect(service.calls.filter((call) => call.startsWith('withdraw'))).toEqual([
-        'withdraw:m2',
-        'withdraw:m1',
-        'withdraw:m3',
-        'withdraw:m1',
-      ]);
+      expect(url()).toContain('aanvraag=m2');
+      expect(eyebrow()).toBe('Besluit terugdraaien');
+      expect(text($('.series'))).toContain('Ook de andere aanvraag van Mila goedkeuren');
     });
+  });
 
-    it('says the list could not be read again when an undo met a change and the list is out of reach', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+  describe('the decision banner', () => {
+    const approveD1 = async () => {
       await click(button('Goedkeuren'));
       await submit();
-      rejectedByColleague('d1');
-      service.fail('list', new UnavailableError(null));
+    };
+    const closeButton = () => $<HTMLButtonElement>('.toast .toast__close');
 
+    it('has a close button, which only hides the message', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await approveD1();
+
+      expect(closeButton()!.getAttribute('aria-label')).toBe('Melding sluiten');
+      await click(closeButton()!);
+
+      expect($('.toast')).toBeNull();
+      expect(text($('app-access-request-panel'))).toContain('Goedgekeurd door Jan Jansen');
+      expect(tabCount('Goedgekeurd')).toBe('4');
+      // Focus goes to the open request, not nowhere.
+      expect(document.activeElement).toBe($('#panel-title'));
+    });
+
+    it('has the close button on every kind of banner', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=m2', {
+        configure: (fake) => fake.fail('decide:m3', new UnavailableError(null)),
+      });
+      await click(button('Afwijzen'));
+      $<HTMLInputElement>('.series input[type="checkbox"]')!.click();
+      await settle(harness);
+      await type('#decision-comment', 'Het hele weekend is verhuurd.');
+      await submit();
+
+      expect($('.toast')!.classList).toContain('toast--partial');
+      expect(closeButton()).toBeTruthy();
+    });
+
+    it('closes with Escape', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await approveD1();
+
+      $('.toast')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await settle(harness);
+      expect($('.toast')).toBeNull();
+    });
+
+    it('closes by itself when going back to the list', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await approveD1();
+      expect($('.toast')).toBeTruthy();
+
+      await click($<HTMLAnchorElement>('.panel__back')!);
+      expect(url()).not.toContain('aanvraag=');
+      expect($('.toast')).toBeNull();
+    });
+
+    it('closes by itself when another request is opened', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await approveD1();
+
+      await open('d2');
+      expect($('.toast')).toBeNull();
+    });
+
+    it('closes by itself when moving on to the next open request', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await approveD1();
+
+      await click($<HTMLAnchorElement>('a.btn--accent')!);
+      expect(url()).not.toContain('aanvraag=d1');
+      expect($('.toast')).toBeNull();
+    });
+
+    it('stays when only the tab, the search or the lock filter changes', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await approveD1();
+
+      await click(button('Alle'));
+      await type('input[type="search"]', 'daan');
+      expect($('.toast')).toBeTruthy();
+    });
+
+    it('drops a reversal that was started when the manager moves on', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await approveD1();
       await click(button('Ongedaan maken'));
+      expect($('form')).toBeTruthy();
 
-      expect(text($('.toast'))).toContain('Ongedaan maken is niet gelukt.');
-      expect(text($('#list-stale'))).toContain('De lijst kon niet worden bijgewerkt');
+      await open('d2');
+      expect($('.toast')).toBeNull();
+      await open('d1');
+      // Back on the request, there is no form: nothing was taken back.
+      expect($('form')).toBeNull();
+      expect(text($('app-access-request-panel'))).toContain('Goedgekeurd door Jan Jansen');
+      expect(service.calls).toEqual(['list', 'decide:d1']);
     });
   });
 });

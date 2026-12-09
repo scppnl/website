@@ -21,9 +21,6 @@ export abstract class AccessRequestService {
     revision: string,
   ): Promise<AccessRequest>;
 
-  /** Takes the decision back, so the request is open again. Resolves to the request as it is now. */
-  abstract withdraw(id: string, revision: string): Promise<AccessRequest>;
-
   /**
    * Asks for the access in Bold to be brought in line with the decision again, after an attempt
    * that could not finish. Changes nothing about the decision. Resolves to the request as it is now.

@@ -52,8 +52,9 @@
     <div
       #toastElement
       class="toast toast--{{ message.kind }}"
-      [attr.role]="message.kind === 'success' || message.kind === 'partial' ? 'status' : 'alert'"
+      role="status"
       tabindex="-1"
+      (keydown.escape)="closeToast()"
     >
       <span class="toast__text">
         <app-icon
@@ -101,11 +102,19 @@
           [class.btn--on-dark]="message.kind === 'success'"
           [class.btn--outline]="message.kind !== 'success'"
           [disabled]="saving()"
-          (click)="undo()"
+          (click)="startReversal()"
         >
-          {{ message.kind === 'undo-failed' ? content.errors.retry : 'Ongedaan maken' }}
+          {{ content.banner.undo }}
         </button>
       }
+      <button
+        type="button"
+        class="toast__close"
+        [attr.aria-label]="content.banner.close"
+        (click)="closeToast()"
+      >
+        <app-icon name="close" [size]="22" [strokeWidth]="2.4" />
+      </button>
     </div>
   }
 
@@ -171,7 +180,7 @@
     @case ('ready') {
       <div class="layout">
         <section class="list" aria-label="Aanvragen">
-          <p class="list__caption">{{ caption() }}</p>
+          <p class="list__caption" tabindex="-1">{{ caption() }}</p>
           @for (row of rows(); track row.request.id) {
             <app-access-request-row
               [request]="row.request"
@@ -197,6 +206,7 @@
               [overlaps]="overlaps()"
               [nextId]="nextId()"
               [reconsidering]="editingId() === request.id"
+              [reversal]="reversalPrefill()"
               [own]="selectedIsOwn()"
               [saving]="saving()"
               [blocked]="listStale()"
@@ -204,7 +214,7 @@
               [now]="now()"
               (decided)="decide(request, $event)"
               (reopen)="editingId.set(request.id)"
-              (cancelled)="editingId.set(null)"
+              (cancelled)="cancelEditing()"
               (retryLockAccess)="syncLockAccess(request)"
             />
           } @else {

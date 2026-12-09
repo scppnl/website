@@ -126,16 +126,6 @@ export class HttpAccessRequestService extends AccessRequestService {
     return this.mapped(request);
   }
 
-  async withdraw(id: string, revision: string): Promise<AccessRequest> {
-    // The answer is the request as it is now: once the withdrawal has succeeded there is nothing left to retry.
-    const request = await this.send(
-      this.http.delete<ApiResponse<AccessRequestDto> | AccessRequestDto>(this.url(id, 'decision'), {
-        headers: ifMatch(revision),
-      }),
-    );
-    return this.mapped(request);
-  }
-
   async syncLockAccess(id: string, revision: string): Promise<AccessRequest> {
     const request = await this.send(
       this.http.put<ApiResponse<AccessRequestDto> | AccessRequestDto>(

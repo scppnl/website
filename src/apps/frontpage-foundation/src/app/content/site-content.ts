@@ -780,17 +780,11 @@ export const accessRequestsPage = {
     conflict:
       'Deze aanvraag is net door iemand anders gewijzigd. De lijst is bijgewerkt: bekijk de aanvraag en neem zo nodig opnieuw een besluit.',
     notFound: 'Deze aanvraag bestaat niet meer. De lijst is bijgewerkt.',
-    undoFailed: 'Ongedaan maken is niet gelukt.',
-    undoFailedDetail: 'Het besluit is nog van kracht. Probeer het opnieuw.',
-    undoConflictLabel:
-      'Iemand anders heeft deze aanvragen intussen gewijzigd, daar is niets teruggedraaid:',
-    undoConflictDetail: 'Bekijk ze en neem zo nodig opnieuw een besluit.',
     removed: 'verwijderd',
     refreshFailed:
       'De lijst kon niet worden bijgewerkt, dus wat je ziet is misschien niet meer actueel. Werk de lijst bij voordat je een besluit neemt.',
     refreshRetry: 'Lijst bijwerken',
     blocked: 'Werk eerst de lijst bij: die kon niet worden vernieuwd.',
-    retry: 'Opnieuw proberen',
     partialFailed: 'Niet opgeslagen:',
     partialRetry: 'Open die aanvraag en probeer het opnieuw.',
     boldUserNotFound:
@@ -798,7 +792,7 @@ export const accessRequestsPage = {
     boldUserAmbiguous:
       'Meerdere Bold-accounts hebben het e-mailadres van de aanvrager, dus de toegang kan niet worden gezet. Er is niets opgeslagen. Vraag de beheerder van Bold om dit na te kijken.',
     boldUserChanged:
-      'Het Bold-account bij dit e-mailadres is gewijzigd. Wijs de aanvraag eerst af of trek het besluit in, zodat de oude toegang verdwijnt, en keur daarna opnieuw goed. Er is niets opgeslagen.',
+      'Het Bold-account bij dit e-mailadres is gewijzigd. Wijs de aanvraag eerst af, zodat de oude toegang verdwijnt, en keur daarna opnieuw goed. Er is niets opgeslagen.',
     periodNotSupported:
       'Deze periode begint of eindigt in het dubbele uur bij het einde van de zomertijd, en daar kan Bold niet mee overweg. Wijs de aanvraag af en vraag de aanvrager een ander tijdstip te kiezen. Er is niets opgeslagen.',
     boldUnavailable: 'Bold is nu niet bereikbaar. Er is niets opgeslagen. Probeer het zo nog eens.',
@@ -823,6 +817,19 @@ export const accessRequestsPage = {
     synced: 'De toegang in Bold is bijgewerkt.',
     syncedNotMailed:
       'De aanvrager is nog niet gemaild: laat {name} het besluit zelf weten, of keur de aanvraag opnieuw goed met e-mail.',
+  },
+  /** The banner after a decision. */
+  banner: {
+    close: 'Melding sluiten',
+    undo: 'Ongedaan maken',
+  },
+  /** "Ongedaan maken": the decision form with the opposite of the decision just saved. */
+  reversal: {
+    eyebrow: 'Besluit terugdraaien',
+    title: 'Je draait het besluit van zojuist terug.',
+    note: 'Het formulier staat op het tegenovergestelde besluit: {verb}. Controleer het en sla op; er is nog niets gewijzigd.',
+    recordsRejection:
+      'Let op: dit legt een afwijzing vast. De aanvraag gaat niet terug naar openstaand.',
   },
   noMail: 'Er is geen e-mail verstuurd',
   /** What the toast says about the e-mail the manager asked for. */

@@ -1,4 +1,5 @@
 import {
+  afterNextRender,
   Component,
   computed,
   effect,
@@ -67,6 +68,21 @@ export type DecisionError =
   | 'period-not-supported'
   | 'bold-unavailable';
 
+/**
+ * What "Ongedaan maken" opens the form with: the opposite of the decision that was just saved, to check and save.
+ * Nothing is saved until the manager does.
+ */
+export interface ReversalPrefill {
+  readonly outcome: AccessOutcome;
+  readonly comment: string;
+  /** Whether the decision that is taken back was mailed, which the mail checkbox follows. */
+  readonly notify: boolean;
+  /** Taking back an approval records a rejection: the request does not go back to open. */
+  readonly recordsRejection: boolean;
+  /** The other requests of the series that was decided: taken back as well while the box is ticked. */
+  readonly others: readonly SeriesMember[];
+}
+
 interface DecisionFormValue {
   readonly outcome: AccessOutcome | '';
   readonly comment: string;
@@ -103,6 +119,16 @@ function decisionRules(group: AbstractControl): ValidationErrors | null {
   styleUrl: './access-decision-form.scss',
   template: `
     <form class="decision" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      @if (reversal(); as taken) {
+        <div #noteElement id="decision-reversal" class="reversal" tabindex="-1">
+          <strong>{{ reversalText.title }}</strong>
+          {{ reversalNote(taken) }}
+          @if (taken.recordsRejection) {
+            <span class="reversal__warning">{{ reversalText.recordsRejection }}</span>
+          }
+        </div>
+      }
+
       <fieldset class="decision__outcome">
         <legend>Besluit</legend>
         <div class="decision__choices">
@@ -162,14 +188,14 @@ function decisionRules(group: AbstractControl): ValidationErrors | null {
         }
       </div>
 
-      @if (siblings().length > 0 && !reconsidering()) {
+      @if (members().length > 0) {
         <div class="series">
           <label class="check">
             <input type="checkbox" formControlName="applyAll" />
             <span>{{ siblingsLabel() }}</span>
           </label>
           <ul>
-            @for (member of siblings(); track member.request.id) {
+            @for (member of members(); track member.request.id) {
               <li class="series__item">
                 <span>{{ period(member.request) }} · {{ member.request.reason }}</span>
                 <span class="series__locks">
@@ -272,6 +298,8 @@ export class AccessDecisionForm {
   readonly siblings = input<readonly SeriesMember[]>([]);
   /** Changing a decision that was already made. */
   readonly reconsidering = input(false);
+  /** Taking back the decision that was just saved: the form starts on its opposite. */
+  readonly reversal = input<ReversalPrefill | null>(null);
   /** The decision is being sent. */
   readonly saving = input(false);
   /** Why the last attempt to save failed. */
@@ -285,6 +313,7 @@ export class AccessDecisionForm {
   protected readonly chooseOutcomeError = CHOOSE_OUTCOME_ERROR;
   protected readonly maxComment = MAX_COMMENT_LENGTH;
   protected readonly errors = accessRequestsPage.errors;
+  protected readonly reversalText = accessRequestsPage.reversal;
   /** Opens in a new tab, so the filled-in form stays. `null` while no auth API is configured. */
   protected readonly signInHref = signInUrl(inject(AUTH_API_BASE_URL), {
     returnTo: '/beheer/toegangsaanvragen',
@@ -296,6 +325,7 @@ export class AccessDecisionForm {
 
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly commentField = viewChild<ElementRef<HTMLTextAreaElement>>('comment');
+  private readonly noteField = viewChild<ElementRef<HTMLElement>>('noteElement');
 
   protected readonly form = this.fb.group(
     {
@@ -317,6 +347,12 @@ export class AccessDecisionForm {
   /** Problems only show once the admin tried to save, and go away again as soon as they edit. */
   private readonly attempted = signal(false);
 
+  /** The requests the decision can be applied to as well: the open ones, or the series that is taken back. */
+  protected readonly members = computed<readonly SeriesMember[]>(() => {
+    const taken = this.reversal();
+    if (taken) return taken.others;
+    return this.reconsidering() ? [] : this.siblings();
+  });
   protected readonly outcome = computed(() => this.value().outcome);
   protected readonly first = computed(() => firstName(this.request()));
   protected readonly shownProblem = computed(() =>
@@ -355,7 +391,7 @@ export class AccessDecisionForm {
     }
   });
   protected readonly mailNote = computed(() => {
-    const count = 1 + (this.value().applyAll ? this.siblings().length : 0);
+    const count = 1 + (this.value().applyAll ? this.members().length : 0);
     return this.value().notify
       ? count > 1
         ? `${this.first()} krijgt per aanvraag een e-mail: ${count} in totaal.`
@@ -364,9 +400,9 @@ export class AccessDecisionForm {
   });
 
   protected readonly siblingsLabel = computed(() => {
-    const count = this.siblings().length;
-    const others =
-      count === 1 ? 'andere openstaande aanvraag' : `${count} andere openstaande aanvragen`;
+    const count = this.members().length;
+    const kind = this.reversal() ? '' : 'openstaande ';
+    const others = count === 1 ? `andere ${kind}aanvraag` : `${count} andere ${kind}aanvragen`;
     const verb =
       this.outcome() === 'rejected'
         ? 'afwijzen'
@@ -380,7 +416,7 @@ export class AccessDecisionForm {
     if (this.saving()) return 'Bezig met opslaan…';
     const { outcome, applyAll } = this.value();
     if (!outcome) return 'Besluit opslaan';
-    const count = 1 + (applyAll ? this.siblings().length : 0);
+    const count = 1 + (applyAll ? this.members().length : 0);
     const verb = outcome === 'approved' ? 'Goedkeuren' : 'Afwijzen';
     return `${verb}${count > 1 ? ` (${count})` : ''} en opslaan`;
   });
@@ -389,23 +425,50 @@ export class AccessDecisionForm {
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.attempted.set(false));
 
     // A fresh form for every request, and the earlier decision filled in when it is reconsidered.
+    // Taking a decision back starts from its opposite instead.
     const requestId = computed(() => this.request().id);
     const revision = computed(() => this.request().revision);
     effect(() => {
       requestId();
       revision();
       const reconsidering = this.reconsidering();
+      const taken = this.reversal();
       untracked(() => {
         const { status, comment } = this.request();
-        this.form.reset({
-          outcome: reconsidering && status !== 'pending' ? status : '',
-          comment: reconsidering ? (comment ?? '') : '',
-          applyAll: false,
-          notify: true,
-        });
+        this.form.reset(
+          taken
+            ? {
+                outcome: taken.outcome,
+                comment: taken.comment,
+                applyAll: taken.others.length > 0,
+                notify: taken.notify,
+              }
+            : {
+                outcome: reconsidering && status !== 'pending' ? status : '',
+                comment: reconsidering ? (comment ?? '') : '',
+                applyAll: false,
+                notify: true,
+              },
+        );
         this.attempted.set(false);
       });
     });
+
+    // The banner that opened the form is gone: a missing explanation is where to start, otherwise the note.
+    afterNextRender(() => {
+      const taken = this.reversal();
+      if (!taken) return;
+      if (taken.outcome === 'rejected' && !taken.comment.trim()) {
+        this.commentField()?.nativeElement.focus();
+      } else {
+        this.noteField()?.nativeElement.focus();
+      }
+    });
+  }
+
+  protected reversalNote(taken: ReversalPrefill): string {
+    const verb = taken.outcome === 'approved' ? 'goedkeuren' : 'afwijzen';
+    return this.reversalText.note.replace('{verb}', verb);
   }
 
   protected choose(outcome: AccessOutcome): void {
@@ -424,7 +487,7 @@ export class AccessDecisionForm {
     this.decided.emit({
       outcome: value.outcome as AccessOutcome,
       comment: value.comment,
-      applyAll: value.applyAll && this.siblings().length > 0,
+      applyAll: value.applyAll && this.members().length > 0,
       notify: value.notify,
     });
   }

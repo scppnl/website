@@ -6,6 +6,7 @@ import {
   effect,
   ElementRef,
   inject,
+  Injector,
   input,
   signal,
   untracked,
@@ -17,6 +18,7 @@ import {
   AccessDecisionDraft,
   AccessLock,
   accessLocks,
+  AccessOutcome,
   AccessRequest,
   StatusTab,
 } from '../../access-requests/access-request';
@@ -51,7 +53,7 @@ import { canManageAccessRequests } from '../../auth/permissions';
 import { accessRequestsPage } from '../../content/site-content';
 import { SessionExpiredError } from '../../lock-access/lock-access-request.service';
 import { Icon } from '../../shared/icon/icon';
-import { DecisionError } from './access-decision-form';
+import { DecisionError, ReversalPrefill } from './access-decision-form';
 import { AccessRequestPanel } from './access-request-panel';
 import { AccessRequestRow } from './access-request-row';
 import { openedFromList } from './list-navigation';
@@ -94,12 +96,9 @@ interface MemberOfMessage {
 }
 
 interface Toast {
-  /**
-   * `undo-failed` is what is left to undo after a failed attempt. `undo-conflict` is an undo that
-   * somebody else's change got in the way of: nothing is left to try again.
-   */
-  readonly kind: 'success' | 'partial' | 'undo-failed' | 'undo-conflict';
-  /** What Undo works on. Empty when there is nothing to try again. */
+  /** `partial`: part of a series was saved, or Bold is not in line yet. */
+  readonly kind: 'success' | 'partial';
+  /** What "Ongedaan maken" takes back. Empty when there is nothing to take back. */
   readonly entries: readonly UndoEntry[];
   readonly text: string;
   readonly detail: string;
@@ -111,6 +110,17 @@ interface Toast {
   readonly lockAccessLabel?: string;
   /** The requests that were saved, but whose access in Bold is not in line yet: open one to try again. */
   readonly lockAccess?: readonly MemberOfMessage[];
+}
+
+/** The decision that "Ongedaan maken" is taking back while its form is open; cancelling brings the banner back. */
+interface Reversal {
+  readonly entries: readonly UndoEntry[];
+  readonly toast: Toast;
+}
+
+/** An open request with the same details, to ask which access an approval of it would overlap. */
+function asOpen(request: AccessRequest): AccessRequest {
+  return { ...request, status: 'pending' };
 }
 
 /** Review the access requests from the form: filter the list, open one, approve or reject it. */
@@ -132,6 +142,8 @@ export class AccessRequests {
   private readonly authSession = inject(AuthSessionService);
   private readonly router = inject(Router);
   private readonly location = inject(Location);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly toastElement = viewChild<ElementRef<HTMLElement>>('toastElement');
   private readonly alertElement = viewChild<ElementRef<HTMLElement>>('alertElement');
   private readonly staleElement = viewChild<ElementRef<HTMLElement>>('staleElement');
@@ -148,6 +160,8 @@ export class AccessRequests {
   /** The decided request that is being reconsidered. */
   protected readonly editingId = signal<string | null>(null);
   protected readonly toast = signal<Toast | null>(null);
+  /** "Ongedaan maken" was pressed: the form holds the opposite decision, and nothing is saved until it is. */
+  protected readonly reversal = signal<Reversal | null>(null);
   /** A decision (or an undo) is being sent. */
   protected readonly saving = signal(false);
   /** Why the last decision could not be saved: the form stays, with this above its button. */
@@ -220,7 +234,27 @@ export class AccessRequests {
   });
   protected readonly overlaps = computed(() => {
     const request = this.selected();
-    return request ? overlapsOf(request, this.all()) : [];
+    if (!request) return [];
+    // Taking back a rejection approves it: show the access it would overlap, as for an open request.
+    const approving = this.reversalPrefill()?.outcome === 'approved';
+    return overlapsOf(approving ? asOpen(request) : request, this.all());
+  });
+  /** The form for "Ongedaan maken": the opposite of the decision just saved, with the rest of its series. */
+  protected readonly reversalPrefill = computed<ReversalPrefill | null>(() => {
+    const reversal = this.reversal();
+    if (!reversal) return null;
+    const [first, ...rest] = reversal.entries;
+    const outcome: AccessOutcome = first.after.status === 'approved' ? 'rejected' : 'approved';
+    return {
+      outcome,
+      comment: first.before.status === outcome ? (first.before.comment ?? '') : '',
+      notify: first.after.notified === true,
+      recordsRejection: outcome === 'rejected' && first.before.status === 'pending',
+      others: rest.map((entry) => ({
+        request: entry.after,
+        overlaps: outcome === 'approved' ? overlapsOf(asOpen(entry.after), this.all()) : [],
+      })),
+    };
   });
   protected readonly nextId = computed(
     () => nextPending(this.all(), this.selected()?.id, this.email())?.id,
@@ -252,12 +286,17 @@ export class AccessRequests {
   constructor() {
     afterNextRender(() => void this.load());
 
-    // Opening another request leaves the earlier messages behind.
+    // Opening another request leaves the earlier messages behind. The banner is about the decision just taken, so it
+    // goes too, unless it links to the request that was opened (a series that is not saved completely).
     effect(() => {
-      this.aanvraag();
+      const id = this.aanvraag();
       untracked(() => {
         this.decisionError.set(null);
         this.alert.set(null);
+        const toast = this.toast();
+        if (toast && !this.linksTo(toast, id)) this.toast.set(null);
+        const reversal = this.reversal();
+        if (reversal && reversal.entries[0].after.id !== id) this.dropReversal();
       });
     });
 
@@ -311,14 +350,19 @@ export class AccessRequests {
    * to the API each, one after the other, each naming the revision on screen. What was saved
    * stays saved, so a series can come out partly done.
    */
-  protected async decide(request: AccessRequest, draft: AccessDecisionDraft): Promise<void> {
+  protected async decide(shown: AccessRequest, draft: AccessDecisionDraft): Promise<void> {
     if (this.saving() || this.listStale()) return;
-    const targets = [
-      request,
-      ...(draft.applyAll && !isOwnRequest(request, this.email())
-        ? this.siblings().map((member) => member.request)
-        : []),
-    ];
+    // Taking a decision back saves on the revision that decision left, so it never overwrites a later change.
+    const reversal = this.reversal();
+    const request = reversal ? reversal.entries[0].after : shown;
+    const targets = reversal
+      ? reversal.entries.slice(0, draft.applyAll ? undefined : 1).map((entry) => entry.after)
+      : [
+          request,
+          ...(draft.applyAll && !isOwnRequest(request, this.email())
+            ? this.siblings().map((member) => member.request)
+            : []),
+        ];
     this.toast.set(null);
     this.alert.set(null);
     this.decisionError.set(null);
@@ -366,6 +410,7 @@ export class AccessRequests {
 
     if (saved.some((entry) => entry.before.id === request.id) || notInLine.includes(request)) {
       this.editingId.set(null);
+      this.reversal.set(null);
     }
     if (targets.length === 1 && notInLine.length === 1) {
       // A single request: the details of the request say which lock, and offer to try again.
@@ -531,85 +576,66 @@ export class AccessRequests {
     }
   }
 
-  /**
-   * Puts the requests of the last decision back as they were: an open one has its decision
-   * withdrawn, a decided one gets its earlier decision again. Each undo names the revision the
-   * decision left, so it never undoes something somebody else decided since. What cannot be undone
-   * stays in the message: to try again when the API could not be reached, or to look at when
-   * somebody else changed the request.
-   */
-  protected async undo(): Promise<void> {
-    const toast = this.toast();
-    if (!toast || toast.entries.length === 0 || this.saving()) return;
-    this.saving.set(true);
-
-    const remaining: UndoEntry[] = [];
-    let refreshed = true;
-    const inTheWay: { readonly entry: UndoEntry; readonly gone: boolean }[] = [];
-    let notInLine = false;
-    try {
-      for (const [index, entry] of toast.entries.entries()) {
-        const { before, after } = entry;
-        try {
-          this.replace(
-            before.status === 'pending'
-              ? await this.service.withdraw(before.id, after.revision)
-              : await this.service.decide(
-                  before.id,
-                  { outcome: before.status, comment: before.comment ?? '', notify: false },
-                  after.revision,
-                ),
-          );
-        } catch (error) {
-          if (error instanceof LockAccessFailedError) {
-            // Taken back, but Bold is not in line yet: the details of the request say so.
-            notInLine = true;
-          } else if (error instanceof ConflictError || error instanceof NotFoundError) {
-            // Somebody else changed it: the decision is not ours to take back any more.
-            inTheWay.push({ entry, gone: error instanceof NotFoundError });
-          } else {
-            remaining.push(entry);
-            if (error instanceof SessionExpiredError) {
-              remaining.push(...toast.entries.slice(index + 1));
-              break;
-            }
-          }
-        }
-      }
-      if (inTheWay.length > 0 || notInLine) refreshed = await this.reload();
-    } finally {
-      this.saving.set(false);
-    }
-
-    if (remaining.length > 0 || inTheWay.length > 0) {
-      const left = this.membersOf(
-        inTheWay.map(({ entry }) => entry.before),
-        refreshed,
-        inTheWay.filter(({ gone }) => gone).map(({ entry }) => entry.before.id),
-      );
-      this.toast.set({
-        kind: remaining.length > 0 ? 'undo-failed' : 'undo-conflict',
-        entries: remaining,
-        text: this.content.errors.undoFailed,
-        detail:
-          remaining.length > 0
-            ? this.content.errors.undoFailedDetail
-            : this.content.errors.undoConflictDetail,
-        failedLabel: this.content.errors.undoConflictLabel,
-        failed: left,
-      });
-      return;
-    }
+  /** Hides the banner. Focus goes to the open request, or to the list when none is open. */
+  protected closeToast(): void {
     this.toast.set(null);
+    afterNextRender(
+      () => {
+        const host = this.host.nativeElement;
+        (
+          host.querySelector<HTMLElement>('#panel-title') ??
+          host.querySelector<HTMLElement>('.list__caption')
+        )?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /**
+   * "Ongedaan maken": opens the decision that was just saved with its opposite filled in, to check and save. Nothing
+   * is changed until then, and cancelling brings the banner back.
+   */
+  protected async startReversal(): Promise<void> {
+    const toast = this.toast();
+    if (!toast || toast.entries.length === 0 || this.saving() || this.listStale()) return;
+    const id = toast.entries[0].after.id;
+    if (this.aanvraag() !== id) {
+      const navigated = await this.router.navigate([], {
+        queryParams: { aanvraag: id },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+        // Keep whether this entry was opened from the list, for the panel's back link.
+        state: { fromList: openedFromList(this.location) },
+      });
+      if (!navigated || this.saving()) return;
+    }
+    // Moving to the request closes the banner, so the form is opened after it: this is the banner cancelling brings back.
+    this.reversal.set({ entries: toast.entries, toast });
+    this.editingId.set(id);
+    this.toast.set(null);
+  }
+
+  /** Leaves the decision form of a request: for a reversal, the banner it came from comes back. */
+  protected cancelEditing(): void {
+    const reversal = this.reversal();
     this.editingId.set(null);
-    if (notInLine) this.alert.set('lock-access');
-    await this.router.navigate([], {
-      queryParams: { aanvraag: toast.entries[0].before.id },
-      queryParamsHandling: 'merge',
-      replaceUrl: true,
-      // Keep whether this entry was opened from the list, for the panel's back link.
-      state: { fromList: openedFromList(this.location) },
-    });
+    if (reversal) {
+      this.reversal.set(null);
+      this.toast.set(reversal.toast);
+    }
+  }
+
+  /** Forgets a reversal that is no longer there to make: the request moved on, or somebody else changed it. */
+  private dropReversal(): void {
+    this.reversal.set(null);
+    this.editingId.set(null);
+  }
+
+  /** Whether the banner names this request as one to open: following it is not leaving the banner behind. */
+  private linksTo(toast: Toast, id: string | undefined): boolean {
+    const named = (members: readonly MemberOfMessage[] | undefined) =>
+      !!members?.some((member) => !member.removed && member.request.id === id);
+    return !!id && (named(toast.failed) || named(toast.lockAccess));
   }
 
   /** Reads the list again, after it could not be read when somebody else had changed something. */
@@ -681,6 +707,14 @@ export class AccessRequests {
           requests.find((r) => r.id === editing)?.revision
       ) {
         this.editingId.set(null);
+      }
+      const reversal = this.reversal();
+      if (
+        reversal &&
+        requests.find((r) => r.id === reversal.entries[0].after.id)?.revision !==
+          reversal.entries[0].after.revision
+      ) {
+        this.dropReversal();
       }
       this.requests.set(requests);
       this.now.set(new Date());
