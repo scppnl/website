@@ -283,7 +283,12 @@ function decisionRules(group: AbstractControl): ValidationErrors | null {
           {{ submitLabel() }}
         </button>
         @if (reconsidering()) {
-          <button type="button" class="btn btn--outline" (click)="cancelled.emit()">
+          <button
+            type="button"
+            class="btn btn--outline"
+            [attr.aria-disabled]="saving()"
+            (click)="cancel()"
+          >
             Annuleren
           </button>
         }
@@ -479,6 +484,10 @@ export class AccessDecisionForm {
     const note = chosen === taken.outcome ? this.reversalText.note : this.reversalText.same;
     return note.replace('{verb}', verb);
   });
+
+  protected cancel(): void {
+    if (!this.saving()) this.cancelled.emit();
+  }
 
   protected choose(outcome: AccessOutcome): void {
     this.form.controls.outcome.setValue(outcome);

@@ -19,6 +19,8 @@ Works with access API 1.0.8 and later. The API is unchanged.
 - The message about a decision is only shown while its request is open. When the answer comes after the manager moved to
   another request (or the list), the decision is saved and the list shows it, without a banner, "Ongedaan maken" or focus
   moving over the other request. The same goes for asking Bold again.
+- "Annuleren" cannot be used while a decision is being sent, so it cannot bring back the old banner next to the result.
+- A retry of "Ongedaan maken" leaves out requests that somebody else changed, also when nothing could be saved the first time.
 - The note and the warning in the form of "Ongedaan maken" follow the outcome that is chosen: choosing "Goedkeuren" no longer
   says that saving records a rejection.
 

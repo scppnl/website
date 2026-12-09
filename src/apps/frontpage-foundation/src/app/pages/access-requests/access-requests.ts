@@ -430,18 +430,19 @@ export class AccessRequests {
   }
 
   /**
-   * A reversal that saved some of its series but not the open request stays open to try again. What is saved is not tried
-   * again (its revision has moved on), and cancelling brings back the banner that says what happened, not the old one.
+   * A reversal that is still open after a save stays open to try again with what is still to do: what was saved is not tried
+   * again (its revision has moved on), and neither is what somebody else changed meanwhile (naming its old revision could only
+   * be refused). This does not depend on a banner having been made. When something was saved, cancelling brings back the
+   * banner that says what happened, not the old one.
    */
   private narrowReversal(saved: readonly UndoEntry[]): void {
     const reversal = this.reversal();
-    const toast = this.toast();
-    if (!reversal || !toast || saved.length === 0) return;
+    if (!reversal) return;
+    const toast = saved.length > 0 ? (this.toast() ?? reversal.toast) : reversal.toast;
     const [first, ...rest] = reversal.entries;
     const outstanding = rest.filter(
       (entry) =>
         !saved.some((done) => done.before.id === entry.after.id) &&
-        // Changed by somebody else meanwhile: naming its old revision could only be refused.
         this.all().find((current) => current.id === entry.after.id)?.revision ===
           entry.after.revision,
     );
@@ -646,6 +647,8 @@ export class AccessRequests {
 
   /** Leaves the decision form of a request: for a reversal, the banner it came from comes back. */
   protected cancelEditing(): void {
+    // While a decision is being sent, its answer decides what is shown: leaving now would bring back a banner it replaces.
+    if (this.saving()) return;
     const reversal = this.reversal();
     this.editingId.set(null);
     if (reversal) {

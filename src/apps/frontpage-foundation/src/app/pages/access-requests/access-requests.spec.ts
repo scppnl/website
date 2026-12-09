@@ -1692,6 +1692,51 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       expect(button('Ongedaan maken')).toBeFalsy();
     });
 
+    it('leaves out a request that somebody else changed, also when nothing could be saved', async () => {
+      await rejectSeries();
+      await click(button('Ongedaan maken'));
+      // A colleague decides m1 meanwhile, and the other two cannot be saved for the moment.
+      service.replace(
+        service.stored.map((request) =>
+          request.id === 'm1' ? { ...request, comment: 'Anders.' } : request,
+        ),
+      );
+      service.fail('decide:m2', new UnavailableError(null));
+      service.fail('decide:m3', new UnavailableError(null));
+      await submit();
+
+      expect(text($('.series'))).toContain('Ook de andere aanvraag van Mila goedkeuren');
+      const before = service.calls.length;
+      await submit();
+      // The changed request is not named again with its old revision: only m2 and m3 are tried.
+      expect(service.calls.slice(before).sort()).toEqual(['decide:m2', 'decide:m3']);
+    });
+
+    it('does not leave the form while the decision is being sent, so the old banner cannot come back', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await approveD1();
+      await click(button('Ongedaan maken'));
+      await type('#decision-comment', 'Het magazijn is dicht.');
+      const real = service.decide.bind(service);
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      vi.spyOn(service, 'decide').mockImplementation(async (...args) => {
+        await gate;
+        return real(...args);
+      });
+      $<HTMLButtonElement>('button[type="submit"]')!.click();
+      await settle(harness);
+      await click(button('Annuleren'));
+
+      // Still the form: cancelling now would bring back "goedgekeurd" for a request that is being rejected.
+      expect($('form')).toBeTruthy();
+      expect($('.toast')).toBeNull();
+      release();
+      await settle(harness);
+      expect(text($('.toast'))).toContain('Aanvraag van Daan Smit afgewezen.');
+      expect(text($('.toast'))).not.toContain('goedgekeurd');
+    });
+
     it('says what saving does for the outcome that is chosen, not for the one that was prefilled', async () => {
       await render('/beheer/toegangsaanvragen?aanvraag=d1');
       await approveD1();
