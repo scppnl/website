@@ -409,9 +409,13 @@ export class AccessRequests {
     }
 
     if (saved.some((entry) => entry.before.id === request.id) || notInLine.includes(request)) {
-      this.editingId.set(null);
-      this.reversal.set(null);
+      // Only what belongs to this request: the manager may have moved on to another one while it was being saved.
+      if (this.editingId() === request.id) this.editingId.set(null);
+      if (this.reversal()?.entries[0].after.id === request.id) this.reversal.set(null);
     }
+    // The answer comes late: when another request (or the list) is open, a message about this one would be taken for that
+    // one's. The list on screen has the new decision.
+    if (this.aanvraag() !== request.id) return;
     if (targets.length === 1 && notInLine.length === 1) {
       // A single request: the details of the request say which lock, and offer to try again.
       this.alert.set('lock-access');
@@ -422,6 +426,27 @@ export class AccessRequests {
     const lockAccess = refreshed ? this.keepSaved(notInLine, saved) : [];
     if (notInLine.length > lockAccess.length) this.alert.set('lock-access');
     this.reportDecision({ request, draft, targets, saved, errors, removed, refreshed, lockAccess });
+    this.narrowReversal(saved);
+  }
+
+  /**
+   * A reversal that is still open after a save stays open to try again with what is still to do: what was saved is not tried
+   * again (its revision has moved on), and neither is what somebody else changed meanwhile (naming its old revision could only
+   * be refused). This does not depend on a banner having been made. When something was saved, cancelling brings back the
+   * banner that says what happened, not the old one.
+   */
+  private narrowReversal(saved: readonly UndoEntry[]): void {
+    const reversal = this.reversal();
+    if (!reversal) return;
+    const toast = saved.length > 0 ? (this.toast() ?? reversal.toast) : reversal.toast;
+    const [first, ...rest] = reversal.entries;
+    const outstanding = rest.filter(
+      (entry) =>
+        !saved.some((done) => done.before.id === entry.after.id) &&
+        this.all().find((current) => current.id === entry.after.id)?.revision ===
+          entry.after.revision,
+    );
+    this.reversal.set({ entries: [first, ...outstanding], toast });
   }
 
   /**
@@ -542,6 +567,8 @@ export class AccessRequests {
     try {
       const after = await this.service.syncLockAccess(request.id, request.revision);
       this.replace(after);
+      // Moved on to another request while Bold was asked: the message would be taken for that one's.
+      if (this.aanvraag() !== request.id) return;
       const { synced, syncedNotMailed } = this.content.lockAccess;
       this.toast.set({
         kind: 'success',
@@ -555,24 +582,27 @@ export class AccessRequests {
         failed: [],
       });
     } catch (error) {
-      await this.explainSyncFailure(error);
+      await this.explainSyncFailure(error, request.id);
     } finally {
       this.saving.set(false);
     }
   }
 
-  private async explainSyncFailure(error: unknown): Promise<void> {
+  private async explainSyncFailure(error: unknown, id: string): Promise<void> {
+    // The notice is for the request that was asked about: not for the one that is open when the answer comes.
+    const say = (alert: PageAlert) => {
+      if (this.aanvraag() === id) this.alert.set(alert);
+    };
     if (error instanceof ConflictError || error instanceof NotFoundError) {
-      if (await this.reload())
-        this.alert.set(error instanceof NotFoundError ? 'not-found' : 'conflict');
+      if (await this.reload()) say(error instanceof NotFoundError ? 'not-found' : 'conflict');
     } else if (error instanceof LockAccessFailedError) {
       await this.reload();
-      this.alert.set('lock-access');
+      say('lock-access');
     } else {
       // No answer is not "nothing happened": read the list again, so the next try names the revision that is there.
       if (error instanceof UnavailableError) await this.reload();
       const reason = toDecisionError(error);
-      this.alert.set(reason === 'comment' ? 'unavailable' : reason);
+      say(reason === 'comment' ? 'unavailable' : reason);
     }
   }
 
@@ -617,6 +647,8 @@ export class AccessRequests {
 
   /** Leaves the decision form of a request: for a reversal, the banner it came from comes back. */
   protected cancelEditing(): void {
+    // While a decision is being sent, its answer decides what is shown: leaving now would bring back a banner it replaces.
+    if (this.saving()) return;
     const reversal = this.reversal();
     this.editingId.set(null);
     if (reversal) {

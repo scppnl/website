@@ -122,8 +122,8 @@ function decisionRules(group: AbstractControl): ValidationErrors | null {
       @if (reversal(); as taken) {
         <div #noteElement id="decision-reversal" class="reversal" tabindex="-1">
           <strong>{{ reversalText.title }}</strong>
-          {{ reversalNote(taken) }}
-          @if (taken.recordsRejection) {
+          {{ reversalNote() }}
+          @if (taken.recordsRejection && outcome() === 'rejected') {
             <span class="reversal__warning">{{ reversalText.recordsRejection }}</span>
           }
         </div>
@@ -283,7 +283,12 @@ function decisionRules(group: AbstractControl): ValidationErrors | null {
           {{ submitLabel() }}
         </button>
         @if (reconsidering()) {
-          <button type="button" class="btn btn--outline" (click)="cancelled.emit()">
+          <button
+            type="button"
+            class="btn btn--outline"
+            [attr.aria-disabled]="saving()"
+            (click)="cancel()"
+          >
             Annuleren
           </button>
         }
@@ -428,12 +433,16 @@ export class AccessDecisionForm {
     // Taking a decision back starts from its opposite instead.
     const requestId = computed(() => this.request().id);
     const revision = computed(() => this.request().revision);
+    // Only whether a reversal is open: its prefill is computed again on every reload of the list (the overlaps), and the
+    // manager's edits (the outcome, the explanation, the boxes) must survive that.
+    const reversing = computed(() => this.reversal() !== null);
     effect(() => {
       requestId();
       revision();
+      reversing();
       const reconsidering = this.reconsidering();
-      const taken = this.reversal();
       untracked(() => {
+        const taken = this.reversal();
         const { status, comment } = this.request();
         this.form.reset(
           taken
@@ -466,9 +475,18 @@ export class AccessDecisionForm {
     });
   }
 
-  protected reversalNote(taken: ReversalPrefill): string {
-    const verb = taken.outcome === 'approved' ? 'goedkeuren' : 'afwijzen';
-    return this.reversalText.note.replace('{verb}', verb);
+  /** What saving does, for the outcome that is chosen: the opposite of the decision, or the same one again. */
+  protected readonly reversalNote = computed(() => {
+    const chosen = this.outcome();
+    const taken = this.reversal();
+    if (!taken || !chosen) return '';
+    const verb = chosen === 'approved' ? 'goedkeuren' : 'afwijzen';
+    const note = chosen === taken.outcome ? this.reversalText.note : this.reversalText.same;
+    return note.replace('{verb}', verb);
+  });
+
+  protected cancel(): void {
+    if (!this.saving()) this.cancelled.emit();
   }
 
   protected choose(outcome: AccessOutcome): void {

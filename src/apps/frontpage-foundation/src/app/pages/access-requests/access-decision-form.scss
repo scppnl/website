@@ -203,6 +203,11 @@
   gap: 0.625rem;
 }
 
+.decision__actions .btn--outline[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: wait;
+}
+
 .decision__submit {
   flex: 1 1 12.5rem;
   min-height: 3.125rem;

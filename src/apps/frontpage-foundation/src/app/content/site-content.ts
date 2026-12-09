@@ -828,6 +828,7 @@ export const accessRequestsPage = {
     eyebrow: 'Besluit terugdraaien',
     title: 'Je draait het besluit van zojuist terug.',
     note: 'Het formulier staat op het tegenovergestelde besluit: {verb}. Controleer het en sla op; er is nog niets gewijzigd.',
+    same: 'Je kiest {verb}, net als het besluit van zojuist: dat blijft zo, met de toelichting die je nu geeft. Er is nog niets gewijzigd.',
     recordsRejection:
       'Let op: dit legt een afwijzing vast. De aanvraag gaat niet terug naar openstaand.',
   },

@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.10] - 2026-12-09
+
+Works with access API 1.0.8 and later. The API is unchanged.
+
+### Fixed
+
+- "Ongedaan maken" keeps what the manager changed in the form when the list is read again after a save that failed: the
+  unticked series and e-mail boxes and the explanation stay as they were, so trying again no longer decides requests the
+  manager left out.
+- When "Ongedaan maken" saved part of a series, "Annuleren" brings back the banner that says what was saved, not the one of
+  the first decision. Trying again only takes back the requests that are still to do.
+- The message about a decision is only shown while its request is open. When the answer comes after the manager moved to
+  another request (or the list), the decision is saved and the list shows it, without a banner, "Ongedaan maken" or focus
+  moving over the other request. The same goes for asking Bold again.
+- "Annuleren" cannot be used while a decision is being sent, so it cannot bring back the old banner next to the result.
+- A retry of "Ongedaan maken" leaves out requests that somebody else changed, also when nothing could be saved the first time.
+- The note and the warning in the form of "Ongedaan maken" follow the outcome that is chosen: choosing "Goedkeuren" no longer
+  says that saving records a rejection.
+
 ## [1.0.9] - 2026-12-09
 
 Works with access API 1.0.8 and later. The API is unchanged.
