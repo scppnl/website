@@ -1608,6 +1608,107 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       expect(eyebrow()).toBe('Besluit terugdraaien');
       expect(text($('.series'))).toContain('Ook de andere aanvraag van Mila goedkeuren');
     });
+
+    /** Rejects the whole Mila series from m2: the decision that the tests below take back. */
+    const rejectSeries = async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=m2');
+      await click(button('Afwijzen'));
+      $<HTMLInputElement>('.series input[type="checkbox"]')!.click();
+      await settle(harness);
+      await type('#decision-comment', 'Het hele weekend is verhuurd.');
+      await submit();
+    };
+
+    it("keeps the manager's choices when the list is read again after a failed save", async () => {
+      await rejectSeries();
+      await click(button('Ongedaan maken'));
+      $<HTMLInputElement>('.series input[type="checkbox"]')!.click();
+      $<HTMLInputElement>('.check--plain input')!.click();
+      await settle(harness);
+      await type('#decision-comment', 'Toch akkoord.');
+      service.fail('decide:m2', new UnavailableError(null));
+      await submit();
+
+      // The failed save reads the list again, which must not put the cleared boxes and the explanation back.
+      expect(text($('.decision__alert'))).toContain('Het opslaan kon niet worden bevestigd.');
+      expect($<HTMLInputElement>('.series input[type="checkbox"]')!.checked).toBe(false);
+      expect($<HTMLInputElement>('.check--plain input')!.checked).toBe(false);
+      expect($<HTMLTextAreaElement>('#decision-comment')!.value).toBe('Toch akkoord.');
+
+      const before = service.calls.length;
+      await submit();
+      expect(service.calls.slice(before)).toEqual(['decide:m2']);
+      expect(service.notifies.at(-1)).toBe(false);
+    });
+
+    it('keeps what a partly saved reversal did, also when the form is cancelled', async () => {
+      await rejectSeries();
+      await click(button('Ongedaan maken'));
+      service.fail('decide:m2', new UnavailableError(null));
+      await submit();
+
+      expect(text($('.toast'))).toContain('2 van 3 aanvragen van Mila Koster goedgekeurd.');
+      await click(button('Annuleren'));
+
+      expect($('form')).toBeNull();
+      expect(text($('.toast'))).toContain('2 van 3 aanvragen van Mila Koster goedgekeurd.');
+      expect(text($('.toast'))).not.toContain('afgewezen');
+    });
+
+    it('tries only the requests that are still to do when a partly saved reversal is saved again', async () => {
+      await rejectSeries();
+      await click(button('Ongedaan maken'));
+      service.fail('decide:m2', new UnavailableError(null));
+      await submit();
+
+      // The two that were saved are not part of the series any more: their revision has moved on.
+      expect($('.series')).toBeNull();
+      const before = service.calls.length;
+      await submit();
+      expect(service.calls.slice(before)).toEqual(['decide:m2']);
+      expect(text($('.toast'))).toContain('Aanvraag van Mila Koster goedgekeurd.');
+    });
+
+    it('shows no message for a decision whose answer comes when another request is open', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      const real = service.decide.bind(service);
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      vi.spyOn(service, 'decide').mockImplementation(async (...args) => {
+        await gate;
+        return real(...args);
+      });
+      await click(button('Goedkeuren'));
+      $<HTMLButtonElement>('button[type="submit"]')!.click();
+      await open('d2');
+      release();
+      await settle(harness);
+
+      // The decision was saved, but what is on screen is d2: no banner, no "Ongedaan maken" over it.
+      expect(service.stored.find((request) => request.id === 'd1')?.status).toBe('approved');
+      expect(url()).toContain('aanvraag=d2');
+      expect($('.toast')).toBeNull();
+      expect($('.alert')).toBeNull();
+      expect(button('Ongedaan maken')).toBeFalsy();
+    });
+
+    it('says what saving does for the outcome that is chosen, not for the one that was prefilled', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await approveD1();
+      await click(button('Ongedaan maken'));
+      expect(text($('.reversal'))).toContain('tegenovergestelde besluit: afwijzen');
+      expect($('.reversal__warning')).toBeTruthy();
+
+      await click(button('Goedkeuren'));
+      expect(text($('button[type="submit"]'))).toBe('Goedkeuren en opslaan');
+      expect($('.reversal__warning')).toBeNull();
+      expect(text($('.reversal'))).not.toContain('tegenovergestelde');
+      expect(text($('.reversal'))).toContain('Je kiest goedkeuren');
+
+      await click(button('Afwijzen'));
+      expect($('.reversal__warning')).toBeTruthy();
+      expect(text($('.reversal'))).toContain('tegenovergestelde besluit: afwijzen');
+    });
   });
 
   describe('the decision banner', () => {
