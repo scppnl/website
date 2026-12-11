@@ -21,7 +21,8 @@ for the contract and the tracing setup. `GET /` is plain text.
 | Method and path | Who | Behaviour |
 | --- | --- | --- |
 | `GET /` | anyone | plain text `Access API` (deployment smoke check) |
-| `POST /access/requests` | any signed-in user | creates a request (`SubmitAccessRequestDto`: `locks`, `start`, `end`, `reason`) and mails the board: `201` with `Location` and an `AccessRequestDto`; `400` for an invalid body; `409` `bold-user-not-found` when Bold has no user with the requester's e-mail address (nothing is stored or mailed), see [Bold](#bold-smart-locks); `503` when it could not be stored |
+| `POST /access/requests` | any signed-in user | creates a request (`SubmitAccessRequestDto`: `locks`, `start`, `end`, `reason`) and mails the board: `201` with `Location` and an `AccessRequestDto`; `400` for an invalid body; `409` `period-reserved` when the period overlaps a time in which the clubhouse is rented and `503` when that could not be checked (nothing is stored, mailed or sent to Bold), see [Reservations](#reservations); `409` `bold-user-not-found` when Bold has no user with the requester's e-mail address (nothing is stored or mailed), see [Bold](#bold-smart-locks); `503` when it could not be stored |
+| `GET /access/blocked-periods?from=&to=` | any signed-in user | the times in which the clubhouse is rented and no access can be requested (`BlockedPeriodsDto`: `periods`, each with `start` and `end` as UTC instants), the ones that start first first, for the days `from` to `to` (`yyyy-MM-dd`, days in Amsterdam, both included); `400` keyed `from` and `to` for a date that is missing or not valid, for `to` before `from` or for more than 731 days from `from` to `to`; `503` when they could not be read, see [Reservations](#reservations) |
 | `GET /access/requests?status=` | managers | the requests, optionally filtered by `pending`, `approved` or `rejected`, soonest `start` first; `400` for another status; `503` |
 | `GET /access/requests/{id}` | managers | one request; `404` when unknown; `503` |
 | `PUT /access/requests/{id}/decision` | managers | sets or replaces the decision (`AccessRequestDecisionDto`: `outcome`, `comment`, `notify`); idempotent; with `notify` the requester is emailed; needs `If-Match` with the `revision` the manager saw; `200` with the updated request; `400` for an invalid body; `403` for the manager's own request; `404`; `412` when the request changed since; `428` without `If-Match`; `409` if email processing cannot confirm the saved decision; `409` `bold-user-not-found` / `bold-user-ambiguous` / `bold-user-changed` / `period-not-supported` and `502` `bold-unavailable` (nothing saved) or `502` `lock-access-failed` (saved) for the smart locks, see [Bold](#bold-smart-locks); `503` |
@@ -62,6 +63,31 @@ answers `201` with `Location: /access/requests/{id}`:
 `notified`) is left out while the request is pending and holds the latest decision otherwise.
 `revision` is the version of the request the answer shows (Firestore's `updateTime`): opaque, to be
 compared and sent back, never parsed. Every answer that carries a request carries its current `revision`.
+
+### Reservations
+
+While the clubhouse is rented, nobody else is on the premises, so a member cannot ask for access then, **to any lock**,
+whatever the reservation rents. The booking API holds each daypart of an approved or completed reservation as a slot
+document in the collection `booking-slots`, which holds no personal data; this API reads only that collection, never the
+reservations themselves, and never writes to it.
+
+- **A blocked period** is the time of a held daypart from an hour before it starts to an hour after it ends. Windows that
+  overlap or touch are merged into one period: ochtend and middag of one renter, or two renters back to back, are
+  07:00–18:00 together, and ochtend with avond are 07:00–13:00 and 16:00–23:00. The calculation is in instants, so an hour
+  is an hour of real time on the days the clocks change.
+- **An overlap** is `request.start < period.end && period.start < request.end`: a request that ends exactly where a blocked
+  period starts, or starts where it ends, is allowed.
+- **Refusing.** `POST /access/requests` checks the period after validation and before Bold is asked: `409` `period-reserved`
+  when it overlaps a blocked period. The answer holds no periods (they are at `GET /access/blocked-periods`) and nothing
+  about who rents. Nothing is stored, the board is not mailed and Bold is not called.
+- **It fails closed.** When the slots cannot be read, or one has an unexpected shape, the answer is `503` and nothing is
+  stored: a request is only stored when it is known to be free.
+- **No override.** A manager cannot let a member through; deciding on a request that is already stored
+  (`PUT` and `DELETE` on `.../decision`, `PUT .../lock-access`) never looks at the reservations.
+- **Listing.** `GET /access/blocked-periods` gives every signed-in member the merged periods that overlap the days asked for,
+  whole (a period that starts before the range or ends after it is not cut), as start and end only: never a booking id,
+  building or renter. The range is at most 731 days (two years and one day, the furthest end a request may have).
+- **Logging** holds a failure category and a count, never a period together with a requester.
 
 ### Managing requests
 
