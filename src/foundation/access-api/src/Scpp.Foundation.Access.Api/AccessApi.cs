@@ -7,6 +7,7 @@ using Scpp.Foundation.Access.Api.Email;
 using Scpp.Foundation.Access.Api.Configuration;
 using Scpp.Foundation.Access.Api.Endpoints;
 using Scpp.Foundation.Access.Api.Google;
+using Scpp.Foundation.Access.Api.Reservations;
 using Scpp.Foundation.Access.Api.Serialization;
 using Scpp.Foundation.Access.Api.Storage;
 using Scpp.Foundation.Access.Api.Validation;
@@ -63,6 +64,10 @@ internal static class AccessApi
         requests.MapPost("/", (SubmitAccessRequestDto request, ClaimsPrincipal user, AccessRequestsEndpoint endpoint, CancellationToken cancellationToken) =>
             endpoint.PostAsync(request, user, cancellationToken));
 
+        // Anyone signed in may see when the clubhouse is rented, to pick a period that is free.
+        app.MapGet("/access/blocked-periods", (string? from, string? to, BlockedPeriodsEndpoint endpoint, CancellationToken cancellationToken) =>
+            endpoint.GetAsync(from, to, cancellationToken));
+
         var managed = requests.MapGroup("").RequireAuthorization(AccessPolicies.Manage);
         managed.MapGet("/", (string? status, AccessRequestsEndpoint endpoint, CancellationToken cancellationToken) =>
             endpoint.ListAsync(status, cancellationToken));
@@ -101,7 +106,9 @@ internal static class AccessApi
         builder.Services.AddTransient<IAccessRequestEmailSender, GmailAccessRequestEmailSender>();
         AddBold(builder);
         builder.Services.AddScoped<AccessDecisionNotifier>();
+        builder.Services.AddScoped<BlockedPeriodReader>();
         builder.Services.AddScoped<AccessRequestsEndpoint>();
+        builder.Services.AddScoped<BlockedPeriodsEndpoint>();
         builder.Services.AddScoped<AccessRequestDecisionEndpoint>();
         builder.Services.AddScoped<AccessRequestLockAccessEndpoint>();
     }

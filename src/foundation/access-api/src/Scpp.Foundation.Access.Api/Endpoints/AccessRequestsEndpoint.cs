@@ -5,6 +5,7 @@ using Scpp.Foundation.Access.Api.Authentication;
 using Scpp.Foundation.Access.Api.Bold;
 using Scpp.Foundation.Access.Api.Email;
 using Scpp.Foundation.Access.Api.Google;
+using Scpp.Foundation.Access.Api.Reservations;
 using Scpp.Foundation.Access.Api.Serialization;
 using Scpp.Foundation.Access.Api.Storage;
 using Scpp.Foundation.Access.Api.Validation;
@@ -17,12 +18,14 @@ namespace Scpp.Foundation.Access.Api.Endpoints;
 /// The collection of access requests. Submitting is open to every signed-in user; reading is for managers.
 /// </summary>
 internal sealed class AccessRequestsEndpoint(
-    AccessRequestValidator validator, IAccessRequestStore store, IAccessRequestEmailSender email, BoldRequesterCheck boldCheck, TimeProvider clock,
+    AccessRequestValidator validator, IAccessRequestStore store, IAccessRequestEmailSender email, BoldRequesterCheck boldCheck, BlockedPeriodReader blockedPeriods, TimeProvider clock,
     ILogger<AccessRequestsEndpoint> logger)
 {
     /// <summary>
     /// <c>POST /access/requests</c>: 201 with <c>Location</c> and the request, 400 for invalid input, 403 when the session has no
-    /// e-mail address, 409 <c>bold-user-not-found</c> when Bold has no user with the requester's e-mail address (nothing is stored
+    /// e-mail address, 409 <c>period-reserved</c> when the period overlaps a time in which the clubhouse is rented (nothing is
+    /// stored, the board is not mailed and Bold is not asked; 503 when that could not be checked, because a request is only
+    /// stored when it is known to be free), 409 <c>bold-user-not-found</c> when Bold has no user with the requester's e-mail address (nothing is stored
     /// and the board is not mailed), or 503 when the request could not be stored. The requester is the signed-in user, never the
     /// body, and is the only address ever looked up in Bold (read-only). Bold being unreachable does not stop the request: the
     /// check at approval still applies. Once it is stored the board can be mailed once per requester per UTC hour. E-mail does not
@@ -35,13 +38,8 @@ internal sealed class AccessRequestsEndpoint(
             return ApiResults.Forbidden("The session does not identify a requester");
         }
 
-        var errors = validator.Validate(request);
-        if (errors.Count > 0) {
-            return ApiResults.Validation(errors);
-        }
-
-        if (await boldCheck.HasNoUserAsync(requester.Email, cancellationToken)) {
-            return BoldProblems.UserNotFound();
+        if (await RefuseAsync(request, requester, cancellationToken) is { } refusal) {
+            return refusal;
         }
 
         StoredAccessRequest created;
@@ -55,6 +53,40 @@ internal sealed class AccessRequestsEndpoint(
         logger.LogInformation("Access request {AccessRequestId} submitted for {LockCount} locks", created.Request.Id, created.Request.Locks.Count);
         await NotifyBoardAsync(created.Request, memberId);
         return ApiResults.Created($"/access/requests/{created.Request.Id}", created.ToDto(), AccessJsonContext.Default.ApiResponseAccessRequestDto);
+    }
+
+    /// <summary>
+    /// Null when the request may be stored; otherwise the answer that refuses it, from the cheapest check to the one that asks
+    /// another service: the input, the reservations, and Bold's users.
+    /// </summary>
+    private async Task<ApiErrorResult?> RefuseAsync(SubmitAccessRequestDto request, AccessRequestPerson requester, CancellationToken cancellationToken)
+    {
+        var errors = validator.Validate(request);
+        if (errors.Count > 0) {
+            return ApiResults.Validation(errors);
+        }
+
+        if (await CheckReservationsAsync(request, cancellationToken) is { } refusal) {
+            return refusal;
+        }
+
+        return await boldCheck.HasNoUserAsync(requester.Email, cancellationToken) ? BoldProblems.UserNotFound() : null;
+    }
+
+    /// <summary>Null when the period is free; otherwise the answer that refuses the request. A check that cannot be done refuses too.</summary>
+    private async Task<ApiErrorResult?> CheckReservationsAsync(SubmitAccessRequestDto request, CancellationToken cancellationToken)
+    {
+        try {
+            if ((await blockedPeriods.ReadAsync(request.Start.ToUniversalTime(), request.End.ToUniversalTime(), cancellationToken)).Count > 0) {
+                logger.LogInformation("Access request refused: the period is reserved");
+                return ReservationProblems.PeriodReserved();
+            }
+
+            return null;
+        } catch (GoogleUnavailableException exception) {
+            logger.LogError(exception, "Reservations could not be checked: {FailureCategory}", exception.Category);
+            return ReservationProblems.Unavailable();
+        }
     }
 
     private AccessRequestRecord NewRequest(SubmitAccessRequestDto request, AccessRequestPerson requester)
