@@ -51,6 +51,12 @@ import { FROM_LIST_STATE, openedFromList } from './list-navigation';
       <app-access-status-badge [status]="request().status" />
       <span class="row__foot">
         <span class="row__reason">{{ request().reason }}</span>
+        @if (reserved()) {
+          <span class="row__reserved">
+            <app-icon name="alert-circle" [size]="16" [strokeWidth]="2.2" />
+            {{ reservedText }}
+          </span>
+        }
         @if (seriesSize() > 1) {
           <span class="row__series">
             <app-icon name="copy" [size]="16" [strokeWidth]="2.2" />
@@ -70,6 +76,7 @@ export class AccessRequestRow {
   /** The signed-in manager made this request. */
   readonly own = input(false);
   protected readonly ownTag = accessRequestsPage.own.tag;
+  protected readonly reservedText = accessRequestsPage.reserved.short;
   /** Switching between requests should not fill the browser history. */
   readonly replaceUrl = input(false);
 
@@ -83,6 +90,7 @@ export class AccessRequestRow {
     return this.replaceUrl() ? { fromList: openedFromList(this.location) } : FROM_LIST_STATE;
   }
 
+  protected readonly reserved = computed(() => (this.request().reservedPeriods?.length ?? 0) > 0);
   protected readonly name = computed(() => displayName(this.request()));
   protected readonly first = computed(() => firstName(this.request()));
   protected readonly period = computed(() =>

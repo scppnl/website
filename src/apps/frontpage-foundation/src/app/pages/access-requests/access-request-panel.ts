@@ -95,6 +95,22 @@ const MAX_TIMER_MS = 2 ** 31 - 1;
         </div>
       </dl>
 
+      @if (request().reservedPeriods; as reserved) {
+        <div class="reserved" role="note">
+          <p class="reserved__title">
+            <app-icon name="alert-circle" [size]="18" [strokeWidth]="2.2" />
+            {{ reservedContent.title }}
+          </p>
+          <p>{{ reservedContent.text }}</p>
+          <p class="reserved__label">{{ reservedContent.periods }}</p>
+          <ul class="reserved__list">
+            @for (item of reserved; track item.start + item.end) {
+              <li>{{ formatPeriod(item.start, item.end) }}</li>
+            }
+          </ul>
+        </div>
+      }
+
       @if (overlaps().length > 0) {
         <div class="overlaps">
           <p class="overlaps__title">
@@ -267,6 +283,8 @@ export class AccessRequestPanel {
 
   protected readonly lockAccessContent = accessRequestsPage.lockAccess;
   protected readonly ownText = accessRequestsPage.own;
+  protected readonly reservedContent = accessRequestsPage.reserved;
+  protected readonly formatPeriod = formatPeriod;
   protected readonly displayName = displayName;
   protected readonly historyLabel = historyLabel;
   protected readonly moment = formatMoment;

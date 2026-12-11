@@ -44,6 +44,13 @@ export type AccessLockAccessDto = {
   readonly locks: readonly AccessLockShareDto[];
 };
 
+/** A time the clubhouse is rented, with the hour before and after: times only, nothing about who rents it. */
+export type ReservedPeriodDto = {
+  /** ISO 8601 instant. */
+  readonly start: string;
+  readonly end: string;
+};
+
 export type AccessRequestDto = {
   readonly id: string;
   readonly requester: AccessRequestPersonDto;
@@ -58,6 +65,11 @@ export type AccessRequestDto = {
   /** The access in Bold; missing until the request was approved at least once. */
   readonly lockAccess?: AccessLockAccessDto;
   readonly history: readonly AccessRequestHistoryEntryDto[];
+  /**
+   * The merged blocked periods that overlap this request. Sent for `pending` and `approved` requests only,
+   * and only when there are some.
+   */
+  readonly reservedPeriods?: readonly ReservedPeriodDto[];
   /** The version of the request this answer shows; sent back in `If-Match` when changing the decision. */
   readonly revision: string;
 };

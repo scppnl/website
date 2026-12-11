@@ -764,6 +764,12 @@ export const accessRequestsPage = {
       'maar dit account hoort niet bij de groep die aanvragen beoordeelt. Vraag het bestuur om je toe te voegen en log daarna opnieuw in.',
     home: 'Naar de website',
   },
+  reserved: {
+    title: 'Let op: het clubhuis is in deze periode verhuurd',
+    short: 'Clubhuis verhuurd',
+    text: 'Deze aanvraag is gedaan of goedgekeurd vóór de reservering. Er is niets gewijzigd; jij beslist of de toegang blijft staan.',
+    periods: 'Verhuurd, met een uur ervoor en erna',
+  },
   own: {
     title: 'Dit is je eigen aanvraag.',
     text: 'Een ander bestuurslid moet hierover beslissen.',

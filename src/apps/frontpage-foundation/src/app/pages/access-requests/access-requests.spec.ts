@@ -223,6 +223,37 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     expect(panel).toContain('Wouter Bos');
   });
 
+  it('warns on a request that overlaps a rented period, in the list and in the details', async () => {
+    const reserved = [{ start: '2026-12-28T06:00:00.000Z', end: '2026-12-28T17:00:00.000Z' }];
+    await render('/beheer/toegangsaanvragen?aanvraag=m2', {
+      configure: (fake) => {
+        const all = fake.stored;
+        fake.replace(
+          all.map((request) =>
+            request.id === 'm2' ? { ...request, reservedPeriods: reserved } : request,
+          ),
+        );
+      },
+    });
+
+    const warned = rows().filter((row) => text(row).includes('Clubhuis verhuurd'));
+    expect(warned).toHaveLength(1);
+    expect(text(warned[0])).toContain('Mila Koster');
+
+    const panel = text($('app-access-request-panel .reserved'));
+    expect(panel).toContain('Let op: het clubhuis is in deze periode verhuurd');
+    expect(panel).toContain('Er is niets gewijzigd');
+    expect($$('app-access-request-panel .reserved__list li')).toHaveLength(1);
+  });
+
+  it('shows no warning on a request without rented periods, and keeps the decision form', async () => {
+    await render('/beheer/toegangsaanvragen?aanvraag=m2');
+
+    expect($('app-access-request-row .row__reserved')).toBeNull();
+    expect($('app-access-request-panel .reserved')).toBeNull();
+    expect($('app-access-decision-form')).toBeTruthy();
+  });
+
   it('needs a choice before it saves', async () => {
     await render('/beheer/toegangsaanvragen?aanvraag=d1');
     await submit();

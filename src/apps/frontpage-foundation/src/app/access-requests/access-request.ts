@@ -38,6 +38,12 @@ export interface LockAccess {
 /** The longest explanation the access API accepts, after trimming. */
 export const MAX_COMMENT_LENGTH = 1000;
 
+/** A time the clubhouse is rented, with the hour before and after. ISO 8601 instants. */
+export interface ReservedPeriod {
+  readonly start: string;
+  readonly end: string;
+}
+
 export interface AccessRequest {
   readonly id: string;
   /**
@@ -64,6 +70,11 @@ export interface AccessRequest {
   /** What is set up in Bold, per lock; missing until the request was approved at least once. */
   readonly lockAccess?: readonly LockAccess[];
   readonly history: readonly AccessRequestHistoryEntry[];
+  /**
+   * The periods the clubhouse is rented that overlap this request, which was made or approved before the reservation.
+   * Missing when there are none. It is only a warning: nothing was changed.
+   */
+  readonly reservedPeriods?: readonly ReservedPeriod[];
 }
 
 /** One decision on one request, with whether the requester is e-mailed it. */
