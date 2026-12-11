@@ -19,8 +19,8 @@ export abstract class LockAccessRequestService {
   /**
    * Resolves when the request is accepted and rejects when it is not, with a
    * `SessionExpiredError` when the visitor is no longer signed in, or a `BoldUserNotFoundError`
-   * (`access-requests/access-request-errors.ts`) when Bold has no user with their e-mail address.
-   * Nothing is saved then.
+   * (`access-requests/access-request-errors.ts`) when Bold has no user with their e-mail address, or a
+   * `PeriodReservedError` when the clubhouse is rented in the period. Nothing is saved then.
    */
   abstract submit(request: LockAccessRequest): Promise<void>;
 }

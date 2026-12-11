@@ -654,6 +654,13 @@ export const lockAccessPage = {
   selectNone: 'Alles deselecteren',
   periodTitle: 'Periode',
   periodHint: 'Alle tijden zijn Nederlandse tijd.',
+  blocked: {
+    title: 'Het clubhuis is dan verhuurd',
+    hint: 'Voor deze tijden kun je geen toegang aanvragen. Het uur voor en na de verhuur is meegerekend. Alle tijden zijn Nederlandse tijd.',
+    none: 'Er zijn de komende maanden geen verhuurde tijden.',
+    failed:
+      'De verhuurde tijden konden niet worden geladen. Je kunt je aanvraag wel versturen: we controleren hem bij het versturen.',
+  },
   reasonLabel: 'Waarvoor heb je toegang nodig?',
   reasonHint:
     'Bijvoorbeeld de opkomst, de klus of het materiaal dat je ophaalt. Het bestuur leest dit bij het beoordelen.',
@@ -678,6 +685,8 @@ export const lockAccessPage = {
       'Je aanvraag is niet verstuurd, want Bold kent geen account met het e-mailadres waarmee je bent ingelogd.',
     boldUserNotFoundFor:
       'Je aanvraag is niet verstuurd, want Bold kent geen account met het e-mailadres waarmee je bent ingelogd ({email}).',
+    periodReserved:
+      'In deze periode is het clubhuis verhuurd, dus je kunt er geen toegang voor aanvragen. Kies een andere periode; de verhuurde tijden staan hieronder.',
     boldUserNotFoundFix: 'Gebruik in Bold hetzelfde e-mailadres, of laat het ons weten via het',
     contactLink: 'contactformulier',
     contactLinkNote: '(opent in een nieuw tabblad)',

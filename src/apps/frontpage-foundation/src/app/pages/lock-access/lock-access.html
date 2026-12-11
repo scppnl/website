@@ -187,6 +187,34 @@
                   >
                 </p>
               }
+              <section
+                id="field-period"
+                class="blocked"
+                tabindex="-1"
+                aria-labelledby="blocked-title"
+                [attr.aria-busy]="blockedState() === 'loading'"
+              >
+                @if (errors().period; as message) {
+                  <p class="error">{{ message }}</p>
+                }
+                @if (blockedState() === 'ready') {
+                  @if (blockedLines().length > 0) {
+                    <h3 id="blocked-title">{{ content.blocked.title }}</h3>
+                    <p class="hint">{{ content.blocked.hint }}</p>
+                    <ul class="blocked__list">
+                      @for (line of blockedLines(); track line.key) {
+                        <li>{{ line.text }}</li>
+                      }
+                    </ul>
+                  } @else {
+                    <p id="blocked-title" class="hint">{{ content.blocked.none }}</p>
+                  }
+                } @else if (blockedState() === 'failed') {
+                  <p id="blocked-title" class="hint blocked__failed" role="status">
+                    {{ content.blocked.failed }}
+                  </p>
+                }
+              </section>
             </div>
 
             <div id="field-reason" class="reason">

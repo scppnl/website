@@ -13,11 +13,23 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { map } from 'rxjs';
-import { BoldUserNotFoundError } from '../../access-requests/access-request-errors';
+import {
+  BoldUserNotFoundError,
+  PeriodReservedError,
+} from '../../access-requests/access-request-errors';
 import { currentDate } from '../../../current-date';
 import { AUTH_API_BASE_URL } from '../../auth/auth-api-config';
 import { signInUrl } from '../../auth/sign-in-url';
 import { lockAccessPage } from '../../content/site-content';
+import {
+  addDays,
+  addMonths,
+  BlockedPeriod,
+  formatBlockedPeriod,
+  MAX_BLOCKED_RANGE_DAYS,
+  overlapsBlockedPeriod,
+} from '../../lock-access/blocked-period';
+import { BlockedPeriodsService } from '../../lock-access/blocked-periods.service';
 import { LockAccessRequest, LockId } from '../../lock-access/lock-access-request';
 import {
   LockAccessRequestService,
@@ -37,7 +49,8 @@ import { Icon } from '../../shared/icon/icon';
 
 type SubmitStatus =
   'idle' | 'submitting' | 'success' | 'error' | 'session-expired' | 'bold-user-not-found';
-type FieldKey = 'locks' | 'start' | 'end' | 'reason';
+type FieldKey = 'locks' | 'start' | 'end' | 'period' | 'reason';
+type BlockedState = 'loading' | 'ready' | 'failed';
 type Errors = Partial<Record<FieldKey, string>>;
 
 interface FormValue {
@@ -60,7 +73,10 @@ interface SentRequest {
 }
 
 /** The error summary lists problems in the order the fields appear on the page. */
-const FIELD_ORDER: readonly FieldKey[] = ['locks', 'start', 'end', 'reason'];
+const FIELD_ORDER: readonly FieldKey[] = ['locks', 'start', 'end', 'period', 'reason'];
+
+/** How far ahead the blocked periods are loaded before the member has picked a period. */
+const BLOCKED_MONTHS_AHEAD = 3;
 
 @Component({
   selector: 'app-lock-access',
@@ -71,6 +87,7 @@ const FIELD_ORDER: readonly FieldKey[] = ['locks', 'start', 'end', 'reason'];
 export class LockAccess {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly service = inject(LockAccessRequestService);
+  private readonly blockedService = inject(BlockedPeriodsService);
   private readonly injector = inject(Injector);
 
   protected readonly content = lockAccessPage;
@@ -98,6 +115,24 @@ export class LockAccess {
     return email ? boldUserNotFoundFor.replace('{email}', email) : boldUserNotFound;
   });
   protected readonly sent = signal<SentRequest | null>(null);
+  /** The times in which the clubhouse is rented, from today to `loadedTo`. */
+  protected readonly blocked = signal<readonly BlockedPeriod[]>([]);
+  protected readonly blockedState = signal<BlockedState>('loading');
+  protected readonly blockedLines = computed(() =>
+    this.blocked().map((period) => ({
+      key: period.start.getTime(),
+      text: formatBlockedPeriod(period),
+    })),
+  );
+  /** The last clubhouse day the blocked periods cover, or the one being loaded; `''` before the first load. */
+  private loadedTo = '';
+  /** Counts the loads, so only the latest one counts when they overtake each other. */
+  private loads = 0;
+  /**
+   * The period the access API refused as rented, as {@link periodKey} reads it, for as long as the
+   * form still holds it: the API has the last word, even when the list on the page was out of date.
+   */
+  private readonly refusedPeriod = signal<string | null>(null);
   /** Errors only show once the visitor tried to submit. */
   private readonly submitted = signal(false);
   /** Bumped on every submit, so the shown errors are re-checked against the clock each time. */
@@ -183,11 +218,62 @@ export class LockAccess {
         endDate.setValue(date);
       }
     });
-    inject(DestroyRef).onDestroy(() => subscription.unsubscribe());
+    // A period that reaches past the blocked periods loaded so far needs the ones after them too.
+    const reach = this.form.controls.period.valueChanges.subscribe(() => this.loadBlockedFor());
+    inject(DestroyRef).onDestroy(() => {
+      subscription.unsubscribe();
+      reach.unsubscribe();
+    });
     afterNextRender(() => {
       this.minDate.set(clubhouseNow().date);
       this.ready.set(true);
+      void this.loadBlocked(addMonths(clubhouseNow().date, BLOCKED_MONTHS_AHEAD));
     });
+  }
+
+  /**
+   * Loads the blocked periods from today to `to`, as far as the access API allows. Quiet when it
+   * fails: the form works without them, and the API refuses a period that is rented anyway.
+   */
+  private async loadBlocked(to: string): Promise<void> {
+    const today = clubhouseNow().date;
+    const last = LockAccess.reachableDay(to);
+    const load = ++this.loads;
+    this.loadedTo = last;
+    try {
+      const periods = await this.blockedService.list(today, last);
+      if (load !== this.loads) return;
+      const now = Date.now();
+      this.blocked.set(periods.filter((period) => period.end.getTime() > now));
+      this.blockedState.set('ready');
+    } catch {
+      if (load !== this.loads) return;
+      this.blockedState.set('failed');
+    }
+  }
+
+  /** Extends the blocked periods when the chosen period ends after the last day they cover. */
+  private loadBlockedFor(): void {
+    const { endDate, endTime } = this.form.getRawValue().period;
+    if (
+      this.blockedState() === 'failed' ||
+      this.loadedTo === '' ||
+      !clubhouseInstant(endDate, endTime) ||
+      LockAccess.reachableDay(endDate) <= this.loadedTo
+    ) {
+      return;
+    }
+    void this.loadBlocked(endDate);
+  }
+
+  /** The day itself, or the last day the access API gives blocked periods for when it is further away. */
+  private static reachableDay(day: string): string {
+    const last = addDays(clubhouseNow().date, MAX_BLOCKED_RANGE_DAYS);
+    return day < last ? day : last;
+  }
+
+  private static periodKey(period: FormValue['period']): string {
+    return [period.startDate, period.startTime, period.endDate, period.endTime].join('|');
   }
 
   /** Checked against the clubhouse clock at the moment of asking, so a stale page cannot pass a past start. */
@@ -215,6 +301,16 @@ export class LockAccess {
     } else if (isAmbiguousClubhouseTime(period.endDate, period.endTime)) {
       errors.end = messages.endAmbiguous;
     }
+    if (
+      start &&
+      end &&
+      !errors.start &&
+      !errors.end &&
+      (overlapsBlockedPeriod(this.blocked(), start, end) ||
+        this.refusedPeriod() === LockAccess.periodKey(period))
+    ) {
+      errors.period = messages.periodReserved;
+    }
     if (reason.trim().length < this.content.reasonMinLength) {
       errors.reason = messages.reason;
     }
@@ -234,8 +330,9 @@ export class LockAccess {
   /** The summary links point at a field's group; focus its first control. */
   protected focusField(event: Event, id: string): void {
     event.preventDefault();
-    const target = document.getElementById(id)?.querySelector<HTMLElement>('input, textarea');
-    target?.focus();
+    const group = document.getElementById(id);
+    // The blocked periods hold no input: the group itself takes the focus.
+    (group?.querySelector<HTMLElement>('input, textarea') ?? group)?.focus();
   }
 
   protected async submit(): Promise<void> {
@@ -250,12 +347,17 @@ export class LockAccess {
     }
 
     const { request, local } = this.toRequest();
+    const period = LockAccess.periodKey(this.form.getRawValue().period);
     this.status.set('submitting');
     this.form.disable();
     try {
       await this.service.submit(request);
     } catch (error) {
-      this.fail(error);
+      if (error instanceof PeriodReservedError) {
+        this.refuse(period, request);
+      } else {
+        this.fail(error);
+      }
       return;
     } finally {
       this.form.enable({ emitEvent: false });
@@ -263,6 +365,19 @@ export class LockAccess {
     this.sent.set(this.toSent(request, local));
     this.status.set('success');
     afterNextRender(() => this.sentHeading()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  /**
+   * The clubhouse is rented in the period, which the list on the page did not show (yet). Shows the
+   * same error as for a period the list shows, and loads the rented times again.
+   */
+  private refuse(period: string, request: LockAccessRequest): void {
+    this.refusedPeriod.set(period);
+    this.status.set('idle');
+    this.attempt.update((count) => count + 1);
+    const end = clubhouseNow(new Date(request.end).getTime()).date;
+    void this.loadBlocked(LockAccess.reachableDay(end) > this.loadedTo ? end : this.loadedTo);
+    afterNextRender(() => this.summary()?.nativeElement.focus(), { injector: this.injector });
   }
 
   /** Shows why the submit failed and moves focus to it: the button is below the form, where the message would go unseen. */

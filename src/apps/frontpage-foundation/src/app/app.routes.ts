@@ -6,6 +6,8 @@ import { SiteLayout } from './layout/site-layout/site-layout';
 import { AccessRequestService } from './access-requests/access-request.service';
 import { HttpAccessRequestService } from './access-requests/http-access-request.service';
 import { HttpLockAccessRequestService } from './lock-access/http-lock-access-request.service';
+import { BlockedPeriodsService } from './lock-access/blocked-periods.service';
+import { HttpBlockedPeriodsService } from './lock-access/http-blocked-periods.service';
 import { LockAccessRequestService } from './lock-access/lock-access-request.service';
 
 export const routes: Routes = [
@@ -34,7 +36,10 @@ export const routes: Routes = [
     },
     // Members only: signed-out visitors go to /inloggen and come back here afterwards.
     canActivate: [requireSession],
-    providers: [{ provide: LockAccessRequestService, useClass: HttpLockAccessRequestService }],
+    providers: [
+      { provide: LockAccessRequestService, useClass: HttpLockAccessRequestService },
+      { provide: BlockedPeriodsService, useClass: HttpBlockedPeriodsService },
+    ],
     loadComponent: () => import('./pages/lock-access/lock-access').then((m) => m.LockAccess),
   },
   {
