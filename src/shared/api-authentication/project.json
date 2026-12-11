@@ -1,0 +1,41 @@
+{
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "name": "api-authentication",
+  "projectType": "library",
+  "namedInputs": {
+    "default": [
+      "{projectRoot}/**/*",
+      "!{projectRoot}/**/*.md",
+      "!{projectRoot}/**/bin/**/*",
+      "!{projectRoot}/**/obj/**/*",
+      "!{projectRoot}/**/TestResults/**/*",
+      "{workspaceRoot}/Scpp.slnx",
+      "sharedGlobals"
+    ]
+  },
+  "targets": {
+    "restore": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "node eng/dotnet.mjs restore src/shared/api-authentication/Scpp.Shared.Api.Authentication.slnx"
+      }
+    },
+    "build": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["restore"],
+      "options": {
+        "command": "node eng/dotnet.mjs build src/shared/api-authentication/Scpp.Shared.Api.Authentication.slnx"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["build"],
+      "options": {
+        "command": "node eng/dotnet.mjs test src/shared/api-authentication/Scpp.Shared.Api.Authentication.slnx"
+      }
+    }
+  }
+}
