@@ -49,6 +49,12 @@ locals {
         Auth__Permissions__0__Name      = "access-requests.manage"
         Auth__Permissions__0__Groups__0 = "stichting@scpp.nl"
         Auth__Permissions__0__Groups__1 = "bestuur@blokhutdewildert.nl"
+
+        # The same groups may manage reservations. It is a permission of its own, so a rental team
+        # can replace these groups later by changing only these lines.
+        Auth__Permissions__1__Name      = "bookings.manage"
+        Auth__Permissions__1__Groups__0 = "stichting@scpp.nl"
+        Auth__Permissions__1__Groups__1 = "bestuur@blokhutdewildert.nl"
       }
       additional_secrets = {
         AUTH_GOOGLE_CLIENT_SECRET = google_secret_manager_secret.auth_google_client_secret.secret_id
@@ -101,8 +107,16 @@ locals {
     }
     "booking-api" = {
       additional_env = {
-        BookingEmail__From = "noreply@scpp.nl"
-        BookingEmail__To   = "verhuur@scpp.nl"
+        # Tokens come from the auth API, which publishes the keys that verify them.
+        Booking__Auth__Issuer   = "https://auth.blokhutdewildert.nl"
+        Booking__Auth__Audience = "https://api.blokhutdewildert.nl"
+        # The permission that lets a user manage reservations. The auth API maps it to Workspace
+        # groups in Auth__Permissions__1__Groups__n.
+        Booking__ManagePermission = "bookings.manage"
+        BookingEmail__From        = "noreply@scpp.nl"
+        BookingEmail__To          = "verhuur@scpp.nl"
+        # Where the mail to the rental team links to: the reservation page of the foundation site.
+        BookingEmail__ManageUrl = "https://blokhutdewildert.nl/beheer/reserveringen"
       }
       additional_secrets = {
         BOOKING_GMAIL_OAUTH_JSON = google_secret_manager_secret.booking_gmail_oauth.secret_id
