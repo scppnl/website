@@ -109,7 +109,9 @@ booking URL. This rebuilds/deploys the websites without publishing API images.
 Keep the existing booking JSON fields and append `turnstileToken`, a nonblank
 string of at most 2,048 characters, obtained from the widget for this attempt, and
 `submissionId`, a lowercase UUID the form makes once per filled-in request (missing or
-malformed: `400` with `error.fields.submissionId`).
+malformed: `400` with `error.fields.submissionId`). It is required on purpose, so every stored booking is retry-safe. The
+cost is at the rollout: the site is deployed after the API, so a form of the previous site (or a tab that was opened before
+the new site) gets this `400` until the page is reloaded; nothing is stored then.
 Validation failures return `400` `validation-failed` with `error.fields`. Every response is
 the shared envelope `{ "data", "error", "trace" }` with an `X-Trace-Id` header (see the
 [api-hosting README](../../shared/api-hosting/README.md)). After field validation the API

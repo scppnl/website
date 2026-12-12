@@ -8,7 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.0.5] - 2026-12-12
 
 Needs `Booking__Firestore__ProjectId` (Terraform sets it): apply Terraform before this image is deployed, or the API does
-not start. The website sends `submissionId` from foundation site 1.0.11; deploy this API first.
+not start. The website sends `submissionId` from foundation site 1.0.12. `submissionId` stays required: a form of the
+previous site gets `400` from this API until the new site is live, and from tabs that were open before it until they are
+reloaded. A booking that fails that way is not stored; the renter can send it again after a reload.
 
 ### Added
 
