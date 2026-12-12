@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Rebuilt on api-hosting 0.0.3, which adds an `ApiResults.Error` overload with `fields`. The API is unchanged.
 
+### Security
+
+- Uses `Microsoft.Bcl.Cryptography` 10.0.16. The 10.0.2 that `Microsoft.IdentityModel.Tokens` 8.23.0 brings in has a known
+  high severity vulnerability (GHSA-jhxf-6qff-p2jg), which failed the restore of this API.
+
 ## [1.0.10] - 2026-12-08
 
 ### Fixed
