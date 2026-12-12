@@ -1,7 +1,8 @@
-import { afterNextRender, Component, effect, inject, signal } from '@angular/core';
+import { afterNextRender, Component, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationStart, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthSessionService } from '../../auth/auth-session.service';
+import { canManageAccessRequests, canManageBookings } from '../../auth/permissions';
 import { returnQuery } from '../../auth/return-paths';
 import { foundation } from '../../content/site-content';
 import { Icon } from '../../shared/icon/icon';
@@ -21,7 +22,7 @@ import { Logo } from '../../shared/logo/logo';
   template: `
     <header class="header">
       <div class="header__inner">
-        <a class="brand" routerLink="/beheer/toegangsaanvragen">
+        <a class="brand" routerLink="/beheer">
           <app-logo [size]="40" />
           <span class="brand__name">
             <span class="brand__prefix">Stichting · beheer</span>
@@ -42,12 +43,22 @@ import { Logo } from '../../shared/logo/logo';
           </button>
 
           <nav id="admin-nav" class="nav" aria-label="Beheermenu" [class.nav--open]="menuOpen()">
-            <a
-              routerLink="/beheer/toegangsaanvragen"
-              routerLinkActive="active"
-              ariaCurrentWhenActive="page"
-              >Toegangsaanvragen</a
-            >
+            @if (canManageAccess()) {
+              <a
+                routerLink="/beheer/toegangsaanvragen"
+                routerLinkActive="active"
+                ariaCurrentWhenActive="page"
+                >Toegangsaanvragen</a
+              >
+            }
+            @if (canManageReservations()) {
+              <a
+                routerLink="/beheer/reserveringen"
+                routerLinkActive="active"
+                ariaCurrentWhenActive="page"
+                >Reserveringen</a
+              >
+            }
             <a routerLink="/">Naar de website</a>
             <div class="account">
               <span class="account__who" data-testid="account">{{ who() }}</span>
@@ -96,6 +107,13 @@ export class AdminLayout {
   protected readonly menuOpen = signal(false);
   protected readonly signingOut = signal(false);
   protected readonly signOutFailed = signal(false);
+  /** Each page is linked for the people who may use it. This only hides links: the APIs enforce access. */
+  protected readonly canManageAccess = computed(() =>
+    canManageAccessRequests(this.authSession.session()),
+  );
+  protected readonly canManageReservations = computed(() =>
+    canManageBookings(this.authSession.session()),
+  );
 
   constructor() {
     this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {

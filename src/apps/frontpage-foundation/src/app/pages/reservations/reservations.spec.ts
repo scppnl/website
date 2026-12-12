@@ -1,0 +1,805 @@
+import { TestBed } from '@angular/core/testing';
+import { Meta } from '@angular/platform-browser';
+import { provideRouter, Routes, TitleStrategy } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { routes } from '../../app.routes';
+import { AUTH_API_BASE_URL } from '../../auth/auth-api-config';
+import { AuthSession } from '../../auth/auth-session';
+import {
+  bookingManagerSession,
+  managerSession,
+  provideSessionStatus,
+} from '../../auth/auth-session-testing';
+import { SessionExpiredError } from '../../lock-access/lock-access-request.service';
+import { Reservation } from '../../reservations/reservation';
+import {
+  ReservationForbiddenError,
+  ReservationNotFoundError,
+  ReservationSlotTakenError,
+  ReservationStaleError,
+  ReservationTransitionError,
+  ReservationUnavailableError,
+  ReservationValidationError,
+} from '../../reservations/reservation-errors';
+import { ReservationService } from '../../reservations/reservation.service';
+import { FakeReservationService, sampleReservation } from '../../reservations/reservation-testing';
+import { SeoTitleStrategy } from '../../seo-title-strategy';
+
+const future = '2031-05-01';
+
+/** A reservation of someone, in the status the test needs. */
+function reservation(
+  id: string,
+  name: string,
+  patch: Partial<Reservation> = {},
+  organisation?: string,
+): Reservation {
+  const base = sampleReservation();
+  return sampleReservation({
+    id,
+    renter: {
+      ...base.renter,
+      name,
+      email: `${name.split(' ')[0].toLowerCase()}@example.org`,
+      ...(organisation !== undefined && { organisation }),
+    },
+    ...patch,
+  });
+}
+
+function sampleList(): Reservation[] {
+  return [
+    reservation('r-anna', 'Anna de Vries', { date: '2027-03-13' }),
+    reservation('r-bram', 'Bram Smit', { date: '2027-04-02', dayparts: ['avond'] }, ''),
+    reservation('r-carla', 'Carla Wolters', {
+      status: 'approved',
+      date: '2027-05-08',
+      history: [
+        { event: 'submitted', at: '2026-11-01T10:00:00Z' },
+        {
+          event: 'status-changed',
+          at: '2026-11-02T10:00:00Z',
+          by: 'karin@scpp.nl',
+          from: 'requested',
+          to: 'approved',
+          comment: 'Tot dan!',
+          notified: true,
+        },
+      ],
+    }),
+    reservation('r-daan', 'Daan Bos', { status: 'rejected' }),
+  ];
+}
+
+/** The real routes, with the in-memory service where the page asks for the booking API. */
+function routesWith(service: () => ReservationService): Routes {
+  const beheer = routes.find((route) => route.path === 'beheer')!;
+  return [
+    {
+      ...beheer,
+      children: beheer.children!.map((child) =>
+        child.path === 'reserveringen'
+          ? { ...child, providers: [{ provide: ReservationService, useFactory: service }] }
+          : child,
+      ),
+    },
+  ];
+}
+
+/** Lets the service's promises finish, then renders what they changed. */
+async function settle(harness: RouterTestingHarness) {
+  await new Promise((resolve) => setTimeout(resolve));
+  await harness.fixture.whenStable();
+  harness.detectChanges();
+}
+
+describe('foundation /beheer/reserveringen page', () => {
+  let harness: RouterTestingHarness;
+  let page: HTMLElement;
+  let service: FakeReservationService;
+
+  interface RenderOptions {
+    readonly items?: Reservation[];
+    /** Runs before the page asks for the reservations: make something fail. */
+    readonly configure?: (service: FakeReservationService) => void;
+    readonly session?: AuthSession;
+  }
+
+  async function render(options: RenderOptions = {}) {
+    service = new FakeReservationService(options.items ?? sampleList());
+    options.configure?.(service);
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routesWith(() => service)),
+        { provide: TitleStrategy, useClass: SeoTitleStrategy },
+        { provide: AUTH_API_BASE_URL, useValue: 'https://auth.example.nl' },
+        provideSessionStatus('signed-in', options.session ?? bookingManagerSession),
+      ],
+    });
+    harness = await RouterTestingHarness.create('/beheer/reserveringen');
+    await settle(harness);
+    page = harness.routeNativeElement as HTMLElement;
+  }
+
+  const text = (el: Element | null | undefined) =>
+    (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const $ = <T extends HTMLElement>(selector: string) => page.querySelector<T>(selector);
+  const rows = () => Array.from(page.querySelectorAll<HTMLElement>('app-reservation-row'));
+  const caption = () => text($('.list__caption'));
+  const alert = () => text($('main > * .alert, .page > .alert'));
+  const toast = () => text($('.toast'));
+  const button = (label: string) =>
+    Array.from(page.querySelectorAll<HTMLElement>('button, a')).find((el) =>
+      text(el).startsWith(label),
+    ) as HTMLElement;
+  const tabCount = (label: string) => text(button(label).querySelector('.tab__count'));
+
+  async function click(el: HTMLElement) {
+    el.click();
+    await settle(harness);
+  }
+
+  async function type(selector: string, value: string) {
+    const field = $<HTMLInputElement | HTMLTextAreaElement>(selector)!;
+    field.value = value;
+    field.dispatchEvent(new Event('input'));
+    await settle(harness);
+  }
+
+  async function choose(selector: string, value: string) {
+    const field = $<HTMLSelectElement>(selector)!;
+    field.value = value;
+    field.dispatchEvent(new Event('change'));
+    await settle(harness);
+  }
+
+  async function tick(selector: string, checked: boolean) {
+    const field = $<HTMLInputElement>(selector)!;
+    field.checked = checked;
+    field.dispatchEvent(new Event('change'));
+    await settle(harness);
+  }
+
+  /** Opens the row of the reservation with this renter name. */
+  async function open(name: string) {
+    const row = rows().find((item) => text(item).includes(name))!;
+    await click(row.querySelector('button')!);
+  }
+
+  const submit = () => click($<HTMLButtonElement>('button[type="submit"]')!);
+
+  it('is prerenderable: the heading is there before any data, and the page is not indexed', async () => {
+    await render();
+    expect(text($('h1'))).toBe('Reserveringen');
+    expect(TestBed.inject(Meta).getTag('name="robots"')?.content).toBe('noindex');
+  });
+
+  it('lists the requested reservations first, with a count per status', async () => {
+    await render();
+
+    expect(caption()).toBe('2 aangevraagde reserveringen');
+    expect(rows().map((row) => text(row.querySelector('.row__name')))).toEqual([
+      'Anna de Vries',
+      'Bram Smit',
+    ]);
+    expect(tabCount('Aangevraagd')).toBe('2');
+    expect(tabCount('Goedgekeurd')).toBe('1');
+    expect(tabCount('Afgerond')).toBe('0');
+    expect(tabCount('Afgewezen')).toBe('1');
+    expect(tabCount('Geannuleerd')).toBe('0');
+    expect(tabCount('Alle')).toBe('4');
+    expect(button('Aangevraagd').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('shows when and what is rented in each row', async () => {
+    await render();
+
+    const first = text(rows()[0]);
+    expect(first).toContain('Basisschool De Bosrand');
+    expect(first).toContain('Ochtend en middag · 08:00 – 17:00');
+    expect(first).toContain('Groot gebouw · 30 personen');
+    expect(first).toContain('Aangevraagd');
+    // Without an organisation the address says who it is.
+    expect(text(rows()[1])).toContain('bram@example.org');
+  });
+
+  it('switches status and says when there is nothing in it', async () => {
+    await render();
+
+    await click(button('Goedgekeurd'));
+    expect(caption()).toBe('1 goedgekeurde reservering');
+    expect(text(rows()[0])).toContain('Carla Wolters');
+
+    await click(button('Afgerond'));
+    expect(rows()).toHaveLength(0);
+    expect(text($('.empty'))).toContain('Geen afgeronde reserveringen');
+
+    await click(button('Alle'));
+    expect(rows()).toHaveLength(4);
+  });
+
+  describe('a reservation', () => {
+    it('shows the renter, the rental and the history of the reservation that was opened', async () => {
+      await render();
+      expect($('.detail__empty')).toBeTruthy();
+
+      await open('Anna');
+
+      const panel = text($('app-reservation-panel'));
+      expect(panel).toContain('Anna de Vries');
+      expect(panel).toContain('anna@example.org');
+      expect(panel).toContain('0612345678');
+      expect(panel).toContain('Groot gebouw');
+      expect(panel).toContain('School');
+      expect(panel).toContain('30 personen');
+      expect(panel).toContain('Schoolreisje');
+      expect(panel).toContain('Aangevraagd via het formulier');
+      expect(panel).toContain('houdt geen dagdelen vast');
+      expect(rows()[0].querySelector('button')!.getAttribute('aria-current')).toBe('true');
+    });
+
+    it('offers what the status allows: approve, reject or cancel a request', async () => {
+      await render();
+      await open('Anna');
+
+      const labels = Array.from(page.querySelectorAll('.actions button')).map((el) => text(el));
+      expect(labels).toEqual(['Goedkeuren', 'Afwijzen', 'Annuleren']);
+    });
+
+    it('offers to complete or cancel an approved reservation, and to take the latest change back', async () => {
+      await render();
+      await click(button('Goedgekeurd'));
+      await open('Carla');
+
+      const labels = Array.from(page.querySelectorAll('.actions button')).map((el) => text(el));
+      expect(labels).toEqual(['Afronden', 'Annuleren', 'Laatste wijziging ongedaan maken']);
+      expect(text($('app-reservation-panel'))).toContain('houdt de dagdelen vast');
+      expect(text($('app-reservation-panel'))).toContain('Tot dan!');
+      expect(text($('app-reservation-panel'))).toContain('Huurder gemaild');
+    });
+
+    it('has no way forward for a rejected reservation except taking the rejection back', async () => {
+      await render();
+      await click(button('Afgewezen'));
+      await open('Daan');
+
+      expect(Array.from(page.querySelectorAll('.actions button')).map((el) => text(el))).toEqual([]);
+      expect(text($('app-reservation-panel'))).toContain('geen volgende stap');
+    });
+
+    it('goes back to the list on a phone', async () => {
+      await render();
+      await open('Anna');
+      expect($('.page')!.classList.contains('page--detail')).toBe(true);
+
+      await click(button('Terug naar de lijst'));
+
+      expect($('.page')!.classList.contains('page--detail')).toBe(false);
+      expect($('.detail__empty')).toBeTruthy();
+    });
+  });
+
+  describe('changing the status', () => {
+    it('approves with a comment and a mail, naming the revision it saw', async () => {
+      await render();
+      await open('Anna');
+      await click(button('Goedkeuren'));
+
+      await type('#status-comment', 'Prima, tot dan.');
+      expect($<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(true);
+      await submit();
+
+      expect(service.statusCalls).toEqual([
+        {
+          id: 'r-anna',
+          change: { status: 'approved', comment: 'Prima, tot dan.', notify: true },
+          revision: 'r1',
+        },
+      ]);
+      expect(toast()).toContain('Reservering van Anna de Vries is nu goedgekeurd.');
+      expect(toast()).toContain('De huurder is per e-mail op de hoogte gebracht.');
+      expect(tabCount('Aangevraagd')).toBe('1');
+      expect(tabCount('Goedgekeurd')).toBe('2');
+      expect(text($('app-reservation-panel .badge'))).toBe('Goedgekeurd');
+      expect(caption()).toBe('1 aangevraagde reservering');
+    });
+
+    it('sends no mail unless it is ticked', async () => {
+      await render();
+      await open('Anna');
+      await click(button('Goedkeuren'));
+      await tick('input[type="checkbox"]', false);
+      expect(text($('.status__mail'))).toContain('Er gaat geen e-mail naar de huurder.');
+      await submit();
+
+      expect(service.statusCalls[0].change.notify).toBe(false);
+      expect(toast()).not.toContain('e-mail');
+    });
+
+    it('warns that approving takes the dayparts', async () => {
+      await render();
+      await open('Anna');
+      await click(button('Goedkeuren'));
+      expect(text($('.status'))).toContain('houden de dagdelen vast');
+
+      await click(button('Annuleren'));
+      expect($('.status')).toBeNull();
+      await click(button('Afwijzen'));
+      expect(text($('.status'))).not.toContain('houden de dagdelen vast');
+    });
+
+    it('does not save a comment that is too long', async () => {
+      await render();
+      await open('Anna');
+      await click(button('Goedkeuren'));
+
+      await type('#status-comment', 'x'.repeat(1001));
+      expect(text($('.count'))).toBe('1001 van maximaal 1000 tekens');
+      await submit();
+
+      expect(service.statusCalls).toEqual([]);
+    });
+
+    it('takes the change back from the banner, on the revision the change returned, without a mail', async () => {
+      await render();
+      await open('Anna');
+      await click(button('Goedkeuren'));
+      await submit();
+      const changed = service.items.find((item) => item.id === 'r-anna')!;
+
+      await click(button('Ongedaan maken'));
+
+      expect(service.statusCalls[1]).toEqual({
+        id: 'r-anna',
+        change: { status: 'requested', comment: '', notify: false },
+        revision: changed.revision,
+      });
+      expect(toast()).toContain('De wijziging is ongedaan gemaakt');
+      expect(toast()).toContain('weer aangevraagd');
+      expect(toast()).toContain('Een verstuurde e-mail haal je met ongedaan maken niet terug.');
+      expect(page.querySelector('.toast__undo')).toBeNull();
+      expect(tabCount('Aangevraagd')).toBe('2');
+    });
+
+    it('takes the latest change back from the panel, with the form for a comment and a mail', async () => {
+      await render();
+      await click(button('Goedgekeurd'));
+      await open('Carla');
+
+      await click(button('Laatste wijziging ongedaan maken'));
+      expect(text($('.status__target'))).toContain('Aangevraagd');
+      await tick('input[type="checkbox"]', false);
+      await submit();
+
+      expect(service.statusCalls[0]).toEqual({
+        id: 'r-carla',
+        change: { status: 'requested', comment: '', notify: false },
+        revision: 'r1',
+      });
+      expect(service.items.find((item) => item.id === 'r-carla')!.history.at(-1)!.event).toBe('undone');
+    });
+
+    it('tries a mail that was not accepted again, with the same change', async () => {
+      const failedMail = reservation('r-eva', 'Eva Mol', {
+        status: 'approved',
+        history: [
+          { event: 'submitted', at: '2026-11-01T10:00:00Z' },
+          {
+            event: 'status-changed',
+            at: '2026-11-02T10:00:00Z',
+            by: 'karin@scpp.nl',
+            from: 'requested',
+            to: 'approved',
+            comment: 'Tot dan!',
+            notified: false,
+          },
+        ],
+      });
+      await render({ items: [failedMail] });
+      await click(button('Goedgekeurd'));
+      await open('Eva');
+      expect(text($('.mailfail'))).toContain('kon niet worden verstuurd');
+
+      await click(button('E-mail opnieuw proberen'));
+
+      expect(service.statusCalls[0]).toEqual({
+        id: 'r-eva',
+        change: { status: 'approved', comment: 'Tot dan!', notify: true },
+        revision: 'r1',
+      });
+      expect(toast()).toContain('De huurder is per e-mail op de hoogte gebracht.');
+    });
+
+    it('says when the mail to the renter could not be sent, after a change that was saved', async () => {
+      await render();
+      const original = service.setStatus.bind(service);
+      service.setStatus = async (id, change, revision) => {
+        const updated = await original(id, change, revision);
+        const history = [...updated.history];
+        history[history.length - 1] = { ...history[history.length - 1], notified: false };
+        service.items = service.items.map((item) => (item.id === id ? { ...updated, history } : item));
+        return { ...updated, history };
+      };
+      await open('Anna');
+      await click(button('Goedkeuren'));
+      await submit();
+
+      expect(toast()).toContain('Reservering van Anna de Vries is nu goedgekeurd.');
+      expect(toast()).toContain('De e-mail aan de huurder kon niet worden verstuurd.');
+    });
+
+    it('closes the banner', async () => {
+      await render();
+      await open('Anna');
+      await click(button('Afwijzen'));
+      await submit();
+      expect(toast()).toContain('is nu afgewezen');
+
+      await click($<HTMLButtonElement>('.toast__close')!);
+
+      expect($('.toast')).toBeNull();
+    });
+  });
+
+  describe('when a change is refused', () => {
+    async function approveAnna(error: Error) {
+      await render();
+      await open('Anna');
+      await click(button('Goedkeuren'));
+      service.failNext(error);
+      // When somebody else was first, the list has the reservation as they left it: a newer revision.
+      if (error instanceof ReservationStaleError || error instanceof ReservationTransitionError) {
+        service.items = service.items.map((item) =>
+          item.id === 'r-anna' ? { ...item, revision: 'r9' } : item,
+        );
+      }
+      await submit();
+    }
+
+    it('says which dayparts are held when another reservation has them, and saves nothing', async () => {
+      await approveAnna(new ReservationSlotTakenError(['ochtend', 'middag']));
+
+      expect(alert()).toContain('Een andere reservering houdt al een van deze dagdelen vast: ochtend en middag.');
+      expect(service.items.find((item) => item.id === 'r-anna')!.status).toBe('requested');
+      // The form stays, so the choice can be made again.
+      expect($('.status')).toBeTruthy();
+      expect(service.listCalls).toBe(1);
+    });
+
+    it('looks at the list again when somebody else changed the reservation (412)', async () => {
+      await approveAnna(new ReservationStaleError());
+
+      expect(alert()).toContain('net door iemand anders gewijzigd');
+      expect(service.listCalls).toBe(2);
+      expect($('.status')).toBeNull();
+    });
+
+    it('looks at the list again when the status cannot move any more (409)', async () => {
+      await approveAnna(new ReservationTransitionError());
+
+      expect(alert()).toContain('kan niet naar die status');
+      expect(service.listCalls).toBe(2);
+    });
+
+    it('says when the reservation is gone, and shows the list without it', async () => {
+      await render();
+      await open('Anna');
+      await click(button('Goedkeuren'));
+      service.items = service.items.filter((item) => item.id !== 'r-anna');
+      service.failNext(new ReservationNotFoundError());
+      await submit();
+
+      expect(alert()).toContain('bestaat niet meer');
+      expect(text($('#reservation-not-found'))).toBe('Deze reservering bestaat niet meer');
+      expect(rows()).toHaveLength(1);
+    });
+
+    it('says when nothing could be confirmed (503), and refreshes the list', async () => {
+      await approveAnna(new ReservationUnavailableError('trace'));
+
+      expect(alert()).toContain('Het opslaan kon niet worden bevestigd');
+      expect(service.listCalls).toBe(2);
+    });
+
+    it('offers to sign in again, in a new tab, when the session ended', async () => {
+      await approveAnna(new SessionExpiredError());
+
+      expect(alert()).toContain('Je bent niet meer ingelogd');
+      const link = $<HTMLAnchorElement>('.alert a')!;
+      expect(link.getAttribute('href')).toBe(
+        'https://auth.example.nl/auth/google?return=%2Fbeheer%2Freserveringen',
+      );
+      expect(link.getAttribute('target')).toBe('_blank');
+    });
+
+    it('says when the permission was taken away', async () => {
+      await approveAnna(new ReservationForbiddenError());
+
+      expect(alert()).toContain('Je mag reserveringen niet meer wijzigen');
+    });
+
+    it('stops changes until the list is refreshed when it cannot be refreshed after a failure', async () => {
+      await render();
+      await open('Anna');
+      await click(button('Goedkeuren'));
+      service.failNext(new ReservationUnavailableError(null));
+      service.failList(new ReservationUnavailableError(null));
+      await submit();
+
+      expect(text($('.page-alert'))).toContain('De lijst kon niet worden bijgewerkt');
+      expect(text($('.status'))).toContain('Werk eerst de lijst bij');
+      const calls = service.statusCalls.length;
+      await submit();
+      expect(service.statusCalls).toHaveLength(calls);
+
+      await click(button('Lijst bijwerken'));
+      expect($('.page-alert')).toBeNull();
+      expect(text($('.status'))).not.toContain('Werk eerst de lijst bij');
+    });
+  });
+
+  describe('editing', () => {
+    async function startEdit(name = 'Anna') {
+      await open(name);
+      await click(button('Gegevens wijzigen'));
+    }
+
+    it('fills the form with the details the reservation has', async () => {
+      await render();
+      await startEdit();
+
+      expect($<HTMLInputElement>('#res-name')!.value).toBe('Anna de Vries');
+      expect($<HTMLInputElement>('#res-email')!.value).toBe('anna@example.org');
+      expect($<HTMLSelectElement>('#res-building')!.value).toBe('groot');
+      expect($<HTMLSelectElement>('#res-group')!.value).toBe('school');
+      expect($<HTMLInputElement>('#res-date')!.value).toBe('2027-03-13');
+      expect($<HTMLInputElement>('#res-guests')!.value).toBe('30');
+      expect(
+        Array.from(page.querySelectorAll<HTMLInputElement>('.dayparts input')).map((el) => el.checked),
+      ).toEqual([true, true, false]);
+      expect($('#res-status')).toBeNull();
+    });
+
+    it('replaces all details, naming the revision, and shows the result', async () => {
+      await render();
+      await startEdit();
+
+      await type('#res-guests', '12');
+      await type('#res-remarks', 'Alleen de ochtend');
+      await tick('.dayparts label:nth-child(2) input', false);
+      await submit();
+
+      expect(service.editCalls).toEqual([
+        {
+          id: 'r-anna',
+          revision: 'r1',
+          details: {
+            name: 'Anna de Vries',
+            organisation: 'Basisschool De Bosrand',
+            email: 'anna@example.org',
+            phone: '0612345678',
+            building: 'groot',
+            groupType: 'school',
+            date: '2027-03-13',
+            dayparts: ['ochtend'],
+            guests: 12,
+            remarks: 'Alleen de ochtend',
+          },
+        },
+      ]);
+      expect(toast()).toContain('De gegevens van Anna de Vries zijn gewijzigd.');
+      expect(text($('app-reservation-panel'))).toContain('12 personen');
+      expect(text($('app-reservation-panel'))).toContain('wijzigde de gegevens');
+      expect($('app-reservation-form')).toBeNull();
+    });
+
+    it('checks the input before sending anything', async () => {
+      await render();
+      await startEdit();
+
+      await type('#res-name', '  ');
+      await type('#res-email', 'geen-adres');
+      await type('#res-guests', '46');
+      await tick('.dayparts label:nth-child(1) input', false);
+      await tick('.dayparts label:nth-child(2) input', false);
+      await submit();
+
+      expect(service.editCalls).toEqual([]);
+      const form = text($('app-reservation-form'));
+      expect(form).toContain('Vul een naam in.');
+      expect(form).toContain('Vul een geldig e-mailadres in.');
+      expect(form).toContain('Vul een aantal tussen 1 en 45 in.');
+      expect(form).toContain('Kies minstens één dagdeel.');
+      expect(form).toContain('Controleer de gegevens.');
+      expect($('#res-name')!.getAttribute('aria-invalid')).toBe('true');
+    });
+
+    it('lets the date stay as it is when that is in the past, and refuses a new date in the past', async () => {
+      const old = reservation('r-old', 'Oud Gast', { date: '2020-06-06' });
+      await render({ items: [old] });
+      await click(button('Alle'));
+      await startEdit('Oud');
+
+      await type('#res-guests', '10');
+      await submit();
+      expect(service.editCalls).toHaveLength(1);
+
+      await click(button('Gegevens wijzigen'));
+      await type('#res-date', '2020-07-07');
+      await submit();
+      expect(service.editCalls).toHaveLength(1);
+      expect(text($('app-reservation-form'))).toContain('Kies vandaag of een datum in de toekomst.');
+    });
+
+    it('shows what the API refused next to the field', async () => {
+      await render();
+      await startEdit();
+      service.failNext(new ReservationValidationError({ email: ['A valid email address is required.'] }));
+      await submit();
+
+      expect(alert()).toContain('De gegevens zijn niet aangenomen.');
+      expect(text($('app-reservation-form'))).toContain('A valid email address is required.');
+      expect($('app-reservation-form')).toBeTruthy();
+    });
+
+    it('says which dayparts are held, and keeps the form so the choice can change', async () => {
+      await render();
+      await startEdit();
+      await tick('.dayparts label:nth-child(3) input', true);
+      service.failNext(new ReservationSlotTakenError(['avond']));
+      await submit();
+
+      expect(alert()).toContain('avond');
+      expect(alert()).toContain('Er is niets opgeslagen.');
+      expect($('app-reservation-form')).toBeTruthy();
+    });
+
+    it('closes the form for the reservation as it is now when someone else changed it first', async () => {
+      await render();
+      await startEdit();
+      service.failNext(new ReservationStaleError());
+      await submit();
+
+      expect(alert()).toContain('net door iemand anders gewijzigd');
+      expect($('app-reservation-form')).toBeNull();
+      expect($('app-reservation-panel')).toBeTruthy();
+    });
+
+    it('cancels without saving', async () => {
+      await render();
+      await startEdit();
+
+      await click(button('Annuleren'));
+
+      expect($('app-reservation-form')).toBeNull();
+      expect(service.editCalls).toEqual([]);
+    });
+  });
+
+  describe('adding a reservation', () => {
+    async function fill(status = 'requested') {
+      await click(button('Reservering toevoegen'));
+      await choose('#res-status', status);
+      await type('#res-name', 'Els Peters');
+      await type('#res-email', 'els@example.org');
+      await type('#res-phone', '0611111111');
+      await choose('#res-building', 'klein');
+      await choose('#res-group', 'family');
+      await type('#res-date', future);
+      await type('#res-guests', '20');
+      await tick('.dayparts label:nth-child(3) input', true);
+    }
+
+    it('starts empty, with the status the reservation begins as', async () => {
+      await render();
+      await click(button('Reservering toevoegen'));
+
+      expect(text($('app-reservation-form h2'))).toBe('Reservering toevoegen');
+      expect($<HTMLInputElement>('#res-name')!.value).toBe('');
+      expect(
+        Array.from(page.querySelectorAll('#res-status option')).map((el) => text(el)),
+      ).toEqual(['Aangevraagd', 'Goedgekeurd (houdt de dagdelen vast)']);
+      expect($<HTMLSelectElement>('#res-status')!.value).toBe('requested');
+    });
+
+    it('adds it as approved, shows it and says what happened, without any mail', async () => {
+      await render();
+      await fill('approved');
+      await submit();
+
+      expect(service.addCalls).toEqual([
+        {
+          status: 'approved',
+          name: 'Els Peters',
+          organisation: '',
+          email: 'els@example.org',
+          phone: '0611111111',
+          building: 'klein',
+          groupType: 'family',
+          date: future,
+          dayparts: ['avond'],
+          guests: 20,
+          remarks: '',
+        },
+      ]);
+      expect(toast()).toContain('De reservering van Els Peters is toegevoegd als goedgekeurd.');
+      // The list shows the tab of its status, with the new reservation, open.
+      expect(caption()).toBe('2 goedgekeurde reserveringen');
+      expect(text($('app-reservation-panel h2'))).toBe('Els Peters');
+      expect(text($('app-reservation-panel'))).toContain('Door beheer toegevoegd');
+      expect($('.toast__undo')).toBeNull();
+    });
+
+    it('adds it as requested by default', async () => {
+      await render();
+      await fill();
+      await submit();
+
+      expect(service.addCalls[0].status).toBe('requested');
+      expect(caption()).toBe('3 aangevraagde reserveringen');
+    });
+
+    it('refuses a date in the past before sending it', async () => {
+      await render();
+      await fill();
+      await type('#res-date', '2020-01-01');
+      await submit();
+
+      expect(service.addCalls).toEqual([]);
+      expect(text($('app-reservation-form'))).toContain('Kies vandaag of een datum in de toekomst.');
+    });
+
+    it('says which dayparts are held when it is added as approved', async () => {
+      await render();
+      await fill('approved');
+      service.failNext(new ReservationSlotTakenError(['avond']));
+      await submit();
+
+      expect(alert()).toContain('avond');
+      expect(rows()).toHaveLength(2);
+      expect($('app-reservation-form')).toBeTruthy();
+    });
+
+    it('cancels without adding', async () => {
+      await render();
+      await click(button('Reservering toevoegen'));
+
+      await click(button('Annuleren'));
+
+      expect($('app-reservation-form')).toBeNull();
+      expect(service.addCalls).toEqual([]);
+    });
+  });
+
+  describe('when the list cannot be shown', () => {
+    it('explains that this account may not manage reservations, without asking the API', async () => {
+      await render({ session: managerSession });
+
+      expect(text($('.state'))).toContain('Je mag geen reserveringen beheren');
+      expect(text($('.state'))).toContain('jan@scpp.nl');
+      expect(service.listCalls).toBe(0);
+      expect(button('Reservering toevoegen')).toBeUndefined();
+    });
+
+    it('says the API refused the list (403)', async () => {
+      await render({ configure: (fake) => fake.failList(new ReservationForbiddenError()) });
+
+      expect(text($('.state'))).toContain('Je mag geen reserveringen beheren');
+    });
+
+    it('offers to try again, with the code to quote, when the list could not be loaded', async () => {
+      await render({
+        configure: (fake) => fake.failList(new ReservationUnavailableError('4bf92f35')),
+      });
+
+      expect(text($('.state'))).toContain('De reserveringen konden niet worden geladen');
+      expect(text($('.state__code'))).toBe('Code: 4bf92f35');
+      expect(button('Reservering toevoegen')).toBeUndefined();
+
+      await click(button('Opnieuw proberen'));
+
+      expect($('.state')).toBeNull();
+      expect(rows()).toHaveLength(2);
+    });
+  });
+});
