@@ -1,0 +1,93 @@
+import type { BuildingChoice, DaypartId } from '../booking/booking-request';
+import type { GroupType } from '../booking/booking-request';
+
+export type { BuildingChoice, DaypartId, GroupType };
+
+/** Where a reservation stands. Only `approved` and `completed` hold their dayparts. */
+export type ReservationStatus = 'requested' | 'approved' | 'completed' | 'rejected' | 'cancelled';
+
+export const RESERVATION_STATUSES: readonly ReservationStatus[] = [
+  'requested',
+  'approved',
+  'completed',
+  'rejected',
+  'cancelled',
+];
+
+/** How a reservation came in: through the form, or added by a manager. */
+export type ReservationSource = 'form' | 'manager';
+
+export interface ReservationRenter {
+  readonly name: string;
+  readonly organisation: string;
+  readonly email: string;
+  readonly phone: string;
+}
+
+/** The latest status change or undo, by a manager. */
+export interface ReservationStatusChange {
+  readonly by: string;
+  readonly at: string;
+  readonly comment: string;
+  /** The mail to the renter was accepted. */
+  readonly notified: boolean;
+}
+
+export type ReservationEvent = 'submitted' | 'added' | 'status-changed' | 'undone' | 'edited';
+
+export interface ReservationHistoryEntry {
+  readonly event: ReservationEvent;
+  readonly at: string;
+  readonly by?: string;
+  readonly from?: ReservationStatus;
+  readonly to?: ReservationStatus;
+  readonly comment?: string;
+  readonly notified?: boolean;
+}
+
+/** A reservation as the booking API answers it (`BookingDto`). */
+export interface Reservation {
+  readonly id: string;
+  readonly status: ReservationStatus;
+  readonly source: ReservationSource;
+  readonly renter: ReservationRenter;
+  readonly building: BuildingChoice;
+  readonly groupType: GroupType;
+  /** `yyyy-MM-dd`, the rental day. */
+  readonly date: string;
+  /** In day order. */
+  readonly dayparts: readonly DaypartId[];
+  readonly guests: number;
+  readonly remarks: string;
+  readonly submittedAt: string;
+  readonly statusChange?: ReservationStatusChange;
+  readonly history: readonly ReservationHistoryEntry[];
+  /** The version this answer shows. Every change names it, so the API can refuse a change made on an older view. */
+  readonly revision: string;
+}
+
+/** All details of a reservation that an edit replaces: the renter and the rental, never the status. */
+export interface ReservationDetails {
+  readonly name: string;
+  readonly organisation: string;
+  readonly email: string;
+  readonly phone: string;
+  readonly building: BuildingChoice;
+  readonly groupType: GroupType;
+  readonly date: string;
+  readonly dayparts: readonly DaypartId[];
+  readonly guests: number;
+  readonly remarks: string;
+}
+
+/** A reservation a manager adds by hand: it starts as requested, or approved. */
+export interface NewReservation extends ReservationDetails {
+  readonly status: 'requested' | 'approved';
+}
+
+/** The move to a status, with what to record and whether to mail the renter. */
+export interface StatusChange {
+  readonly status: ReservationStatus;
+  readonly comment: string;
+  readonly notify: boolean;
+}
