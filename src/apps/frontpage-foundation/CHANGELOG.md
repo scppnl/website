@@ -28,6 +28,15 @@ Needs booking API 1.1.0 and auth API 1.1.0 (the permission `bookings.manage` and
 - The "Naar beheer" links appear for anyone with either management permission.
 - `/beheer/reserveringen` is a landing page after signing in (`RETURN_PATHS`).
 
+## [1.0.14] - 2026-12-12
+
+Works with access API 1.0.10 and later. The API is unchanged.
+
+### Changed
+
+- The warning in the form "Toegang aanvragen" about access at night now counts the small hours until 08.00 instead of
+  06.00. A period that starts before 08.00 gets the warning, which says "tot 08.00 uur".
+
 ## [1.0.13] - 2026-12-12
 
 Works with access API 1.0.10 and later; the mail with a link to one request needs access API 1.0.12, and signing in
