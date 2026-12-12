@@ -1,4 +1,6 @@
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace Scpp.Shared.Firestore.UnitTests;
 
@@ -46,5 +48,31 @@ public sealed class FirestoreSettingsTests
             FirestoreSettings.Load(Configuration("scpp-test", "localhost:8080"), new TestEnvironment("Production"), "Booking:Firestore"));
         Assert.ThrowsExactly<InvalidOperationException>(() =>
             FirestoreSettings.Load(Configuration("scpp-test", "evil.example/path"), new TestEnvironment("Development"), "Booking:Firestore"));
+    }
+
+    [TestMethod]
+    public async Task AMissingProjectIdStopsTheHostFromStarting()
+    {
+        var builder = Host.CreateApplicationBuilder(["--environment", "Production"]);
+        builder.Services.AddFirestore("Booking:Firestore");
+        using var host = builder.Build();
+
+        var exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => host.StartAsync());
+
+        StringAssert.Contains(exception.Message, "Booking:Firestore:ProjectId");
+    }
+
+    [TestMethod]
+    public async Task AProjectIdLetsTheHostStartAndTheClientBeResolved()
+    {
+        var builder = Host.CreateApplicationBuilder(["--environment", "Production"]);
+        builder.Configuration["Booking:Firestore:ProjectId"] = "websites-514515";
+        builder.Services.AddFirestore("Booking:Firestore");
+        using var host = builder.Build();
+
+        await host.StartAsync();
+
+        Assert.IsNotNull(host.Services.GetRequiredService<FirestoreClient>());
+        await host.StopAsync();
     }
 }

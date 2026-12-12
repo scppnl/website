@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace Scpp.Shared.Firestore.UnitTests;
 
@@ -24,7 +25,9 @@ internal sealed class FirestoreHarness : IDisposable
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton<TimeProvider>(Clock);
-        services.AddFirestore(configuration, new TestEnvironment(emulator is null ? "Production" : "Development"), "Test:Firestore");
+        services.AddSingleton<IConfiguration>(configuration);
+        services.AddSingleton<IHostEnvironment>(new TestEnvironment(emulator is null ? "Production" : "Development"));
+        services.AddFirestore("Test:Firestore");
         services.AddHttpClient(FirestoreClients.Rest).ConfigurePrimaryHttpMessageHandler(() => Rest);
         services.AddHttpClient(FirestoreClients.Metadata).ConfigurePrimaryHttpMessageHandler(() => Metadata);
         provider = services.BuildServiceProvider();

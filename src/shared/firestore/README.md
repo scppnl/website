@@ -13,8 +13,9 @@ Changing it changes the image of each API that uses it, so **bump the version of
 ## Using it
 
 ```csharp
-// Setup: reads {section}:ProjectId now, so a missing project id stops the API from starting.
-builder.Services.AddFirestore(builder.Configuration, builder.Environment, "Booking:Firestore");
+// Setup: a missing {section}:ProjectId stops the API from starting. The settings are read when first needed, so a test
+// can still change the configuration and replace the HTTP clients after this has run.
+builder.Services.AddFirestore("Booking:Firestore");
 
 // Create: never overwrites. A taken id answers AlreadyExists.
 var created = await firestore.CreateAsync("things", id,
