@@ -3,6 +3,12 @@ namespace Scpp.Foundation.Booking.Contracts;
 public sealed class BookingRequestDto
 {
     public string? TurnstileToken { get; init; }
+
+    /// <summary>
+    /// A lowercase UUID made once per filled-in form and kept across retries. It becomes the booking's id, so a retry never
+    /// stores a second booking.
+    /// </summary>
+    public string? SubmissionId { get; init; }
     public string? Name { get; init; }
     public string? Organisation { get; init; } = "";
     public string? Email { get; init; }

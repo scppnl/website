@@ -131,7 +131,7 @@ The host has no page for such an address: `public/_redirects` answers `/beheer/t
 prerendered list page (status 200, no redirect), the route is not prerendered (`app.routes.server.ts`) and
 `npm run check:hosting` checks the rule is in the build. Signing in leads back to the request: `/inloggen?return=` also
 accepts `/beheer/toegangsaanvragen/` and an id (exactly 20 letters and digits), which the auth API has to accept as
-well (auth API 1.0.5 and later; before that the visitor lands on the default page).
+well (auth API 1.0.6 and later; before that the visitor lands on the default page).
 
 ### Deciding and the e-mail
 

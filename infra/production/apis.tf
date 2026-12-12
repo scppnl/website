@@ -103,6 +103,9 @@ locals {
       additional_env = {
         BookingEmail__From = "noreply@scpp.nl"
         BookingEmail__To   = "verhuur@scpp.nl"
+        # The project whose Firestore database holds the bookings (`booking-requests`) and the
+        # dayparts they hold (`booking-slots`).
+        Booking__Firestore__ProjectId = local.project_id
       }
       additional_secrets = {
         BOOKING_GMAIL_OAUTH_JSON = google_secret_manager_secret.booking_gmail_oauth.secret_id

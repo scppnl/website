@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <Version>1.0.11</Version>
+    <Version>1.0.12</Version>
     <FileVersion>$(Version)</FileVersion>
     <AssemblyVersion>$(Version)</AssemblyVersion>
     <Nullable>enable</Nullable>
@@ -15,7 +15,8 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
     <PackageReference Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" Version="8.23.0" />
-    <!-- Pulled in by Microsoft.IdentityModel at 10.0.2, which has a known high severity vulnerability (GHSA-jhxf-6qff-p2jg, NU1903, an error in Release). -->
+    <!-- Microsoft.IdentityModel.Tokens 8.23.0 asks for 10.0.2, which has a known vulnerability (GHSA-jhxf-6qff-p2jg).
+         Only 10.0.16 and later is clear. Drop this reference once the IdentityModel packages ask for a fixed version. -->
     <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
   <ItemGroup>

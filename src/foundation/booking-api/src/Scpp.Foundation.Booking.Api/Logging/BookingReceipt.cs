@@ -5,6 +5,7 @@ namespace Scpp.Foundation.Booking.Api.Logging;
 // Explicitly list receipt fields so credentials cannot enter the existing submission log.
 internal sealed record BookingReceipt
 {
+    public string? BookingId { get; init; }
     public string? Name { get; init; }
     public string? Organisation { get; init; }
     public string? Email { get; init; }
@@ -17,7 +18,7 @@ internal sealed record BookingReceipt
     public string? Remarks { get; init; }
 
     internal static BookingReceipt From(BookingRequestDto request) => new() {
-        Name = request.Name, Organisation = request.Organisation, Email = request.Email, Phone = request.Phone,
+        BookingId = request.SubmissionId, Name = request.Name, Organisation = request.Organisation, Email = request.Email, Phone = request.Phone,
         Building = request.Building, GroupType = request.GroupType, Date = request.Date,
         Dayparts = request.Dayparts, Guests = request.Guests, Remarks = request.Remarks
     };

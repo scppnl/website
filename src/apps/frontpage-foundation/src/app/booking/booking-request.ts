@@ -4,6 +4,8 @@ export type { BuildingChoice, DaypartId };
 export type GroupType = 'family' | 'school' | 'business' | 'other';
 
 export interface BookingRequest {
+  /** A lowercase UUID, one per filled-in form: a retry of the same request sends the same id. */
+  readonly submissionId: string;
   readonly name: string;
   readonly organisation: string;
   readonly email: string;

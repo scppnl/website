@@ -595,6 +595,11 @@ export const bookingPage = {
   daypartsHint:
     'Kies één of meer dagdelen. U betaalt per dagdeel; een hele dag (ochtend + middag) telt als twee.',
   daypartsError: 'Kies minstens één dagdeel.',
+  daypartTaken: 'Niet beschikbaar',
+  daypartsTakenNotice:
+    'Een of meer dagdelen zijn al verhuurd op deze datum. Kies een ander dagdeel of een andere datum.',
+  slotTakenError:
+    'Een van de gekozen dagdelen is net verhuurd. Kies een ander dagdeel of een andere datum en verstuur uw aanvraag opnieuw.',
   remarksHint:
     'Wat voor activiteit plant u? Andere aankomst- of vertrektijden binnen uw dagdelen kunt u hier ook kwijt.',
   price: {

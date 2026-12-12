@@ -1,9 +1,10 @@
 # Foundation booking API
 
-The .NET 10 Native AOT API accepts `POST /bookings`. It validates booking
-fields and Turnstile verification before emailing the rental team, logging one
-receipt and returning `200` with an empty envelope. It does not store bookings. Receipt logs retain the existing booking
-fields, including contact details and remarks; tokens and secrets are excluded.
+The .NET 10 Native AOT API accepts `POST /bookings`. It validates the booking fields and the Turnstile
+verification, refuses a daypart that is already held, stores the booking in Firestore, emails the rental team,
+logs one receipt and answers `201` with the booking's id. `GET /bookings/availability` tells anyone which dayparts
+are held. Receipt logs retain the existing booking fields, including contact details and remarks; tokens and
+secrets are excluded. See [Storage](#storage-and-availability).
 
 ## Cloudflare and GitHub setup
 
@@ -82,6 +83,11 @@ Cors__AllowedOrigins__0=https://scpp-foundation.de-wildert-penp.workers.dev
 Cors__AllowedOrigins__1=https://blokhutdewildert.nl
 ```
 
+`Booking__Firestore__ProjectId` is the project whose Firestore database stores the bookings
+(`infra/production/apis.tf` sets it). The API does not start without it, so **apply Terraform before the
+image that needs it is deployed**: add the setting and the `booking-slots` TTL field first, then merge.
+See the [infra guide](../../../infra/README.md#firestore).
+
 Settings are required at startup in every environment. Outside Development,
 official test secrets and loopback hostnames are rejected. Allow outbound HTTPS to
 `challenges.cloudflare.com:443`; serve the API over HTTPS. Optional `remoteip` is
@@ -101,16 +107,20 @@ booking URL. This rebuilds/deploys the websites without publishing API images.
 ## Request and verification behavior
 
 Keep the existing booking JSON fields and append `turnstileToken`, a nonblank
-string of at most 2,048 characters, obtained from the widget for this attempt.
+string of at most 2,048 characters, obtained from the widget for this attempt, and
+`submissionId`, a lowercase UUID the form makes once per filled-in request (missing or
+malformed: `400` with `error.fields.submissionId`). It is required on purpose, so every stored booking is retry-safe. The
+cost is at the rollout: the site is deployed after the API, so a form of the previous site (or a tab that was opened before
+the new site) gets this `400` until the page is reloaded; nothing is stored then.
 Validation failures return `400` `validation-failed` with `error.fields`. Every response is
 the shared envelope `{ "data", "error", "trace" }` with an `X-Trace-Id` header (see the
 [api-hosting README](../../shared/api-hosting/README.md)). After field validation the API
 POSTs the secret and token to Cloudflare Siteverify with a ten-second timeout.
 Only `success: true`, action `booking`, and an exact allowed hostname are accepted.
 Rejected verification returns `403` `verification-failed`; provider errors/timeouts or malformed
-responses return `503` `unavailable`. Neither produces a booking receipt. Successful requests
-return `200` and log once only after Gmail accepts the email. Email failures
-return `503` without a receipt. Client cancellation propagates through verification
+responses return `503` `unavailable`. Neither stores a booking or produces a receipt. A successful
+request returns `201`, with `Location: /bookings/{id}` and `data { id, status }`, and logs once only after Gmail
+accepts the email. A failed email returns `503` without a receipt; the booking stays stored (see below). Client cancellation propagates through verification
 and OAuth acquisition. Once Gmail submission starts, the API finishes reading the
 response and records an accepted booking even if the visitor disconnects; the
 original 15-second email deadline still applies. Provider timeouts or process
@@ -119,13 +129,104 @@ failure can leave delivery uncertain, so retrying can still produce duplicates.
 The frontend prevents concurrent submissions, resets verification after every
 attempt, and preserves form values on failure. Tokens expire and are single use;
 obtain a fresh token for retries. Replay rejection is provided by Cloudflare and
-may be eventually consistent; it is not application-level booking idempotency.
+may be eventually consistent. Idempotency of a booking comes from the `submissionId`
+(below).
+
+## Storage and availability
+
+Every booking that passes validation and verification is stored, before the mail is sent, in the
+`booking-requests` collection of the project's `(default)` Firestore database. The document id is the
+`submissionId`. The API uses the Firestore REST API with its Cloud Run account's token
+(`Scpp.Shared.Firestore`); browsers never reach Firestore.
+
+`POST /bookings`, in this order:
+
+1. Validate (`400`), verify Turnstile (`403`, `503`).
+2. Read the held dayparts for the date. Any chosen daypart that is held: `409 slot-unavailable`, with
+   `error.fields.dayparts` naming them (in day order). Firestore unreachable: `503`.
+3. Create the booking (`status: requested`) with "must not exist". The id is already taken by the same
+   booking (every field the form sent equal): this is a retry, and the earlier document is used. Taken by
+   a different booking: `409 submission-conflict`. Firestore unreachable: `503`.
+4. Claim the mail: write `notificationClaimedAt` with the version that was read as the precondition, so of two requests
+   that read the same version only one gets it. A booking whose claim is younger than two minutes, or that loses the
+   claim, answers `503` (retryable) and sends nothing: that request's mail is being sent and its outcome is not known yet.
+5. Mail the rental team. Failure: the claim is released and the answer is `503`; the booking stays stored with
+   `teamNotified: false`, and a retry may send the mail at once.
+6. Mark `teamNotified: true` and remove the claim, log the receipt (which gains `bookingId`) and answer `201`.
+
+A retry of the same request (same `submissionId`, a new Turnstile token) therefore stores nothing twice, sends
+the mail only if the first one was not accepted, never sends it while another request is sending it, and answers `201`
+with the same id. Known edges: if marking `teamNotified` fails after the mail went out, the request still succeeds, the
+claim stays, and a retry after its two minutes mails the team a second time (so does a claim that was never released,
+when the process died after sending); and a retry can get `409 slot-unavailable` when another booking was approved for
+the daypart in between. A `requested` booking holds nothing: two requests for the same daypart can both be stored, and the
+approval (a later pull request) is the real guard.
+
+### Statuses
+
+`requested`, `approved`, `completed`, `rejected`, `cancelled`. Only `approved` and `completed` hold dayparts.
+This API only creates `requested` bookings.
+
+### Dayparts
+
+`ochtend` 08:00–12:00, `middag` 12:00–17:00 and `avond` 17:00–22:00, in the `Europe/Amsterdam` time zone.
+
+### Booking document (`booking-requests/{submissionId}`)
+
+Other code reads and writes this collection, so the shape is a contract.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `id` | string | Same as the document id |
+| `status` | string | One of the statuses above |
+| `source` | string | `form` |
+| `renter` | map | `name`, `organisation`, `email`, `phone` (strings; optional answers are empty) |
+| `building` | string | `klein`, `groot`, `beide` or `terrein` |
+| `groupType` | string | `family`, `school`, `business` or `other` |
+| `date` | string | `yyyy-MM-dd`, the rental day: today or later, up to `9999-09-30` (the end of the day three months later must be a date that exists) |
+| `dayparts` | array of string | In day order |
+| `guests` | integer | |
+| `remarks` | string | |
+| `submittedAt` | timestamp | |
+| `history` | array of map | `event` (`submitted`) and `at` (timestamp) |
+| `teamNotified` | boolean | The rental team's mail was accepted |
+| `notificationClaimedAt` | timestamp, absent when nobody holds it | When a request took the claim on the mail; a claim older than two minutes is abandoned and may be taken over |
+| `expiresAt` | timestamp | End of the day three months after `date`, Amsterdam time; the TTL field |
+
+### Slot document (`booking-slots/{yyyy-MM-dd}-{daypart}`)
+
+One document per held daypart, for example `2027-03-13-middag`, with no personal data. A slot exists exactly
+while its booking is `approved` or `completed`. Creating it with "must not exist" is what makes a daypart
+bookable once. This API only reads the collection; whatever approves a booking writes it.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `bookingId` | string | The booking that holds the daypart |
+| `date` | string | `yyyy-MM-dd` |
+| `daypart` | string | `ochtend`, `middag` or `avond` |
+| `start`, `end` | timestamp | The daypart's bounds |
+| `expiresAt` | timestamp | The booking's `expiresAt` |
+
+Firestore deletes expired documents some time after `expiresAt`, so reads ignore a slot that has expired. A slot whose
+`daypart` is not one of the three, or that does not match its id, is refused as an unusable answer (`503`), never skipped:
+the site would otherwise disagree with the API about what is taken.
+
+### `GET /bookings/availability?from=yyyy-MM-dd&to=yyyy-MM-dd`
+
+Anonymous and read-only, `Cache-Control: no-store`. Both dates are included, at most 92 days. It answers
+`200` with `data { from, to, taken: [{ date, daypart }] }`, sorted by date and then daypart. It never
+discloses a booking id, renter, building or status. A missing, malformed, backwards or too long range is
+`400` (`error.fields.from` or `to`); Firestore unreachable is `503`. CORS allows `GET` and `POST` from the
+configured origins.
 
 ## Local development and validation
 
 Create a separate Managed development widget allowing `localhost` and
 `127.0.0.1`. Supply its public key as `BOOKING_TURNSTILE_SITE_KEY` to the foundation
 frontend process. Keep `TURNSTILE_SITE_KEY` configured for the contact widget.
+The API also needs `Booking__Firestore__ProjectId`. In Development only, set
+`Booking__Firestore__EmulatorHost=localhost:8080` to use a local Firestore emulator
+(`gcloud emulators firestore start --host-port=localhost:8080`) instead of the real database.
 Supply the development booking secret only to the API as
 `BOOKING_TURNSTILE_SECRET_KEY`, with `Turnstile__AllowedHostnames__0=localhost`
 and optionally index `1` for `127.0.0.1`.
@@ -144,7 +245,7 @@ Official dummy keys cannot pass strict action/hostname checks unchanged; use rea
 development keys for end-to-end testing rather than bypassing verification.
 
 Before release, submit a valid form at `/reserveren` using a real token and confirm
-`200`, delivery to the rental mailbox, correct Reply-To, and one receipt. Check missing/invalid tokens, expiry, fresh-token retry,
+`201`, a stored booking, delivery to the rental mailbox, correct Reply-To, and one receipt. Check missing/invalid tokens, expiry, fresh-token retry,
 and replay rejection after redemption propagation. Live verification remains
 a separate check requiring a configured frontend URL and real widget tokens.
 
