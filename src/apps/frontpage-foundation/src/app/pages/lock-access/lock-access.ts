@@ -225,8 +225,12 @@ export class LockAccess {
         endDate.setValue(date);
       }
     });
-    // A period that reaches past the blocked periods loaded so far needs the ones after them too.
-    const reach = this.form.controls.period.valueChanges.subscribe(() => this.loadBlockedFor());
+    // A period that reaches past the blocked periods loaded so far needs the ones after them too, and a refusal only counts for
+    // the period it was given for: the clubhouse may be free again by the time the member comes back to it.
+    const reach = this.form.controls.period.valueChanges.subscribe(() => {
+      this.forgetRefusalOfAnotherPeriod();
+      this.loadBlockedFor();
+    });
     inject(DestroyRef).onDestroy(() => {
       subscription.unsubscribe();
       reach.unsubscribe();
@@ -255,7 +259,18 @@ export class LockAccess {
       this.blockedState.set('ready');
     } catch {
       if (load !== this.loads) return;
+      // Times that could not be brought up to date are not shown, so they are not held against the member either: the access API
+      // has the last word.
+      this.blocked.set([]);
       this.blockedState.set('failed');
+    }
+  }
+
+  /** The refusal protects the period it was given for, as long as the form holds it unchanged. */
+  private forgetRefusalOfAnotherPeriod(): void {
+    const refused = this.refusedPeriod();
+    if (refused !== null && refused !== LockAccess.periodKey(this.form.getRawValue().period)) {
+      this.refusedPeriod.set(null);
     }
   }
 

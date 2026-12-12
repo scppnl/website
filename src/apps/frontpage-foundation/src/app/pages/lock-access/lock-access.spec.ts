@@ -747,6 +747,45 @@ describe('LockAccess', () => {
       expect(listBlocked).not.toHaveBeenCalled();
     });
 
+    it('does not hold a list that could not be refreshed against the member', async () => {
+      listBlocked.mockResolvedValue([rented]);
+      const { element, toggleLock, setPeriod, setValue, submitForm, text } = await setup();
+      listBlocked.mockRejectedValue(new Error('down'));
+      // This end lies past the three months that were loaded, so the list is asked for again, and that fails.
+      await setPeriod('06:00', '08:00', DAY, NEXT_DAY);
+      expect(text('.blocked')).toContain('De verhuurde tijden konden niet worden geladen.');
+      // Back to the hours the old list had as rented: the page says the access API will check, and it must.
+      await setPeriod('17:00', '19:00');
+      await toggleLock(0);
+      await setValue('#reason', 'Tenten drogen en opbergen.');
+
+      await submitForm();
+
+      expect(element.querySelector('.blocked .error')).toBeNull();
+      expect(submit).toHaveBeenCalledTimes(1);
+      expect(element.querySelector('.sent')).toBeTruthy();
+    });
+
+    it('forgets the refusal when the period changes, so a period that was released can be sent again', async () => {
+      submit.mockRejectedValueOnce(new PeriodReservedError());
+      const { element, fillValidForm, submitForm, setPeriod, text } = await setup();
+      await fillValidForm();
+      await submitForm();
+      expect(element.querySelector('.blocked .error')).toBeTruthy();
+
+      await setPeriod('06:00', '08:00');
+      expect(element.querySelector('.blocked .error')).toBeNull();
+
+      // The booking was released in the meantime: back at the refused period, the list shows nothing and nothing refuses it.
+      await setPeriod();
+      expect(element.querySelector('.blocked .error')).toBeNull();
+      expect(text('.blocked')).toContain('Er zijn de komende maanden geen verhuurde tijden');
+      await submitForm();
+
+      expect(submit).toHaveBeenCalledTimes(2);
+      expect(element.querySelector('.sent')).toBeTruthy();
+    });
+
     it('still lists the periods when the visitor is in another time zone', async () => {
       // The list is formatted in Europe/Amsterdam, not in the zone of the machine the tests run on.
       listBlocked.mockResolvedValue([

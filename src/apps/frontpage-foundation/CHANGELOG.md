@@ -20,6 +20,9 @@ quietly, and nothing else changes.
   the access API refuses a period anyway (`409` `period-reserved`), the form shows the same error and loads the times
   again. Where the times cannot be loaded the form still works and says so quietly, because the access API has the last
   word.
+  A refusal by the access API counts only for the period it was given for, so a period that was released can be sent
+  again after the member has looked at another one, and times that could not be brought up to date are not held against
+  the member.
 
 ## [1.1.0] - 2026-12-12
 
