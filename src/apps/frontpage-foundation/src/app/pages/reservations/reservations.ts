@@ -1,0 +1,439 @@
+import {
+  afterNextRender,
+  afterRenderEffect,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { AUTH_API_BASE_URL } from '../../auth/auth-api-config';
+import { AuthSessionService } from '../../auth/auth-session.service';
+import { canManageBookings } from '../../auth/permissions';
+import { signInUrl } from '../../auth/sign-in-url';
+import { reservationsPage } from '../../content/site-content';
+import { SessionExpiredError } from '../../lock-access/lock-access-request.service';
+import {
+  NewReservation,
+  Reservation,
+  ReservationDetails,
+  StatusChange,
+} from '../../reservations/reservation';
+import {
+  ReservationForbiddenError,
+  ReservationNotFoundError,
+  ReservationSlotTakenError,
+  ReservationStaleError,
+  ReservationTransitionError,
+  ReservationUnavailableError,
+  ReservationValidationError,
+} from '../../reservations/reservation-errors';
+import {
+  daypartNames,
+  renterName,
+  statusLabel,
+} from '../../reservations/reservation-format';
+import {
+  countByStatus,
+  filterReservations,
+  ReservationTab,
+} from '../../reservations/reservation-queries';
+import { latestEntry } from '../../reservations/reservation-rules';
+import { ReservationService } from '../../reservations/reservation.service';
+import { Icon } from '../../shared/icon/icon';
+import { ReservationForm } from './reservation-form';
+import { ReservationPanel } from './reservation-panel';
+import { ReservationRow } from './reservation-row';
+
+/** `forbidden`: the signed-in user may not manage reservations. `failed`: the API did not answer. */
+type LoadState = 'loading' | 'ready' | 'failed' | 'forbidden';
+
+/** What the details column shows: the reservation, its edit form, or the form that adds one. */
+type View = 'detail' | 'edit' | 'add';
+
+/** Why a change was not saved, for the message above the list. */
+type ActionAlert =
+  | 'session-expired'
+  | 'forbidden'
+  | 'stale'
+  | 'not-found'
+  | 'transition'
+  | 'slot-taken'
+  | 'unavailable'
+  | 'validation';
+
+/** A status change that "Ongedaan maken" takes back: the reservation before it, and as the change left it. */
+interface UndoEntry {
+  readonly before: Reservation;
+  /** Undoing names its revision, so it only ever undoes this change. */
+  readonly after: Reservation;
+}
+
+interface Toast {
+  /** The reservation the message is about: opening another one leaves it behind. */
+  readonly about: string;
+  readonly text: string;
+  readonly detail: string;
+  /** What "Ongedaan maken" takes back; none when there is nothing to take back. */
+  readonly undo: UndoEntry | null;
+}
+
+/** Review the reservations: filter the list, open one, change its status or details, or add one. */
+@Component({
+  selector: 'app-reservations',
+  imports: [ReservationRow, ReservationPanel, ReservationForm, Icon, RouterLink],
+  styleUrl: './reservations.scss',
+  templateUrl: './reservations.html',
+})
+export class Reservations {
+  protected readonly content = reservationsPage;
+  private readonly service = inject(ReservationService);
+  private readonly authSession = inject(AuthSessionService);
+  private readonly authApiBaseUrl = inject(AUTH_API_BASE_URL);
+
+  protected readonly loadState = signal<LoadState>('loading');
+  protected readonly traceId = signal<string | null>(null);
+  protected readonly all = signal<readonly Reservation[]>([]);
+  protected readonly tab = signal<ReservationTab>('requested');
+  protected readonly selectedId = signal<string | null>(null);
+  protected readonly view = signal<View>('detail');
+  protected readonly saving = signal(false);
+  protected readonly toast = signal<Toast | null>(null);
+  protected readonly alert = signal<ActionAlert | null>(null);
+  protected readonly alertDayparts = signal<readonly string[]>([]);
+  protected readonly fieldErrors = signal<Readonly<Record<string, readonly string[]>>>({});
+  /** The list could not be refreshed after something went wrong, so what is shown may be old. */
+  protected readonly listStale = signal(false);
+
+  private readonly toastElement = viewChild<ElementRef<HTMLElement>>('toastElement');
+  private readonly alertElement = viewChild<ElementRef<HTMLElement>>('alertElement');
+  private readonly staleElement = viewChild<ElementRef<HTMLElement>>('staleElement');
+
+  protected readonly email = computed(() => this.authSession.session()?.email ?? '');
+  protected readonly counts = computed(() => countByStatus(this.all()));
+  protected readonly rows = computed(() => filterReservations(this.all(), this.tab()));
+  protected readonly selected = computed(
+    () => this.all().find((item) => item.id === this.selectedId()) ?? null,
+  );
+  /** A reservation was open that is no longer there. */
+  protected readonly missing = computed(() => !!this.selectedId() && !this.selected());
+  protected readonly showDetail = computed(
+    () => this.view() !== 'detail' || !!this.selectedId(),
+  );
+  protected readonly editable = computed(() => {
+    const reservation = this.selected();
+    return reservation ? detailsOf(reservation) : null;
+  });
+  protected readonly caption = computed(() => {
+    const count = this.rows().length;
+    const adjective = this.content.tabs.find((item) => item.id === this.tab())?.adjective ?? '';
+    return `${count} ${adjective ? `${adjective} ` : ''}${count === 1 ? 'reservering' : 'reserveringen'}`;
+  });
+  protected readonly empty = computed(() => {
+    const adjective = this.content.tabs.find((item) => item.id === this.tab())?.adjective ?? '';
+    return {
+      title: adjective
+        ? this.content.empty.adjectiveTitle.replace('{adjective}', adjective)
+        : this.content.empty.title,
+      text: this.content.empty.text,
+    };
+  });
+  protected readonly alertText = computed(() => this.textOf(this.alert()));
+  /** Where to sign in again, in a new tab, so what was typed stays. `null` while no auth API is configured. */
+  protected readonly signInHref = computed(() =>
+    signInUrl(this.authApiBaseUrl, { returnTo: '/beheer/reserveringen' }),
+  );
+  protected readonly now = signal(new Date());
+
+  constructor() {
+    afterNextRender(() => void this.load());
+
+    // Opening another reservation leaves the messages about the earlier one behind.
+    effect(() => {
+      this.selectedId();
+      untracked(() => {
+        this.alert.set(null);
+        this.fieldErrors.set({});
+        const toast = this.toast();
+        if (toast && toast.about !== this.selectedId()) this.toast.set(null);
+      });
+    });
+
+    // After saving, the form is gone: move focus to the confirmation so it is announced and found.
+    afterRenderEffect(() => {
+      if (this.toast()) this.toastElement()?.nativeElement.focus();
+    });
+    afterRenderEffect(() => {
+      if (this.alert()) this.alertElement()?.nativeElement.focus();
+    });
+    afterRenderEffect(() => {
+      if (this.listStale()) this.staleElement()?.nativeElement.focus();
+    });
+  }
+
+  /** Loads the reservations, unless the signed-in user may not manage them. */
+  protected async load(): Promise<void> {
+    if (!canManageBookings(this.authSession.session())) {
+      this.loadState.set('forbidden');
+      return;
+    }
+    this.loadState.set('loading');
+    this.traceId.set(null);
+    try {
+      this.all.set(await this.service.list());
+      this.now.set(new Date());
+      this.listStale.set(false);
+      this.loadState.set('ready');
+    } catch (error) {
+      if (error instanceof ReservationForbiddenError) {
+        this.loadState.set('forbidden');
+        return;
+      }
+      // A session that ended: the layout sends signed-out visitors to the sign-in page.
+      if (error instanceof SessionExpiredError) void this.authSession.load();
+      this.traceId.set(error instanceof ReservationUnavailableError ? error.traceId : null);
+      this.loadState.set('failed');
+    }
+  }
+
+  protected refreshList(): Promise<boolean> {
+    return this.reload();
+  }
+
+  protected open(reservation: Reservation): void {
+    this.view.set('detail');
+    this.selectedId.set(reservation.id);
+  }
+
+  protected closeDetail(): void {
+    this.view.set('detail');
+    this.selectedId.set(null);
+  }
+
+  protected startAdd(): void {
+    this.toast.set(null);
+    this.alert.set(null);
+    this.fieldErrors.set({});
+    this.view.set('add');
+  }
+
+  protected startEdit(): void {
+    this.alert.set(null);
+    this.fieldErrors.set({});
+    this.view.set('edit');
+  }
+
+  protected cancelForm(): void {
+    this.alert.set(null);
+    this.fieldErrors.set({});
+    this.view.set('detail');
+  }
+
+  /** Moves the reservation to the status of the change. */
+  protected async changeStatus(shown: Reservation, change: StatusChange): Promise<void> {
+    const updated = await this.save(() => this.service.setStatus(shown.id, change, shown.revision));
+    if (!updated) return;
+    const mail = change.notify ? this.mailText(updated) : '';
+    this.toast.set({
+      about: updated.id,
+      text: this.content.toast.changed
+        .replace('{name}', renterName(updated))
+        .replace('{status}', statusLabel(updated.status).toLowerCase()),
+      detail: mail,
+      undo: { before: shown, after: updated },
+    });
+  }
+
+  /** Sends the mail about the latest change again, which the API does for the same change with notify. */
+  protected async retryMail(shown: Reservation): Promise<void> {
+    const comment = latestEntry(shown)?.comment ?? '';
+    const updated = await this.save(() =>
+      this.service.setStatus(shown.id, { status: shown.status, comment, notify: true }, shown.revision),
+    );
+    if (!updated) return;
+    this.toast.set({
+      about: updated.id,
+      text: this.content.toast.changed
+        .replace('{name}', renterName(updated))
+        .replace('{status}', statusLabel(updated.status).toLowerCase()),
+      detail: this.mailText(updated),
+      undo: null,
+    });
+  }
+
+  /** Takes the change back with a move to the status it came from, on the revision the change left. */
+  protected async undo(entry: UndoEntry): Promise<void> {
+    const { before, after } = entry;
+    const updated = await this.save(() =>
+      this.service.setStatus(
+        after.id,
+        { status: before.status, comment: '', notify: false },
+        after.revision,
+      ),
+    );
+    if (!updated) return;
+    this.toast.set({
+      about: updated.id,
+      text: this.content.toast.undone
+        .replace('{name}', renterName(updated))
+        .replace('{status}', statusLabel(updated.status).toLowerCase()),
+      detail: after.statusChange?.notified ? this.content.toast.mailGone : '',
+      undo: null,
+    });
+  }
+
+  protected async saveForm(shown: Reservation | null, details: NewReservation | ReservationDetails): Promise<void> {
+    const adding = 'status' in details;
+    const updated = await this.save(() =>
+      adding || !shown
+        ? this.service.add(details as NewReservation)
+        : this.service.edit(shown.id, details, shown.revision),
+    );
+    if (!updated) return;
+    if (adding) this.tab.set(updated.status);
+    this.selectedId.set(updated.id);
+    this.view.set('detail');
+    this.toast.set({
+      about: updated.id,
+      text: (adding ? this.content.toast.added : this.content.toast.edited)
+        .replace('{name}', renterName(updated))
+        .replace('{status}', statusLabel(updated.status).toLowerCase()),
+      detail: '',
+      undo: null,
+    });
+  }
+
+  protected closeToast(): void {
+    this.toast.set(null);
+  }
+
+  protected setTab(tab: ReservationTab): void {
+    this.tab.set(tab);
+  }
+
+  /**
+   * Runs one change at the API. A failure leaves the list as it is, tells why, and, when what is on screen may be old, loads the
+   * list again.
+   */
+  private async save(work: () => Promise<Reservation>): Promise<Reservation | null> {
+    if (this.saving() || this.listStale()) return null;
+    this.toast.set(null);
+    this.alert.set(null);
+    this.fieldErrors.set({});
+    this.saving.set(true);
+    try {
+      const updated = await work();
+      this.apply(updated);
+      return updated;
+    } catch (error) {
+      await this.fail(error);
+      return null;
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  private apply(updated: Reservation): void {
+    const known = this.all().some((item) => item.id === updated.id);
+    this.all.set(
+      known
+        ? this.all().map((item) => (item.id === updated.id ? updated : item))
+        : [...this.all(), updated],
+    );
+  }
+
+  private async fail(error: unknown): Promise<void> {
+    this.alertDayparts.set([]);
+    if (error instanceof ReservationValidationError) {
+      this.fieldErrors.set(error.fields);
+      this.alert.set('validation');
+    } else if (error instanceof ReservationSlotTakenError) {
+      this.alertDayparts.set(error.dayparts);
+      this.alert.set('slot-taken');
+    } else if (error instanceof SessionExpiredError) {
+      this.alert.set('session-expired');
+    } else if (error instanceof ReservationForbiddenError) {
+      this.alert.set('forbidden');
+    } else {
+      await this.refresh(error);
+    }
+  }
+
+  /** What was shown may be out of date (somebody else was first, or the answer is unknown): load it again. */
+  private async refresh(error: unknown): Promise<void> {
+    if (error instanceof ReservationStaleError) this.alert.set('stale');
+    else if (error instanceof ReservationNotFoundError) this.alert.set('not-found');
+    else if (error instanceof ReservationTransitionError) this.alert.set('transition');
+    else this.alert.set('unavailable');
+    // What was typed belongs to an older version of the reservation: look at the new one first.
+    if (this.view() === 'edit' && this.alert() !== 'unavailable') this.view.set('detail');
+    await this.reload();
+  }
+
+  /** Loads the list again after something went wrong. `false` (and a notice that says so) when that fails too. */
+  private async reload(): Promise<boolean> {
+    try {
+      this.all.set(await this.service.list());
+      this.now.set(new Date());
+      this.listStale.set(false);
+      return true;
+    } catch (error) {
+      if (error instanceof ReservationForbiddenError) this.loadState.set('forbidden');
+      else if (error instanceof SessionExpiredError) void this.authSession.load();
+      else this.listStale.set(true);
+      return false;
+    }
+  }
+
+  private mailText(updated: Reservation): string {
+    return latestEntry(updated)?.notified
+      ? this.content.toast.mailSent
+      : this.content.toast.mailFailed;
+  }
+
+  private textOf(alert: ActionAlert | null): string {
+    const errors = this.content.errors;
+    switch (alert) {
+      case 'session-expired':
+        return errors.sessionExpired;
+      case 'forbidden':
+        return errors.forbidden;
+      case 'stale':
+        return errors.stale;
+      case 'not-found':
+        return errors.notFound;
+      case 'transition':
+        return errors.transition;
+      case 'slot-taken': {
+        const names = daypartNames(this.alertDayparts()).toLowerCase();
+        return errors.slotTaken.replace('{dayparts}', names || errors.slotTakenUnknown);
+      }
+      case 'validation':
+        return errors.validation;
+      case 'unavailable':
+        return errors.unavailable;
+      default:
+        return '';
+    }
+  }
+}
+
+/** What an edit sends for a reservation: the details it has now. */
+function detailsOf(reservation: Reservation): ReservationDetails {
+  return {
+    name: reservation.renter.name,
+    organisation: reservation.renter.organisation,
+    email: reservation.renter.email,
+    phone: reservation.renter.phone,
+    building: reservation.building,
+    groupType: reservation.groupType,
+    date: reservation.date,
+    dayparts: reservation.dayparts,
+    guests: reservation.guests,
+    remarks: reservation.remarks,
+  };
+}
