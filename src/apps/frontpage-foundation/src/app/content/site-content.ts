@@ -662,6 +662,10 @@ export const lockAccessPage = {
   reasonLabel: 'Waarvoor heb je toegang nodig?',
   reasonHint:
     'Bijvoorbeeld de opkomst, de klus of het materiaal dat je ophaalt. Het bestuur leest dit bij het beoordelen.',
+  late: {
+    title: 'Toegang na 22.00 uur wordt standaard geweigerd',
+    text: 'Aanvragen voor toegang na 22.00 uur (ook in de nacht, tot 06.00 uur) worden afgewezen, tenzij uit de toelichting duidelijk blijkt waarom de toegang na dat uur nodig is en waarom het niet vóór 22.00 uur kan. Een weekendkamp is daar een voorbeeld van. Leg het hieronder uit.',
+  },
   reasonMinLength: 10,
   reasonMaxLength: 500,
   errors: {
