@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.14] - 2026-12-12
+
+Needs booking API 1.0.6 and auth API 1.0.7 (the permission `bookings.manage` and the return page `/beheer/reserveringen`).
+
+### Added
+
+- `/beheer/reserveringen`, where the rental team manages reservations: a list with a tab and a count per status, the
+  details and history of a reservation, moving it to another status with a comment and an optional e-mail to the
+  renter, *Ongedaan maken*, changing all details, and adding a reservation by hand. It says what the API answers: a
+  daypart another reservation holds, a reservation somebody else changed, a session that ended, and an API that did
+  not answer.
+- The admin menu links *Reserveringen* for people with the permission `bookings.manage` and *Toegangsaanvragen* for the
+  permission `access-requests.manage`.
+- `accessTokenInterceptor` adds the bearer token to a request to the booking API when the request opts in
+  (`MANAGEMENT_REQUEST`). The booking form's calls do not, and no other host gets a token.
+
+### Changed
+
+- `/beheer` sends a visitor to the first management page they may use instead of always to the access requests. The
+  brand link of the admin menu points to `/beheer`.
+- The "Naar beheer" links appear for anyone with either management permission.
+- `/beheer/reserveringen` is a landing page after signing in (`RETURN_PATHS`).
+
 ## [1.0.13] - 2026-12-12
 
 Works with access API 1.0.10 and later; the mail with a link to one request needs access API 1.0.12, and signing in

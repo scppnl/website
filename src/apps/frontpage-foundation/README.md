@@ -49,7 +49,7 @@ commit the intended custom-domain `routes` configuration after confirming the
 zone and hostname. Use a different domain for each site. Angular does not need a
 hostname allowlist for prerendered static hosting.
 
-The build preserves the Nx output location. Routes `/`, `/gebouw`, `/ligging`, `/tarieven`, `/reserveren`, `/contact`, `/inloggen`, `/inloggen/geen-toegang`, `/toegang-aanvragen`, `/beheer/toegangsaanvragen` each have real HTML.
+The build preserves the Nx output location. Routes `/`, `/gebouw`, `/ligging`, `/tarieven`, `/reserveren`, `/contact`, `/inloggen`, `/inloggen/geen-toegang`, `/toegang-aanvragen`, `/beheer/toegangsaanvragen`, `/beheer/reserveringen` each have real HTML.
 The `404` Angular route is copied to root `404.html` for Workers' `404-page`
 handling, so unknown direct URLs return HTTP 404 with the site's own content.
 Client navigation also renders the not-found component. `drop-trailing-slash`
@@ -132,6 +132,36 @@ prerendered list page (status 200, no redirect), the route is not prerendered (`
 `npm run check:hosting` checks the rule is in the build. Signing in leads back to the request: `/inloggen?return=` also
 accepts `/beheer/toegangsaanvragen/` and an id (exactly 20 letters and digits), which the auth API has to accept as
 well (auth API 1.0.6 and later; before that the visitor lands on the default page).
+
+### Reservations
+
+`/beheer/reserveringen` is for the rental team (the permission `bookings.manage`, see the
+[booking API](../../foundation/booking-api/README.md#managing-reservations)). The admin menu links *Toegangsaanvragen*
+and *Reserveringen*, each only for people with that permission, and `/beheer` itself sends a visitor to the first page
+they may use (`managementLanding`: the access requests, then the reservations). A hard load of the prerendered `/beheer`
+page still redirects to the access requests, which say when the account has no access there. This only hides links: the
+APIs enforce access.
+
+The page lists all reservations (`GET /bookings`) with a tab and a count per status (Aangevraagd, Goedgekeurd, Afgerond,
+Afgewezen, Geannuleerd, Alle). Opening one shows the renter, the rental, the history and what the status allows
+(`reservations/reservation-rules.ts`, the same moves as the API): approve, reject or cancel a request; complete or cancel
+an approved reservation; cancel a completed one. A change has a comment (at most 1,000 characters) and a checkbox to mail
+the renter, which is ticked by default; the mail is the API's Dutch text per status. After saving, the banner has
+*Ongedaan maken*, which saves the previous status at once (`PUT /bookings/{id}/status`) on the revision the change
+returned, without a mail. The panel also offers to take the latest change back with the form (so a comment and a mail are
+possible), and, when the API reports that the renter's mail was not accepted, to try that mail again (the same change
+with *notify*). *Gegevens wijzigen* replaces all details (`PUT /bookings/{id}`), and *Reservering toevoegen* adds a
+reservation by hand (`POST /bookings`, starting as aangevraagd or goedgekeurd, no mail). Opening a reservation is page
+state, not an address.
+
+The calls are `HttpReservationService` (provided by the route for `ReservationService`). Every call opts in to the bearer
+token with the `MANAGEMENT_REQUEST` context token of `accessTokenInterceptor`, which attaches it only below
+`ACCESS_API_BASE_URL`, or below `BOOKING_API_BASE_URL` for a request that opted in: the booking form's public calls never
+send a token. A change names the `revision` it saw in a quoted `If-Match`. The page says what the API answers: `409`
+`slot-taken` names the dayparts another reservation holds (nothing is saved, the form stays), `412` and `428` (somebody
+else changed it, the list is read again), `409` `transition-not-allowed`, `404`, `403`, `401` (a sign-in link for a new tab
+keeps what was typed) and `503` (nothing could be confirmed, the list is read again). When the list cannot be read again
+after a failure, changes wait until it can.
 
 ### Deciding and the e-mail
 
