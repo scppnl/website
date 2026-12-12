@@ -117,6 +117,9 @@ locals {
         BookingEmail__To          = "verhuur@scpp.nl"
         # Where the mail to the rental team links to: the reservation page of the foundation site.
         BookingEmail__ManageUrl = "https://blokhutdewildert.nl/beheer/reserveringen"
+        # The project whose Firestore database holds the bookings (`booking-requests`) and the
+        # dayparts they hold (`booking-slots`).
+        Booking__Firestore__ProjectId = local.project_id
       }
       additional_secrets = {
         BOOKING_GMAIL_OAUTH_JSON = google_secret_manager_secret.booking_gmail_oauth.secret_id

@@ -368,6 +368,8 @@ still has its own copy.
 The four APIs share one library, `src/shared/api-hosting` (`Scpp.Shared.Api.Hosting`, see its
 [README](src/shared/api-hosting/README.md)), so a change to it selects, builds and releases all four
 APIs. It holds the response contract, error handling, Serilog setup and OpenTelemetry tracing.
+The booking API also uses `src/shared/firestore` (`Scpp.Shared.Firestore`, see its
+[README](src/shared/firestore/README.md)), its client for the Firestore REST API.
 
 Every JSON response has the same envelope, whether it succeeds or fails:
 
@@ -415,17 +417,20 @@ development uses `http://localhost:5083`. While it is empty, sending fails and t
 `POST /bookings` accepts the foundation website's booking JSON. The planned
 production endpoint is `https://booking-api-979979719406.europe-west4.run.app/bookings`. Accepted requests are logged
 once at Information level with the booking fields, including
-contact details and remarks, and return HTTP 204 with no body. This iteration does
-not store a booking or check availability. After validation and verification, the API
+contact details and remarks, and return `201` with the booking's id. A booking is stored in
+Firestore (`booking-requests`) and refused with `409 slot-unavailable` when a chosen daypart is held;
+`GET /bookings/availability` lists the held dayparts. After validation and verification, the API
 emails `verhuur@scpp.nl` from the Workspace mailbox `noreply@scpp.nl`, with the
-applicant in Reply-To. HTTP 204 means Gmail accepted the notification; email failure
-returns `503` and no successful receipt. A fresh `turnstileToken` is
-required; tokens and secrets are excluded from receipt logs.
+applicant in Reply-To. `201` means the booking is stored and Gmail accepted the notification; email failure
+returns `503` and no successful receipt, and the same request can be sent again. A fresh `turnstileToken` and a
+`submissionId` (a lowercase UUID, the same for a retry) are
+required; tokens and secrets are excluded from receipt logs. See the
+[booking API guide](src/foundation/booking-api/README.md#storage-and-availability).
 
 ```sh
 curl -i http://localhost:5080/bookings \
   -H 'Content-Type: application/json' \
-  --data '{"name":"Test Renter","organisation":"","email":"renter@example.org","phone":"","building":"beide","groupType":"family","date":"2099-06-04","dayparts":["ochtend","middag"],"guests":30,"remarks":"","turnstileToken":"<fresh-token>"}'
+  --data '{"name":"Test Renter","organisation":"","email":"renter@example.org","phone":"","building":"beide","groupType":"family","date":"2099-06-04","dayparts":["ochtend","middag"],"guests":30,"remarks":"","submissionId":"2f0f4d3c-6a53-4a47-9d2a-0b5d3f6a9c11","turnstileToken":"<fresh-token>"}'
 ```
 
 The API validates required name/email, email format, building (`groot`, `klein`,

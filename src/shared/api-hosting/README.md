@@ -33,8 +33,10 @@ Every JSON response of every endpoint has this body:
 }
 ```
 
-- `data` and `error` are always present; one of them is `null`. `fields` is only there for
-  `validation-failed`, keyed by camelCase field name.
+- `data` and `error` are always present; one of them is `null`. `fields` is there for
+  `validation-failed`, keyed by camelCase field name, and for any other error that
+  `ApiResults.Error(status, code, message, fields)` is given fields for (for example a `409` that
+  names the dayparts that are taken).
 - `trace.traceId` is the W3C trace id: 32 lowercase hexadecimal characters. It is the id of the
   span in Cloud Trace and of the `TraceId` of every log event of the request. With a `traceparent`
   header on the request it is that header's trace id.

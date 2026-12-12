@@ -53,6 +53,8 @@ public static class TestHost
             ApiResults.Created($"/widget/{widget.Name}", widget, TestJsonContext.Default.ApiResponseWidget));
         app.MapGet("/empty", () => ApiResults.Empty());
         app.MapGet("/invalid", () => ApiResults.Validation(new Dictionary<string, string[]> { ["name"] = ["Enter a name."] }));
+        app.MapGet("/taken", () => ApiResults.Error(StatusCodes.Status409Conflict, "slot-unavailable", "That is taken.",
+            new Dictionary<string, string[]> { ["dayparts"] = ["ochtend"] }));
         app.MapGet("/missing", () => ApiResults.NotFound());
         app.MapGet("/conflict", () => ApiResults.Conflict("Somebody else changed it."));
         app.MapGet("/unavailable", () => ApiResults.Unavailable("The mail service is down."));
