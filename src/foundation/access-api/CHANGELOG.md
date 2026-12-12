@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The mail to the board about a new request links to that request (`AccessEmail:ManageUrl` and the request id) instead of the
-  list. `AccessEmail:ManageUrl` is unchanged. Needs the site from 1.0.11 of the foundation frontpage, which serves that address.
+  list. `AccessEmail:ManageUrl` is unchanged. Needs the foundation frontpage 1.0.12 or later, which serves that address.
 
 ## [1.0.10] - 2026-12-08
 
