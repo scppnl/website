@@ -19,6 +19,17 @@ not start. The website sends `submissionId` from foundation site 1.0.11; deploy 
 - `POST /bookings` refuses a daypart that is held with `409` `slot-unavailable` and `error.fields.dayparts`, and a
   `submissionId` that was used for another booking with `409` `submission-conflict`.
 - The booking receipt log has the `bookingId`.
+- The mail to the rental team is claimed in the booking (`notificationClaimedAt`, with a two-minute lease) before Gmail
+  is called, so two overlapping requests for one booking send one mail and log one receipt. The request that does not
+  get the claim answers `503` and can be sent again; a failed mail releases the claim at once.
+
+### Fixed
+
+- A date after `9999-09-30` is a `400` with `error.fields.date`, not an unhandled error after verification.
+- A slot document with a daypart that does not exist is an unusable answer (`503`) instead of a public availability
+  answer that names it.
+- An error entry in a Firestore `runQuery` answer (also after valid rows) is a provider error, so a partial answer never
+  counts as free dayparts (the fix is in `Scpp.Shared.Firestore`).
 
 ### Changed
 

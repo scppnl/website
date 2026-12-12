@@ -32,6 +32,7 @@ internal static class BookingDocumentReader
             SubmittedAt = FirestoreFieldReader.Instant(fields, "submittedAt"),
             History = [.. FirestoreFieldReader.MapArray(fields, "history").Select(HistoryEntry)],
             TeamNotified = FirestoreFieldReader.Flag(fields, "teamNotified"),
+            NotificationClaimedAt = fields.TryGetProperty(BookingNotification.ClaimField, out _) ? FirestoreFieldReader.Instant(fields, BookingNotification.ClaimField) : null,
             ExpiresAt = FirestoreFieldReader.Instant(fields, "expiresAt"),
         };
         return new(booking, document.UpdateTime);

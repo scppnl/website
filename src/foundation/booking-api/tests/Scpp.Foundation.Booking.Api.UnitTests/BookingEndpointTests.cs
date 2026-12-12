@@ -160,6 +160,25 @@ public sealed class BookingEndpointTests
     }
 
     [TestMethod]
+    public void TheLastSupportedDateIsStoredAndTheNextDayIsRefusedBeforeVerificationAndStorage()
+    {
+        var logger = new RecordingLogger();
+        var bookings = new FakeBookingStore();
+        var slots = new FakeSlotReader();
+
+        var last = Post(Request(date: new DateOnly(9999, 9, 30)), logger, new BookingEmailStub(), bookings, slots);
+        var created = bookings.CreateCalls;
+        var next = Post(Request(SubmissionId2, date: new DateOnly(9999, 10, 1)), logger, new BookingEmailStub(), bookings, slots);
+
+        Assert.IsInstanceOfType<ApiResult<BookingCreatedDto>>(last.Result);
+        Assert.AreEqual(1, created);
+        var refused = (ApiErrorResult)next.Result;
+        Assert.AreEqual(StatusCodes.Status400BadRequest, refused.Error.Status);
+        CollectionAssert.AreEqual(new[] { "date" }, refused.Error.Fields!.Keys.ToArray());
+        Assert.AreEqual(created, bookings.CreateCalls);
+    }
+
+    [TestMethod]
     [DataRow("groot", "family")]
     [DataRow("klein", "school")]
     [DataRow("beide", "business")]
@@ -194,6 +213,124 @@ public sealed class BookingEndpointTests
         Assert.AreEqual(1, sender.Calls);
         Assert.IsEmpty(logger.Entries);
         Assert.IsFalse(bookings.Bookings[SubmissionId].Booking.TeamNotified, "The stored booking says the team was not told.");
+    }
+
+    [TestMethod]
+    public async Task ASlowMailIsNotJoinedByASecondRequestForTheSameBooking()
+    {
+        var logger = new RecordingLogger();
+        var email = new BookingEmailStub { Gate = new(TaskCreationOptions.RunContinuationsAsynchronously) };
+        var bookings = new FakeBookingStore();
+        var first = Run(Request(), logger, email, bookings);
+        await WaitUntilAsync(() => email.Calls == 1);
+
+        var second = await Run(Request(), logger, email, bookings);
+
+        Assert.AreEqual(503, ((ApiErrorResult)second.Result).StatusCode, "A retry is told to come back while the mail is being sent.");
+        Assert.AreEqual(1, email.Calls, "Gmail was called once.");
+        Assert.IsEmpty(logger.Entries);
+        Assert.IsNotNull(bookings.Bookings[SubmissionId].Booking.NotificationClaimedAt);
+
+        email.Gate.SetResult();
+        Assert.IsInstanceOfType<ApiResult<BookingCreatedDto>>((await first).Result);
+        Assert.AreEqual(1, email.Calls);
+        Assert.HasCount(1, logger.Entries, "One stored booking, one receipt.");
+        var booking = bookings.Bookings[SubmissionId].Booking;
+        Assert.IsTrue(booking.TeamNotified);
+        Assert.IsNull(booking.NotificationClaimedAt, "The claim goes with the mark.");
+    }
+
+    [TestMethod]
+    public async Task OfTwoRequestsThatReadTheSameVersionOnlyOneSendsTheMail()
+    {
+        var email = new BookingEmailStub();
+        var bookings = new FakeBookingStore();
+        var stored = (await bookings.CreateAsync(BookingRecords.From(Request(), Clock.GetUtcNow()), CancellationToken.None)).Stored;
+
+        var winner = await bookings.ClaimNotificationAsync(stored, Clock.GetUtcNow(), CancellationToken.None);
+        var loser = await bookings.ClaimNotificationAsync(stored, Clock.GetUtcNow(), CancellationToken.None);
+
+        Assert.IsNotNull(winner);
+        Assert.IsNull(loser);
+        Assert.AreEqual(0, email.Calls);
+    }
+
+    [TestMethod]
+    public async Task AFailedMailReleasesTheClaimSoTheRetryCanSendItAtOnce()
+    {
+        var logger = new RecordingLogger();
+        var email = new BookingEmailStub { Accepted = false };
+        var bookings = new FakeBookingStore();
+
+        var failed = await Run(Request(), logger, email, bookings);
+        Assert.AreEqual(503, ((ApiErrorResult)failed.Result).StatusCode);
+        Assert.IsNull(bookings.Bookings[SubmissionId].Booking.NotificationClaimedAt);
+
+        email.Accepted = true;
+        var retried = await Run(Request(), logger, email, bookings);
+
+        Assert.IsInstanceOfType<ApiResult<BookingCreatedDto>>(retried.Result);
+        Assert.AreEqual(2, email.Calls);
+        Assert.HasCount(1, logger.Entries);
+        Assert.IsTrue(bookings.Bookings[SubmissionId].Booking.TeamNotified);
+    }
+
+    [TestMethod]
+    public async Task AClaimThatWasNotReleasedBlocksARetryUntilItsLeaseRunsOut()
+    {
+        var email = new BookingEmailStub();
+        var bookings = new FakeBookingStore();
+        var now = Clock.GetUtcNow();
+        var stored = (await bookings.CreateAsync(BookingRecords.From(Request(), now), CancellationToken.None)).Stored;
+        bookings.Bookings[SubmissionId] = stored with { Booking = stored.Booking with { NotificationClaimedAt = now.AddSeconds(-30) } };
+
+        var tooSoon = await Run(Request(), email: email, bookings: bookings);
+        Assert.AreEqual(503, ((ApiErrorResult)tooSoon.Result).StatusCode);
+        Assert.AreEqual(0, email.Calls);
+
+        bookings.Bookings[SubmissionId] = stored with { Booking = stored.Booking with { NotificationClaimedAt = now - BookingNotification.ClaimLease - TimeSpan.FromSeconds(1) } };
+        var afterwards = await Run(Request(), email: email, bookings: bookings);
+
+        Assert.IsInstanceOfType<ApiResult<BookingCreatedDto>>(afterwards.Result);
+        Assert.AreEqual(1, email.Calls, "An abandoned claim is taken over.");
+    }
+
+    [TestMethod]
+    public async Task ABookingThatCannotBeClaimedSendsNoMailAndAnswers503()
+    {
+        var email = new BookingEmailStub();
+        var bookings = new FakeBookingStore { FailToClaim = true };
+        var logger = new RecordingLogger();
+
+        var result = await Run(Request(), logger, email, bookings);
+
+        Assert.AreEqual(503, ((ApiErrorResult)result.Result).StatusCode);
+        Assert.AreEqual(0, email.Calls);
+        Assert.IsEmpty(logger.Entries);
+        Assert.IsFalse(bookings.Bookings[SubmissionId].Booking.TeamNotified);
+    }
+
+    [TestMethod]
+    public async Task AClaimThatCannotBeReleasedStillAnswersWithTheMailFailure()
+    {
+        var email = new BookingEmailStub { Accepted = false };
+        var bookings = new FakeBookingStore { FailToRelease = true };
+        var logger = new RecordingLogger();
+
+        var result = await Run(Request(), logger, email, bookings);
+
+        Assert.AreEqual(503, ((ApiErrorResult)result.Result).StatusCode);
+        Assert.IsNotNull(bookings.Bookings[SubmissionId].Booking.NotificationClaimedAt, "The lease releases it later.");
+        Assert.IsTrue(logger.Problems.Any(problem => problem.Level == LogLevel.Warning), "The failure to release is logged.");
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        for (var attempt = 0; attempt < 500 && !condition(); attempt++) {
+            await Task.Delay(10);
+        }
+
+        Assert.IsTrue(condition(), "The condition was not met in time.");
     }
 
     [TestMethod]

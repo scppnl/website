@@ -1,4 +1,5 @@
 using System.Globalization;
+using Scpp.Foundation.Booking.Api.Dayparts;
 using Scpp.Shared.Firestore;
 
 namespace Scpp.Foundation.Booking.Api.Storage;
@@ -17,7 +18,12 @@ internal static class SlotDocumentReader
             End = FirestoreFieldReader.Instant(fields, "end"),
             ExpiresAt = FirestoreFieldReader.Instant(fields, "expiresAt"),
         };
-        // The id says which daypart the document holds; a document that disagrees with its own id is not trusted.
+        // The id says which daypart the document holds; a document that disagrees with its own id is not trusted, and neither is a
+        // daypart the venue does not have, because the frontend would drop it and disagree about what is taken.
+        if (DaypartCatalog.Find(record.Daypart) is null) {
+            throw new FormatException("The slot has an unknown daypart.");
+        }
+
         return record.Id == slot.Id ? record : throw new FormatException("The slot does not match its id.");
     });
 }

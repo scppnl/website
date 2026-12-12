@@ -92,6 +92,59 @@ public sealed class BookingStorageTests
     }
 
     [TestMethod]
+    public async Task ClaimingWritesOnlyTheClaimAndOnlyForTheVersionThatWasRead()
+    {
+        using var harness = new StorageHarness();
+        var created = await harness.Bookings.CreateAsync(StorageHarness.Booking(), CancellationToken.None);
+        var before = harness.Firestore.Fields("booking-requests", Id);
+        var now = new DateTimeOffset(2026, 12, 12, 12, 0, 0, TimeSpan.Zero);
+
+        var claimed = await harness.Bookings.ClaimNotificationAsync(created.Stored, now, CancellationToken.None);
+        var second = await harness.Bookings.ClaimNotificationAsync(created.Stored, now, CancellationToken.None);
+
+        Assert.IsNotNull(claimed);
+        Assert.AreEqual(now, claimed.Booking.NotificationClaimedAt);
+        Assert.AreNotEqual(created.Stored.UpdateTime, claimed.UpdateTime);
+        Assert.IsNull(second, "The version that was read is stale now: the other request got the claim.");
+        var after = harness.Firestore.Fields("booking-requests", Id);
+        Assert.AreEqual("2026-12-12T12:00:00Z", after["notificationClaimedAt"]!["timestampValue"]!.GetValue<string>());
+        after.Remove("notificationClaimedAt");
+        Assert.IsTrue(JsonNode.DeepEquals(before, after), "Nothing but the claim was written.");
+    }
+
+    [TestMethod]
+    public async Task AClaimIsReadBackAndReleasedByNamingItWithoutAValue()
+    {
+        using var harness = new StorageHarness();
+        var created = await harness.Bookings.CreateAsync(StorageHarness.Booking(), CancellationToken.None);
+        var before = harness.Firestore.Fields("booking-requests", Id);
+        var claimed = await harness.Bookings.ClaimNotificationAsync(created.Stored, DateTimeOffset.UnixEpoch.AddDays(20000), CancellationToken.None);
+
+        var read = await harness.Bookings.CreateAsync(StorageHarness.Booking(), CancellationToken.None);
+        Assert.AreEqual(DateTimeOffset.UnixEpoch.AddDays(20000), read.Stored.Booking.NotificationClaimedAt);
+
+        Assert.IsTrue(await harness.Bookings.ReleaseNotificationAsync(claimed!, CancellationToken.None));
+
+        Assert.IsTrue(JsonNode.DeepEquals(before, harness.Firestore.Fields("booking-requests", Id)), "Released: the document is as it was.");
+        Assert.IsFalse(await harness.Bookings.ReleaseNotificationAsync(claimed!, CancellationToken.None), "The claim that was held is stale now.");
+    }
+
+    [TestMethod]
+    public async Task MarkingAClaimedBookingRemovesTheClaimAndAStaleClaimWritesNothing()
+    {
+        using var harness = new StorageHarness();
+        var created = await harness.Bookings.CreateAsync(StorageHarness.Booking(), CancellationToken.None);
+        var claimed = (await harness.Bookings.ClaimNotificationAsync(created.Stored, DateTimeOffset.UnixEpoch.AddDays(20000), CancellationToken.None))!;
+
+        Assert.IsFalse(await harness.Bookings.MarkTeamNotifiedAsync(created.Stored, CancellationToken.None), "The unclaimed version is stale.");
+        Assert.IsTrue(await harness.Bookings.MarkTeamNotifiedAsync(claimed, CancellationToken.None));
+
+        var after = harness.Firestore.Fields("booking-requests", Id);
+        Assert.IsTrue(after["teamNotified"]!["booleanValue"]!.GetValue<bool>());
+        Assert.IsFalse(after.ContainsKey("notificationClaimedAt"));
+    }
+
+    [TestMethod]
     public async Task MarkingADeletedBookingWritesNothing()
     {
         using var harness = new StorageHarness();

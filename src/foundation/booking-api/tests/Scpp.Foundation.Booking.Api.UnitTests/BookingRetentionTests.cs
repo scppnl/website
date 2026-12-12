@@ -19,6 +19,16 @@ public sealed class BookingRetentionTests
     }
 
     [TestMethod]
+    public void TheLastSupportedDayStillHasAnExpiryAndTheNextDayWouldOverflow()
+    {
+        var last = BookingRetention.LastSupportedDay;
+
+        Assert.AreEqual(new DateOnly(9999, 9, 30), last);
+        Assert.AreEqual(TimeSpan.Zero, BookingRetention.ExpiresAt(last).Offset);
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => BookingRetention.ExpiresAt(last.AddDays(1)));
+    }
+
+    [TestMethod]
     public void AnyDayCanBePassedSoARejectedBookingExpiresThreeMonthsAfterItsDecision()
     {
         Assert.AreEqual(BookingRetention.ExpiresAt(new DateOnly(2027, 1, 5)), BookingRetention.ExpiresAt(new DateOnly(2027, 1, 5)));

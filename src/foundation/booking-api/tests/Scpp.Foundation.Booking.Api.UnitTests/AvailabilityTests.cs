@@ -177,6 +177,20 @@ public sealed class AvailabilityTests
     }
 
     [TestMethod]
+    public async Task ASlotWithAnUnknownDaypartAnswers503EvenWhenItsIdAgrees()
+    {
+        firestore.SeedSlot("2027-03-13", "ochtend");
+        var fields = firestore.Fields("booking-slots", "2027-03-13-ochtend");
+        fields["daypart"] = JsonNode.Parse("""{"stringValue":"nacht"}""");
+        firestore.Seed("booking-slots", "2027-03-13-nacht", fields);
+
+        using var response = await client.GetAsync("/bookings/availability?from=2027-03-13&to=2027-03-13");
+
+        Assert.AreEqual(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.DoesNotContain("nacht", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    [TestMethod]
     public async Task ASlotThatDoesNotHaveTheDocumentedShapeAnswers503()
     {
         firestore.SeedSlot("2027-03-13", "ochtend");

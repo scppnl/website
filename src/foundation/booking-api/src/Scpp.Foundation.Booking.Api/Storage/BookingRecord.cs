@@ -38,8 +38,17 @@ internal sealed record BookingRecord
     /// <summary>Whether the rental team's mail was accepted by Gmail. Until the management pages ship, this mail is their only notice.</summary>
     public bool TeamNotified { get; init; }
 
+    /// <summary>
+    /// When a request took the claim on the mail to the rental team; null when nobody holds it. It is set before Gmail is called,
+    /// and removed again once the mail is accepted or failed.
+    /// </summary>
+    public DateTimeOffset? NotificationClaimedAt { get; init; }
+
     /// <summary>When Firestore's time-to-live policy deletes the document.</summary>
     public required DateTimeOffset ExpiresAt { get; init; }
+
+    /// <summary>Whether a request holds a claim on the mail that has not run out at <paramref name="now"/>.</summary>
+    internal bool IsBeingAnnounced(DateTimeOffset now) => NotificationClaimedAt is { } claimed && claimed + BookingNotification.ClaimLease > now;
 
     /// <summary>Whether another submission has the same booking and renter fields, which makes it a retry of this one.</summary>
     internal bool IsSameSubmissionAs(BookingRecord other) =>

@@ -5,6 +5,9 @@ internal static class BookingRetention
 {
     internal const int Months = 3;
 
+    /// <summary>The last day a booking can be for: the end of the day three months after it is still a date that can be represented.</summary>
+    internal static readonly DateOnly LastSupportedDay = DateOnly.MaxValue.AddDays(-1).AddMonths(-Months);
+
     /// <summary>
     /// The <c>expiresAt</c> of a document: the end of the day three months after <paramref name="day"/>, in the venue's time zone.
     /// A booking passes its own date. A rejected or cancelled booking passes the day of that decision instead. Firestore's

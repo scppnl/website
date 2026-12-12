@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 using System.Text.RegularExpressions;
+using Scpp.Foundation.Booking.Api.Storage;
 using Scpp.Foundation.Booking.Contracts;
 using Scpp.Shared.Gmail;
 
@@ -47,6 +49,10 @@ internal sealed partial class BookingRequestValidator(TimeProvider clock)
         var today = VenueTime.DayOf(clock.GetUtcNow());
         if (request.Date < today) {
             errors["date"] = ["Choose today or a future date."];
+        }
+
+        if (request.Date > BookingRetention.LastSupportedDay) {
+            errors["date"] = [$"Choose a date up to {BookingRetention.LastSupportedDay.ToString(BookingDocumentWriter.DateFormat, CultureInfo.InvariantCulture)}."];
         }
 
         if (request.Dayparts is not { Length: > 0 } ||

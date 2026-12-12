@@ -18,10 +18,26 @@ internal sealed class FirestoreBookingStore(FirestoreClient firestore) : IBookin
         return new(BookingDocumentReader.Read(existing), BookingCreationKind.Existing);
     }
 
-    public async Task<bool> MarkTeamNotifiedAsync(StoredBooking stored, CancellationToken cancellationToken)
+    public async Task<StoredBooking?> ClaimNotificationAsync(StoredBooking stored, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var update = new FirestoreUpdate(stored.UpdateTime, BookingDocumentWriter.NotifiedFields, BookingDocumentWriter.NotifiedContent());
+        var update = new FirestoreUpdate(stored.UpdateTime, BookingDocumentWriter.ClaimFields, BookingDocumentWriter.ClaimContent(now));
         var result = await firestore.UpdateAsync(BookingCollections.Bookings, stored.Booking.Id, update, cancellationToken);
+        return result.Outcome == FirestoreWriteOutcome.Written
+            ? new StoredBooking(stored.Booking with { NotificationClaimedAt = now }, result.UpdateTime!)
+            : null;
+    }
+
+    public async Task<bool> ReleaseNotificationAsync(StoredBooking claimed, CancellationToken cancellationToken)
+    {
+        var update = new FirestoreUpdate(claimed.UpdateTime, BookingDocumentWriter.ClaimFields, BookingDocumentWriter.ReleaseContent());
+        var result = await firestore.UpdateAsync(BookingCollections.Bookings, claimed.Booking.Id, update, cancellationToken);
+        return result.Outcome == FirestoreWriteOutcome.Written;
+    }
+
+    public async Task<bool> MarkTeamNotifiedAsync(StoredBooking claimed, CancellationToken cancellationToken)
+    {
+        var update = new FirestoreUpdate(claimed.UpdateTime, BookingDocumentWriter.NotifiedFields, BookingDocumentWriter.NotifiedContent());
+        var result = await firestore.UpdateAsync(BookingCollections.Bookings, claimed.Booking.Id, update, cancellationToken);
         return result.Outcome == FirestoreWriteOutcome.Written;
     }
 }

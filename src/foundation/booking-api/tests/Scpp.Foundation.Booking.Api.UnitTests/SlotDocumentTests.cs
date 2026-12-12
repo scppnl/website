@@ -124,6 +124,20 @@ public sealed class SlotDocumentTests
     }
 
     [TestMethod]
+    public async Task ASlotWithAnUnknownDaypartIsUnusableEvenWhenItsIdAgrees()
+    {
+        using var harness = new StorageHarness();
+        harness.Firestore.SeedSlot("2027-03-13", "ochtend");
+        var fields = harness.Firestore.Fields("booking-slots", "2027-03-13-ochtend");
+        fields["daypart"] = JsonNode.Parse("""{"stringValue":"nacht"}""");
+        harness.Firestore.Seed("booking-slots", "2027-03-13-nacht", fields);
+
+        var exception = await Assert.ThrowsExactlyAsync<FirestoreException>(() => harness.Slots.TakenAsync(Day, Day, CancellationToken.None));
+
+        Assert.AreEqual("invalid-response", exception.Category);
+    }
+
+    [TestMethod]
     [DataRow("daypart", """{"stringValue":"nacht"}""")]
     [DataRow("date", """{"stringValue":"2027-03-14"}""")]
     [DataRow("start", """{"stringValue":"2027-03-13T07:00:00Z"}""")]

@@ -145,14 +145,19 @@ Every booking that passes validation and verification is stored, before the mail
 3. Create the booking (`status: requested`) with "must not exist". The id is already taken by the same
    booking (every field the form sent equal): this is a retry, and the earlier document is used. Taken by
    a different booking: `409 submission-conflict`. Firestore unreachable: `503`.
-4. Mail the rental team. Failure: `503`; the booking stays stored with `teamNotified: false`.
-5. Mark `teamNotified: true`, log the receipt (which gains `bookingId`) and answer `201`.
+4. Claim the mail: write `notificationClaimedAt` with the version that was read as the precondition, so of two requests
+   that read the same version only one gets it. A booking whose claim is younger than two minutes, or that loses the
+   claim, answers `503` (retryable) and sends nothing: that request's mail is being sent and its outcome is not known yet.
+5. Mail the rental team. Failure: the claim is released and the answer is `503`; the booking stays stored with
+   `teamNotified: false`, and a retry may send the mail at once.
+6. Mark `teamNotified: true` and remove the claim, log the receipt (which gains `bookingId`) and answer `201`.
 
 A retry of the same request (same `submissionId`, a new Turnstile token) therefore stores nothing twice, sends
-the mail only if the first one was not accepted, and answers `201` with the same id. Known edges: if marking
-`teamNotified` fails after the mail went out, the request still succeeds and a retry can mail the team a
-second time; and a retry can get `409 slot-unavailable` when another booking was approved for the daypart in
-between. A `requested` booking holds nothing: two requests for the same daypart can both be stored, and the
+the mail only if the first one was not accepted, never sends it while another request is sending it, and answers `201`
+with the same id. Known edges: if marking `teamNotified` fails after the mail went out, the request still succeeds, the
+claim stays, and a retry after its two minutes mails the team a second time (so does a claim that was never released,
+when the process died after sending); and a retry can get `409 slot-unavailable` when another booking was approved for
+the daypart in between. A `requested` booking holds nothing: two requests for the same daypart can both be stored, and the
 approval (a later pull request) is the real guard.
 
 ### Statuses
@@ -176,13 +181,14 @@ Other code reads and writes this collection, so the shape is a contract.
 | `renter` | map | `name`, `organisation`, `email`, `phone` (strings; optional answers are empty) |
 | `building` | string | `klein`, `groot`, `beide` or `terrein` |
 | `groupType` | string | `family`, `school`, `business` or `other` |
-| `date` | string | `yyyy-MM-dd`, the rental day |
+| `date` | string | `yyyy-MM-dd`, the rental day: today or later, up to `9999-09-30` (the end of the day three months later must be a date that exists) |
 | `dayparts` | array of string | In day order |
 | `guests` | integer | |
 | `remarks` | string | |
 | `submittedAt` | timestamp | |
 | `history` | array of map | `event` (`submitted`) and `at` (timestamp) |
 | `teamNotified` | boolean | The rental team's mail was accepted |
+| `notificationClaimedAt` | timestamp, absent when nobody holds it | When a request took the claim on the mail; a claim older than two minutes is abandoned and may be taken over |
 | `expiresAt` | timestamp | End of the day three months after `date`, Amsterdam time; the TTL field |
 
 ### Slot document (`booking-slots/{yyyy-MM-dd}-{daypart}`)
@@ -199,7 +205,9 @@ bookable once. This API only reads the collection; whatever approves a booking w
 | `start`, `end` | timestamp | The daypart's bounds |
 | `expiresAt` | timestamp | The booking's `expiresAt` |
 
-Firestore deletes expired documents some time after `expiresAt`, so reads ignore a slot that has expired.
+Firestore deletes expired documents some time after `expiresAt`, so reads ignore a slot that has expired. A slot whose
+`daypart` is not one of the three, or that does not match its id, is refused as an unusable answer (`503`), never skipped:
+the site would otherwise disagree with the API about what is taken.
 
 ### `GET /bookings/availability?from=yyyy-MM-dd&to=yyyy-MM-dd`
 

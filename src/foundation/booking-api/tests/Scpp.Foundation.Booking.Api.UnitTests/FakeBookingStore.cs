@@ -12,6 +12,9 @@ internal sealed class FakeBookingStore : IBookingStore
     internal int CreateCalls { get; private set; }
     internal bool FailToCreate { get; set; }
     internal bool FailToMark { get; set; }
+    internal bool FailToClaim { get; set; }
+    internal bool FailToRelease { get; set; }
+    internal int ClaimCalls { get; private set; }
 
     public Task<BookingCreation> CreateAsync(BookingRecord booking, CancellationToken cancellationToken)
     {
@@ -29,17 +32,49 @@ internal sealed class FakeBookingStore : IBookingStore
         return Task.FromResult(new BookingCreation(stored, BookingCreationKind.Created));
     }
 
-    public Task<bool> MarkTeamNotifiedAsync(StoredBooking stored, CancellationToken cancellationToken)
+    public Task<StoredBooking?> ClaimNotificationAsync(StoredBooking stored, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        ClaimCalls++;
+        if (FailToClaim) {
+            throw new FirestoreException("network");
+        }
+
+        if (!IsCurrent(stored)) {
+            return Task.FromResult<StoredBooking?>(null);
+        }
+
+        var claimed = new StoredBooking(stored.Booking with { NotificationClaimedAt = now }, $"v{++version}");
+        Bookings[stored.Booking.Id] = claimed;
+        return Task.FromResult<StoredBooking?>(claimed);
+    }
+
+    public Task<bool> ReleaseNotificationAsync(StoredBooking claimed, CancellationToken cancellationToken)
+    {
+        if (FailToRelease) {
+            throw new FirestoreException("timeout");
+        }
+
+        if (!IsCurrent(claimed)) {
+            return Task.FromResult(false);
+        }
+
+        Bookings[claimed.Booking.Id] = new StoredBooking(claimed.Booking with { NotificationClaimedAt = null }, $"v{++version}");
+        return Task.FromResult(true);
+    }
+
+    public Task<bool> MarkTeamNotifiedAsync(StoredBooking claimed, CancellationToken cancellationToken)
     {
         if (FailToMark) {
             throw new FirestoreException("timeout");
         }
 
-        if (!Bookings.TryGetValue(stored.Booking.Id, out var current) || current.UpdateTime != stored.UpdateTime) {
+        if (!IsCurrent(claimed)) {
             return Task.FromResult(false);
         }
 
-        Bookings[stored.Booking.Id] = new StoredBooking(current.Booking with { TeamNotified = true }, $"v{++version}");
+        Bookings[claimed.Booking.Id] = new StoredBooking(claimed.Booking with { TeamNotified = true, NotificationClaimedAt = null }, $"v{++version}");
         return Task.FromResult(true);
     }
+
+    private bool IsCurrent(StoredBooking stored) => Bookings.TryGetValue(stored.Booking.Id, out var current) && current.UpdateTime == stored.UpdateTime;
 }

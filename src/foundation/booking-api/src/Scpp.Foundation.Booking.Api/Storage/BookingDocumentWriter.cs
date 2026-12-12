@@ -9,8 +9,14 @@ internal static class BookingDocumentWriter
 {
     internal const string DateFormat = "yyyy-MM-dd";
 
-    /// <summary>The names of the fields <see cref="NotifiedContent"/> writes, which is what the update of the notice names.</summary>
-    internal static readonly string[] NotifiedFields = ["teamNotified"];
+    /// <summary>
+    /// The names of the fields <see cref="NotifiedContent"/> writes, which is what the update of the notice names. The claim is
+    /// named without a value, so it is removed.
+    /// </summary>
+    internal static readonly string[] NotifiedFields = ["teamNotified", BookingNotification.ClaimField];
+
+    /// <summary>The field a claim writes.</summary>
+    internal static readonly string[] ClaimFields = [BookingNotification.ClaimField];
 
     /// <summary>Every field, for a new booking.</summary>
     internal static HttpContent ToContent(BookingRecord booking) => FirestoreContent.Fields(fields => {
@@ -27,11 +33,27 @@ internal static class BookingDocumentWriter
         fields.Instant("submittedAt", booking.SubmittedAt);
         fields.MapArray("history", booking.History, WriteHistoryEntry);
         fields.Flag("teamNotified", booking.TeamNotified);
+        WriteClaim(fields, booking.NotificationClaimedAt);
         fields.Instant("expiresAt", booking.ExpiresAt);
     });
 
-    /// <summary>Only <c>teamNotified</c>, true: the rental team's mail was accepted.</summary>
+    /// <summary>Only the claim: when the request that is going to send the mail took it.</summary>
+    internal static HttpContent ClaimContent(DateTimeOffset claimedAt) =>
+        FirestoreContent.Fields(fields => fields.Instant(BookingNotification.ClaimField, claimedAt));
+
+    /// <summary>No fields: an update that names the claim and writes nothing removes it.</summary>
+    internal static HttpContent ReleaseContent() => FirestoreContent.Fields(_ => { });
+
+    /// <summary><c>teamNotified</c> true, and no claim: the rental team's mail was accepted.</summary>
     internal static HttpContent NotifiedContent() => FirestoreContent.Fields(fields => fields.Flag("teamNotified", true));
+
+    /// <summary>The claim on the mail, only while somebody holds it.</summary>
+    private static void WriteClaim(FirestoreFieldWriter fields, DateTimeOffset? claimedAt)
+    {
+        if (claimedAt is { } claimed) {
+            fields.Instant(BookingNotification.ClaimField, claimed);
+        }
+    }
 
     private static void WriteRenter(FirestoreFieldWriter fields, BookingRenter renter)
     {
