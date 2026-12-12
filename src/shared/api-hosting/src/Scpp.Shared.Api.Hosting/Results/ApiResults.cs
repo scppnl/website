@@ -20,8 +20,9 @@ public static class ApiResults
     /// <summary>200 without data, for what used to answer 204.</summary>
     public static ApiEmptyResult Empty() => EmptyResult;
 
-    public static ApiErrorResult Error(int status, string code, string message) =>
-        new(new ApiError { Status = status, Code = code, Message = message });
+    /// <summary>An error with its own code. <paramref name="fields"/> names what is wrong per field, when a field is to blame.</summary>
+    public static ApiErrorResult Error(int status, string code, string message, IReadOnlyDictionary<string, string[]>? fields = null) =>
+        new(new ApiError { Status = status, Code = code, Message = message, Fields = fields });
 
     /// <summary>400 for invalid input, with what is wrong per field.</summary>
     public static ApiErrorResult Validation(IReadOnlyDictionary<string, string[]> fields, string message = "One or more fields are not valid.") =>

@@ -78,6 +78,20 @@ public sealed class EnvelopeTests
     }
 
     [TestMethod]
+    public async Task AnErrorWithItsOwnCodeCanNameTheFieldsToBlame()
+    {
+        await using var host = await TestHost.StartAsync();
+
+        using var response = await host.Client.GetAsync("/taken");
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var error = body.RootElement.GetProperty("error");
+
+        Assert.AreEqual(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.AreEqual("slot-unavailable", error.GetProperty("code").GetString());
+        Assert.AreEqual("ochtend", error.GetProperty("fields").GetProperty("dayparts")[0].GetString());
+    }
+
+    [TestMethod]
     [DataRow("/missing", 404, "not-found")]
     [DataRow("/conflict", 409, "conflict")]
     [DataRow("/unavailable", 503, "unavailable")]
