@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Scpp.Foundation.Booking.Api.Storage;
+using Scpp.Foundation.Booking.Contracts;
 using Scpp.Shared.Firestore;
 
 namespace Scpp.Foundation.Booking.Api.UnitTests;

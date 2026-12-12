@@ -67,5 +67,24 @@ internal static class BookingDocumentWriter
     {
         fields.Text("event", EnumWireName.Of(entry.Event, BookingJsonContext.Default.BookingHistoryEvent));
         fields.Instant("at", entry.At);
+        if (entry.By is { } by) {
+            fields.Text("by", by);
+        }
+
+        if (entry.From is { } from) {
+            fields.Text("from", EnumWireName.Of(from, BookingJsonContext.Default.BookingStatus));
+        }
+
+        if (entry.To is { } to) {
+            fields.Text("to", EnumWireName.Of(to, BookingJsonContext.Default.BookingStatus));
+        }
+
+        if (entry.Comment is { } comment) {
+            fields.Text("comment", comment);
+        }
+
+        if (entry.Notified is { } notified) {
+            fields.Flag("notified", notified);
+        }
     }
 }

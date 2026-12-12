@@ -44,7 +44,18 @@ internal static class BookingDocumentReader
 
     private static BookingHistoryRecord HistoryEntry(JsonElement fields) => new(
         Enum(FirestoreFieldReader.Text(fields, "event"), BookingJsonContext.Default.BookingHistoryEvent),
-        FirestoreFieldReader.Instant(fields, "at"));
+        FirestoreFieldReader.Instant(fields, "at"))
+    {
+        By = Optional(fields, "by", FirestoreFieldReader.Text),
+        From = Optional(fields, "from", (map, name) => Enum(FirestoreFieldReader.Text(map, name), BookingJsonContext.Default.BookingStatus)),
+        To = Optional(fields, "to", (map, name) => Enum(FirestoreFieldReader.Text(map, name), BookingJsonContext.Default.BookingStatus)),
+        Comment = Optional(fields, "comment", FirestoreFieldReader.Text),
+        Notified = Optional(fields, "notified", FirestoreFieldReader.Flag),
+    };
+
+    /// <summary>A field of an entry that only some entries have; null when it is absent, and an error when it is there with another type.</summary>
+    private static T? Optional<T>(JsonElement fields, string name, Func<JsonElement, string, T> read) =>
+        fields.TryGetProperty(name, out _) ? read(fields, name) : default;
 
     private static TEnum Enum<TEnum>(string name, JsonTypeInfo<TEnum> typeInfo)
         where TEnum : struct, Enum =>

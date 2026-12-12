@@ -1,5 +1,4 @@
 using System.Text.Json.Serialization;
-using Scpp.Foundation.Booking.Api.Storage;
 using Scpp.Shared.Api.Hosting.Responses;
 using Scpp.Foundation.Booking.Api.Logging;
 using Scpp.Foundation.Booking.Api.Verification;
@@ -16,4 +15,8 @@ namespace Scpp.Foundation.Booking.Api.Serialization;
 [JsonSerializable(typeof(BookingHistoryEvent))]
 [JsonSerializable(typeof(ApiResponse<BookingCreatedDto>))]
 [JsonSerializable(typeof(ApiResponse<BookingAvailabilityDto>))]
+[JsonSerializable(typeof(ApiResponse<BookingDto>))]
+[JsonSerializable(typeof(ApiResponse<BookingDto[]>))]
+[JsonSerializable(typeof(BookingStatusUpdateDto))]
+[JsonSerializable(typeof(BookingEditDto))]
 internal partial class BookingJsonContext : JsonSerializerContext;
