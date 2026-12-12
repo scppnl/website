@@ -7,8 +7,10 @@ using Scpp.Foundation.Booking.Api.Configuration;
 using Scpp.Foundation.Booking.Api.Endpoints;
 using Scpp.Foundation.Booking.Api.Email;
 using Scpp.Foundation.Booking.Api.Serialization;
+using Scpp.Foundation.Booking.Api.Storage;
 using Scpp.Foundation.Booking.Api.Validation;
 using Scpp.Foundation.Booking.Api.Verification;
+using Scpp.Shared.Firestore;
 using Scpp.Shared.Gmail;
 
 namespace Scpp.Foundation.Booking.Api;
@@ -31,10 +33,17 @@ internal static class BookingApi
         app.UseApiRequestLogging();
         app.UseApiHosting();
         app.UseCors();
+        MapEndpoints(app);
+        return app;
+    }
+
+    private static void MapEndpoints(WebApplication app)
+    {
         app.MapGet("/", DummyEndpoint.Get);
+        app.MapGet("/bookings/availability", (string? from, string? to, HttpContext context, AvailabilityEndpoint endpoint, CancellationToken cancellationToken) =>
+            endpoint.GetAsync(from, to, context, cancellationToken));
         app.MapPost("/bookings", (BookingRequestDto request, BookingEndpoint endpoint, CancellationToken cancellationToken) =>
             endpoint.PostAsync(request, cancellationToken));
-        return app;
     }
 
     private static void AddServices(WebApplicationBuilder builder)
@@ -47,7 +56,11 @@ internal static class BookingApi
         builder.Services.AddGmail(provider => provider.GetRequiredService<BookingEmailSettings>().Credentials);
         // Transient: the sender holds a typed HTTP client, which must be renewed with its handler.
         builder.Services.AddTransient<IBookingEmailSender, GmailBookingEmailSender>();
+        builder.Services.AddFirestore("Booking:Firestore");
+        builder.Services.AddSingleton<IBookingStore, FirestoreBookingStore>();
+        builder.Services.AddSingleton<ISlotReader, FirestoreSlotReader>();
         builder.Services.AddScoped<BookingEndpoint>();
+        builder.Services.AddScoped<AvailabilityEndpoint>();
     }
 
     private static void AddCors(WebApplicationBuilder builder)
@@ -59,6 +72,6 @@ internal static class BookingApi
         }
 
         builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
-            policy.WithOrigins(allowedOrigins).WithMethods("POST").WithHeaders("Content-Type").WithExposedHeaders(ApiHeaders.TraceId)));
+            policy.WithOrigins(allowedOrigins).WithMethods("GET", "POST").WithHeaders("Content-Type").WithExposedHeaders(ApiHeaders.TraceId)));
     }
 }

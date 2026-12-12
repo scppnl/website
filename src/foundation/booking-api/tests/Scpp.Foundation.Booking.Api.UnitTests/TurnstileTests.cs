@@ -31,7 +31,7 @@ public sealed class TurnstileTests
         using var client = new HttpClient(stub);
         var result = await PostAsync("fresh+token", client);
         if (status == 200) {
-            Assert.IsInstanceOfType<ApiEmptyResult>(result.Result);
+            Assert.IsInstanceOfType<ApiResult<BookingCreatedDto>>(result.Result);
         } else {
             Assert.AreEqual(status, ((ApiErrorResult)result.Result).StatusCode);
         }
@@ -53,7 +53,7 @@ public sealed class TurnstileTests
             Assert.AreEqual(0, stub.Calls);
         }
         using var boundaryClient = new HttpClient(new SiteverifyStub());
-        Assert.IsInstanceOfType<ApiEmptyResult>((await PostAsync(new string('x', 2048), boundaryClient)).Result);
+        Assert.IsInstanceOfType<ApiResult<BookingCreatedDto>>((await PostAsync(new string('x', 2048), boundaryClient)).Result);
     }
 
     [TestMethod]
@@ -114,8 +114,9 @@ public sealed class TurnstileTests
             ["BOOKING_TURNSTILE_SECRET_KEY"] = secret, ["Turnstile:AllowedHostnames:0"] = host
         }).Build(), new TestHostEnvironment(environment));
 
-    private static Task<Results<ApiEmptyResult, ApiErrorResult>> PostAsync(string? token, HttpClient client) =>
-        new BookingEndpoint(new BookingRequestValidator(TimeProvider.System), NullLogger<BookingEndpoint>.Instance, new TurnstileVerifier(client, new("test-secret", ["blokhutdewildert.nl"])), new BookingEmailStub()).PostAsync(new BookingRequestDto {
+    private static Task<Results<ApiResult<BookingCreatedDto>, ApiErrorResult>> PostAsync(string? token, HttpClient client) =>
+        new BookingEndpoint(new BookingRequestValidator(TimeProvider.System), NullLogger<BookingEndpoint>.Instance, new TurnstileVerifier(client, new("test-secret", ["blokhutdewildert.nl"])), new BookingEmailStub(), new FakeBookingStore(), new FakeSlotReader(), TimeProvider.System).PostAsync(new BookingRequestDto {
+            SubmissionId = "3f2b8c1e-5a4d-4e6f-9b7a-0c1d2e3f4a5b",
             Name = "Renter", Email = "renter@example.org", Building = "groot", GroupType = "family",
             Date = new DateOnly(2099, 6, 4), Dayparts = ["ochtend"], Guests = 20, TurnstileToken = token
         }, CancellationToken.None);
