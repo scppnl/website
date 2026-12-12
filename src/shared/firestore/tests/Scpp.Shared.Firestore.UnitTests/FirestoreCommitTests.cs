@@ -92,4 +92,69 @@ public sealed class FirestoreCommitTests
 
         Assert.AreEqual("invalid-response", error.Category);
     }
+
+    [TestMethod]
+    [DataRow("""{"writeResults":[{"updateTime":"2026-12-12T12:00:01Z"},{},{}]}""")]
+    [DataRow("""{"writeResults":[{"updateTime":"2026-12-12T12:00:01Z"},{"updateTime":""},{}]}""")]
+    [DataRow("""{"writeResults":[{},{"updateTime":"2026-12-12T12:00:01Z"},{}]}""")]
+    public async Task ACreateOrUpdateWithoutAnUpdateTimeIsUnusable(string body)
+    {
+        using var harness = new FirestoreHarness(_ => StubHandler.Json(HttpStatusCode.OK, body));
+
+        var error = await Assert.ThrowsExactlyAsync<FirestoreException>(() => harness.Client.CommitAsync(Writes(), CancellationToken.None));
+
+        Assert.AreEqual("invalid-response", error.Category);
+    }
+
+    [TestMethod]
+    public async Task TheSameWritesCanBeCommittedAgainAfterAnAbortedCommit()
+    {
+        var calls = 0;
+        using var harness = new FirestoreHarness(_ => ++calls == 1
+            ? StubHandler.Json(HttpStatusCode.Conflict, """{"error":{"status":"ABORTED"}}""")
+            : StubHandler.Json(HttpStatusCode.OK, Answer));
+        var writes = Writes();
+
+        var first = await harness.Client.CommitAsync(writes, CancellationToken.None);
+        var second = await harness.Client.CommitAsync(writes, CancellationToken.None);
+
+        Assert.AreEqual(FirestoreCommitOutcome.NotApplied, first.Outcome);
+        Assert.AreEqual(FirestoreCommitOutcome.Committed, second.Outcome);
+        Assert.AreEqual(2, harness.Rest.Requests.Count);
+        Assert.AreEqual(harness.Rest.Requests[0].Body, harness.Rest.Requests[1].Body);
+    }
+
+    [TestMethod]
+    public async Task ResourceNamesInTheBodyKeepTheIdsLiteral()
+    {
+        using var harness = new FirestoreHarness(_ => StubHandler.Json(HttpStatusCode.OK, """{"writeResults":[{"updateTime":"2026-12-12T12:00:01Z"},{}]}"""));
+
+        await harness.Client.CommitAsync(
+        [
+            FirestoreWrite.Create("people", "A B", FirestoreContent.Fields(f => f.Text("name", "x"))),
+            FirestoreWrite.Delete("people", "é&c?", "2026-12-11T10:00:00Z"),
+        ], CancellationToken.None);
+
+        using var body = JsonDocument.Parse(harness.Rest.Requests.Single().Body!);
+        var writes = body.RootElement.GetProperty("writes").EnumerateArray().ToArray();
+        Assert.AreEqual($"{Root}/people/A B", writes[0].GetProperty("update").GetProperty("name").GetString());
+        Assert.AreEqual($"{Root}/people/é&c?", writes[1].GetProperty("delete").GetString());
+    }
+
+    [TestMethod]
+    [DataRow("a/b")]
+    [DataRow("")]
+    [DataRow(".")]
+    [DataRow("..")]
+    public async Task AnIdThatIsNotOnePathSegmentIsRefusedBeforeAnythingIsSent(string id)
+    {
+        using var harness = new FirestoreHarness(_ => StubHandler.Json(HttpStatusCode.OK, Answer));
+
+        await Assert.ThrowsExactlyAsync<ArgumentException>(() => harness.Client.CommitAsync(
+            [FirestoreWrite.Delete("people", id, "2026-12-11T10:00:00Z")], CancellationToken.None));
+        await Assert.ThrowsExactlyAsync<ArgumentException>(() => harness.Client.CommitAsync(
+            [FirestoreWrite.Delete(id, "x", "2026-12-11T10:00:00Z")], CancellationToken.None));
+
+        Assert.IsEmpty(harness.Rest.Requests);
+    }
 }

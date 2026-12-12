@@ -27,7 +27,8 @@ internal static class FirestoreCommitBody
 
     private static async Task WriteAsync(Utf8JsonWriter writer, string root, FirestoreWrite write, CancellationToken cancellationToken)
     {
-        var name = $"{root}/{Uri.EscapeDataString(write.Collection)}/{Uri.EscapeDataString(write.Id)}";
+        // A resource name in the JSON body is literal: only the HTTP path of a single-document call is percent-encoded.
+        var name = $"{root}/{Segment(write.Collection, nameof(write.Collection))}/{Segment(write.Id, nameof(write.Id))}";
         writer.WriteStartObject();
         if (write.Fields is null) {
             writer.WriteString("delete", name);
@@ -42,6 +43,12 @@ internal static class FirestoreCommitBody
         WritePrecondition(writer, write.Precondition);
         writer.WriteEndObject();
     }
+
+    /// <summary>A collection or document id is one path segment: a "/" would address another document, and "." and ".." are not ids.</summary>
+    private static string Segment(string value, string parameter) =>
+        value.Length == 0 || value.Contains('/') || value is "." or ".."
+            ? throw new ArgumentException("A collection or document id must be one non-empty path segment.", parameter)
+            : value;
 
     private static void WriteMask(Utf8JsonWriter writer, IReadOnlyList<string> fieldPaths)
     {
@@ -74,7 +81,8 @@ internal static class FirestoreCommitBody
     /// <summary>Copies the <c>fields</c> of a body made with <see cref="FirestoreContent.Fields"/>.</summary>
     private static async Task CopyFieldsAsync(Utf8JsonWriter writer, HttpContent content, CancellationToken cancellationToken)
     {
-        using var body = await JsonDocument.ParseAsync(await content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
+        // Bytes, not the stream: the content is read again when the same writes are committed again after a failure.
+        using var body = JsonDocument.Parse(await content.ReadAsByteArrayAsync(cancellationToken));
         writer.WritePropertyName("fields");
         body.RootElement.GetProperty("fields").WriteTo(writer);
     }

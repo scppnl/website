@@ -112,7 +112,7 @@ public sealed class FirestoreClient(IHttpClientFactory clients, MetadataAccessTo
         };
         using var response = await SendAsync(message, cancellationToken);
         if (response.IsSuccessStatusCode) {
-            return new(FirestoreCommitOutcome.Committed, await ReadWriteResultsAsync(response, writes.Count, cancellationToken));
+            return new(FirestoreCommitOutcome.Committed, await ReadWriteResultsAsync(response, writes, cancellationToken));
         }
 
         // A precondition that is not met is 400 FAILED_PRECONDITION, or 409 for a create over a document and for an aborted commit;
@@ -122,19 +122,28 @@ public sealed class FirestoreClient(IHttpClientFactory clients, MetadataAccessTo
             : throw new FirestoreException("provider-error");
     }
 
-    private static async Task<IReadOnlyList<string?>> ReadWriteResultsAsync(HttpResponseMessage response, int expected, CancellationToken cancellationToken)
+    private static async Task<IReadOnlyList<string?>> ReadWriteResultsAsync(HttpResponseMessage response, IReadOnlyList<FirestoreWrite> writes, CancellationToken cancellationToken)
     {
         using var body = await ReadJsonAsync(response, cancellationToken);
         if (body.RootElement.ValueKind != JsonValueKind.Object || !body.RootElement.TryGetProperty("writeResults", out var results) ||
-            results.ValueKind != JsonValueKind.Array || results.GetArrayLength() != expected) {
+            results.ValueKind != JsonValueKind.Array || results.GetArrayLength() != writes.Count) {
             throw new FirestoreException("invalid-response");
         }
 
-        // A delete has no update time.
-        return [.. results.EnumerateArray().Select(result =>
-            result.ValueKind == JsonValueKind.Object && result.TryGetProperty("updateTime", out var time) && time.ValueKind == JsonValueKind.String
-                ? time.GetString()
-                : null)];
+        var times = new List<string?>(writes.Count);
+        foreach (var (result, write) in results.EnumerateArray().Zip(writes)) {
+            var time = result.ValueKind == JsonValueKind.Object && result.TryGetProperty("updateTime", out var value) && value.ValueKind == JsonValueKind.String
+                ? value.GetString()
+                : null;
+            // A delete has no update time. A create or an update without one leaves the caller without the version its next change names.
+            if (write.Fields is not null && string.IsNullOrEmpty(time)) {
+                throw new FirestoreException("invalid-response");
+            }
+
+            times.Add(string.IsNullOrEmpty(time) ? null : time);
+        }
+
+        return times;
     }
 
     private Uri DocumentUri(string collection, string id) =>
