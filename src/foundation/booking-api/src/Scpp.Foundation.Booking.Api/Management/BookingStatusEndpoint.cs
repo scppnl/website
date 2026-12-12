@@ -89,8 +89,10 @@ internal sealed class BookingStatusEndpoint(BookingLoader loader, BookingChanger
     /// <summary>The same status again: nothing changes when it is the change that was just made, and anything else is not a move.</summary>
     private async Task<Results<ApiResult<BookingDto>, ApiErrorResult>> RepeatAsync(StoredBooking stored, BookingStatus target, string comment, bool notify)
     {
-        var latest = BookingTransitions.LatestChange(stored.Booking);
-        if (latest is not { To: { } to } || to != target || (latest.Comment ?? "") != comment) {
+        // Only the change that is the last thing that happened to the reservation: after an edit (which can have given it another
+        // renter) the comment and the mail of that change are no longer to be sent, and a repeat of it is not a move.
+        var latest = stored.Booking.History.LastOrDefault();
+        if (latest is not { IsStatusChange: true, To: { } to } || to != target || (latest.Comment ?? "") != comment) {
             return ManagementResults.TransitionNotAllowed(stored.Booking.Status, target);
         }
 
@@ -131,31 +133,60 @@ internal sealed class BookingStatusEndpoint(BookingLoader loader, BookingChanger
     /// <summary>
     /// One attempt. The change is stored already, so a mail that fails is not an error of the request: <c>notified</c> stays false,
     /// and the same change sent again mails again. A concurrent repeat can mail twice. Neither the mail nor the mark of its
-    /// acceptance is cancelled by the caller leaving.
+    /// acceptance is cancelled by the caller leaving. Once the mail is accepted, the answer says so whatever happens to the mark
+    /// in the history, so the page never offers to send an accepted mail again.
     /// </summary>
     private async Task<StoredBooking> NotifyAsync(StoredBooking stored)
     {
-        var booking = stored.Booking;
-        var latest = BookingTransitions.LatestChange(booking)!;
-        if (!await mail.SendAsync(new(booking, latest.Event, latest.Comment ?? ""), CancellationToken.None)) {
+        var latest = stored.Booking.History[^1];
+        if (!await mail.SendAsync(new(stored.Booking, latest.Event, latest.Comment ?? ""), CancellationToken.None)) {
             return stored;
         }
 
-        var index = booking.History.ToList().LastIndexOf(latest);
-        var history = booking.History.ToArray();
-        history[index] = latest with { Notified = true };
+        return await RecordAcceptedAsync(stored, latest) ?? Accepted(stored, latest);
+    }
+
+    /// <summary>
+    /// Records in the history that the mail was accepted, with one more try on a fresh read when the first write failed or the
+    /// version had moved. Null when it could not be recorded: the caller still has an accepted mail to report.
+    /// </summary>
+    private async Task<StoredBooking?> RecordAcceptedAsync(StoredBooking stored, BookingHistoryRecord latest)
+    {
+        if (await TryRecordAsync(stored, latest) is { } written) {
+            return written;
+        }
+
+        var fresh = await TryReadAsync(stored.Booking.Id);
+        // Someone changed the reservation: what is stored now is the truth, and this change is not the latest any more.
+        return fresh is null || !fresh.Booking.History.Contains(latest) ? fresh : await TryRecordAsync(fresh, latest);
+    }
+
+    private async Task<StoredBooking?> TryRecordAsync(StoredBooking stored, BookingHistoryRecord latest)
+    {
         try {
-            return await store.SetHistoryAsync(stored, history, CancellationToken.None) ?? await RereadAsync(stored);
+            return await store.SetHistoryAsync(stored, Accepted(stored, latest).Booking.History, CancellationToken.None);
         } catch (FirestoreException exception) {
-            // The mail is out. The next repeat of this change would send it again; say so in the log, and answer with what is stored.
-            logger.LogWarning(exception, "Booking {BookingId} could not record that its renter was mailed: {FailureCategory}", booking.Id, exception.Category);
-            return stored;
+            // The mail is out. Say so in the log; the answer still reports it as accepted.
+            logger.LogWarning(exception, "Booking {BookingId} could not record that its renter was mailed: {FailureCategory}", stored.Booking.Id, exception.Category);
+            return null;
         }
     }
 
-    private async Task<StoredBooking> RereadAsync(StoredBooking stored)
+    private async Task<StoredBooking?> TryReadAsync(string id)
     {
-        logger.LogWarning("Booking {BookingId} changed before it could record that its renter was mailed", stored.Booking.Id);
-        return await store.GetAsync(stored.Booking.Id, CancellationToken.None) ?? stored;
+        try {
+            return await store.GetAsync(id, CancellationToken.None);
+        } catch (FirestoreException exception) {
+            logger.LogWarning(exception, "Booking {BookingId} could not be read again to record that its renter was mailed: {FailureCategory}", id, exception.Category);
+            return null;
+        }
+    }
+
+    /// <summary>The booking with the mail marked as accepted on its latest change, as stored or only in the answer.</summary>
+    private static StoredBooking Accepted(StoredBooking stored, BookingHistoryRecord latest)
+    {
+        var history = stored.Booking.History.ToArray();
+        history[stored.Booking.History.ToList().LastIndexOf(latest)] = latest with { Notified = true };
+        return stored with { Booking = stored.Booking with { History = history } };
     }
 }

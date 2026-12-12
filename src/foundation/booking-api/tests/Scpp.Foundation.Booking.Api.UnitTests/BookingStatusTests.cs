@@ -51,6 +51,59 @@ public sealed class BookingStatusTests
     }
 
     [TestMethod]
+    public async Task RepeatingAChangeAfterAnEditIsRefusedAndMailsNobody()
+    {
+        await using var api = await ManagementApi.StartAsync();
+        await api.SeedAsync(Id);
+        api.Renter.Accepted = false;
+        (await api.SetStatusAsync(Id, "approved", "Voor de oude huurder", notify: true)).Dispose();
+        api.Renter.Accepted = true;
+        // The edit gives the reservation another renter, with another mailbox.
+        using var edit = await api.ChangeAsync(HttpMethod.Put, $"/bookings/{Id}", """
+            {"name":"Nieuwe Huurder","email":"nieuw@example.org","building":"klein","groupType":"business","date":"2099-06-04","dayparts":["ochtend"],"guests":10}
+            """, Id);
+        Assert.AreEqual(HttpStatusCode.OK, edit.StatusCode);
+
+        using var repeat = await api.SetStatusAsync(Id, "approved", "Voor de oude huurder", notify: true);
+
+        Assert.AreEqual(HttpStatusCode.Conflict, repeat.StatusCode);
+        Assert.AreEqual("transition-not-allowed", await ManagementApi.ErrorCodeAsync(repeat));
+        Assert.AreEqual(1, api.Renter.Sent.Count, "Only the first attempt, which was not accepted.");
+    }
+
+    [TestMethod]
+    public async Task AnAcceptedMailIsReportedAsAcceptedEvenWhenTheHistoryCannotBeUpdated()
+    {
+        await using var api = await ManagementApi.StartAsync();
+        await api.SeedAsync(Id);
+        // The change itself is one commit; only the mark that the mail went out is a separate write.
+        api.Firestore.FailWhen = (method, _) => method == HttpMethod.Patch;
+
+        using var response = await api.SetStatusAsync(Id, "approved", "Welkom", notify: true);
+
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+        var data = await ManagementApi.DataAsync(response);
+        Assert.IsTrue(data.GetProperty("statusChange").GetProperty("notified").GetBoolean(), "The page must not offer to send it again.");
+        Assert.IsTrue(data.GetProperty("history").EnumerateArray().Last().GetProperty("notified").GetBoolean());
+        Assert.AreEqual(1, api.Renter.Sent.Count);
+        Assert.AreEqual("approved", api.StoredStatus(Id));
+    }
+
+    [TestMethod]
+    public async Task AChangeWithoutMailKeepsNoNotifiedWhenTheBookingIsReadAgain()
+    {
+        await using var api = await ManagementApi.StartAsync();
+        await api.SeedAsync(Id);
+        (await api.SetStatusAsync(Id, "approved", "Alleen voor intern gebruik")).Dispose();
+
+        using var response = await api.SendAsync(HttpMethod.Get, $"/bookings/{Id}", token: TestTokens.Karin());
+
+        var history = (await ManagementApi.DataAsync(response)).GetProperty("history");
+        Assert.IsFalse(history[0].TryGetProperty("notified", out _));
+        Assert.IsFalse(history[1].TryGetProperty("notified", out _), "No mail was asked for, so there is no failed mail to retry.");
+    }
+
+    [TestMethod]
     [DataRow(null)]
     [DataRow("")]
     [DataRow("W/\"x\"")]
