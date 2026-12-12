@@ -246,6 +246,11 @@ legend,
   }
 }
 
+/* Always on the page for screen readers; while empty it takes back the form's gap above it. */
+.late-region:not(:has(.late)) {
+  margin-top: -1.75rem;
+}
+
 .late {
   display: flex;
   align-items: flex-start;

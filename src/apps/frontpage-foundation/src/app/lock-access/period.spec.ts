@@ -90,6 +90,11 @@ describe('period helpers', () => {
     expect(late('19:00', '22:15')).toBe(true);
     expect(late('22:00', '22:15')).toBe(true);
     expect(late('22:30', '23:30')).toBe(true);
+    // The small hours belong to the night too: before 06:00.
+    expect(late('00:30', '03:00')).toBe(true);
+    expect(late('05:30', '07:00')).toBe(true);
+    expect(late('06:00', '08:00')).toBe(false);
+    expect(late('05:59', '06:00')).toBe(true);
     // Weekend camp: the nights in between count, whatever the clock times are.
     expect(late('18:00', '14:00', '2099-06-06')).toBe(true);
     expect(late('09:00', '09:00', '2099-06-05')).toBe(true);

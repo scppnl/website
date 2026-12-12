@@ -11,11 +11,13 @@ Works with access API 1.0.8 and later. The API is unchanged.
 
 ### Added
 
-- The form "Toegang aanvragen" shows a warning as soon as the chosen period has access after 22.00 (Dutch time): it ends
-  after 22.00 on the first day, or it covers several days, whose evenings count too. The warning says that such requests are
-  denied by default, unless the comment makes clear why the access is needed after 22.00 and why that cannot be done before
-  that hour, and names a weekend camp as an example. It sits above the comment field, goes away when the period is moved
-  before 22.00 and does not stop the request from being sent.
+- The form "Toegang aanvragen" shows a warning as soon as the chosen period has access at night (Dutch time): after 22.00 or
+  before 06.00. That is the case when it ends after 22.00 on the first day, starts before 06.00, or covers several days,
+  whose evenings count too. The warning says that such requests are denied by default, unless the comment makes clear why
+  the access is needed after 22.00 and why that cannot be done before that hour, and names a weekend camp as an example.
+  It sits above the comment field, goes away when the period is moved out of the night and does not stop the request from
+  being sent.
+- Screen readers announce the warning when it appears, and the comment field is linked to it while it shows.
 
 ## [1.0.10] - 2026-12-09
 

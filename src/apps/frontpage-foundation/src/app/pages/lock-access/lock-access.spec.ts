@@ -242,7 +242,34 @@ describe('LockAccess', () => {
       expect(text('.late')).toContain('worden afgewezen');
       expect(text('.late')).toContain('waarom het niet vóór 22.00 uur kan');
       expect(text('.late')).toContain('weekendkamp');
-      expect(element.querySelector('.late')?.getAttribute('role')).toBe('status');
+      expect(text('.late-region')).toContain('Toegang na 22.00 uur');
+    });
+
+    it('keeps its live region on the page, so screen readers announce the warning', async () => {
+      const { setPeriod, element } = await setup();
+      const region = () => element.querySelector('.late-region');
+      expect(region()?.getAttribute('role')).toBe('status');
+      expect(region()?.querySelector('.late')).toBeNull();
+
+      await setPeriod('19:00', '23:00');
+      expect(region()?.querySelector('.late')).toBeTruthy();
+    });
+
+    it('links the warning to the reason field while it shows', async () => {
+      const { setPeriod, field } = await setup();
+      expect(field('#reason').getAttribute('aria-describedby')).toBe('reason-hint');
+
+      await setPeriod('19:00', '23:00');
+      expect(field('#reason').getAttribute('aria-describedby')).toBe('reason-hint late-hint');
+    });
+
+    it('warns for access in the small hours, before 06:00', async () => {
+      const { setPeriod, element } = await setup();
+      await setPeriod('00:30', '03:00');
+      expect(element.querySelector('.late')).toBeTruthy();
+
+      await setPeriod('06:00', '08:00');
+      expect(element.querySelector('.late')).toBeNull();
     });
 
     it('warns for a period of several days, whose nights are after 22:00', async () => {
