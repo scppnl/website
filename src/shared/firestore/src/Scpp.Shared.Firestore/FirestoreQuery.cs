@@ -10,14 +10,27 @@ public static class FirestoreQuery
     /// The documents of a collection whose string field lies between two values, both included. A range on one field needs
     /// only the single-field index that Firestore creates itself.
     /// </summary>
-    public static HttpContent StringRange(string collection, string field, string from, string to)
+    public static HttpContent StringRange(string collection, string field, string from, string to) =>
+        Build(collection, writer => Where(writer, field, from, to));
+
+    /// <summary>Every document of a collection.</summary>
+    public static HttpContent All(string collection) => Build(collection, null);
+
+    /// <summary>The documents of a collection whose string field equals a value. An equality on one field needs only the single-field index Firestore creates itself.</summary>
+    public static HttpContent StringEquals(string collection, string field, string value) =>
+        Build(collection, writer => {
+            writer.WritePropertyName("where");
+            Filter(writer, field, "EQUAL", value);
+        });
+
+    private static HttpContent Build(string collection, Action<Utf8JsonWriter>? where)
     {
         var buffer = new ArrayBufferWriter<byte>();
         using (var writer = new Utf8JsonWriter(buffer)) {
             writer.WriteStartObject();
             writer.WriteStartObject("structuredQuery");
             From(writer, collection);
-            Where(writer, field, from, to);
+            where?.Invoke(writer);
             writer.WriteEndObject();
             writer.WriteEndObject();
         }

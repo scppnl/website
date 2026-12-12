@@ -51,7 +51,8 @@ var result = await firestore.UpdateAsync("things", id, update, cancellationToken
   `currentDocument.updateTime` and an `updateMask`, so a field the update names but does not write is
   removed. `revision`s in the APIs are Firestore's `updateTime`.
 - **Queries.** `FirestoreQuery.StringRange` filters one string field between two values; a range on one
-  field needs only the single-field index Firestore creates itself.
+  field needs only the single-field index Firestore creates itself. `StringEquals` filters one string
+  field on a value (the same index), and `All` takes every document of a collection.
 - **Writing and reading by hand.** Reflection-based serialization is not available in a Native AOT
   build, so `FirestoreFieldWriter` and `FirestoreFieldReader` wrap and unwrap Firestore's typed values
   (`stringValue`, `timestampValue`, `mapValue`, ...). Never use reflection-based `{@Object}` logging or

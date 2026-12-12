@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `FirestoreQuery.All` (every document of a collection) and `FirestoreQuery.StringEquals` (documents whose string field
+  equals a value).
 - `FirestoreClient.CommitAsync`: applies several writes in one `documents:commit`, all or nothing. Each write
   (`FirestoreWrite.Create`, `Update` or `Delete`) carries its own precondition: `exists=false` for a create, the
   `updateTime` that was read for an update or a delete. A commit that misses a precondition (400 `FAILED_PRECONDITION`,
