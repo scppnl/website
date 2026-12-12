@@ -189,6 +189,16 @@
               }
             </div>
 
+            @if (lateAccess()) {
+              <div class="late" role="status">
+                <app-icon name="alert-circle" [size]="22" [strokeWidth]="2.2" />
+                <div>
+                  <p class="late__title">{{ content.late.title }}</p>
+                  <p>{{ content.late.text }}</p>
+                </div>
+              </div>
+            }
+
             <div id="field-reason" class="reason">
               <label for="reason">{{ content.reasonLabel }}</label>
               <p id="reason-hint" class="hint">{{ content.reasonHint }}</p>

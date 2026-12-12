@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.11] - 2026-12-12
+
+Works with access API 1.0.8 and later. The API is unchanged.
+
+### Added
+
+- The form "Toegang aanvragen" shows a warning as soon as the chosen period has access after 22.00 (Dutch time): it ends
+  after 22.00 on the first day, or it covers several days, whose evenings count too. The warning says that such requests are
+  denied by default, unless the comment makes clear why the access is needed after 22.00 and why that cannot be done before
+  that hour, and names a weekend camp as an example. It sits above the comment field, goes away when the period is moved
+  before 22.00 and does not stop the request from being sent.
+
 ## [1.0.10] - 2026-12-09
 
 Works with access API 1.0.8 and later. The API is unchanged.

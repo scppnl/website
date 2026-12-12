@@ -119,6 +119,29 @@ export function isAmbiguousClubhouseTime(date: string, time: string): boolean {
   return [before, after].every((offset) => clubhouseOffset(wall - offset) === offset);
 }
 
+/** From this clubhouse hour on, access requests are denied by default unless the reason explains them. */
+export const LATE_ACCESS_HOUR = '22:00';
+
+/**
+ * Whether a period has access after {@link LATE_ACCESS_HOUR}: it ends after 22:00 on its first day, so
+ * it either runs into the evening or goes on to later days, which include their evenings. Wall-clock
+ * times compare as text. `false` while either end is missing, invalid or the period does not run forward.
+ */
+export function runsPastLateHour(
+  startDate: string,
+  startTime: string,
+  endDate: string,
+  endTime: string,
+): boolean {
+  const [start, end] = [clubhouseInstant(startDate, startTime), clubhouseInstant(endDate, endTime)];
+  return (
+    !!start &&
+    !!end &&
+    end > start &&
+    toLocalIso(endDate, endTime) > toLocalIso(startDate, LATE_ACCESS_HOUR)
+  );
+}
+
 /** `2026-11-25T19:00`, the wall-clock time the API receives. */
 export function toLocalIso(date: string, time: string): string {
   return `${date}T${time.slice(0, 5)}`;
