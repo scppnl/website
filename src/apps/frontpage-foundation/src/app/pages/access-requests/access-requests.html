@@ -179,7 +179,7 @@
               [seriesSize]="row.seriesSize"
               [own]="row.own"
               [selected]="row.request.id === selected()?.id"
-              [replaceUrl]="!!selected()"
+              [replaceUrl]="!!selected() || notFound()"
               [now]="now()"
             />
           } @empty {

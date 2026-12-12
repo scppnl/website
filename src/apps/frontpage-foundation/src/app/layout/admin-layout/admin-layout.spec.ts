@@ -152,6 +152,24 @@ describe('foundation /beheer protection', () => {
     );
   });
 
+  it('keeps the request of an older link, made while the app is running, through signing in', async () => {
+    const harness = await RouterTestingHarness.create('/');
+    await harness.fixture.whenStable();
+    const http = TestBed.inject(HttpTestingController);
+
+    const navigation = TestBed.inject(Router).navigateByUrl(
+      '/beheer/toegangsaanvragen?aanvraag=AbCdEfGhIjKlMnOpQr09',
+    );
+    await new Promise((resolve) => setTimeout(resolve));
+    answer(http, 'signed-out');
+    await navigation;
+    await settle(harness);
+
+    expect(TestBed.inject(Router).url).toBe(
+      '/inloggen?return=%2Fbeheer%2Ftoegangsaanvragen%2FAbCdEfGhIjKlMnOpQr09',
+    );
+  });
+
   it('does not keep a link that is not a page the visitor can return to', async () => {
     const harness = await RouterTestingHarness.create('/');
     await harness.fixture.whenStable();

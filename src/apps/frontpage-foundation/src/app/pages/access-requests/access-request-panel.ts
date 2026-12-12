@@ -3,11 +3,13 @@ import {
   afterRenderEffect,
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
   input,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
@@ -296,12 +298,8 @@ export class AccessRequestPanel {
   protected readonly listUrl = ACCESS_REQUESTS_PATH;
   protected readonly link = accessRequestLink;
   protected readonly copyContent = accessRequestsPage.copyLink;
-  private readonly copyResult = signal<{ id: string; state: 'copied' | 'failed' } | null>(null);
-  /** What copying the link to this request led to; another request starts again. */
-  protected readonly copyState = computed(() => {
-    const result = this.copyResult();
-    return result?.id === this.request().id ? result.state : 'idle';
-  });
+  /** What copying the link to this request led to. Forgotten as soon as another request is opened. */
+  protected readonly copyState = signal<'idle' | 'copied' | 'failed'>('idle');
   protected readonly copied = computed(() => this.copyState() === 'copied');
   protected readonly fromList = () => openedFromList(this.location);
 
@@ -360,6 +358,10 @@ export class AccessRequestPanel {
   constructor() {
     // Opening another request moves focus to its name, so keyboard and screen reader users land on it.
     const requestId = computed(() => this.request().id);
+    effect(() => {
+      requestId();
+      untracked(() => this.copyState.set('idle'));
+    });
     afterRenderEffect(() => {
       requestId();
       this.title()?.nativeElement.focus();
@@ -381,9 +383,10 @@ export class AccessRequestPanel {
     try {
       const address = new URL(accessRequestPath(id), document.baseURI).href;
       await navigator.clipboard.writeText(address);
-      this.copyResult.set({ id, state: 'copied' });
+      // The answer comes late: when another request is open, it is not about that one.
+      if (this.request().id === id) this.copyState.set('copied');
     } catch {
-      this.copyResult.set({ id, state: 'failed' });
+      if (this.request().id === id) this.copyState.set('failed');
     }
   }
 

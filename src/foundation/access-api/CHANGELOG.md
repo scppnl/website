@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The mail to the board about a new request links to that request (`AccessEmail:ManageUrl` and the request id) instead of the
   list. `AccessEmail:ManageUrl` is unchanged. Needs the foundation frontpage 1.0.12 or later, which serves that address.
 
+### Fixed
+
+- Build and tests failed with `NU1903` (an error in Release): `Microsoft.Bcl.Cryptography` 10.0.2, which
+  `Microsoft.IdentityModel` pulls in, has a known high severity vulnerability (GHSA-jhxf-6qff-p2jg). The project now
+  references 10.0.16 directly.
+
 ## [1.0.10] - 2026-12-08
 
 ### Fixed

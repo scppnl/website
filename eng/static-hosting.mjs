@@ -10,7 +10,7 @@ const sites = {
   'scpp-foundation': {
     directory: 'dist/frontpage-foundation/browser',
     routes: ['', 'gebouw', 'ligging', 'tarieven', 'reserveren', 'contact', 'inloggen', 'inloggen/geen-toegang', 'toegang-aanvragen', 'beheer/toegangsaanvragen'],
-    rewrites: [['/beheer/toegangsaanvragen/*', '/beheer/toegangsaanvragen']],
+    rewrites: [['/beheer/toegangsaanvragen/:aanvraag', '/beheer/toegangsaanvragen']],
   },
 };
 
@@ -41,7 +41,8 @@ if (process.argv[2] === 'prepare') {
   assert.equal(await readFile(path.join(directory, '404.html'), 'utf8'),
     await readFile(path.join(directory, '404/index.html'), 'utf8'));
   for (const [from, to] of site.rewrites ?? []) {
-    // A link to one request has no page of its own: the host answers it with the list page (status 200, not a redirect).
+    // A link to one request has no page of its own: the host answers it with the list page (status 200, not a redirect). One path
+    // segment only (a placeholder, not a splat): `/beheer/toegangsaanvragen/` and deeper paths keep their own 404 and slash handling.
     const rules = (await readFile(path.join(directory, '_redirects'), 'utf8')).split('\n').map(line => line.trim().split(/\s+/));
     assert(rules.some(rule => rule[0] === from && rule[1] === to && rule[2] === '200' && rule.length === 3),
       `_redirects: missing the rewrite ${from} -> ${to} (200)`);

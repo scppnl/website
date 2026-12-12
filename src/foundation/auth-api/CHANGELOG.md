@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Signing in can return to one access request of the manager page: `return` also accepts `/beheer/toegangsaanvragen/` followed
   by exactly 20 ASCII letters and digits (an access request id). Nothing else is accepted, so there is still no open redirect.
 
+### Fixed
+
+- Build and tests failed with `NU1903` (an error in Release): `Microsoft.Bcl.Cryptography` 10.0.2, which
+  `Microsoft.IdentityModel` pulls in, has a known high severity vulnerability (GHSA-jhxf-6qff-p2jg). The project now
+  references 10.0.16 directly.
+
 ## [1.0.4] - 2026-12-06
 
 ### Fixed

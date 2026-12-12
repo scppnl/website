@@ -1,1 +1,1 @@
-/beheer/toegangsaanvragen/* /beheer/toegangsaanvragen 200
+/beheer/toegangsaanvragen/:aanvraag /beheer/toegangsaanvragen 200

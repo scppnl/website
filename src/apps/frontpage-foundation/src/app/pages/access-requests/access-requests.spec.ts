@@ -227,6 +227,24 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       expect($('.page')!.classList).not.toContain('page--detail');
     });
 
+    it('replaces the address of a missing request when a row is chosen, so Back never returns to it', async () => {
+      await render('/beheer/toegangsaanvragen/BestaatNiet0123456789');
+
+      await click(rows()[0].querySelector('a')!);
+      expect(url()).toBe('/beheer/toegangsaanvragen/d1');
+      await click($<HTMLAnchorElement>('.panel__back')!);
+
+      expect(url()).toBe('/beheer/toegangsaanvragen');
+      expect($('#request-not-found')).toBeNull();
+    });
+
+    it('lets the request in the path win over a stale ?aanvraag=', async () => {
+      await render('/beheer/toegangsaanvragen/d1?aanvraag=m1');
+
+      expect(text($('app-access-request-panel h2'))).toBe('Daan Smit');
+      expect(url()).toContain('/beheer/toegangsaanvragen/d1');
+    });
+
     it('does not say a request is missing while the list is loading', async () => {
       await render();
       expect($('.detail__empty')!.textContent).not.toContain('niet gevonden');
@@ -304,6 +322,11 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
 
       await open('m1');
       expect(text($('.panel__copied'))).toBe('');
+
+      // Back at the first request, the earlier copy is not claimed again: the clipboard may have changed since.
+      await open('m2');
+      expect(text($('.panel__copied'))).toBe('');
+      expect(copy().querySelector('app-icon')!.innerHTML).not.toContain('M20 6L9 17l-5-5');
     });
 
     it('tells the manager to copy the address from the address bar when copying is refused', async () => {

@@ -96,6 +96,27 @@ describe('returnQuery', () => {
     });
   });
 
+  it('turns an older link to the list with a request in the query into that request', () => {
+    expect(returnQuery('/beheer/toegangsaanvragen?aanvraag=AbCdEfGhIjKlMnOpQr09')).toEqual({
+      return: '/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr09',
+    });
+    expect(returnQuery('/beheer/toegangsaanvragen?x=1&aanvraag=AbCdEfGhIjKlMnOpQr09#top')).toEqual({
+      return: '/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr09',
+    });
+  });
+
+  it('keeps the request in the path over one in the query, and only accepts ids the auth API accepts', () => {
+    expect(
+      returnQuery('/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr09?aanvraag=ZyXwVuTsRqPoNmLkJi12'),
+    ).toEqual({ return: '/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr09' });
+    expect(returnQuery('/beheer/toegangsaanvragen?aanvraag=../../gebouw')).toEqual({
+      return: '/beheer/toegangsaanvragen',
+    });
+    expect(returnQuery('/beheer/toegangsaanvragen?aanvraag=kort')).toEqual({
+      return: '/beheer/toegangsaanvragen',
+    });
+  });
+
   it('names nothing for a page that cannot be returned to', () => {
     expect(returnQuery('/inloggen')).toEqual({});
     expect(returnQuery('/beheer/toegangsaanvragen/kort')).toEqual({});

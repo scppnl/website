@@ -43,9 +43,18 @@ export function isReturnPath(value: unknown): value is ReturnPath {
 
 /**
  * The query for `/inloggen` that brings a visitor back to the page they were on, or none when it is not a page they can return
- * to. The query string and fragment of the address are left out: only the page itself is ever sent to the auth API.
+ * to. The query string and fragment of the address are left out: only the page itself is ever sent to the auth API. The one
+ * exception is an older link to the list with a request in the query (`/beheer/toegangsaanvragen?aanvraag={id}`): it is
+ * turned into the address of that request first, because that is where the site would send the visitor, and the
+ * result still has to be a page the auth API accepts.
  */
 export function returnQuery(url: string): { return?: ReturnPath } {
-  const [path] = url.split(/[?#]/);
-  return isReturnPath(path) ? { return: path } : {};
+  const [address] = url.split('#');
+  const [path, query = ''] = address.split('?');
+  const legacyId =
+    path === '/beheer/toegangsaanvragen' ? new URLSearchParams(query).get('aanvraag') : null;
+  const request = `${ACCESS_REQUEST_RETURN_PREFIX}${legacyId}`;
+  // An id the auth API would not accept leaves the list itself.
+  const page = legacyId && isReturnPath(request) ? request : path;
+  return isReturnPath(page) ? { return: page } : {};
 }
