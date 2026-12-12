@@ -71,6 +71,18 @@ whatever the reservation rents. The booking API holds each daypart of an approve
 document in the collection `booking-slots`, which holds no personal data; this API reads only that collection, never the
 reservations themselves, and never writes to it.
 
+- **What is read.** The slot documents are a contract with the booking API, documented in
+  [its README](../booking-api/README.md#slot-document-booking-slotsyyyy-mm-dd-daypart): the id is `{yyyy-MM-dd}-{daypart}`
+  and the fields are `bookingId`, `date`, `daypart` (`ochtend`, `middag` or `avond`), `start` and `end` (timestamps) and
+  `expiresAt`. Only `start`, `end` and `expiresAt` are used. One `runQuery` with a range on `date`, which needs only the
+  single-field index Firestore creates itself, reads the days around the period (the period plus an hour on each side,
+  widened by a day each way, so the hour of margin at midnight is caught), and the slots are then cut to the ones that really
+  share time with it. A slot past its `expiresAt` counts as gone before Firestore deletes it. The service account already
+  has `roles/datastore.user` on the database, so this needs no infra change.
+- **A slot of another shape** (an unknown daypart, a date or daypart that disagrees with its id, a missing or mistyped field,
+  an end that is not after the start) is not skipped, because a skipped slot would let a request through for a rented time:
+  it is a `503` with the failure category `invalid-response`, like a document of access requests.
+
 - **A blocked period** is the time of a held daypart from an hour before it starts to an hour after it ends. Windows that
   overlap or touch are merged into one period: ochtend and middag of one renter, or two renters back to back, are
   07:00–18:00 together, and ochtend with avond are 07:00–13:00 and 16:00–23:00. The calculation is in instants, so an hour

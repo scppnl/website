@@ -30,6 +30,9 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
     private int deleteBeforeUpdate;
     private int updatesToSkip;
 
+    /// <summary>The booking API's slot documents, which the access API reads.</summary>
+    internal BookingSlotStub Slots { get; } = new();
+
     internal ConcurrentQueue<FirestoreCall> FirestoreCalls { get; } = new();
 
     internal int MetadataRequests => Volatile.Read(ref metadataRequests);
@@ -175,6 +178,7 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
         lock (gate) {
             return target switch
             {
+                ":runQuery" when Slots.Handles(body) => Json(HttpStatusCode.OK, Slots.Query(body)),
                 ":runQuery" => RunQuery(body),
                 "/access-requests" when request.Method == HttpMethod.Post => Create(documentId.ToString(), body),
                 _ when request.Method == HttpMethod.Get => Read(IdOf(target)),

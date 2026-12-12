@@ -82,6 +82,13 @@ internal sealed class AccessTestHost : IAsyncDisposable
     internal IReadOnlyList<RouteEndpoint> Routes =>
         [.. app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()];
 
+    /// <summary>
+    /// The host with the real reader of the booking API's slot documents, which reads <see cref="GoogleCloudStub.Slots"/> through the
+    /// stub Firestore, instead of the in-memory <see cref="Slots"/>.
+    /// </summary>
+    internal static Task<AccessTestHost> StartWithFirestoreSlotsAsync() =>
+        StartAsync(builder => builder.Services.AddSingleton<IBookedSlotReader, FirestoreBookedSlotReader>());
+
     internal static async Task<AccessTestHost> StartAsync(Action<WebApplicationBuilder>? configure = null)
     {
         var jwks = new JwksStub();

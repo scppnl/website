@@ -104,6 +104,7 @@ internal static class AccessApi
         builder.Services.AddTransient<IAccessRequestEmailSender, GmailAccessRequestEmailSender>();
         AddBold(builder);
         builder.Services.AddScoped<AccessDecisionNotifier>();
+        builder.Services.AddSingleton<IBookedSlotReader, FirestoreBookedSlotReader>();
         builder.Services.AddScoped<BlockedPeriodReader>();
         builder.Services.AddScoped<AccessRequestsEndpoint>();
         builder.Services.AddScoped<BlockedPeriodsEndpoint>();
