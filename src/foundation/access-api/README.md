@@ -133,7 +133,8 @@ Managers are the holders of the permission `Access:ManagePermission`; see
 
 Each request is a document in the `access-requests` collection of the project's one Firestore
 database (the document id is the request id), written with the Firestore REST API and the Cloud
-Run service account's token from the metadata server (scope `datastore`). The document has the
+Run service account's token from the metadata server (scope `datastore`). The settings, the named HTTP clients and
+the token source are those of the shared [Firestore library](../../shared/firestore/README.md) (`AddFirestore("Access:Firestore")`). The document has the
 fields of the response, with timestamps as Firestore timestamps, and `expiresAt`: three months
 after `end`. A decision changes only `status`, `decision`, `lockAccess` and `history`: the update names those
 fields in its update mask (a pending request has no `decision`, which removes the field) and

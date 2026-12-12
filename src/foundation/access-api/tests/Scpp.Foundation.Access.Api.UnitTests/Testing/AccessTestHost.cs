@@ -5,9 +5,9 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Scpp.Foundation.Access.Api.Authentication;
 using Scpp.Foundation.Access.Api.Bold;
-using Scpp.Foundation.Access.Api.Google;
 using Scpp.Foundation.Access.Api.Reservations;
 using Scpp.Foundation.Access.Contracts;
+using Scpp.Shared.Firestore;
 using Scpp.Shared.Gmail;
 using Serilog.Core;
 
@@ -95,7 +95,8 @@ internal sealed class AccessTestHost : IAsyncDisposable
             builder.Services.AddSingleton<ILogEventSink>(sink);
             builder.Services.AddSingleton<IBookedSlotReader>(slots);
             builder.Services.AddHttpClient(AccessAuthentication.JwksClient).ConfigurePrimaryHttpMessageHandler(() => jwks);
-            builder.Services.AddHttpClient(GoogleEndpoints.CloudClient).ConfigurePrimaryHttpMessageHandler(() => cloud);
+            builder.Services.AddHttpClient(FirestoreClients.Rest).ConfigurePrimaryHttpMessageHandler(() => cloud);
+            builder.Services.AddHttpClient(FirestoreClients.Metadata).ConfigurePrimaryHttpMessageHandler(() => cloud);
             builder.Services.AddHttpClient(GmailClients.OAuth).ConfigurePrimaryHttpMessageHandler(() => gmail);
             builder.Services.AddHttpClient(GmailClients.Send).ConfigurePrimaryHttpMessageHandler(() => gmail);
             builder.Services.AddHttpClient(BoldEndpoints.Client).ConfigurePrimaryHttpMessageHandler(() => bold);

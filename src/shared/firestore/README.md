@@ -4,11 +4,12 @@ A small library for the APIs that keep documents in the project's one Firestore 
 Firestore's REST API with the Cloud Run service account's token from the metadata server, so there are
 no keys to store. It is AOT-compatible, logs nothing itself, and has no endpoints.
 
-Only the booking API uses it for now. The access API still has its own Firestore code and moves onto
-this library when it next changes it.
+The booking API uses all of it. The access API uses its settings, its named HTTP clients and its token source
+(`AddFirestore("Access:Firestore")`), and the client to read the booking API's slot documents; its own store of
+access requests still makes its REST calls itself.
 
 Changing it changes the image of each API that uses it, so **bump the version of each of them**
-(`booking-api`) in the same change; CI's "Check API image versions are unused" otherwise fails.
+(`booking-api` and `access-api`) in the same change; CI's "Check API image versions are unused" otherwise fails.
 
 ## Using it
 

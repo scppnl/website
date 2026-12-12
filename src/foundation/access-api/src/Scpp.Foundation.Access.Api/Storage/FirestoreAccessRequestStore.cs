@@ -5,10 +5,11 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using Scpp.Foundation.Access.Api.Configuration;
 using Scpp.Foundation.Access.Api.Google;
 using Scpp.Foundation.Access.Api.Serialization;
 using Scpp.Foundation.Access.Contracts;
+using Scpp.Shared.Api.Hosting.Google;
+using Scpp.Shared.Firestore;
 
 namespace Scpp.Foundation.Access.Api.Storage;
 
@@ -18,7 +19,7 @@ namespace Scpp.Foundation.Access.Api.Storage;
 /// while, so this store treats such a document as gone already.
 /// </summary>
 internal sealed class FirestoreAccessRequestStore(
-    IHttpClientFactory clients, MetadataTokenSource tokens, FirestoreSettings settings, TimeProvider clock) : IAccessRequestStore
+    IHttpClientFactory clients, MetadataAccessTokenSource tokens, FirestoreSettings settings, TimeProvider clock) : IAccessRequestStore
 {
     internal const string Collection = "access-requests";
     private const string BoardNotificationClaims = "access-request-board-notifications";
@@ -69,7 +70,7 @@ internal sealed class FirestoreAccessRequestStore(
 
     public async Task<IReadOnlyList<StoredAccessRequest>> ListAsync(AccessRequestStatus? status, CancellationToken cancellationToken)
     {
-        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(settings.BaseUri, $"{DocumentsPath}:runQuery"))
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(settings.BaseUri, $"{settings.DocumentsPath}:runQuery"))
         {
             Content = QueryContent(status),
         };
@@ -108,16 +109,14 @@ internal sealed class FirestoreAccessRequestStore(
         };
     }
 
-    private string DocumentsPath => $"v1/projects/{settings.ProjectId}/databases/(default)/documents";
-
-    private Uri DocumentUri(string id) => new(settings.BaseUri, $"{DocumentsPath}/{Collection}/{Uri.EscapeDataString(id)}");
+    private Uri DocumentUri(string id) => new(settings.BaseUri, $"{settings.DocumentsPath}/{Collection}/{Uri.EscapeDataString(id)}");
 
     private bool IsExpired(AccessRequestRecord request) => request.ExpiresAt <= clock.GetUtcNow();
 
     /// <summary>Creates the document and returns its version; null when the id is already taken.</summary>
     private async Task<string?> TryCreateAsync(string collection, string id, HttpContent content, CancellationToken cancellationToken)
     {
-        var uri = new Uri(settings.BaseUri, $"{DocumentsPath}/{collection}?documentId={Uri.EscapeDataString(id)}");
+        var uri = new Uri(settings.BaseUri, $"{settings.DocumentsPath}/{collection}?documentId={Uri.EscapeDataString(id)}");
         using var message = new HttpRequestMessage(HttpMethod.Post, uri)
         {
             Content = content,
@@ -153,13 +152,14 @@ internal sealed class FirestoreAccessRequestStore(
     /// </summary>
     private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage message, CancellationToken cancellationToken)
     {
-        // The emulator accepts the fixed token "owner" as an administrator; the real service gets the service account's token.
-        message.Headers.Authorization = new AuthenticationHeaderValue("Bearer",
-            settings.EmulatorHost is null ? await tokens.GetAsync(cancellationToken) : "owner");
-
         try {
-            using var client = clients.CreateClient(GoogleEndpoints.CloudClient);
+            // The emulator accepts the fixed token "owner" as an administrator; the real service gets the service account's token.
+            message.Headers.Authorization = new AuthenticationHeaderValue("Bearer",
+                settings.EmulatorHost is null ? await tokens.GetAsync(cancellationToken) : "owner");
+            using var client = clients.CreateClient(FirestoreClients.Rest);
             return await client.SendAsync(message, cancellationToken);
+        } catch (MetadataTokenException exception) {
+            throw new GoogleUnavailableException(exception.Category, exception);
         } catch (HttpRequestException exception) {
             throw new GoogleUnavailableException("network", exception);
         } catch (TaskCanceledException exception) when (!cancellationToken.IsCancellationRequested) {
