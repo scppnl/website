@@ -1,8 +1,10 @@
 using Scpp.Foundation.Booking.Contracts;
+using Scpp.Shared.Api.Authentication;
 using Scpp.Shared.Api.Hosting.Hosting;
 using Scpp.Shared.Api.Hosting.Logging;
 using Scpp.Shared.Api.Hosting.Telemetry;
 using Scpp.Shared.Api.Hosting.Tracing;
+using Scpp.Foundation.Booking.Api.Authentication;
 using Scpp.Foundation.Booking.Api.Configuration;
 using Scpp.Foundation.Booking.Api.Endpoints;
 using Scpp.Foundation.Booking.Api.Email;
@@ -25,6 +27,9 @@ internal static class BookingApi
         configure?.Invoke(builder);
         builder.Services.AddSingleton(TurnstileSettings.Load(builder.Configuration, builder.Environment));
         builder.Services.AddSingleton(BookingEmailSettings.Load(builder.Configuration));
+        // After the configuration is complete: the settings are read here, and the host does not start without them.
+        builder.AddBearerAuthentication(BookingPolicies.AuthSection);
+        builder.AddPermissionPolicy(BookingPolicies.Manage, BookingPolicies.PermissionSetting, BookingPolicies.DefaultPermission);
         builder.AddApiTelemetry("booking-api", typeof(BookingApi).Assembly);
 
         AddCors(builder);
@@ -33,17 +38,20 @@ internal static class BookingApi
         app.UseApiRequestLogging();
         app.UseApiHosting();
         app.UseCors();
+        app.UseAuthentication();
+        app.UseAuthorization();
         MapEndpoints(app);
         return app;
     }
 
     private static void MapEndpoints(WebApplication app)
     {
-        app.MapGet("/", DummyEndpoint.Get);
+        // Every route needs a signed-in user unless it says otherwise: the fallback policy of the authentication library.
+        app.MapGet("/", DummyEndpoint.Get).AllowAnonymous();
         app.MapGet("/bookings/availability", (string? from, string? to, HttpContext context, AvailabilityEndpoint endpoint, CancellationToken cancellationToken) =>
-            endpoint.GetAsync(from, to, context, cancellationToken));
+            endpoint.GetAsync(from, to, context, cancellationToken)).AllowAnonymous();
         app.MapPost("/bookings", (BookingRequestDto request, BookingEndpoint endpoint, CancellationToken cancellationToken) =>
-            endpoint.PostAsync(request, cancellationToken));
+            endpoint.PostAsync(request, cancellationToken)).AllowAnonymous();
     }
 
     private static void AddServices(WebApplicationBuilder builder)
@@ -72,6 +80,7 @@ internal static class BookingApi
         }
 
         builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
-            policy.WithOrigins(allowedOrigins).WithMethods("GET", "POST").WithHeaders("Content-Type").WithExposedHeaders(ApiHeaders.TraceId)));
+            policy.WithOrigins(allowedOrigins).WithMethods("GET", "POST", "PUT").WithHeaders("Authorization", "Content-Type", "If-Match")
+                .WithExposedHeaders(ApiHeaders.TraceId)));
     }
 }

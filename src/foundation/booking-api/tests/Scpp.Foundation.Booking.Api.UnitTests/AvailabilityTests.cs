@@ -20,12 +20,7 @@ public sealed class AvailabilityTests
     public async Task Start()
     {
         app = BookingApi.Build(["--urls", "http://127.0.0.1:0", "--environment", "Testing"], builder => {
-            builder.Configuration["BOOKING_TURNSTILE_SECRET_KEY"] = "test-secret";
-            builder.Configuration["Turnstile:AllowedHostnames:0"] = "blokhutdewildert.nl";
-            builder.Configuration["Booking:Firestore:ProjectId"] = "scpp-test-project";
-            builder.Configuration["BookingEmail:From"] = "noreply@scpp.nl";
-            builder.Configuration["BookingEmail:To"] = "verhuur@scpp.nl";
-            builder.Configuration["BOOKING_GMAIL_OAUTH_JSON"] = "{\"client_id\":\"client\",\"client_secret\":\"secret\",\"refresh_token\":\"refresh\"}";
+            ManagementHost.Configure(builder);
             builder.Configuration["Cors:AllowedOrigins:0"] = AllowedOrigin;
             builder.Services.AddSingleton<IBookingEmailSender>(new BookingEmailStub());
             builder.Services.AddHttpClient(FirestoreClients.Rest).ConfigurePrimaryHttpMessageHandler(() => firestore);

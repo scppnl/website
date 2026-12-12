@@ -219,15 +219,7 @@ public sealed class BookingApiTests
         StringAssert.Contains(exception.Message, "Booking:Firestore:ProjectId");
     }
 
-    private static void ConfigureTurnstile(WebApplicationBuilder builder)
-    {
-        builder.Configuration["BOOKING_TURNSTILE_SECRET_KEY"] = "test-secret";
-        builder.Configuration["Turnstile:AllowedHostnames:0"] = "blokhutdewildert.nl";
-        builder.Configuration["Booking:Firestore:ProjectId"] = "scpp-test-project";
-        builder.Configuration["BookingEmail:From"] = "noreply@scpp.nl";
-        builder.Configuration["BookingEmail:To"] = "verhuur@scpp.nl";
-        builder.Configuration["BOOKING_GMAIL_OAUTH_JSON"] = "{\"client_id\":\"client\",\"client_secret\":\"secret\",\"refresh_token\":\"refresh\"}";
-    }
+    private static void ConfigureTurnstile(WebApplicationBuilder builder) => ManagementHost.Configure(builder);
 
     [TestMethod]
     public async Task EmailFailureReturnsSerialized503()
