@@ -5,6 +5,34 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.13] - 2026-12-12
+
+### Added
+
+- A member cannot ask for access while the clubhouse is rented. `POST /access/requests` answers `409` `period-reserved` when
+  the period overlaps a blocked period, which is a daypart that an approved or completed reservation holds from an hour
+  before it starts to an hour after it ends (neighbouring dayparts and back-to-back renters are joined), for every lock.
+  A request that ends exactly where a blocked period starts, or starts where it ends, is allowed. Nothing is stored,
+  mailed or sent to Bold. The check runs after validation and before Bold is asked.
+- It fails closed: when the slots cannot be read, or one has an unexpected shape, the answer is `503` and nothing is
+  stored.
+- `GET /access/blocked-periods?from=yyyy-MM-dd&to=yyyy-MM-dd` for every signed-in user: the merged blocked periods that
+  overlap those days (days in Amsterdam, both included, at most 731 days from `from` to `to`), as UTC `start` and `end`
+  only, never a booking id, building or renter. `400` for a range that is missing or not valid, `503` when the slots
+  could not be read.
+- The slots are the booking API's `booking-slots` documents (booking API 1.0.5 and later), which this API only reads: one
+  query over the days around the period. A slot past its `expiresAt` counts as gone. The service account already has
+  access to the database.
+
+### Changed
+
+- Decisions on requests that are already stored (`PUT` and `DELETE` on `.../decision`, `PUT .../lock-access`) are not
+  affected: they never look at the reservations.
+- The Firestore settings, the named HTTP clients and the service account's token source come from the shared Firestore
+  library (`AddFirestore("Access:Firestore")`) instead of this API's own copies. The metadata server is called with the
+  library's 5 second timeout instead of 10. The store of access requests still makes its own REST calls, and nothing in
+  the answers changes.
+
 ## [1.0.12] - 2026-12-12
 
 ### Changed
