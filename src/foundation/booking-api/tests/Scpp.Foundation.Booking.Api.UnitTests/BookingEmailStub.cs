@@ -8,10 +8,17 @@ internal sealed class BookingEmailStub : IBookingEmailSender
     internal int Calls { get; private set; }
     internal bool Accepted { get; set; } = true;
 
-    public Task<bool> SendAsync(BookingRequestDto request, CancellationToken cancellationToken)
+    /// <summary>When set, the mail is not answered until the source completes: a slow Gmail.</summary>
+    internal TaskCompletionSource? Gate { get; set; }
+
+    public async Task<bool> SendAsync(BookingRequestDto request, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         Calls++;
-        return Task.FromResult(Accepted);
+        if (Gate is not null) {
+            await Gate.Task;
+        }
+
+        return Accepted;
     }
 }

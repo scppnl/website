@@ -5,19 +5,58 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.11] - 2026-12-12
+## [1.0.14] - 2026-12-12
 
-Works with access API 1.0.8 and later. The API is unchanged.
+Works with access API 1.0.10 and later. The API is unchanged.
 
 ### Added
 
 - The form "Toegang aanvragen" shows a warning as soon as the chosen period has access at night (Dutch time): after 22.00 or
-  before 06.00. That is the case when it ends after 22.00 on the first day, starts before 06.00, or covers several days,
+  before 08.00. That is the case when it ends after 22.00 on the first day, starts before 08.00, or covers several days,
   whose evenings count too. The warning says that such requests are denied by default, unless the comment makes clear why
   the access is needed after 22.00 and why that cannot be done before that hour, and names a weekend camp as an example.
   It sits above the comment field, goes away when the period is moved out of the night and does not stop the request from
   being sent.
 - Screen readers announce the warning when it appears, and the comment field is linked to it while it shows.
+
+## [1.0.13] - 2026-12-12
+
+Works with access API 1.0.10 and later; the mail with a link to one request needs access API 1.0.12, and signing in
+leads back to the request with auth API 1.0.6 (an older auth API lands the visitor on the default page).
+
+### Added
+
+- Every access request has its own address, `/beheer/toegangsaanvragen/{id}`, so a manager can send a request to another
+  manager and a notification can open the right one. The details have a "Link kopiëren" button. Older
+  `/beheer/toegangsaanvragen?aanvraag={id}` links are sent on to the new address.
+- Opening a link shows the status tab the request is in. An address that names a request that does not exist says
+  "Aanvraag niet gevonden" and offers the list.
+- Signing in leads back to the request that was open (and to the list, which it did not do before), also when the session
+  ended while the decision form was open.
+- The host answers a request address with the list page (`public/_redirects`), and `check:hosting` checks the rule.
+
+## [1.0.12] - 2026-12-12
+
+Works with booking API 1.0.5 and later: deploy the API first, because it requires the `submissionId` this version sends.
+
+### Added
+
+- `/reserveren` shows which dagdelen are taken on the chosen date. A taken dagdeel reads "Niet beschikbaar" and cannot be
+  ticked; one that was ticked is unticked, with a short notice. The form works as before when availability cannot be read.
+- Every filled-in form sends a `submissionId`. A retry of the same request keeps it, so nothing is booked twice.
+
+### Fixed
+
+- A dagdeel the API refused (`409`) stays unavailable when asking for the availability again fails, until another date
+  is chosen or a lookup says otherwise.
+
+### Changed
+
+- A booking that was stored and mailed is answered with `201`; the page treats `200` and `201` as sent.
+- When the API answers that a dagdeel is taken (`409`), the page marks it and asks to choose again; a conflicting
+  submission id shows the general message and uses a new id on the next try.
+- Booking requests no longer need a session when the booking API is reached through the gateway: they are marked
+  anonymous, so no bearer token is asked for.
 
 ## [1.0.10] - 2026-12-09
 

@@ -33,7 +33,7 @@ public sealed class SubmitAccessRequestEmailTests
         StringAssert.Contains(mail.Body, "Sloten: Voordeur grote gebouw, Magazijn buitendeur");
         StringAssert.Contains(mail.Body, $"Periode: {DutchDateTime.Period(Start, Start.AddHours(6))}");
         StringAssert.Contains(mail.Body, "Reden: " + AccessTestHost.Reason);
-        StringAssert.Contains(mail.Body, AccessTestHost.ManageUrl);
+        StringAssert.Contains(mail.Body, AccessTestHost.ManageUrl + "/");
     }
 
     [TestMethod]

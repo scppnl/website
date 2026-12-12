@@ -119,6 +119,20 @@ Periods are clubhouse time (`Europe/Amsterdam`) whatever the browser's time zone
 check, the summary and the confirmation use that zone, and the request sends the matching UTC
 instants (`2026-12-28T16:00:00.000Z`).
 
+### A link to one request
+
+Each request has its own address: `/beheer/toegangsaanvragen/{id}`. The board's e-mail about a new request links to it,
+and "Link kopiëren" in the details of a request copies it for another manager. The list and the requests are one route
+(`AccessRequests` with an empty and an `:aanvraag` child), so moving from one request to another keeps the page, the
+filters and the messages. Opening a link switches to the status tab the request has; an id that is not in the list shows
+"Aanvraag niet gevonden" with a link to the list. Older `?aanvraag={id}` links are sent on to the new address.
+
+The host has no page for such an address: `public/_redirects` answers `/beheer/toegangsaanvragen/*` with the
+prerendered list page (status 200, no redirect), the route is not prerendered (`app.routes.server.ts`) and
+`npm run check:hosting` checks the rule is in the build. Signing in leads back to the request: `/inloggen?return=` also
+accepts `/beheer/toegangsaanvragen/` and an id (exactly 20 letters and digits), which the auth API has to accept as
+well (auth API 1.0.6 and later; before that the visitor lands on the default page).
+
 ### Deciding and the e-mail
 
 On `/beheer/toegangsaanvragen` a manager approves or rejects a request (`PUT .../decision`), and the

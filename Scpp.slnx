@@ -18,6 +18,10 @@
     <Project Path="src/shared/api-hosting/src/Scpp.Shared.Api.Hosting/Scpp.Shared.Api.Hosting.csproj" />
     <Project Path="src/shared/api-hosting/tests/Scpp.Shared.Api.Hosting.UnitTests/Scpp.Shared.Api.Hosting.UnitTests.csproj" />
   </Folder>
+  <Folder Name="/src/shared/firestore/">
+    <Project Path="src/shared/firestore/src/Scpp.Shared.Firestore/Scpp.Shared.Firestore.csproj" />
+    <Project Path="src/shared/firestore/tests/Scpp.Shared.Firestore.UnitTests/Scpp.Shared.Firestore.UnitTests.csproj" />
+  </Folder>
   <Folder Name="/src/shared/gmail/">
     <Project Path="src/shared/gmail/src/Scpp.Shared.Gmail/Scpp.Shared.Gmail.csproj" />
     <Project Path="src/shared/gmail/tests/Scpp.Shared.Gmail.UnitTests/Scpp.Shared.Gmail.UnitTests.csproj" />

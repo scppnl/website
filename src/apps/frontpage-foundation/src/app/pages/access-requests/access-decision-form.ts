@@ -33,7 +33,9 @@ import {
   SeriesMember,
 } from '../../access-requests/access-request-queries';
 import { AUTH_API_BASE_URL } from '../../auth/auth-api-config';
+import { returnQuery } from '../../auth/return-paths';
 import { signInUrl } from '../../auth/sign-in-url';
+import { accessRequestPath } from '../../access-requests/access-request-links';
 import { accessRequestsPage } from '../../content/site-content';
 import { Icon } from '../../shared/icon/icon';
 
@@ -238,7 +240,7 @@ function decisionRules(group: AbstractControl): ValidationErrors | null {
             @switch (problem) {
               @case ('session-expired') {
                 {{ errors.sessionExpired }}
-                @if (signInHref; as href) {
+                @if (signInHref(); as href) {
                   <a [href]="href" target="_blank" rel="noopener">{{ errors.signInAgain }}</a>
                 }
               }
@@ -319,10 +321,17 @@ export class AccessDecisionForm {
   protected readonly maxComment = MAX_COMMENT_LENGTH;
   protected readonly errors = accessRequestsPage.errors;
   protected readonly reversalText = accessRequestsPage.reversal;
-  /** Opens in a new tab, so the filled-in form stays. `null` while no auth API is configured. */
-  protected readonly signInHref = signInUrl(inject(AUTH_API_BASE_URL), {
-    returnTo: '/beheer/toegangsaanvragen',
-  });
+  private readonly authApiBaseUrl = inject(AUTH_API_BASE_URL);
+  /**
+   * Opens in a new tab, so the filled-in form stays. Signing in again leads back to this request (or to the list, for an id the auth API
+   * would not accept). `null` while no auth API is configured.
+   */
+  protected readonly signInHref = computed(() =>
+    signInUrl(this.authApiBaseUrl, {
+      returnTo:
+        returnQuery(accessRequestPath(this.request().id)).return ?? '/beheer/toegangsaanvragen',
+    }),
+  );
   protected readonly period = (request: AccessRequest) => formatPeriod(request.start, request.end);
   protected readonly name = displayName;
   protected readonly locks = (request: AccessRequest) =>

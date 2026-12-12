@@ -595,6 +595,11 @@ export const bookingPage = {
   daypartsHint:
     'Kies één of meer dagdelen. U betaalt per dagdeel; een hele dag (ochtend + middag) telt als twee.',
   daypartsError: 'Kies minstens één dagdeel.',
+  daypartTaken: 'Niet beschikbaar',
+  daypartsTakenNotice:
+    'Een of meer dagdelen zijn al verhuurd op deze datum. Kies een ander dagdeel of een andere datum.',
+  slotTakenError:
+    'Een van de gekozen dagdelen is net verhuurd. Kies een ander dagdeel of een andere datum en verstuur uw aanvraag opnieuw.',
   remarksHint:
     'Wat voor activiteit plant u? Andere aankomst- of vertrektijden binnen uw dagdelen kunt u hier ook kwijt.',
   price: {
@@ -659,7 +664,7 @@ export const lockAccessPage = {
     'Bijvoorbeeld de opkomst, de klus of het materiaal dat je ophaalt. Het bestuur leest dit bij het beoordelen.',
   late: {
     title: 'Toegang na 22.00 uur wordt standaard geweigerd',
-    text: 'Aanvragen voor toegang na 22.00 uur (ook in de nacht, tot 06.00 uur) worden afgewezen, tenzij uit de toelichting duidelijk blijkt waarom de toegang na dat uur nodig is en waarom het niet vóór 22.00 uur kan. Een weekendkamp is daar een voorbeeld van. Leg het hieronder uit.',
+    text: 'Aanvragen voor toegang na 22.00 uur (ook in de nacht, tot 08.00 uur) worden afgewezen, tenzij uit de toelichting duidelijk blijkt waarom de toegang na dat uur nodig is en waarom het niet vóór 22.00 uur kan. Een weekendkamp is daar een voorbeeld van. Leg het hieronder uit.',
   },
   reasonMinLength: 10,
   reasonMaxLength: 500,
@@ -821,6 +826,18 @@ export const accessRequestsPage = {
     synced: 'De toegang in Bold is bijgewerkt.',
     syncedNotMailed:
       'De aanvrager is nog niet gemaild: laat {name} het besluit zelf weten, of keur de aanvraag opnieuw goed met e-mail.',
+  },
+  /** A link to a request that is not in the list: mistyped, or the request is gone. */
+  requestNotFound: {
+    title: 'Aanvraag niet gevonden',
+    text: 'Deze aanvraag bestaat niet (meer). Controleer de link, of kies een aanvraag in de lijst.',
+    back: 'Naar alle aanvragen',
+  },
+  /** Sharing the address of the open request with another manager. */
+  copyLink: {
+    label: 'Link kopiëren',
+    done: 'Link gekopieerd',
+    failed: 'Kopiëren lukte niet. Kopieer de link uit de adresbalk.',
   },
   /** The banner after a decision. */
   banner: {

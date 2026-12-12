@@ -7,13 +7,14 @@ import {
   ElementRef,
   inject,
   Injector,
-  input,
   signal,
   untracked,
   viewChild,
 } from '@angular/core';
 import { Location } from '@angular/common';
-import { Router, RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, NavigationEnd, Router, RouterLink } from '@angular/router';
+import { filter, map } from 'rxjs';
 import {
   AccessDecisionDraft,
   AccessLock,
@@ -36,6 +37,7 @@ import {
   ValidationError,
 } from '../../access-requests/access-request-errors';
 import { formatPeriod } from '../../access-requests/access-request-format';
+import { accessRequestLink } from '../../access-requests/access-request-links';
 import {
   countByStatus,
   displayName,
@@ -131,22 +133,30 @@ function asOpen(request: AccessRequest): AccessRequest {
   templateUrl: './access-requests.html',
 })
 export class AccessRequests {
-  /** The open request, from `?aanvraag=` in the address. */
-  readonly aanvraag = input<string>();
-
   protected readonly content = accessRequestsPage;
+  protected readonly link = accessRequestLink;
   protected readonly locks = accessLocks;
   protected readonly period = (request: AccessRequest) => formatPeriod(request.start, request.end);
 
   private readonly service = inject(AccessRequestService);
   private readonly authSession = inject(AuthSessionService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly location = inject(Location);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly toastElement = viewChild<ElementRef<HTMLElement>>('toastElement');
   private readonly alertElement = viewChild<ElementRef<HTMLElement>>('alertElement');
   private readonly staleElement = viewChild<ElementRef<HTMLElement>>('staleElement');
+
+  /** The id of the open request, from the address (`/beheer/toegangsaanvragen/{id}`). */
+  protected readonly aanvraag = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map(() => this.openId()),
+    ),
+    { initialValue: this.openId() },
+  );
 
   protected readonly loadState = signal<LoadState>('loading');
   /** The API's trace id of the failed load, to quote when reporting a problem. */
@@ -223,6 +233,10 @@ export class AccessRequests {
     const id = this.aanvraag();
     return id ? this.all().find((request) => request.id === id) : undefined;
   });
+  /** The address names a request that is not in the list: mistyped, or it is gone. */
+  protected readonly notFound = computed(
+    () => this.loadState() === 'ready' && !!this.aanvraag() && !this.selected(),
+  );
   protected readonly selectedIsOwn = computed(() => {
     const request = this.selected();
     return !!request && isOwnRequest(request, this.email());
@@ -312,6 +326,11 @@ export class AccessRequests {
     });
   }
 
+  /** The request the address names, if any. */
+  private openId(): string | undefined {
+    return this.route.snapshot.firstChild?.paramMap.get('aanvraag') ?? undefined;
+  }
+
   /** Loads the requests, unless the signed-in user may not manage them. */
   protected async load(): Promise<void> {
     if (!canManageAccessRequests(this.authSession.session())) {
@@ -321,9 +340,13 @@ export class AccessRequests {
     this.loadState.set('loading');
     this.traceId.set(null);
     try {
-      this.requests.set(await this.service.list());
+      const requests = await this.service.list();
+      this.requests.set(requests);
       this.now.set(new Date());
       this.listStale.set(false);
+      // Followed a link to a request: show the tab it is in, so its row is in the list next to it.
+      const linked = requests.find((request) => request.id === this.aanvraag());
+      if (linked) this.tab.set(linked.status);
       this.loadState.set('ready');
     } catch (error) {
       if (error instanceof ForbiddenError) {
@@ -630,9 +653,7 @@ export class AccessRequests {
     if (!toast || toast.entries.length === 0 || this.saving() || this.listStale()) return;
     const id = toast.entries[0].after.id;
     if (this.aanvraag() !== id) {
-      const navigated = await this.router.navigate([], {
-        queryParams: { aanvraag: id },
-        queryParamsHandling: 'merge',
+      const navigated = await this.router.navigate(accessRequestLink(id), {
         replaceUrl: true,
         // Keep whether this entry was opened from the list, for the panel's back link.
         state: { fromList: openedFromList(this.location) },

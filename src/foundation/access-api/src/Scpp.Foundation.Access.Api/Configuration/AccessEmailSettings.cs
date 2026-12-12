@@ -25,6 +25,10 @@ internal sealed class AccessEmailSettings(string from, string replyTo, string bo
     /// <summary>The manager page, linked from the board's notification.</summary>
     internal Uri ManageUrl { get; } = manageUrl;
 
+    /// <summary>The page of one request on the manager page: <see cref="ManageUrl"/> and the id as one more path segment.</summary>
+    internal Uri RequestUrl(string id) =>
+        new UriBuilder(ManageUrl) { Path = $"{ManageUrl.AbsolutePath.TrimEnd('/')}/{Uri.EscapeDataString(id)}", Query = string.Empty }.Uri;
+
     internal GmailCredentials Credentials { get; } = credentials;
 
     internal static AccessEmailSettings Load(IConfiguration configuration, IHostEnvironment environment)
