@@ -818,6 +818,18 @@ export const accessRequestsPage = {
     syncedNotMailed:
       'De aanvrager is nog niet gemaild: laat {name} het besluit zelf weten, of keur de aanvraag opnieuw goed met e-mail.',
   },
+  /** A link to a request that is not in the list: mistyped, or the request is gone. */
+  requestNotFound: {
+    title: 'Aanvraag niet gevonden',
+    text: 'Deze aanvraag bestaat niet (meer). Controleer de link, of kies een aanvraag in de lijst.',
+    back: 'Naar alle aanvragen',
+  },
+  /** Sharing the address of the open request with another manager. */
+  copyLink: {
+    label: 'Link kopiëren',
+    done: 'Link gekopieerd',
+    failed: 'Kopiëren lukte niet. Kopieer de link uit de adresbalk.',
+  },
   /** The banner after a decision. */
   banner: {
     close: 'Melding sluiten',

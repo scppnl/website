@@ -66,10 +66,10 @@ describe('foundation /beheer protection', () => {
     await settle(harness);
   });
 
-  it('sends a visitor who is not signed in to the sign-in page', async () => {
+  it('sends a visitor who is not signed in to the sign-in page, which leads back to the page they wanted', async () => {
     const { harness } = await open('signed-out');
 
-    expect(TestBed.inject(Router).url).toBe('/inloggen');
+    expect(TestBed.inject(Router).url).toBe('/inloggen?return=%2Fbeheer%2Ftoegangsaanvragen');
     expect((harness.routeNativeElement as HTMLElement).querySelector('h1')?.textContent).toContain(
       'Welkom terug',
     );
@@ -126,6 +126,38 @@ describe('foundation /beheer protection', () => {
     const http = TestBed.inject(HttpTestingController);
 
     const navigation = TestBed.inject(Router).navigateByUrl('/beheer/toegangsaanvragen');
+    await new Promise((resolve) => setTimeout(resolve));
+    answer(http, 'signed-out');
+    await navigation;
+    await settle(harness);
+
+    expect(TestBed.inject(Router).url).toBe('/inloggen?return=%2Fbeheer%2Ftoegangsaanvragen');
+  });
+
+  it('keeps the request a link names when it sends a visitor to the sign-in page', async () => {
+    const harness = await RouterTestingHarness.create('/');
+    await harness.fixture.whenStable();
+    const http = TestBed.inject(HttpTestingController);
+
+    const navigation = TestBed.inject(Router).navigateByUrl(
+      '/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr09?x=1#top',
+    );
+    await new Promise((resolve) => setTimeout(resolve));
+    answer(http, 'signed-out');
+    await navigation;
+    await settle(harness);
+
+    expect(TestBed.inject(Router).url).toBe(
+      '/inloggen?return=%2Fbeheer%2Ftoegangsaanvragen%2FAbCdEfGhIjKlMnOpQr09',
+    );
+  });
+
+  it('does not keep a link that is not a page the visitor can return to', async () => {
+    const harness = await RouterTestingHarness.create('/');
+    await harness.fixture.whenStable();
+    const http = TestBed.inject(HttpTestingController);
+
+    const navigation = TestBed.inject(Router).navigateByUrl('/beheer/toegangsaanvragen/kort');
     await new Promise((resolve) => setTimeout(resolve));
     answer(http, 'signed-out');
     await navigation;

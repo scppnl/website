@@ -13,6 +13,11 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { AccessDecisionDraft, AccessRequest } from '../../access-requests/access-request';
 import {
+  ACCESS_REQUESTS_PATH,
+  accessRequestLink,
+  accessRequestPath,
+} from '../../access-requests/access-request-links';
+import {
   formatDateTime,
   formatLength,
   formatMoment,
@@ -62,6 +67,19 @@ const MAX_TIMER_MS = 2 ** 31 - 1;
         <p class="panel__note">Bij dit e-mailadres is geen naam gevonden.</p>
       }
       <p class="panel__note">Ingediend {{ submitted() }} via het formulier</p>
+      <div class="panel__share">
+        <button type="button" class="panel__copy" (click)="copyLink()">
+          <app-icon [name]="copied() ? 'check' : 'copy'" [size]="16" [strokeWidth]="2.2" />
+          {{ copyContent.label }}
+        </button>
+        <span class="panel__copied" role="status">
+          @if (copyState() === 'copied') {
+            {{ copyContent.done }}
+          } @else if (copyState() === 'failed') {
+            {{ copyContent.failed }}
+          }
+        </span>
+      </div>
 
       <dl class="facts">
         <div>
@@ -221,9 +239,7 @@ const MAX_TIMER_MS = 2 ** 31 - 1;
               @if (nextId(); as next) {
                 <a
                   class="btn btn--accent"
-                  routerLink="."
-                  [queryParams]="{ aanvraag: next }"
-                  queryParamsHandling="merge"
+                  [routerLink]="link(next)"
                   replaceUrl
                   [state]="{ fromList: fromList() }"
                 >
@@ -277,7 +293,16 @@ export class AccessRequestPanel {
   private readonly location = inject(Location);
 
   /** The list without a request open; also the back link's address for a new tab. */
-  protected readonly listUrl = '/beheer/toegangsaanvragen';
+  protected readonly listUrl = ACCESS_REQUESTS_PATH;
+  protected readonly link = accessRequestLink;
+  protected readonly copyContent = accessRequestsPage.copyLink;
+  private readonly copyResult = signal<{ id: string; state: 'copied' | 'failed' } | null>(null);
+  /** What copying the link to this request led to; another request starts again. */
+  protected readonly copyState = computed(() => {
+    const result = this.copyResult();
+    return result?.id === this.request().id ? result.state : 'idle';
+  });
+  protected readonly copied = computed(() => this.copyState() === 'copied');
   protected readonly fromList = () => openedFromList(this.location);
 
   protected readonly name = computed(() => displayName(this.request()));
@@ -350,6 +375,18 @@ export class AccessRequestPanel {
     });
   }
 
+  /** Puts the address of this request on the clipboard, to send to another manager. */
+  protected async copyLink(): Promise<void> {
+    const id = this.request().id;
+    try {
+      const address = new URL(accessRequestPath(id), document.baseURI).href;
+      await navigator.clipboard.writeText(address);
+      this.copyResult.set({ id, state: 'copied' });
+    } catch {
+      this.copyResult.set({ id, state: 'failed' });
+    }
+  }
+
   /**
    * Back to the list. Opened from the list, this goes back in history, so the browser's own Back
    * button does not return to these details afterwards. A direct link replaces itself with the list.
@@ -363,10 +400,6 @@ export class AccessRequestPanel {
       this.location.back();
       return;
     }
-    void this.router.navigate([], {
-      queryParams: { aanvraag: null },
-      queryParamsHandling: 'merge',
-      replaceUrl: true,
-    });
+    void this.router.navigate(accessRequestLink(), { replaceUrl: true });
   }
 }

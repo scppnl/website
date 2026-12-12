@@ -113,7 +113,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
   }
 
   async function open(id: string) {
-    await harness.navigateByUrl(`/beheer/toegangsaanvragen?aanvraag=${id}`);
+    await harness.navigateByUrl(`/beheer/toegangsaanvragen/${id}`);
     await settle(harness);
   }
 
@@ -198,13 +198,13 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
 
     await click(rows()[0].querySelector('a')!);
 
-    expect(url()).toContain('aanvraag=d1');
+    expect(url()).toContain('/beheer/toegangsaanvragen/d1');
     expect(text($('app-access-request-panel h2'))).toBe('Daan Smit');
     expect(rows()[0].querySelector('a')!.getAttribute('aria-current')).toBe('true');
   });
 
   it('opens the request named in the address and ignores an unknown one', async () => {
-    await render('/beheer/toegangsaanvragen?aanvraag=m2');
+    await render('/beheer/toegangsaanvragen/m2');
     expect(text($('app-access-request-panel h2'))).toBe('Mila Koster');
 
     await open('onbekend');
@@ -212,8 +212,113 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     expect($('.detail__empty')).toBeTruthy();
   });
 
+  describe('a link to one request', () => {
+    it('says so when the request does not exist, and offers the list', async () => {
+      await render('/beheer/toegangsaanvragen/BestaatNiet0123456789');
+
+      const message = $('.detail__empty')!;
+      expect(text(message)).toContain('Aanvraag niet gevonden');
+      expect(message.getAttribute('role')).toBe('alert');
+      expect($('.page')!.classList).toContain('page--detail');
+
+      await click(message.querySelector<HTMLElement>('a')!);
+      expect(url()).toBe('/beheer/toegangsaanvragen');
+      expect(text($('.detail__empty'))).toContain('Geen aanvraag geselecteerd');
+      expect($('.page')!.classList).not.toContain('page--detail');
+    });
+
+    it('does not say a request is missing while the list is loading', async () => {
+      await render();
+      expect($('.detail__empty')!.textContent).not.toContain('niet gevonden');
+    });
+
+    it('opens on the status the request has, so its row is in the list', async () => {
+      await render('/beheer/toegangsaanvragen/a1');
+
+      expect(button('Goedgekeurd').getAttribute('aria-pressed')).toBe('true');
+      expect(rows().some((row) => text(row).includes('Lotte Jansen'))).toBe(true);
+      expect(text($('app-access-request-panel h2'))).toBe('Lotte Jansen');
+      expect(
+        rows().find((row) => row.querySelector('a')!.getAttribute('aria-current') === 'true'),
+      ).toBeTruthy();
+    });
+
+    it('leaves the status alone when another request is opened afterwards', async () => {
+      await render('/beheer/toegangsaanvragen/a1');
+      expect(button('Goedgekeurd').getAttribute('aria-pressed')).toBe('true');
+
+      await click(button('Openstaand'));
+      await open('d1');
+
+      expect(button('Openstaand').getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('keeps the page, and the filters in it, when another request is opened', async () => {
+      await render();
+      await type('input[type="search"]', 'mila');
+      const list = $('.list');
+
+      await open('m1');
+
+      expect($('.list')).toBe(list);
+      expect(($('input[type="search"]') as HTMLInputElement).value).toBe('mila');
+      expect(url()).toBe('/beheer/toegangsaanvragen/m1');
+    });
+
+    it('sends an older link with the request in the query to its own address', async () => {
+      await render('/beheer/toegangsaanvragen?aanvraag=m2');
+
+      expect(url()).toBe('/beheer/toegangsaanvragen/m2');
+      expect(text($('app-access-request-panel h2'))).toBe('Mila Koster');
+    });
+
+    it('is not indexed', async () => {
+      await render('/beheer/toegangsaanvragen/m2');
+      expect(TestBed.inject(Meta).getTag('name="robots"')?.content).toBe('noindex');
+    });
+  });
+
+  describe('copying the link to a request', () => {
+    const copy = () =>
+      Array.from(page.querySelectorAll<HTMLButtonElement>('.panel__copy')).find((el) =>
+        text(el).startsWith('Link kopiëren'),
+      )!;
+
+    const provideClipboard = (writeText: () => Promise<void>) =>
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    afterEach(() => Reflect.deleteProperty(navigator, 'clipboard'));
+
+    it('puts the whole address of the open request on the clipboard and says so', async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      provideClipboard(writeText);
+      await render('/beheer/toegangsaanvragen/m2');
+
+      await click(copy());
+
+      expect(writeText).toHaveBeenCalledOnce();
+      expect(writeText.mock.calls[0][0]).toMatch(
+        /^https?:\/\/[^/]+\/beheer\/toegangsaanvragen\/m2$/,
+      );
+      expect(text($('.panel__copied'))).toBe('Link gekopieerd');
+      expect($('.panel__copied')!.getAttribute('role')).toBe('status');
+
+      await open('m1');
+      expect(text($('.panel__copied'))).toBe('');
+    });
+
+    it('tells the manager to copy the address from the address bar when copying is refused', async () => {
+      const writeText = vi.fn().mockRejectedValue(new Error('denied'));
+      provideClipboard(writeText);
+      await render('/beheer/toegangsaanvragen/m2');
+
+      await click(copy());
+
+      expect(text($('.panel__copied'))).toContain('Kopiëren lukte niet');
+    });
+  });
+
   it('shows the details, and who else has access in the same period', async () => {
-    await render('/beheer/toegangsaanvragen?aanvraag=m2');
+    await render('/beheer/toegangsaanvragen/m2');
     const panel = text($('app-access-request-panel'));
 
     expect(panel).toContain('Aanvraag beoordelen');
@@ -224,7 +329,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
   });
 
   it('needs a choice before it saves', async () => {
-    await render('/beheer/toegangsaanvragen?aanvraag=d1');
+    await render('/beheer/toegangsaanvragen/d1');
     await submit();
 
     expect(text($('[role="alert"]'))).toContain(
@@ -234,7 +339,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
   });
 
   it('needs an explanation for a rejection, but not for an approval', async () => {
-    await render('/beheer/toegangsaanvragen?aanvraag=d1');
+    await render('/beheer/toegangsaanvragen/d1');
     await click(button('Afwijzen'));
     expect(text($('label[for="decision-comment"]'))).toContain('(verplicht)');
     await submit();
@@ -254,7 +359,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
   });
 
   it('rejects a whole series at once and can take it back', async () => {
-    await render('/beheer/toegangsaanvragen?aanvraag=m2');
+    await render('/beheer/toegangsaanvragen/m2');
     await click(button('Afwijzen'));
 
     const series = $<HTMLInputElement>('.series input[type="checkbox"]')!;
@@ -293,11 +398,11 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     expect(tabCount('Openstaand')).toBe('3');
     expect(tabCount('Goedgekeurd')).toBe('6');
     expect(tabCount('Afgewezen')).toBe('1');
-    expect(url()).toContain('aanvraag=m2');
+    expect(url()).toContain('/beheer/toegangsaanvragen/m2');
   });
 
   it('offers the e-mail, ticked, and says what happens', async () => {
-    await render('/beheer/toegangsaanvragen?aanvraag=d1');
+    await render('/beheer/toegangsaanvragen/d1');
     const box = $<HTMLInputElement>('.check--plain input')!;
 
     expect(box.disabled).toBe(false);
@@ -318,7 +423,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
   });
 
   it('sends no e-mail when the box is turned off, and says the manager has to tell them', async () => {
-    await render('/beheer/toegangsaanvragen?aanvraag=d1');
+    await render('/beheer/toegangsaanvragen/d1');
     const box = $<HTMLInputElement>('.check--plain input')!;
 
     box.click();
@@ -340,7 +445,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
   });
 
   it('shows that the unchanged decision was already mailed when the box is turned off', async () => {
-    await render('/beheer/toegangsaanvragen?aanvraag=a1');
+    await render('/beheer/toegangsaanvragen/a1');
     await click(button('Besluit herzien'));
     await click($<HTMLInputElement>('.check--plain input')!);
     await submit();
@@ -351,7 +456,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
   });
 
   it('says when the e-mail could not be sent, because the decision is saved all the same', async () => {
-    await render('/beheer/toegangsaanvragen?aanvraag=d1');
+    await render('/beheer/toegangsaanvragen/d1');
     service.failMail('d1');
 
     await click(button('Goedkeuren'));
@@ -366,7 +471,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
   });
 
   it('says how many e-mails of a series went out when some did not', async () => {
-    await render('/beheer/toegangsaanvragen?aanvraag=m2');
+    await render('/beheer/toegangsaanvragen/m2');
     service.failMail('m1');
 
     await click(button('Goedkeuren'));
@@ -384,7 +489,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
   });
 
   it('mails the other way round only when asked: the box follows whether the decision was mailed', async () => {
-    await render('/beheer/toegangsaanvragen?aanvraag=a1');
+    await render('/beheer/toegangsaanvragen/a1');
     await click(button('Besluit herzien'));
     await click(button('Afwijzen'));
     await type('#decision-comment', 'Toch niet.');
@@ -406,7 +511,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
   });
 
   it('asks nothing about a name it does not have', async () => {
-    await render('/beheer/toegangsaanvragen?aanvraag=d3');
+    await render('/beheer/toegangsaanvragen/d3');
 
     expect(text($('app-access-request-panel h2'))).toBe('materiaalmeester@scpp.nl');
     expect(text($('app-access-request-panel'))).toContain(
@@ -418,7 +523,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
   });
 
   it('shows a decided request as a record, and lets the decision be reconsidered', async () => {
-    await render('/beheer/toegangsaanvragen?aanvraag=a1');
+    await render('/beheer/toegangsaanvragen/a1');
     const panel = () => text($('app-access-request-panel'));
 
     expect(panel()).toContain('Goedgekeurd door Karin Willems');
@@ -443,29 +548,29 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
   });
 
   it('says so when a decision came without explanation', async () => {
-    await render('/beheer/toegangsaanvragen?aanvraag=a3');
+    await render('/beheer/toegangsaanvragen/a3');
     expect(text($('app-access-request-panel'))).toContain('Geen toelichting gegeven.');
   });
 
   it('continues with the next open request', async () => {
-    await render('/beheer/toegangsaanvragen?aanvraag=x1');
+    await render('/beheer/toegangsaanvragen/x1');
     await click(button('Volgende openstaande'));
 
-    expect(url()).toContain('aanvraag=d1');
+    expect(url()).toContain('/beheer/toegangsaanvragen/d1');
     expect(text($('app-access-request-panel h2'))).toBe('Daan Smit');
   });
 
   it('leaves the details with the back link, for the one-screen layout', async () => {
-    await render('/beheer/toegangsaanvragen?aanvraag=d1');
+    await render('/beheer/toegangsaanvragen/d1');
     expect($('.page')!.classList).toContain('page--detail');
 
     await click($<HTMLAnchorElement>('.panel__back')!);
-    expect(url()).not.toContain('aanvraag');
+    expect(url()).toBe('/beheer/toegangsaanvragen');
     expect($('.page')!.classList).not.toContain('page--detail');
   });
   it('shows the locks and overlaps of every request a series decision includes', async () => {
     // m1 itself overlaps nobody, but m2 in the same series overlaps Wouter Bos.
-    await render('/beheer/toegangsaanvragen?aanvraag=m1');
+    await render('/beheer/toegangsaanvragen/m1');
     expect(text($('app-access-request-panel .overlaps'))).toBe('');
 
     const series = text($('.series'));
@@ -475,7 +580,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
   });
 
   it('no longer says it shows example data', async () => {
-    await render('/beheer/toegangsaanvragen?aanvraag=d1');
+    await render('/beheer/toegangsaanvragen/d1');
     expect(text(page)).not.toContain('Voorbeeldgegevens');
     expect($('.notice')).toBeNull();
   });
@@ -486,20 +591,20 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     const back = vi.spyOn(location, 'back');
 
     await click(rows()[0].querySelector('a')!);
-    expect(url()).toContain('aanvraag=d1');
+    expect(url()).toContain('/beheer/toegangsaanvragen/d1');
     await click($<HTMLAnchorElement>('.panel__back')!);
 
     expect(back).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the list mark when switching requests, and not for a direct link', async () => {
-    await render('/beheer/toegangsaanvragen?aanvraag=d1');
+    await render('/beheer/toegangsaanvragen/d1');
     const location = TestBed.inject(Location);
     const back = vi.spyOn(location, 'back');
 
     // Switching rows replaces this directly opened entry; it must not claim to come from the list.
     await click(rows()[1].querySelector('a')!);
-    expect(url()).toContain('aanvraag=d2');
+    expect(url()).toContain('/beheer/toegangsaanvragen/d2');
     await click($<HTMLAnchorElement>('.panel__back')!);
 
     expect(back).not.toHaveBeenCalled();
@@ -527,7 +632,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
         fake.replace([...fake.stored, ...own]);
 
     it('marks the request and gives nobody a form to decide it', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=own1', { configure: withOwn(ownRequest()) });
+      await render('/beheer/toegangsaanvragen/own1', { configure: withOwn(ownRequest()) });
 
       expect(text(rows()[0])).toContain('Eigen aanvraag');
       expect(text(rows()[1])).not.toContain('Eigen aanvraag');
@@ -548,7 +653,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
         comment: '',
         notified: false,
       });
-      await render('/beheer/toegangsaanvragen?aanvraag=own2', { configure: withOwn(decided) });
+      await render('/beheer/toegangsaanvragen/own2', { configure: withOwn(decided) });
       const panel = text($('app-access-request-panel'));
 
       expect(panel).toContain('Dit is je eigen aanvraag.');
@@ -558,10 +663,10 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('skips it when continuing with the next open request', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=x1', { configure: withOwn(ownRequest()) });
+      await render('/beheer/toegangsaanvragen/x1', { configure: withOwn(ownRequest()) });
       await click(button('Volgende openstaande'));
 
-      expect(url()).toContain('aanvraag=d1');
+      expect(url()).toContain('/beheer/toegangsaanvragen/d1');
     });
   });
 
@@ -621,7 +726,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     };
 
     it('refreshes the list and says so when somebody else decided first', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1', {
+      await render('/beheer/toegangsaanvragen/d1', {
         configure: (fake) =>
           fake.fail('decide:d1', new ConflictError(), () =>
             fake.replace(
@@ -652,7 +757,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('refreshes the list and says so when the request is gone', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1', {
+      await render('/beheer/toegangsaanvragen/d1', {
         configure: (fake) =>
           fake.fail('decide:d1', new NotFoundError(), () =>
             fake.replace(fake.stored.filter((request) => request.id !== 'd1')),
@@ -666,7 +771,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('keeps the form and nothing saved when the API is down, and saves on a second try', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1', {
+      await render('/beheer/toegangsaanvragen/d1', {
         configure: (fake) => fake.fail('decide:d1', new UnavailableError('t1')),
       });
       await decideD1();
@@ -684,7 +789,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('offers to sign in again in a new tab when the session has ended', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1', {
+      await render('/beheer/toegangsaanvragen/d1', {
         configure: (fake) => fake.fail('decide:d1', new SessionExpiredError()),
       });
       await decideD1();
@@ -699,7 +804,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('says so when the API refuses the decision', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1', {
+      await render('/beheer/toegangsaanvragen/d1', {
         configure: (fake) => fake.fail('decide:d1', new ForbiddenError()),
       });
       await decideD1();
@@ -709,7 +814,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('reports a series that was only partly saved, with a link to the one that was not', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=m2', {
+      await render('/beheer/toegangsaanvragen/m2', {
         configure: (fake) => fake.fail('decide:m3', new UnavailableError(null)),
       });
       await click(button('Afwijzen'));
@@ -722,7 +827,9 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       expect(toast.classList).toContain('toast--partial');
       expect(text(toast)).toContain('2 van 3 aanvragen van Mila Koster afgewezen.');
       expect(text(toast)).toContain('Niet opgeslagen:');
-      expect(toast.querySelector('a')!.getAttribute('href')).toContain('aanvraag=m3');
+      expect(toast.querySelector('a')!.getAttribute('href')).toContain(
+        '/beheer/toegangsaanvragen/m3',
+      );
       expect(tabCount('Openstaand')).toBe('4');
       expect(tabCount('Afgewezen')).toBe('3');
 
@@ -736,7 +843,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('refuses a decision based on a screen that a colleague has changed since, and shows what changed', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await render('/beheer/toegangsaanvragen/d1');
       // Another manager rejects the request while this one has it open.
       service.replace(
         service.stored.map((request) =>
@@ -762,7 +869,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('closes a stale reconsideration and shows the decision it conflicted with', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=a1');
+      await render('/beheer/toegangsaanvragen/a1');
       await click(button('Besluit herzien'));
       await type('#decision-comment', 'Mijn oude besluit.');
       service.replace(
@@ -782,7 +889,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('does not claim the list is up to date when it could not be read again, and waits for a retry', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await render('/beheer/toegangsaanvragen/d1');
       service.replace(
         service.stored.map((request) =>
           request.id === 'd1' ? { ...request, reason: 'Anders dan eerst.' } : request,
@@ -811,7 +918,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     it.each([false, true])(
       'keeps a removed member out of the retry links (refresh fails: %s)',
       async (refreshFails) => {
-        await render('/beheer/toegangsaanvragen?aanvraag=m2', {
+        await render('/beheer/toegangsaanvragen/m2', {
           configure: (fake) =>
             fake.fail('decide:m3', new NotFoundError(), () =>
               fake.replace(fake.stored.filter((request) => request.id !== 'm3')),
@@ -838,7 +945,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     );
 
     it('still links to a member of a series that exists but was not saved', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=m2', {
+      await render('/beheer/toegangsaanvragen/m2', {
         configure: (fake) =>
           fake.fail('decide:m3', new ConflictError(), () =>
             fake.replace(
@@ -855,12 +962,12 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       await submit();
 
       const link = $('.toast a')!;
-      expect(link.getAttribute('href')).toContain('aanvraag=m3');
+      expect(link.getAttribute('href')).toContain('/beheer/toegangsaanvragen/m3');
       expect(text($('.toast'))).not.toContain('(verwijderd)');
     });
 
     it('keeps an explanation that is too long from being sent, and says how much has to go', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await render('/beheer/toegangsaanvragen/d1');
       await click(button('Afwijzen'));
       await type('#decision-comment', ` ${'x'.repeat(1001)} `);
 
@@ -879,7 +986,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('shows the API refusing the explanation beside it, not as a failure to save', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1', {
+      await render('/beheer/toegangsaanvragen/d1', {
         configure: (fake) =>
           fake.fail('decide:d1', new ValidationError({ comment: ['Keep the comment short.'] })),
       });
@@ -949,7 +1056,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
         'Deze periode begint of eindigt in het dubbele uur bij het einde van de zomertijd, en daar kan Bold niet mee overweg. Wijs de aanvraag af en vraag de aanvrager een ander tijdstip te kiezen. Er is niets opgeslagen.',
       ],
     ])('says in the form that nothing was saved for %s', async (_, error, message) => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1', {
+      await render('/beheer/toegangsaanvragen/d1', {
         configure: (fake) => fake.fail('decide:d1', error),
       });
       await decideD1();
@@ -962,7 +1069,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('keeps the decision when a lock could not be set, shows which one, and says to try again', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1', {
+      await render('/beheer/toegangsaanvragen/d1', {
         configure: (fake) =>
           fake.fail('decide:d1', new LockAccessFailedError(), () => approvedWithFailedLock(fake)),
       });
@@ -985,7 +1092,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('does not say nothing was saved when the answer to an approval is lost and the list shows it was saved', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1', {
+      await render('/beheer/toegangsaanvragen/d1', {
         configure: (fake) =>
           fake.fail('decide:d1', new UnavailableError('t1'), () => approvedWithFailedLock(fake)),
       });
@@ -1006,7 +1113,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('reports an approval whose answer was lost as saved when the list shows it is in line', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1', {
+      await render('/beheer/toegangsaanvragen/d1', {
         configure: (fake) =>
           fake.fail('decide:d1', new UnavailableError(null), () =>
             storeAs(fake, 'd1', {
@@ -1030,7 +1137,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('says a colleague decided when the answer is lost and the list shows another decision', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1', {
+      await render('/beheer/toegangsaanvragen/d1', {
         configure: (fake) =>
           fake.fail('decide:d1', new UnavailableError(null), () =>
             storeAs(fake, 'd1', { status: 'rejected', comment: 'Dicht.', notified: false }),
@@ -1043,7 +1150,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('asks Bold again with the retry button, and says the access is in line when that works', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1', {
+      await render('/beheer/toegangsaanvragen/d1', {
         configure: (fake) =>
           fake.fail('decide:d1', new LockAccessFailedError(), () => approvedWithFailedLock(fake)),
       });
@@ -1064,7 +1171,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('keeps the retry in view when Bold is still not in line, and when it cannot be reached', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1', {
+      await render('/beheer/toegangsaanvragen/d1', {
         configure: (fake) => {
           fake.fail('decide:d1', new LockAccessFailedError(), () => approvedWithFailedLock(fake));
           fake.fail('sync:d1', new LockAccessFailedError());
@@ -1099,7 +1206,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       );
 
     it('offers the retry and says "nog niet ingesteld" when no record of the locks was written', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1', {
+      await render('/beheer/toegangsaanvragen/d1', {
         configure: (fake) =>
           fake.fail('decide:d1', new LockAccessFailedError(), () =>
             storeAs(fake, 'd1', {
@@ -1120,7 +1227,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('offers the retry on a rejected request that still shows access', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1', {
+      await render('/beheer/toegangsaanvragen/d1', {
         configure: (fake) =>
           fake.fail('decide:d1', new LockAccessFailedError(), () =>
             storeAs(fake, 'd1', {
@@ -1143,7 +1250,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('shows an approval that ended as expired, not as ready, and offers no retry', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=past1', {
+      await render('/beheer/toegangsaanvragen/past1', {
         configure: (fake) =>
           fake.replace([
             ...fake.stored,
@@ -1223,7 +1330,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       try {
         vi.setSystemTime(new Date('2026-12-08T10:59:30Z'));
-        await render('/beheer/toegangsaanvragen?aanvraag=live1', {
+        await render('/beheer/toegangsaanvragen/live1', {
           configure: (fake) =>
             fake.replace([...fake.stored, approvalEndingAt('2026-12-08T11:00:00.000Z')]),
         });
@@ -1240,14 +1347,14 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('offers the retry on an approval that is running and has no lock access at all', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=a1');
+      await render('/beheer/toegangsaanvragen/a1');
 
       expect(lockStates()).toEqual(['Voordeur kleine gebouw: nog niet ingesteld']);
       expect(retryButton()).toBeTruthy();
     });
 
     it('keeps a series that is saved but not in line in the message, with a link and "Ongedaan maken"', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=m2', {
+      await render('/beheer/toegangsaanvragen/m2', {
         configure: (fake) =>
           fake.fail('decide:m3', new LockAccessFailedError(), () =>
             storeAs(fake, 'm3', {
@@ -1268,7 +1375,9 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       expect(toast.classList).toContain('toast--partial');
       expect(text(toast)).toContain('3 aanvragen van Mila Koster afgewezen.');
       expect(text(toast)).toContain('Toegang in Bold nog niet bijgewerkt');
-      expect(toast.querySelector('a')!.getAttribute('href')).toContain('aanvraag=m3');
+      expect(toast.querySelector('a')!.getAttribute('href')).toContain(
+        '/beheer/toegangsaanvragen/m3',
+      );
       expect($('.alert')).toBeNull();
       expect(tabCount('Openstaand')).toBe('3');
 
@@ -1279,7 +1388,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('reports saved, not saved and not in line together', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=m2', {
+      await render('/beheer/toegangsaanvragen/m2', {
         configure: (fake) => {
           fake.fail('decide:m1', new UnavailableError(null));
           fake.fail('decide:m3', new LockAccessFailedError(), () =>
@@ -1305,13 +1414,13 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       const links = Array.from(toast.querySelectorAll('a')).map((link) =>
         link.getAttribute('href'),
       );
-      expect(links.some((href) => href?.includes('aanvraag=m1'))).toBe(true);
-      expect(links.some((href) => href?.includes('aanvraag=m3'))).toBe(true);
+      expect(links.some((href) => href?.endsWith('/m1'))).toBe(true);
+      expect(links.some((href) => href?.endsWith('/m3'))).toBe(true);
       expect(button('Ongedaan maken')).toBeTruthy();
     });
 
     it('offers no retry on a request of your own, which somebody else has to settle', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=own1', {
+      await render('/beheer/toegangsaanvragen/own1', {
         configure: (fake) =>
           fake.replace([
             ...fake.stored,
@@ -1341,12 +1450,12 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('shows no lock access for an open request that never reached Bold', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d2');
+      await render('/beheer/toegangsaanvragen/d2');
       expect($('.lockaccess')).toBeNull();
     });
 
     it('says so when a reversal is saved but Bold is not in line yet', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await render('/beheer/toegangsaanvragen/d1');
       await decideD1();
       service.fail('decide:d1', new LockAccessFailedError(), () =>
         storeAs(service, 'd1', {
@@ -1396,7 +1505,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       );
 
     it('opens the form with the opposite decision instead of acting, and says what saving it does', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await render('/beheer/toegangsaanvragen/d1');
       await approveD1();
       await click(button('Ongedaan maken'));
 
@@ -1413,11 +1522,11 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       expect(button('Afwijzen').getAttribute('aria-pressed')).toBe('true');
       expect($<HTMLTextAreaElement>('#decision-comment')!.value).toBe('');
       expect(text($('button[type="submit"]'))).toBe('Afwijzen en opslaan');
-      expect(url()).toContain('aanvraag=d1');
+      expect(url()).toContain('/beheer/toegangsaanvragen/d1');
     });
 
     it('rejects when the rejection is confirmed, with the explanation the manager gives', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await render('/beheer/toegangsaanvragen/d1');
       await approveD1();
       await click(button('Ongedaan maken'));
       await type('#decision-comment', 'Het magazijn is dicht.');
@@ -1434,7 +1543,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('still needs an explanation for a rejection', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await render('/beheer/toegangsaanvragen/d1');
       await approveD1();
       await click(button('Ongedaan maken'));
       await submit();
@@ -1444,7 +1553,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('prefills an approval when it takes a rejection back, without the warning', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await render('/beheer/toegangsaanvragen/d1');
       await click(button('Afwijzen'));
       await type('#decision-comment', 'Het magazijn is dicht.');
       await submit();
@@ -1460,7 +1569,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('puts the earlier decision and its explanation in the form when it takes back a revision', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=a1');
+      await render('/beheer/toegangsaanvragen/a1');
       await click(button('Besluit herzien'));
       await click(button('Afwijzen'));
       await type('#decision-comment', 'De vergadering is verplaatst.');
@@ -1483,7 +1592,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('asks for the e-mail only when the decision it takes back was mailed', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await render('/beheer/toegangsaanvragen/d1');
       $<HTMLInputElement>('.check--plain input')!.click();
       await settle(harness);
       await approveD1();
@@ -1496,7 +1605,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('brings the banner back unchanged when the form is cancelled', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await render('/beheer/toegangsaanvragen/d1');
       await approveD1();
       await click(button('Ongedaan maken'));
       await click(button('Annuleren'));
@@ -1509,7 +1618,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('takes back a whole series, or only the open request when the box is turned off', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=m2');
+      await render('/beheer/toegangsaanvragen/m2');
       await click(button('Afwijzen'));
       $<HTMLInputElement>('.series input[type="checkbox"]')!.click();
       await settle(harness);
@@ -1530,7 +1639,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('lets the manager choose the same outcome again instead', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=a1');
+      await render('/beheer/toegangsaanvragen/a1');
       await click(button('Besluit herzien'));
       await click(button('Afwijzen'));
       await type('#decision-comment', 'Toch niet.');
@@ -1545,7 +1654,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('keeps the form, filled in, when saving cannot be confirmed, and saves on the next try', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await render('/beheer/toegangsaanvragen/d1');
       await approveD1();
       service.fail('decide:d1', new UnavailableError(null));
       await click(button('Ongedaan maken'));
@@ -1561,7 +1670,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it("does not overwrite a colleague's later decision, and shows it", async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await render('/beheer/toegangsaanvragen/d1');
       await approveD1();
       rejectedByColleague('d1');
       await click(button('Ongedaan maken'));
@@ -1577,7 +1686,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('says the list could not be read again when a reversal met a change and the list is out of reach', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await render('/beheer/toegangsaanvragen/d1');
       await approveD1();
       rejectedByColleague('d1');
       service.fail('list', new UnavailableError(null));
@@ -1589,7 +1698,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('goes to the decided request first when the banner is followed to another one', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=m2', {
+      await render('/beheer/toegangsaanvragen/m2', {
         configure: (fake) => fake.fail('decide:m3', new UnavailableError(null)),
       });
       await click(button('Afwijzen'));
@@ -1600,18 +1709,18 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
 
       // The banner names m3, which was not saved: following it keeps the banner.
       await click($('.toast a')!);
-      expect(url()).toContain('aanvraag=m3');
+      expect(url()).toContain('/beheer/toegangsaanvragen/m3');
       expect($('.toast')).toBeTruthy();
 
       await click(button('Ongedaan maken'));
-      expect(url()).toContain('aanvraag=m2');
+      expect(url()).toContain('/beheer/toegangsaanvragen/m2');
       expect(eyebrow()).toBe('Besluit terugdraaien');
       expect(text($('.series'))).toContain('Ook de andere aanvraag van Mila goedkeuren');
     });
 
     /** Rejects the whole Mila series from m2: the decision that the tests below take back. */
     const rejectSeries = async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=m2');
+      await render('/beheer/toegangsaanvragen/m2');
       await click(button('Afwijzen'));
       $<HTMLInputElement>('.series input[type="checkbox"]')!.click();
       await settle(harness);
@@ -1670,7 +1779,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('shows no message for a decision whose answer comes when another request is open', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await render('/beheer/toegangsaanvragen/d1');
       const real = service.decide.bind(service);
       let release!: () => void;
       const gate = new Promise<void>((resolve) => (release = resolve));
@@ -1686,7 +1795,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
 
       // The decision was saved, but what is on screen is d2: no banner, no "Ongedaan maken" over it.
       expect(service.stored.find((request) => request.id === 'd1')?.status).toBe('approved');
-      expect(url()).toContain('aanvraag=d2');
+      expect(url()).toContain('/beheer/toegangsaanvragen/d2');
       expect($('.toast')).toBeNull();
       expect($('.alert')).toBeNull();
       expect(button('Ongedaan maken')).toBeFalsy();
@@ -1713,7 +1822,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('does not leave the form while the decision is being sent, so the old banner cannot come back', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await render('/beheer/toegangsaanvragen/d1');
       await approveD1();
       await click(button('Ongedaan maken'));
       await type('#decision-comment', 'Het magazijn is dicht.');
@@ -1738,7 +1847,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('says what saving does for the outcome that is chosen, not for the one that was prefilled', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await render('/beheer/toegangsaanvragen/d1');
       await approveD1();
       await click(button('Ongedaan maken'));
       expect(text($('.reversal'))).toContain('tegenovergestelde besluit: afwijzen');
@@ -1764,7 +1873,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     const closeButton = () => $<HTMLButtonElement>('.toast .toast__close');
 
     it('has a close button, which only hides the message', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await render('/beheer/toegangsaanvragen/d1');
       await approveD1();
 
       expect(closeButton()!.getAttribute('aria-label')).toBe('Melding sluiten');
@@ -1778,7 +1887,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('has the close button on every kind of banner', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=m2', {
+      await render('/beheer/toegangsaanvragen/m2', {
         configure: (fake) => fake.fail('decide:m3', new UnavailableError(null)),
       });
       await click(button('Afwijzen'));
@@ -1792,7 +1901,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('closes with Escape', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await render('/beheer/toegangsaanvragen/d1');
       await approveD1();
 
       $('.toast')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -1801,17 +1910,17 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('closes by itself when going back to the list', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await render('/beheer/toegangsaanvragen/d1');
       await approveD1();
       expect($('.toast')).toBeTruthy();
 
       await click($<HTMLAnchorElement>('.panel__back')!);
-      expect(url()).not.toContain('aanvraag=');
+      expect(url()).toBe('/beheer/toegangsaanvragen');
       expect($('.toast')).toBeNull();
     });
 
     it('closes by itself when another request is opened', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await render('/beheer/toegangsaanvragen/d1');
       await approveD1();
 
       await open('d2');
@@ -1819,16 +1928,16 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('closes by itself when moving on to the next open request', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await render('/beheer/toegangsaanvragen/d1');
       await approveD1();
 
       await click($<HTMLAnchorElement>('a.btn--accent')!);
-      expect(url()).not.toContain('aanvraag=d1');
+      expect(url()).not.toContain('/beheer/toegangsaanvragen/d1');
       expect($('.toast')).toBeNull();
     });
 
     it('stays when only the tab, the search or the lock filter changes', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await render('/beheer/toegangsaanvragen/d1');
       await approveD1();
 
       await click(button('Alle'));
@@ -1837,7 +1946,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('drops a reversal that was started when the manager moves on', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=d1');
+      await render('/beheer/toegangsaanvragen/d1');
       await approveD1();
       await click(button('Ongedaan maken'));
       expect($('form')).toBeTruthy();

@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.11] - 2026-12-12
+
+Works with access API 1.0.10 and later; the mail with a link to one request needs access API 1.0.11, and signing in
+leads back to the request with auth API 1.0.5 (an older auth API lands the visitor on the default page).
+
+### Added
+
+- Every access request has its own address, `/beheer/toegangsaanvragen/{id}`, so a manager can send a request to another
+  manager and a notification can open the right one. The details have a "Link kopiëren" button. Older
+  `/beheer/toegangsaanvragen?aanvraag={id}` links are sent on to the new address.
+- Opening a link shows the status tab the request is in. An address that names a request that does not exist says
+  "Aanvraag niet gevonden" and offers the list.
+- Signing in leads back to the request that was open (and to the list, which it did not do before), also when the session
+  ended while the decision form was open.
+- The host answers a request address with the list page (`public/_redirects`), and `check:hosting` checks the rule.
+
 ## [1.0.10] - 2026-12-09
 
 Works with access API 1.0.8 and later. The API is unchanged.
