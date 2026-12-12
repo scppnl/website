@@ -123,7 +123,7 @@ export function isAmbiguousClubhouseTime(date: string, time: string): boolean {
 export const LATE_ACCESS_HOUR = '22:00';
 
 /** The night ends at this hour: access before it, in the small hours, counts as late access too. */
-export const LATE_ACCESS_END_HOUR = '06:00';
+export const LATE_ACCESS_END_HOUR = '08:00';
 
 /**
  * Whether a period has access at night, after {@link LATE_ACCESS_HOUR} or before
