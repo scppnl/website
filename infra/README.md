@@ -79,6 +79,21 @@ Its location can never be changed.
   `local.firestore_ttl_collections` once its `expiresAt` timestamp has passed, usually within
   a day. The API that writes the document sets `expiresAt`. Indexing is off for that field.
 
+The collections in use, and who writes them:
+
+| Collection | Written by | Holds | Expires |
+| --- | --- | --- | --- |
+| `access-requests`, `access-request-board-notifications` | `access-api` | Lock access requests and their board notifications | `expiresAt` |
+| `booking-requests` | `booking-api` | One document per booking request, with its history | `expiresAt`: end of the rental day plus three months |
+| `booking-slots` | `booking-api` | One document per daypart that an approved or completed booking holds, `{yyyy-MM-dd}-{daypart}` | `expiresAt`: the same as its booking |
+
+`booking-slots` is the lock that makes a daypart bookable once: the document is created with
+"must not exist", so a second booking of the same daypart fails. `booking-api` 1.0.5 and later
+need `Booking__Firestore__ProjectId` (set in `apis.tf`) and do not start without it, so
+**apply Terraform before the new image is deployed**: first the `booking-slots` TTL field and
+the setting, then merge. Merging first fails the deploy only, because the running revision
+keeps serving until a revision with the setting is healthy.
+
 Firestore access is set in `firestore.tf`, not in `modules/cloud-run-api`. To let another API
 use the database, add its key to `local.firestore_users`; to have a new collection expire, add
 it to `local.firestore_ttl_collections`.
