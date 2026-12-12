@@ -10,6 +10,9 @@
           <a routerLink="/contact">contact met ons op</a>.
         </div>
       }
+      @if (status() === 'slot-taken') {
+        <div class="alert alert--error" role="alert">{{ content.slotTakenError }}</div>
+      }
       @if (status() === 'error') {
         <div class="alert alert--error" role="alert">
           Het versturen is niet gelukt. Probeer het later opnieuw of
@@ -73,15 +76,21 @@
           <p id="dayparts-hint" class="hint">{{ content.daypartsHint }}</p>
           <div class="daypart-cards">
             @for (part of dayparts; track part.id) {
-              <label class="daypart-card">
+              <label class="daypart-card" [class.daypart-card--taken]="isTaken(part.id)">
                 <input type="checkbox" [formControlName]="part.id" />
                 <span class="daypart-card__text">
                   <strong>{{ part.label }}</strong>
                   <span>{{ part.from }} – {{ part.to }}</span>
+                  @if (isTaken(part.id)) {
+                    <span class="daypart-card__taken">{{ content.daypartTaken }}</span>
+                  }
                 </span>
               </label>
             }
           </div>
+          @if (takenNotice()) {
+            <p class="error" role="status">{{ content.daypartsTakenNotice }}</p>
+          }
           @if (showDaypartsError()) {
             <p class="error">{{ content.daypartsError }}</p>
           } @else if (daypartSummary()) {

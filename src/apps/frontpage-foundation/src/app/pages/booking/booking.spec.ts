@@ -1,6 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
+import {
+  BookingSlotUnavailableError,
+  BookingSubmissionConflictError,
+} from '../../booking/booking-errors';
 import { BookingRequestService } from '../../booking/booking-request.service';
 import { BOOKING_TURNSTILE_SITE_KEY } from '../../booking/booking-turnstile';
 import { TurnstileLoader, WidgetOptions } from '../../contact/turnstile-loader';
@@ -8,9 +12,11 @@ import { Booking } from './booking';
 
 /** Far enough ahead that the "not in the past" rule never trips these tests. */
 const RENTAL_DATE = '2099-06-04';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 describe('Booking', () => {
   const submit = vi.fn().mockResolvedValue(undefined);
+  const takenDayparts = vi.fn().mockResolvedValue([]);
   let options: WidgetOptions;
   const api = {
     render: vi.fn((_element: HTMLElement, value: WidgetOptions) => {
@@ -24,11 +30,12 @@ describe('Booking', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     submit.mockResolvedValue(undefined);
+    takenDayparts.mockResolvedValue([]);
     await TestBed.configureTestingModule({
       imports: [Booking],
       providers: [
         provideRouter([]),
-        { provide: BookingRequestService, useValue: { submit, available: true } },
+        { provide: BookingRequestService, useValue: { submit, takenDayparts, available: true } },
         { provide: BOOKING_TURNSTILE_SITE_KEY, useValue: 'booking-key' },
         { provide: TurnstileLoader, useValue: { load: async () => api } },
       ],
@@ -266,12 +273,220 @@ describe('Booking', () => {
       guests: 20,
     });
     expect(submit.mock.calls[0][0]).not.toHaveProperty('startTime');
+    expect(submit.mock.calls[0][0].submissionId).toMatch(UUID);
     expect(submit.mock.calls[0][1]).toBe('fresh-token');
     expect(api.reset).toHaveBeenCalledWith('booking-widget');
     expect((element.querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(true);
     expect(element.querySelector('.alert--success')).toBeTruthy();
     expect(element.querySelector('.alert--success a[href="/contact"]')).toBeTruthy();
     expect(element.querySelector('a[href^="mailto:"]')).toBeNull();
+  });
+
+
+  describe('availability', () => {
+    const daypartInputs = (element: HTMLElement) =>
+      Array.from(element.querySelectorAll<HTMLInputElement>('.daypart-card input'));
+
+    it('does not ask for availability before a date is chosen', async () => {
+      await setup();
+      expect(takenDayparts).not.toHaveBeenCalled();
+    });
+
+    it('asks for the availability when the date changes', async () => {
+      const { fixture, element, setValue } = await setup();
+      setValue('date', RENTAL_DATE);
+      await fixture.whenStable();
+
+      expect(takenDayparts).toHaveBeenCalledExactlyOnceWith(RENTAL_DATE);
+      expect(element.querySelector('.daypart-card--taken')).toBeNull();
+      expect(daypartInputs(element).every((input) => !input.disabled)).toBe(true);
+    });
+
+    it('does not ask for a date in the past or a half-typed date', async () => {
+      const { fixture, setValue } = await setup();
+      setValue('date', '2001-01-01');
+      setValue('date', '2099-06');
+      await fixture.whenStable();
+
+      expect(takenDayparts).not.toHaveBeenCalled();
+    });
+
+    it('shows a taken dagdeel as not available and cannot be ticked', async () => {
+      takenDayparts.mockResolvedValue(['middag']);
+      const { fixture, element, setValue } = await setup();
+      setValue('date', RENTAL_DATE);
+      await fixture.whenStable();
+
+      const cards = element.querySelectorAll('.daypart-card');
+      expect(cards[1].textContent).toContain('Niet beschikbaar');
+      expect(cards[0].textContent).not.toContain('Niet beschikbaar');
+      const inputs = daypartInputs(element);
+      expect(inputs.map((input) => input.disabled)).toEqual([false, true, false]);
+      inputs[1].click();
+      await fixture.whenStable();
+      expect(inputs[1].checked).toBe(false);
+      expect(element.querySelector('.summary__calc .price-hint')).not.toBeNull();
+    });
+
+    it('unticks a chosen dagdeel that turns out to be taken and says so', async () => {
+      const { fixture, element, setValue, toggleDaypart } = await setup();
+      toggleDaypart(0);
+      toggleDaypart(1);
+      takenDayparts.mockResolvedValue(['middag']);
+      setValue('date', RENTAL_DATE);
+      await fixture.whenStable();
+
+      expect(daypartInputs(element).map((input) => input.checked)).toEqual([true, false, false]);
+      expect(element.textContent).toContain('al verhuurd op deze datum');
+    });
+
+    it('frees the dagdelen again when another date is chosen', async () => {
+      takenDayparts.mockResolvedValueOnce(['middag']).mockResolvedValueOnce([]);
+      const { fixture, element, setValue } = await setup();
+      setValue('date', RENTAL_DATE);
+      await fixture.whenStable();
+      setValue('date', '2099-06-05');
+      await fixture.whenStable();
+
+      expect(daypartInputs(element).every((input) => !input.disabled)).toBe(true);
+      expect(element.querySelector('.daypart-card--taken')).toBeNull();
+      expect(element.textContent).not.toContain('al verhuurd op deze datum');
+    });
+
+    it('ignores a late answer for a date that was replaced', async () => {
+      let late!: (value: string[]) => void;
+      takenDayparts
+        .mockReturnValueOnce(new Promise<string[]>((resolve) => { late = resolve; }))
+        .mockResolvedValueOnce([]);
+      const { fixture, element, setValue } = await setup();
+      setValue('date', RENTAL_DATE);
+      setValue('date', '2099-06-05');
+      await fixture.whenStable();
+      late(['avond']);
+      await fixture.whenStable();
+
+      expect(element.querySelector('.daypart-card--taken')).toBeNull();
+    });
+
+    it('keeps the form working when the availability cannot be fetched', async () => {
+      takenDayparts.mockRejectedValue({ status: 503 });
+      const { fixture, element, fillValidForm, submitForm } = await setup();
+      fillValidForm();
+      await fixture.whenStable();
+      await submitForm();
+
+      expect(element.querySelector('.daypart-card--taken')).toBeNull();
+      expect(submit).toHaveBeenCalledOnce();
+      expect(element.querySelector('.alert--success')).toBeTruthy();
+    });
+
+    it('does not submit when every dagdeel of the date is taken', async () => {
+      takenDayparts.mockResolvedValue(['ochtend', 'middag', 'avond']);
+      const { fixture, element, fillValidForm, submitForm } = await setup();
+      fillValidForm();
+      await fixture.whenStable();
+      await submitForm();
+
+      expect(submit).not.toHaveBeenCalled();
+      expect(element.textContent).toContain('Kies minstens één dagdeel.');
+    });
+  });
+
+  describe('submission id', () => {
+    it('keeps the id when the same request is sent again after a failure', async () => {
+      submit.mockRejectedValueOnce(new Error('offline'));
+      const { fixture, fillValidForm, submitForm } = await setup();
+      fillValidForm();
+      await submitForm();
+      options.callback('second-token');
+      await fixture.whenStable();
+      await submitForm();
+
+      expect(submit).toHaveBeenCalledTimes(2);
+      const [first, second] = submit.mock.calls.map(([request]) => request.submissionId);
+      expect(first).toMatch(UUID);
+      expect(second).toBe(first);
+    });
+
+    it('takes a new id when the form changed after a failure', async () => {
+      submit.mockRejectedValueOnce(new Error('offline'));
+      const { fixture, fillValidForm, setValue, submitForm } = await setup();
+      fillValidForm();
+      await submitForm();
+      setValue('guests', '21');
+      options.callback('second-token');
+      await fixture.whenStable();
+      await submitForm();
+
+      const [first, second] = submit.mock.calls.map(([request]) => request.submissionId);
+      expect(second).toMatch(UUID);
+      expect(second).not.toBe(first);
+    });
+
+    it('takes a new id for the next request after a success', async () => {
+      const { fixture, fillValidForm, submitForm } = await setup();
+      fillValidForm();
+      await submitForm();
+      fillValidForm();
+      options.callback('second-token');
+      await fixture.whenStable();
+      await submitForm();
+
+      const [first, second] = submit.mock.calls.map(([request]) => request.submissionId);
+      expect(second).not.toBe(first);
+    });
+  });
+
+  describe('conflicts', () => {
+    it('marks the taken dagdeel, asks again for the availability and keeps the form', async () => {
+      submit.mockRejectedValueOnce(new BookingSlotUnavailableError(['middag']));
+      takenDayparts.mockResolvedValue(['middag']);
+      const { element, fillValidForm, submitForm } = await setup();
+      fillValidForm();
+      await submitForm();
+
+      expect(element.querySelector('.alert--error')?.textContent).toContain('net verhuurd');
+      expect(element.querySelector('.alert--success')).toBeNull();
+      const cards = element.querySelectorAll('.daypart-card');
+      expect(cards[1].textContent).toContain('Niet beschikbaar');
+      expect(
+        (element.querySelectorAll('.daypart-card input')[1] as HTMLInputElement).checked,
+      ).toBe(false);
+      expect((element.querySelector('#name') as HTMLInputElement).value).toBe('Jan Jansen');
+      expect(takenDayparts).toHaveBeenLastCalledWith(RENTAL_DATE);
+      expect(api.reset).toHaveBeenCalledWith('booking-widget');
+    });
+
+    it('lets the renter send the remaining dagdeel after a slot conflict', async () => {
+      submit.mockRejectedValueOnce(new BookingSlotUnavailableError(['middag']));
+      takenDayparts.mockResolvedValue(['middag']);
+      const { fixture, element, fillValidForm, submitForm } = await setup();
+      fillValidForm();
+      await submitForm();
+      options.callback('second-token');
+      await fixture.whenStable();
+      await submitForm();
+
+      expect(submit).toHaveBeenCalledTimes(2);
+      expect(submit.mock.calls[1][0].dayparts).toEqual(['ochtend']);
+      expect(submit.mock.calls[1][0].submissionId).not.toBe(submit.mock.calls[0][0].submissionId);
+      expect(element.querySelector('.alert--success')).toBeTruthy();
+    });
+
+    it('shows the general message for a submission conflict and takes a new id', async () => {
+      submit.mockRejectedValueOnce(new BookingSubmissionConflictError());
+      const { fixture, element, fillValidForm, submitForm } = await setup();
+      fillValidForm();
+      await submitForm();
+
+      expect(element.querySelector('.alert--error a[href="/contact"]')).toBeTruthy();
+      options.callback('second-token');
+      await fixture.whenStable();
+      await submitForm();
+
+      const [first, second] = submit.mock.calls.map(([request]) => request.submissionId);
+      expect(second).not.toBe(first);
+    });
   });
 
   it('links to the contact page instead of showing an e-mail address', async () => {

@@ -1,9 +1,9 @@
-import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpClient, HttpContext, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 import { ACCESS_API_BASE_URL } from '../lock-access/access-api-config';
-import { accessTokenInterceptor } from './access-token.interceptor';
+import { accessTokenInterceptor, ANONYMOUS_REQUEST } from './access-token.interceptor';
 import { AccessTokenService } from './access-token.service';
 
 describe('accessTokenInterceptor', () => {
@@ -36,6 +36,30 @@ describe('accessTokenInterceptor', () => {
     await settle();
 
     const request = controller().expectOne('https://api.example.org/access/requests');
+    expect(request.request.headers.get('Authorization')).toBe('Bearer abc');
+    request.flush({});
+    await result;
+  });
+
+  it('leaves an anonymous request alone, even on the access API origin', async () => {
+    const context = new HttpContext().set(ANONYMOUS_REQUEST, true);
+    const result = firstValueFrom(
+      http().post('https://api.example.org/bookings', {}, { context }),
+    );
+
+    const request = controller().expectOne('https://api.example.org/bookings');
+    expect(request.request.headers.has('Authorization')).toBe(false);
+    request.flush({});
+    await result;
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it('asks for a token on the access API origin when the request is not anonymous', async () => {
+    get.mockResolvedValue('abc');
+    const result = firstValueFrom(http().post('https://api.example.org/bookings', {}));
+    await settle();
+
+    const request = controller().expectOne('https://api.example.org/bookings');
     expect(request.request.headers.get('Authorization')).toBe('Bearer abc');
     request.flush({});
     await result;

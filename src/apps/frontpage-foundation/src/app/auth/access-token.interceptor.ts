@@ -1,8 +1,15 @@
-import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { HttpContextToken, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { catchError, from, switchMap, throwError } from 'rxjs';
 import { ACCESS_API_BASE_URL } from '../lock-access/access-api-config';
 import { AccessTokenService } from './access-token.service';
+
+/**
+ * Set on a request that anyone may send, signed in or not, such as a booking request. The
+ * gateway serves the booking and access routes from one origin, so without this the interceptor
+ * would demand a session from an anonymous visitor.
+ */
+export const ANONYMOUS_REQUEST = new HttpContextToken<boolean>(() => false);
 
 /**
  * Adds the bearer token to requests to the access API, and to nobody else: the token must not
@@ -12,6 +19,9 @@ import { AccessTokenService } from './access-token.service';
  */
 export const accessTokenInterceptor: HttpInterceptorFn = (request, next) => {
   const base = inject(ACCESS_API_BASE_URL).trim().replace(/\/+$/, '');
+  if (request.context.get(ANONYMOUS_REQUEST)) {
+    return next(request);
+  }
   if (!base || !(request.url === base || request.url.startsWith(`${base}/`))) {
     return next(request);
   }

@@ -8,7 +8,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
   FormControl,
@@ -18,7 +18,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { map } from 'rxjs';
+import { distinctUntilChanged, map } from 'rxjs';
 import { currentDate } from '../../../current-date';
 import {
   BookingRequest,
@@ -26,7 +26,9 @@ import {
   DaypartId,
   GroupType,
 } from '../../booking/booking-request';
+import { BookingSlotUnavailableError, BookingSubmissionConflictError } from '../../booking/booking-errors';
 import { BookingRequestService } from '../../booking/booking-request.service';
+import { newSubmissionId } from '../../booking/submission-id';
 import { BOOKING_TURNSTILE_SITE_KEY } from '../../booking/booking-turnstile';
 import { TurnstileWidget } from '../../contact/turnstile-widget';
 import {
@@ -53,7 +55,11 @@ import { PageHeader } from '../../shared/page-header/page-header';
 import { PaymentTimeline } from './payment-timeline';
 import { PriceBreakdown } from './price-breakdown';
 
-type SubmitStatus = 'idle' | 'submitting' | 'success' | 'error';
+type SubmitStatus = 'idle' | 'submitting' | 'success' | 'error' | 'slot-taken';
+
+type RequestDetails = Omit<BookingRequest, 'submissionId'>;
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** The price is per dagdeel, so at least one has to be chosen. */
 function atLeastOneDaypart(group: AbstractControl): ValidationErrors | null {
@@ -97,6 +103,14 @@ export class Booking {
   protected readonly breakdownOpen = signal(false);
   /** Errors for the dagdelen only show once the renter tried to submit. */
   private readonly submitted = signal(false);
+  /** The dagdelen of the chosen date that another booking holds. They cannot be ticked. */
+  protected readonly taken = signal<readonly DaypartId[]>([]);
+  /** Set when a dagdeel the renter had ticked turned out to be taken. */
+  protected readonly takenNotice = signal(false);
+  /** Counts the availability requests, so a late answer for another date is ignored. */
+  private availabilityRun = 0;
+  /** The id of the request being sent, kept for a retry of the same request. */
+  private attempt: { readonly fingerprint: string; readonly id: string } | null = null;
 
   protected readonly form = this.fb.group({
     name: ['', Validators.required],
@@ -184,6 +198,10 @@ export class Booking {
 
   constructor() {
     const destroyRef = inject(DestroyRef);
+    // Only a change by the renter gets here, so the prerendered page never asks for availability.
+    this.form.controls.date.valueChanges
+      .pipe(distinctUntilChanged(), takeUntilDestroyed(destroyRef))
+      .subscribe((date) => void this.refreshAvailability(date));
     // The sheet is hidden on wide screens. A modal dialog that stays open there would keep the page inert.
     afterNextRender(() => {
       if (typeof matchMedia !== 'function') {
@@ -202,7 +220,16 @@ export class Booking {
   }
 
   protected showDaypartsError(): boolean {
-    return this.submitted() && this.form.controls.dayparts.invalid;
+    return this.submitted() && this.noDaypart();
+  }
+
+  protected isTaken(id: DaypartId): boolean {
+    return this.taken().includes(id);
+  }
+
+  /** A date on which every dagdeel is taken leaves no enabled control to fail the group's validator. */
+  private noDaypart(): boolean {
+    return this.form.controls.dayparts.invalid || this.selectedDayparts().length === 0;
   }
 
   protected chooseBundle(): void {
@@ -244,7 +271,7 @@ export class Booking {
 
   protected async submit(): Promise<void> {
     if (!this.available || this.status() === 'submitting') return;
-    if (this.form.invalid) {
+    if (this.form.invalid || this.noDaypart()) {
       this.submitted.set(true);
       this.form.markAllAsTouched();
       return;
@@ -252,21 +279,79 @@ export class Booking {
 
     const token = this.turnstileToken();
     if (!token) return;
-    const request = this.toRequest();
+    const request = this.withSubmissionId(this.toRequest());
     this.status.set('submitting');
     this.form.disable();
     try {
       await this.bookingService.submit(request, token);
       this.status.set('success');
       this.submitted.set(false);
+      this.attempt = null;
       this.form.reset();
-    } catch {
-      this.status.set('error');
+    } catch (error) {
+      this.fail(error, request.date);
     } finally {
       this.turnstileToken.set(null);
       this.widget()?.reset();
       this.form.enable();
+      this.applyTaken(this.taken());
     }
+  }
+
+  private fail(error: unknown, date: string): void {
+    if (error instanceof BookingSlotUnavailableError) {
+      this.status.set('slot-taken');
+      this.applyTaken([...new Set([...this.taken(), ...error.dayparts])]);
+      void this.refreshAvailability(date);
+      return;
+    }
+    if (error instanceof BookingSubmissionConflictError) {
+      this.attempt = null;
+    }
+    this.status.set('error');
+  }
+
+  /** The same request keeps its id across retries; a changed form is a new request. */
+  private withSubmissionId(request: RequestDetails): BookingRequest {
+    const fingerprint = JSON.stringify(request);
+    if (this.attempt?.fingerprint !== fingerprint) {
+      this.attempt = { fingerprint, id: newSubmissionId() };
+    }
+    return { ...request, submissionId: this.attempt.id };
+  }
+
+  /** Looks up the taken dagdelen of a date. The form works without: a failed lookup shows none. */
+  private async refreshAvailability(date: string): Promise<void> {
+    const run = ++this.availabilityRun;
+    if (!this.available || !ISO_DATE.test(date) || date < this.today().today) {
+      this.applyTaken([]);
+      return;
+    }
+    let taken: readonly DaypartId[] = [];
+    try {
+      taken = await this.bookingService.takenDayparts(date);
+    } catch {
+      // The API refuses a taken dagdeel on submit, so a missing answer here costs nothing.
+    }
+    if (run === this.availabilityRun) {
+      this.applyTaken(taken);
+    }
+  }
+
+  private applyTaken(taken: readonly DaypartId[]): void {
+    this.taken.set(taken);
+    let unticked = false;
+    for (const part of dayparts) {
+      const control = this.form.controls.dayparts.controls[part.id];
+      if (taken.includes(part.id)) {
+        unticked ||= control.value;
+        control.setValue(false);
+        control.disable();
+      } else if (!this.form.disabled) {
+        control.enable();
+      }
+    }
+    this.takenNotice.set(taken.length > 0 && (this.takenNotice() || unticked));
   }
 
   private pastDate(control: AbstractControl): ValidationErrors | null {
@@ -274,7 +359,7 @@ export class Booking {
     return date && date < this.today().today ? { pastDate: true } : null;
   }
 
-  private toRequest(): BookingRequest {
+  private toRequest(): RequestDetails {
     const {
       acceptRules: _acceptRules,
       building: choice,
