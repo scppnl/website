@@ -4,6 +4,7 @@
     <Project Path="src/Scpp.Foundation.Booking.Contracts/Scpp.Foundation.Booking.Contracts.csproj" />
   </Folder>
   <Folder Name="/shared/">
+    <Project Path="../../shared/api-authentication/src/Scpp.Shared.Api.Authentication/Scpp.Shared.Api.Authentication.csproj" />
     <Project Path="../../shared/api-hosting/src/Scpp.Shared.Api.Hosting/Scpp.Shared.Api.Hosting.csproj" />
     <Project Path="../../shared/firestore/src/Scpp.Shared.Firestore/Scpp.Shared.Firestore.csproj" />
   </Folder>

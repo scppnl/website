@@ -1,0 +1,329 @@
+:host {
+  display: block;
+}
+
+.intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.25rem 2rem;
+  margin-bottom: 1.75rem;
+}
+
+.intro__text {
+  flex: 1 1 32.5rem;
+  min-width: 0;
+
+  h1 {
+    margin-bottom: 0.5rem;
+  }
+
+  .eyebrow {
+    margin-bottom: 0.625rem;
+  }
+
+  .lead {
+    max-width: 40rem;
+    margin: 0;
+  }
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.tabs {
+  display: flex;
+  gap: 0.5rem;
+  max-width: 100%;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 0.625rem;
+  min-height: 2.75rem;
+  padding: 0 1rem 0 1.125rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+
+  &[aria-pressed='true'] {
+    border-color: var(--color-primary);
+    background: var(--color-primary);
+    color: #fff;
+  }
+}
+
+.tab__count {
+  min-width: 1.625rem;
+  padding: 0.0625rem 0.5rem;
+  border-radius: 999px;
+  background: var(--color-tint);
+  color: var(--color-primary-dark);
+  font-size: 0.875rem;
+  text-align: center;
+
+  .tab[aria-pressed='true'] & {
+    background: rgb(255 255 255 / 0.18);
+    color: #fff;
+  }
+}
+
+
+
+
+.toast {
+  position: relative;
+  container: banner / inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.25rem;
+  margin-bottom: 1.25rem;
+  /* The close button sits in the corner, so the text never runs under it. */
+  padding: 0.875rem 3.5rem 0.875rem 1.125rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-primary-dark);
+  color: #fff;
+
+  app-icon {
+    margin-top: 0.0625rem;
+    color: var(--color-accent-on-dark);
+  }
+}
+
+.toast__text {
+  display: flex;
+  flex: 1 1 20rem;
+  align-items: flex-start;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.toast__undo {
+  min-height: 2.75rem;
+}
+
+/* Like the close button of a window: the same place on every banner and at every width. */
+.toast__close {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+
+  &:hover {
+    background: color-mix(in srgb, currentColor 14%, transparent);
+  }
+
+  &:focus-visible {
+    outline-color: currentColor;
+  }
+
+  .toast & app-icon {
+    margin: 0;
+    color: inherit;
+  }
+}
+
+/* A narrow banner: the text takes the whole line and the button sits under it, in line with the text. */
+@container banner (max-width: 35rem) {
+  .toast__text {
+    flex-basis: 100%;
+  }
+
+  .toast__undo {
+    margin-left: 2.125rem;
+  }
+}
+
+/* Part of a series was saved: amber, like the open status. */
+
+.alert {
+  margin-bottom: 1.25rem;
+}
+
+/* A notice with something to do about it: the text, and the button that does it. */
+.page-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+}
+
+/* The list could not be loaded, or may not be seen. */
+.state {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.125rem;
+  padding: 1.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+
+  h2 {
+    margin-bottom: 0.375rem;
+    font-size: 1.5rem;
+  }
+
+  p {
+    margin: 0 0 0.375rem;
+    color: var(--color-muted);
+  }
+
+  .btn {
+    margin-top: 0.75rem;
+  }
+}
+
+.state__body {
+  min-width: 0;
+}
+
+.state__icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+
+  &--error {
+    background: var(--color-rejected-bg);
+    color: var(--color-rejected);
+  }
+
+  &--warning {
+    background: var(--color-pending-bg);
+    color: var(--color-pending);
+  }
+}
+
+.state__code {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 0.875rem;
+}
+
+.loading {
+  padding: 2rem 0;
+  color: var(--color-muted);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 1.5rem;
+}
+
+/* From here list and details sit side by side; the list takes what the panel leaves. */
+@media (min-width: 64rem) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) 25rem;
+  }
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.list__caption {
+  margin: 0 0 0.125rem;
+  font-size: 0.9375rem;
+  color: var(--color-muted);
+}
+
+.detail {
+  min-width: 0;
+}
+
+.empty,
+.detail__empty {
+  padding: 1.5rem;
+  border: 1px dashed var(--color-field-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-muted);
+
+  p {
+    margin: 0;
+  }
+}
+
+.empty {
+  padding-block: 2.5rem;
+  text-align: center;
+}
+
+.empty__title {
+  margin-bottom: 0.25rem !important;
+  font-family: var(--font-heading);
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--color-primary-dark);
+}
+
+.detail__empty h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.375rem;
+}
+
+/* Below this width list and details are two screens: the address says which one is showing. */
+@media (max-width: 63.9375rem) {
+  /* Scrolls sideways, edge to edge. A flex item does not grow by its negative margins. */
+  .tabs {
+    flex: 0 0 calc(100% + 2.5rem);
+    max-width: none;
+    margin-inline: -1.25rem;
+    padding: 0 1.25rem 0.625rem;
+    overflow-x: auto;
+    scroll-padding-inline: 1.25rem;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border) transparent;
+  }
+
+  .page--detail .browse,
+  .page--detail .list {
+    display: none;
+  }
+
+  .page:not(.page--detail) .detail {
+    display: none;
+  }
+}
+
+.intro__add {
+  gap: 0.5rem;
+  flex: none;
+}
+
+.toast a {
+  color: inherit;
+  font-weight: 700;
+}

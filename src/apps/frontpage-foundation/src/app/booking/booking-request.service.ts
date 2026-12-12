@@ -1,18 +1,15 @@
 import { HttpClient, HttpContext, HttpErrorResponse, HttpParams } from '@angular/common/http';
-import { inject, Injectable, InjectionToken } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { environment } from '../../environments/environment';
 import { ApiResponse, apiErrorCode, unwrapApiData } from '../api/api-response';
 import { ANONYMOUS_REQUEST } from '../auth/access-token.interceptor';
 import { dayparts, DaypartId } from '../content/site-content';
+import { BOOKING_API_BASE_URL } from './booking-api-config';
 import { BookingSlotUnavailableError, BookingSubmissionConflictError } from './booking-errors';
 import { BookingRequest } from './booking-request';
 import { BOOKING_TURNSTILE_SITE_KEY } from './booking-turnstile';
 
-export const BOOKING_API_BASE_URL = new InjectionToken<string>('Booking API base URL', {
-  providedIn: 'root',
-  factory: () => environment.bookingApiBaseUrl,
-});
+export { BOOKING_API_BASE_URL };
 
 /** `GET /bookings/availability`: the taken dayparts between two dates, inclusive. */
 interface AvailabilityDto {

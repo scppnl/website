@@ -88,6 +88,12 @@ Cors__AllowedOrigins__1=https://blokhutdewildert.nl
 image that needs it is deployed**: add the setting and the `booking-slots` TTL field first, then merge.
 See the [infra guide](../../../infra/README.md#firestore).
 
+The management routes need the auth API's tokens, so the API also reads `Booking__Auth__Issuer` and
+`Booking__Auth__Audience` (the auth API's origin and this API's origin, as bare HTTPS origins), `Booking__ManagePermission`
+(`bookings.manage`) and `BookingEmail__ManageUrl` (the HTTPS URL of the management page, which the mail to the rental team
+links to). Terraform sets them, and the auth API must grant the permission. Without them the API does not start: **apply
+Terraform before the image that needs them is deployed**. See [Managing reservations](#managing-reservations).
+
 Settings are required at startup in every environment. Outside Development,
 official test secrets and loopback hostnames are rejected. Allow outbound HTTPS to
 `challenges.cloudflare.com:443`; serve the API over HTTPS. Optional `remoteip` is
@@ -165,7 +171,8 @@ approval (a later pull request) is the real guard.
 ### Statuses
 
 `requested`, `approved`, `completed`, `rejected`, `cancelled`. Only `approved` and `completed` hold dayparts.
-This API only creates `requested` bookings.
+The public form only creates `requested` bookings; a manager can also add one as `approved`, and moves bookings through
+the statuses (see [Managing reservations](#managing-reservations)).
 
 ### Dayparts
 
@@ -179,7 +186,7 @@ Other code reads and writes this collection, so the shape is a contract.
 | --- | --- | --- |
 | `id` | string | Same as the document id |
 | `status` | string | One of the statuses above |
-| `source` | string | `form` |
+| `source` | string | `form`, or `manager` for a reservation a manager added by hand |
 | `renter` | map | `name`, `organisation`, `email`, `phone` (strings; optional answers are empty) |
 | `building` | string | `klein`, `groot`, `beide` or `terrein` |
 | `groupType` | string | `family`, `school`, `business` or `other` |
@@ -188,16 +195,17 @@ Other code reads and writes this collection, so the shape is a contract.
 | `guests` | integer | |
 | `remarks` | string | |
 | `submittedAt` | timestamp | |
-| `history` | array of map | `event` (`submitted`) and `at` (timestamp) |
+| `history` | array of map | `event` (`submitted`, `added`, `status-changed`, `undone` or `edited`) and `at` (timestamp); a manager's entries also have `by` (their e-mail address, lowercase), a status change or undo has `from`, `to` and optionally `comment` and `notified`, an added reservation has `to` |
 | `teamNotified` | boolean | The rental team's mail was accepted |
 | `notificationClaimedAt` | timestamp, absent when nobody holds it | When a request took the claim on the mail; a claim older than two minutes is abandoned and may be taken over |
-| `expiresAt` | timestamp | End of the day three months after `date`, Amsterdam time; the TTL field |
+| `expiresAt` | timestamp | End of the day three months after `date`, Amsterdam time; the TTL field. A rejected or cancelled booking gets the end of the day three months after the decision instead |
 
 ### Slot document (`booking-slots/{yyyy-MM-dd}-{daypart}`)
 
 One document per held daypart, for example `2027-03-13-middag`, with no personal data. A slot exists exactly
 while its booking is `approved` or `completed`. Creating it with "must not exist" is what makes a daypart
-bookable once. This API only reads the collection; whatever approves a booking writes it.
+bookable once. The availability route only reads the collection; the management routes write it, in the same commit as the
+booking.
 
 | Field | Type | Notes |
 | --- | --- | --- |
@@ -216,8 +224,108 @@ the site would otherwise disagree with the API about what is taken.
 Anonymous and read-only, `Cache-Control: no-store`. Both dates are included, at most 92 days. It answers
 `200` with `data { from, to, taken: [{ date, daypart }] }`, sorted by date and then daypart. It never
 discloses a booking id, renter, building or status. A missing, malformed, backwards or too long range is
-`400` (`error.fields.from` or `to`); Firestore unreachable is `503`. CORS allows `GET` and `POST` from the
-configured origins.
+`400` (`error.fields.from` or `to`); Firestore unreachable is `503`. CORS allows `GET`, `POST` and `PUT` from the
+configured origins, with the headers `Authorization`, `Content-Type` and `If-Match`; `X-Trace-Id` is exposed.
+
+## Managing reservations
+
+The rental team lists, changes and adds reservations from `/beheer/reserveringen` on the website. Every route that is not
+public needs an access token of the [auth API](../auth-api/README.md) with the permission `bookings.manage`.
+
+### Authentication
+
+Tokens are validated offline (ES256, with the key set of `{Booking:Auth:Issuer}/auth/jwks`) by
+[`Scpp.Shared.Api.Authentication`](../../shared/api-authentication/README.md). A request without a valid token is `401`, a valid
+token without the permission `403`. The fallback policy is "signed in, with an e-mail claim", so a route that nobody thought
+about is closed: only `GET /`, `GET /bookings/availability` and `POST /bookings` allow anonymous callers, and a test walks the
+routing table to keep it that way. A request for a route or a content type the API does not know also needs a token, because
+the fallback policy applies before routing answers `404` or `415`.
+
+### Routes
+
+All bodies and answers are JSON in the shared envelope. A reservation (`data`) has `id`, `status`, `source`, `renter`,
+`building`, `groupType`, `date`, `dayparts`, `guests`, `remarks`, `submittedAt`, `statusChange` (by, at, comment and
+`notified` of the latest change or undo; absent until there is one), `history` and `revision`.
+
+| Route | Does | Answers |
+| --- | --- | --- |
+| `GET /bookings?status=` | The reservations, optionally of one status, sorted by date, first daypart, `submittedAt` and id. Not paged. | `200`; `400` for an unknown status |
+| `GET /bookings/{id}` | One reservation. | `200`, `404` |
+| `PUT /bookings/{id}/status` | `{ status, comment, notify }`: moves the reservation to `status`. | `200`, `400`, `404`, `409`, `412`, `428`, `503` |
+| `PUT /bookings/{id}` | Replaces all details: `name`, `organisation`, `email`, `phone`, `building`, `groupType`, `date`, `dayparts`, `guests`, `remarks`. Not the status. | `200`, `400`, `404`, `409`, `412`, `428`, `503` |
+| `POST /bookings` | With a manager's token: adds a reservation by hand (below). Without one: the public form. | `201`, `400`, `401`, `403`, `409`, `503` |
+
+An unknown id, an id that is not a lowercase UUID (never sent to Firestore) and a reservation past its `expiresAt` are `404`.
+
+**Every change needs `If-Match`** with the quoted `revision` of the reservation the manager saw (the Firestore `updateTime`;
+opaque). `428 precondition-required` without a usable header (missing, weak, a list or `*`), `412 precondition-failed` when the
+reservation changed since. The answer of a change carries the new `revision`.
+
+### Statuses and undo
+
+Forward moves: `requested` to `approved`, `rejected` or `cancelled`; `approved` to `completed` or `cancelled`; `completed` to
+`cancelled`. A move back is an **undo**, and is allowed only to the `from` of the latest history entry when that entry is a
+status change, so only the latest change can be taken back, and not after an edit or another undo. It is recorded as `undone`.
+Any other move is `409 transition-not-allowed`.
+
+Repeating the change that was just made (same status and comment) changes nothing and answers `200`; the `If-Match` of the
+repeat must be the revision of that change. With `notify` it mails the renter if that mail has not been accepted yet.
+The same status with another comment is `409 transition-not-allowed`, and so is a repeat once anything else was recorded after
+that change (an edit or another change), so an old comment is never mailed to an address that was changed since. `comment` is optional, at most 1,000 characters.
+
+### Slots and the commit
+
+A reservation holds its dayparts exactly while it is `approved` or `completed`. A change that takes or releases dayparts (an
+approval, an undo into approved or completed, a cancellation, a rejection, an edit of the date or dayparts, or a reservation
+added as approved) is **one Firestore commit**: the booking with an `updateTime` precondition, the new slots with "must not
+exist" (a slot that has run out, or still names this booking, is written over with its version), and the released slots
+deleted with their version only when they still name this booking. Two managers who approve for the same daypart cannot both
+win. A daypart another reservation holds is `409 slot-taken` with `error.fields.dayparts`, before the commit or when the commit
+loses the race. A commit that does not apply is looked at again: the booking is gone (`404`), has changed (`412`), or a slot
+is held (`409`); anything else is `503` and nothing was stored.
+
+### Adding by hand
+
+`POST /bookings` with a manager's token takes the fields of the form without `turnstileToken`, and optionally
+`status`: `requested` (the default) or `approved`, and `submissionId`. It gets that `submissionId` as its id, or a new one
+(a lowercase UUID) when none is sent. `source: manager`, a history entry
+`added` and no mail to the rental team or the renter. Approved takes the dayparts (`409 slot-taken`). The same validation as the
+form applies, so a date in the past is `400`. A request with an `Authorization` header is never treated as the public form: an
+invalid token is `401`, one without the permission `403`. The public form refuses `status` (`400`).
+
+A manager's page sends one `submissionId` per filled-in form, also when it retries after an answer was lost. The same id
+with the same details (and the same manager) is the same addition: the answer is `201` with the reservation as it is now
+(even when it was approved since) and nothing else is stored. The same id with other details, or for a reservation
+that was not added by hand, is `409 submission-conflict`.
+
+An **edit** is validated the same way, except that the date of the reservation may stay as it is when it is in the past, so a
+reservation of last month can still be corrected. Sending the details it already has changes nothing and adds no history.
+
+### Mail to the renter
+
+Only when the manager ticks notify. The mail is plain Dutch text that addresses the renter as *u*, from `BookingEmail:From`
+with `Reply-To` set to `BookingEmail:To`, one text per new status: goedgekeurd (the agreement follows), afgewezen,
+geannuleerd and afgerond (thanks, all set); with the manager's comment as *Toelichting*. An undo uses the text of the status
+it returns to, under the subject "Uw reservering ... is gewijzigd". One attempt is made per change, after the change is
+stored; the history entry has `notified` (false when asked for and not accepted, true when accepted, absent when not asked)
+and the answer is `200` either way. Repeating the same change with `notify` mails again until it is accepted. Two repeats at
+the same moment can mail twice; there is no claim for this mail. When the mail was accepted but marking `notified` in the
+history failed (tried once more), the answer still says `notified: true`, so the page does not offer a retry; if storage
+could not be updated, a later read shows `notified: false` and a retry could mail again, which is the one known edge.
+
+The mail to the rental team about a new request links to `BookingEmail:ManageUrl`.
+
+### Retention
+
+`expiresAt` is the end of the day three months after the date, as before. Rejecting or cancelling a reservation sets it to the
+end of the day three months after that decision (and its slots are released); undoing out of rejected or cancelled sets it back
+to three months after the date, and editing a rejected or cancelled reservation leaves it as it is. A slot takes the
+`expiresAt` of its booking.
+
+### Logs
+
+The logs hold the booking id, the new status, the kind of mail and Gmail's message id or a failure category: never a name,
+address, comment or request body.
 
 ## Local development and validation
 

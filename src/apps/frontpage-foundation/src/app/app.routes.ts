@@ -10,6 +10,9 @@ import { HttpLockAccessRequestService } from './lock-access/http-lock-access-req
 import { BlockedPeriodsService } from './lock-access/blocked-periods.service';
 import { HttpBlockedPeriodsService } from './lock-access/http-blocked-periods.service';
 import { LockAccessRequestService } from './lock-access/lock-access-request.service';
+import { managementLanding } from './auth/management-landing.guard';
+import { HttpReservationService } from './reservations/http-reservation.service';
+import { ReservationService } from './reservations/reservation.service';
 
 export const routes: Routes = [
   {
@@ -48,7 +51,8 @@ export const routes: Routes = [
     component: AdminLayout,
     canActivateChild: [authGuard],
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'toegangsaanvragen' },
+      // The first page the visitor may manage, so someone who only manages reservations is not sent to a page that refuses them.
+      { path: '', pathMatch: 'full', canActivate: [managementLanding], children: [] },
       {
         path: 'toegangsaanvragen',
         title: 'Toegangsaanvragen',
@@ -65,6 +69,13 @@ export const routes: Routes = [
           { path: '', children: [], data: { robots: 'noindex' } },
           { path: ':aanvraag', children: [], data: { robots: 'noindex' } },
         ],
+      },
+      {
+        path: 'reserveringen',
+        title: 'Reserveringen',
+        data: { robots: 'noindex' },
+        providers: [{ provide: ReservationService, useClass: HttpReservationService }],
+        loadComponent: () => import('./pages/reservations/reservations').then((m) => m.Reservations),
       },
     ],
   },

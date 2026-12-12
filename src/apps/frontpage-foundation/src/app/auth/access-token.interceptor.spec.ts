@@ -2,8 +2,13 @@ import { HttpClient, HttpContext, provideHttpClient, withInterceptors } from '@a
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
+import { BOOKING_API_BASE_URL } from '../booking/booking-api-config';
 import { ACCESS_API_BASE_URL } from '../lock-access/access-api-config';
-import { accessTokenInterceptor, ANONYMOUS_REQUEST } from './access-token.interceptor';
+import {
+  accessTokenInterceptor,
+  ANONYMOUS_REQUEST,
+  MANAGEMENT_REQUEST,
+} from './access-token.interceptor';
 import { AccessTokenService } from './access-token.service';
 
 describe('accessTokenInterceptor', () => {
@@ -17,6 +22,7 @@ describe('accessTokenInterceptor', () => {
         provideHttpClient(withInterceptors([accessTokenInterceptor])),
         provideHttpClientTesting(),
         { provide: ACCESS_API_BASE_URL, useValue: 'https://api.example.org/' },
+        { provide: BOOKING_API_BASE_URL, useValue: 'https://booking.example.org' },
         { provide: AccessTokenService, useValue: { get, invalidate } },
       ],
     });
@@ -61,6 +67,51 @@ describe('accessTokenInterceptor', () => {
 
     const request = controller().expectOne('https://api.example.org/bookings');
     expect(request.request.headers.get('Authorization')).toBe('Bearer abc');
+    request.flush({});
+    await result;
+  });
+
+  it('adds the token to a management request to the booking API, when that is another origin', async () => {
+    get.mockResolvedValue('abc');
+    const context = new HttpContext().set(MANAGEMENT_REQUEST, true);
+    const result = firstValueFrom(http().get('https://booking.example.org/bookings', { context }));
+    await settle();
+
+    const request = controller().expectOne('https://booking.example.org/bookings');
+    expect(request.request.headers.get('Authorization')).toBe('Bearer abc');
+    request.flush({});
+    await result;
+  });
+
+  it('sends nothing to the booking API unless the request asks for it', async () => {
+    const result = firstValueFrom(http().get('https://booking.example.org/bookings/availability'));
+
+    const request = controller().expectOne('https://booking.example.org/bookings/availability');
+    expect(request.request.headers.has('Authorization')).toBe(false);
+    request.flush({});
+    await result;
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it('never sends the token to another host, even when the request asks for it', async () => {
+    const context = new HttpContext().set(MANAGEMENT_REQUEST, true);
+    const result = firstValueFrom(
+      http().get('https://booking.example.org.evil.example/bookings', { context }),
+    );
+
+    const request = controller().expectOne('https://booking.example.org.evil.example/bookings');
+    expect(request.request.headers.has('Authorization')).toBe(false);
+    request.flush({});
+    await result;
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it('keeps an anonymous request anonymous even when it also asks for a token', async () => {
+    const context = new HttpContext().set(MANAGEMENT_REQUEST, true).set(ANONYMOUS_REQUEST, true);
+    const result = firstValueFrom(http().get('https://booking.example.org/bookings', { context }));
+
+    const request = controller().expectOne('https://booking.example.org/bookings');
+    expect(request.request.headers.has('Authorization')).toBe(false);
     request.flush({});
     await result;
   });

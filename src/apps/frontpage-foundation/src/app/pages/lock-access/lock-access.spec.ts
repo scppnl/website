@@ -272,12 +272,12 @@ describe('LockAccess', () => {
       expect(field('#reason').getAttribute('aria-describedby')).toBe('reason-hint late-hint');
     });
 
-    it('warns for access in the small hours, before 06:00', async () => {
+    it('warns for access in the small hours, before 08:00', async () => {
       const { setPeriod, element } = await setup();
       await setPeriod('00:30', '03:00');
       expect(element.querySelector('.late')).toBeTruthy();
 
-      await setPeriod('06:00', '08:00');
+      await setPeriod('08:00', '10:00');
       expect(element.querySelector('.late')).toBeNull();
     });
 

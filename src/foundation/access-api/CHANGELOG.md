@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.13] - 2026-12-12
+## [1.0.14] - 2026-12-12
 
 ### Added
 
@@ -32,6 +32,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   library (`AddFirestore("Access:Firestore")`) instead of this API's own copies. The metadata server is called with the
   library's 5 second timeout instead of 10. The store of access requests still makes its own REST calls, and nothing in
   the answers changes.
+
+## [1.0.13] - 2026-12-12
+
+### Changed
+
+- Rebuilt on Scpp.Shared.Firestore 0.1.0, which adds a multi-write commit and more queries the API does not use. The API is unchanged.
 
 ## [1.0.12] - 2026-12-12
 

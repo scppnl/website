@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <Version>1.0.5</Version>
+    <Version>1.1.0</Version>
     <FileVersion>$(Version)</FileVersion>
     <AssemblyVersion>$(Version)</AssemblyVersion>
     <Nullable>enable</Nullable>
@@ -13,6 +13,7 @@
     <PackageReference Include="CSharpGuidelinesAnalyzer" Version="3.8.5" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="../../../../shared/api-authentication/src/Scpp.Shared.Api.Authentication/Scpp.Shared.Api.Authentication.csproj" />
     <ProjectReference Include="../../../../shared/api-hosting/src/Scpp.Shared.Api.Hosting/Scpp.Shared.Api.Hosting.csproj" />
     <ProjectReference Include="../../../../shared/firestore/src/Scpp.Shared.Firestore/Scpp.Shared.Firestore.csproj" />
     <ProjectReference Include="../../../../shared/gmail/src/Scpp.Shared.Gmail/Scpp.Shared.Gmail.csproj" />

@@ -22,10 +22,20 @@ internal sealed class FakeFirestore : HttpMessageHandler
     /// <summary>When set, a request for which it returns true answers with a 500.</summary>
     internal Func<HttpMethod, Uri, bool>? FailWhen { get; set; }
 
+    /// <summary>Runs once, just before the next commit is looked at: another request getting there first.</summary>
+    internal Action? BeforeNextCommit { get; set; }
+
+    /// <summary>How many commits were sent.</summary>
+    internal int Commits { get; private set; }
+
     internal IReadOnlyList<string> Ids(string collection) =>
         [.. documents.Keys.Where(key => key.StartsWith(collection + "/", StringComparison.Ordinal)).Select(key => key[(collection.Length + 1)..]).Order()];
 
     internal JsonObject Fields(string collection, string id) => (JsonObject)documents[$"{collection}/{id}"].Fields.DeepClone();
+
+    internal string UpdateTime(string collection, string id) => documents[$"{collection}/{id}"].UpdateTime;
+
+    internal bool Exists(string collection, string id) => documents.ContainsKey($"{collection}/{id}");
 
     internal void Seed(string collection, string id, JsonObject fields) => documents[$"{collection}/{id}"] = (fields, NextVersion());
 
@@ -35,7 +45,7 @@ internal sealed class FakeFirestore : HttpMessageHandler
     internal void SeedSlot(string date, string daypart, string expiresAt = "2099-01-01T00:00:00Z") =>
         Seed("booking-slots", $"{date}-{daypart}", new JsonObject
         {
-            ["bookingId"] = new JsonObject { ["stringValue"] = "11111111-1111-4111-8111-111111111111" },
+            ["bookingId"] = new JsonObject { ["stringValue"] = "99999999-9999-4999-8999-999999999999" },
             ["date"] = new JsonObject { ["stringValue"] = date },
             ["daypart"] = new JsonObject { ["stringValue"] = daypart },
             ["start"] = new JsonObject { ["timestampValue"] = "2099-01-01T07:00:00Z" },
@@ -56,6 +66,10 @@ internal sealed class FakeFirestore : HttpMessageHandler
             return Query(JsonNode.Parse(body!)!["structuredQuery"]!);
         }
 
+        if (request.Method == HttpMethod.Post && path.EndsWith(":commit", StringComparison.Ordinal)) {
+            return Commit(JsonNode.Parse(body!)!["writes"]!.AsArray());
+        }
+
         var key = path[(path.IndexOf("/documents/", StringComparison.Ordinal) + "/documents/".Length)..];
         var query = HttpUtility.ParseQueryString(request.RequestUri.Query);
         if (request.Method == HttpMethod.Get) {
@@ -63,6 +77,65 @@ internal sealed class FakeFirestore : HttpMessageHandler
         }
 
         return query["currentDocument.exists"] == "false" ? Create(key, body!) : Update(key, query, body!);
+    }
+
+    /// <summary>All or nothing: every precondition is checked before anything is written.</summary>
+    private HttpResponseMessage Commit(JsonArray writes)
+    {
+        Commits++;
+        var before = BeforeNextCommit;
+        BeforeNextCommit = null;
+        before?.Invoke();
+        foreach (var write in writes) {
+            var key = KeyOf(write!);
+            var precondition = write!["currentDocument"]!;
+            var met = precondition["exists"] is { } exists
+                ? documents.ContainsKey(key) == exists.GetValue<bool>()
+                : documents.TryGetValue(key, out var found) && found.UpdateTime == precondition["updateTime"]!.GetValue<string>();
+            if (!met) {
+                return Json(HttpStatusCode.BadRequest, """{"error":{"status":"FAILED_PRECONDITION"}}""");
+            }
+        }
+
+        var results = new JsonArray();
+        foreach (var write in writes) {
+            results.Add(Apply(KeyOf(write!), write!));
+        }
+
+        return Json(HttpStatusCode.OK, new JsonObject { ["writeResults"] = results }.ToJsonString());
+    }
+
+    private JsonObject Apply(string key, JsonNode write)
+    {
+        if (write["delete"] is not null) {
+            documents.Remove(key);
+            return [];
+        }
+
+        var incoming = write["update"]!["fields"]!.AsObject();
+        var mask = write["updateMask"]?["fieldPaths"]?.AsArray().Select(path => path!.GetValue<string>()).ToArray();
+        JsonObject fields;
+        if (mask is null) {
+            fields = (JsonObject)incoming.DeepClone();
+        } else {
+            fields = documents[key].Fields;
+            foreach (var path in mask) {
+                fields.Remove(path);
+                if (incoming[path] is { } value) {
+                    fields[path] = value.DeepClone();
+                }
+            }
+        }
+
+        var updateTime = NextVersion();
+        documents[key] = (fields, updateTime);
+        return new JsonObject { ["updateTime"] = updateTime };
+    }
+
+    private static string KeyOf(JsonNode write)
+    {
+        var name = (write["update"]?["name"] ?? write["delete"])!.GetValue<string>();
+        return name[(name.IndexOf("/documents/", StringComparison.Ordinal) + "/documents/".Length)..];
     }
 
     private HttpResponseMessage Create(string key, string body)
@@ -102,7 +175,11 @@ internal sealed class FakeFirestore : HttpMessageHandler
     private HttpResponseMessage Query(JsonNode structuredQuery)
     {
         var collection = structuredQuery["from"]![0]!["collectionId"]!.GetValue<string>();
-        var filters = structuredQuery["where"]!["compositeFilter"]!["filters"]!.AsArray().Select(filter => filter!["fieldFilter"]!).ToList();
+        var where = structuredQuery["where"];
+        var filters = where is null ? []
+            : where["compositeFilter"] is { } composite
+                ? composite["filters"]!.AsArray().Select(filter => filter!["fieldFilter"]!).ToList()
+                : [where["fieldFilter"]!];
         var results = new JsonArray();
         foreach (var (key, document) in documents.Where(pair => pair.Key.StartsWith(collection + "/", StringComparison.Ordinal))) {
             if (filters.All(filter => Matches(document.Fields, filter))) {
@@ -126,6 +203,7 @@ internal sealed class FakeFirestore : HttpMessageHandler
         {
             "GREATER_THAN_OR_EQUAL" => actual is not null && order >= 0,
             "LESS_THAN_OR_EQUAL" => actual is not null && order <= 0,
+            "EQUAL" => actual is not null && order == 0,
             _ => throw new NotSupportedException(),
         };
     }

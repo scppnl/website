@@ -9,6 +9,24 @@ internal interface IBookingStore
     /// </summary>
     Task<BookingCreation> CreateAsync(BookingRecord booking, CancellationToken cancellationToken);
 
+    /// <summary>The booking with its version; null when there is none, or when its <c>expiresAt</c> has passed and Firestore has not deleted it yet.</summary>
+    Task<StoredBooking?> GetAsync(string id, CancellationToken cancellationToken);
+
+    /// <summary>The bookings with this status, or all of them, in no particular order. Bookings that are past their <c>expiresAt</c> are left out.</summary>
+    Task<IReadOnlyList<StoredBooking>> ListAsync(Contracts.BookingStatus? status, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Stores a change of a booking and its slots in one commit. Returns the booking as stored (with its new version), or null when
+    /// a precondition was not met: the booking changed or is gone, or a slot is no longer as it was read. Nothing is written then.
+    /// </summary>
+    Task<StoredBooking?> CommitAsync(BookingCommit commit, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Replaces the history of a booking, if it is still the version that was read; used to record that the mail to the renter was
+    /// accepted. Returns the booking as stored, or null when it changed or is gone meanwhile.
+    /// </summary>
+    Task<StoredBooking?> SetHistoryAsync(StoredBooking stored, IReadOnlyList<BookingHistoryRecord> history, CancellationToken cancellationToken);
+
     /// <summary>
     /// Takes the claim on the mail to the rental team, if the booking is still the version that was read, so only one of two
     /// requests that read the same version gets to send it. Returns the booking as claimed (with its new version), or null when

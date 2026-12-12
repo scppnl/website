@@ -13,7 +13,7 @@ namespace Scpp.Foundation.Booking.Api.UnitTests;
 [TestClass]
 public sealed class GmailEmailTests
 {
-    private static BookingEmailSettings Settings() => new("noreply@scpp.nl", "verhuur@scpp.nl",
+    private static BookingEmailSettings Settings() => new("noreply@scpp.nl", "verhuur@scpp.nl", new(ManagementHost.ManageUrl),
         new() { ClientId = "client+id", ClientSecret = "secret&", RefreshToken = "refresh/" });
 
     private static BookingRequestDto Request() => new() {
@@ -72,6 +72,34 @@ public sealed class GmailEmailTests
 
         Assert.IsFalse(mime.Contains("private-token"));
         Assert.IsFalse(body.Contains("private-token"));
+    }
+
+    [TestMethod]
+    public void TheTeamMailLinksToTheManagementPage()
+    {
+        var raw = BookingEmailMessage.Create(Request(), Settings(), DateTimeOffset.UtcNow);
+        var encoded = raw.Replace('-', '+').Replace('_', '/');
+        var mime = Encoding.UTF8.GetString(Convert.FromBase64String(encoded.PadRight((encoded.Length + 3) / 4 * 4, '=')));
+        var body = Encoding.UTF8.GetString(Convert.FromBase64String(mime.Split("\r\n\r\n", 2)[1]));
+
+        StringAssert.Contains(body, "Beheer de reservering: " + ManagementHost.ManageUrl);
+    }
+
+    [TestMethod]
+    [DataRow(null)]
+    [DataRow("")]
+    [DataRow("/beheer/reserveringen")]
+    [DataRow("http://example.org/beheer/reserveringen")]
+    public void ASettingThatIsNotAnHttpsUrlStopsTheApiFromStarting(string? manageUrl)
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> {
+            ["BookingEmail:From"] = "noreply@scpp.nl", ["BookingEmail:To"] = "verhuur@scpp.nl", ["BookingEmail:ManageUrl"] = manageUrl,
+            ["BOOKING_GMAIL_OAUTH_JSON"] = "{\"client_id\":\"client\",\"client_secret\":\"secret\",\"refresh_token\":\"refresh\"}",
+        }).Build();
+
+        var exception = Assert.ThrowsExactly<InvalidOperationException>(() => BookingEmailSettings.Load(configuration));
+
+        StringAssert.Contains(exception.Message, "BookingEmail:ManageUrl");
     }
 
     [TestMethod]

@@ -28,4 +28,33 @@ internal static class BookingRecords
             ExpiresAt = BookingRetention.ExpiresAt(request.Date),
         };
     }
+
+    /// <summary>
+    /// The reservation a manager adds by hand: stored under <paramref name="id"/>, <c>manager</c> as its source, and the status it
+    /// starts with. The rental team needs no mail for it. The request must have passed <c>ValidateAdded</c>.
+    /// </summary>
+    internal static BookingRecord Added(BookingRequestDto request, string id, BookingStatus status, string by, DateTimeOffset now)
+    {
+        var addedAt = DateTimeOffset.FromUnixTimeSeconds(now.ToUnixTimeSeconds());
+        return From(request, now) with
+        {
+            Id = id,
+            Status = status,
+            Source = BookingSource.Manager,
+            History = [new BookingHistoryRecord(BookingHistoryEvent.Added, addedAt) { By = by, To = status }],
+            TeamNotified = true,
+        };
+    }
+
+    /// <summary>The booking with the details of an edit in place of its own; its status, history and retention are left to the caller.</summary>
+    internal static BookingRecord Edited(BookingRecord booking, BookingEditDto edit) => booking with
+    {
+        Renter = new(edit.Name!, edit.Organisation ?? "", edit.Email!, edit.Phone ?? ""),
+        Building = edit.Building!,
+        GroupType = edit.GroupType!,
+        Date = edit.Date,
+        Dayparts = [.. edit.Dayparts!.OrderBy(DaypartCatalog.OrderOf)],
+        Guests = edit.Guests,
+        Remarks = edit.Remarks ?? "",
+    };
 }

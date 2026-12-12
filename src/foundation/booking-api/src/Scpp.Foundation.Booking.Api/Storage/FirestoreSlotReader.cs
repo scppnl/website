@@ -25,4 +25,11 @@ internal sealed class FirestoreSlotReader(FirestoreClient firestore, TimeProvide
             .OrderBy(taken => taken.Date)
             .ThenBy(taken => DaypartCatalog.OrderOf(taken.Daypart))];
     }
+
+    public async Task<IReadOnlyList<StoredSlot>> OnDayAsync(DateOnly day, CancellationToken cancellationToken)
+    {
+        var text = day.ToString(BookingDocumentWriter.DateFormat, CultureInfo.InvariantCulture);
+        var documents = await firestore.QueryAsync(FirestoreQuery.StringRange(BookingCollections.Slots, "date", text, text), cancellationToken);
+        return [.. documents.Select(document => new StoredSlot(SlotDocumentReader.Read(document), document.UpdateTime))];
+    }
 }

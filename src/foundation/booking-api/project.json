@@ -2,7 +2,7 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "name": "booking-api",
   "projectType": "application",
-  "implicitDependencies": ["api-hosting", "firestore", "gmail"],
+  "implicitDependencies": ["api-authentication", "api-hosting", "firestore", "gmail"],
   "namedInputs": {
     "default": [
       "{projectRoot}/**/*",

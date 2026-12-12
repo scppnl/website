@@ -349,7 +349,7 @@ public sealed class BookingEndpointTests
             Assert.IsFalse(token.IsCancellationRequested, "Client disconnect must not cancel an in-flight email.");
             return new(System.Net.HttpStatusCode.OK) { Content = new StringContent(gmail.GmailResponse) };
         };
-        var settings = new BookingEmailSettings("noreply@scpp.nl", "verhuur@scpp.nl",
+        var settings = new BookingEmailSettings("noreply@scpp.nl", "verhuur@scpp.nl", new(ManagementHost.ManageUrl),
             new() { ClientId = "client", ClientSecret = "secret", RefreshToken = "refresh" });
         using var tokens = new GmailTokenProvider(gmail, settings.Credentials, Clock);
         using var gmailClient = gmail.CreateClient("");

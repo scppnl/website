@@ -15,6 +15,7 @@ export const RETURN_PATHS = [
   '/toegang-aanvragen',
   '/beheer',
   '/beheer/toegangsaanvragen',
+  '/beheer/reserveringen',
 ] as const;
 
 /**

@@ -5,9 +5,9 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.14] - 2026-12-12
+## [1.1.1] - 2026-12-12
 
-Works with access API 1.0.13 and later. With an older access API the blocked periods cannot be loaded, which the form says
+Works with access API 1.0.14 and later. With an older access API the blocked periods cannot be loaded, which the form says
 quietly, and nothing else changes.
 
 ### Added
@@ -20,6 +20,41 @@ quietly, and nothing else changes.
   the access API refuses a period anyway (`409` `period-reserved`), the form shows the same error and loads the times
   again. Where the times cannot be loaded the form still works and says so quietly, because the access API has the last
   word.
+
+## [1.1.0] - 2026-12-12
+
+Needs booking API 1.1.0 and auth API 1.1.0 (the permission `bookings.manage` and the return page `/beheer/reserveringen`).
+
+### Added
+
+- `/beheer/reserveringen`, where the rental team manages reservations: a list with a tab and a count per status, the
+  details and history of a reservation, moving it to another status with a comment and an optional e-mail to the
+  renter, *Ongedaan maken*, changing all details, and adding a reservation by hand. It says what the API answers: a
+  daypart another reservation holds, a reservation somebody else changed, a session that ended, and an API that did
+  not answer. An edit is a change to the version it was opened on, so a save after somebody else's change is refused
+  (`412`) instead of overwriting it. Adding a reservation sends one `submissionId` per filled-in form, also on a retry, so
+  a save whose answer was lost cannot add a second reservation. The list keeps its order (date, first daypart) after a
+  save.
+- The admin menu links *Reserveringen* for people with the permission `bookings.manage` and *Toegangsaanvragen* for the
+  permission `access-requests.manage`.
+- `accessTokenInterceptor` adds the bearer token to a request to the booking API when the request opts in
+  (`MANAGEMENT_REQUEST`). The booking form's calls do not, and no other host gets a token.
+
+### Changed
+
+- `/beheer` sends a visitor to the first management page they may use instead of always to the access requests. The
+  brand link of the admin menu points to `/beheer`.
+- The "Naar beheer" links appear for anyone with either management permission.
+- `/beheer/reserveringen` is a landing page after signing in (`RETURN_PATHS`).
+
+## [1.0.14] - 2026-12-12
+
+Works with access API 1.0.10 and later. The API is unchanged.
+
+### Changed
+
+- The warning in the form "Toegang aanvragen" about access at night now counts the small hours until 08.00 instead of
+  06.00. A period that starts before 08.00 gets the warning, which says "tot 08.00 uur".
 
 ## [1.0.13] - 2026-12-12
 
