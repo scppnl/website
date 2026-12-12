@@ -11,7 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `FirestoreClient`: get a document, run a query, create a document with `currentDocument.exists=false`, and update named
   fields with a `currentDocument.updateTime` precondition, all through Firestore's REST API with the Cloud Run service
-  account's token (the token source and its cache come from `Scpp.Shared.Api.Hosting`).
+  account's token (the token source and its cache come from `Scpp.Shared.Api.Hosting`). A query answer with an error entry
+  (also after valid rows) is a provider error, and an entry that is not an object an unusable answer, so a partial answer
+  is never returned as if it were all.
 - `FirestoreSettings`, read from `{section}:ProjectId` and, in Development only, `{section}:EmulatorHost`.
 - `AddFirestore`, which registers the settings (a missing project id stops the host from starting), the named HTTP clients
   and the client.

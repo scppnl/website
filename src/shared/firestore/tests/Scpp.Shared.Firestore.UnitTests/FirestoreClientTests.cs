@@ -144,6 +144,48 @@ public sealed class FirestoreClientTests
     }
 
     [TestMethod]
+    public async Task AQueryWithOnlyTheReadTimeFoundNothing()
+    {
+        using var harness = new FirestoreHarness(_ => StubHandler.Json(HttpStatusCode.OK, """[{"readTime":"2026-12-12T12:00:02Z"}]"""));
+
+        var documents = await harness.Client.QueryAsync(FirestoreQuery.StringRange("things", "date", "a", "b"), CancellationToken.None);
+
+        Assert.IsEmpty(documents);
+    }
+
+    [TestMethod]
+    public async Task AnErrorInAQueryAnswerIsAProviderErrorEvenAfterValidRows()
+    {
+        using var onlyError = new FirestoreHarness(_ => StubHandler.Json(HttpStatusCode.OK,
+            """[{"error":{"code":503,"status":"UNAVAILABLE","message":"secret detail"}}]"""));
+        using var afterRows = new FirestoreHarness(_ => StubHandler.Json(HttpStatusCode.OK,
+            "[{\"document\":" + Document + "},{\"error\":{\"code\":503,\"status\":\"UNAVAILABLE\"}}]"));
+
+        var first = await Assert.ThrowsExactlyAsync<FirestoreException>(() =>
+            onlyError.Client.QueryAsync(FirestoreQuery.StringRange("things", "date", "a", "b"), CancellationToken.None));
+        var second = await Assert.ThrowsExactlyAsync<FirestoreException>(() =>
+            afterRows.Client.QueryAsync(FirestoreQuery.StringRange("things", "date", "a", "b"), CancellationToken.None));
+
+        Assert.AreEqual("provider-error", first.Category);
+        Assert.AreEqual("provider-error", second.Category);
+        Assert.DoesNotContain("secret", first.Message, StringComparison.Ordinal);
+    }
+
+    [TestMethod]
+    [DataRow("""[null]""")]
+    [DataRow("""["text"]""")]
+    [DataRow("""[{"readTime":"2026-12-12T12:00:02Z"},3]""")]
+    public async Task AQueryAnswerWithAnEntryThatIsNotAnObjectIsUnusable(string body)
+    {
+        using var harness = new FirestoreHarness(_ => StubHandler.Json(HttpStatusCode.OK, body));
+
+        var exception = await Assert.ThrowsExactlyAsync<FirestoreException>(() =>
+            harness.Client.QueryAsync(FirestoreQuery.StringRange("things", "date", "a", "b"), CancellationToken.None));
+
+        Assert.AreEqual("invalid-response", exception.Category);
+    }
+
+    [TestMethod]
     public async Task AQueryThatDoesNotAnswerWithAnArrayIsUnusable()
     {
         using var harness = new FirestoreHarness(_ => StubHandler.Json(HttpStatusCode.OK, "{}"));

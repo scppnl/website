@@ -38,10 +38,24 @@ public sealed class FirestoreClient(IHttpClientFactory clients, MetadataAccessTo
             throw new FirestoreException("invalid-response");
         }
 
-        // An empty result is one element without a document, which only carries the read time.
-        return [.. results.RootElement.EnumerateArray()
-            .Where(result => result.TryGetProperty("document", out _))
-            .Select(result => FirestoreDocument.Parse(result.GetProperty("document")))];
+        // Look at every element before anything is returned: an error after valid rows means the rows are not the whole answer.
+        var documents = new List<FirestoreDocument>();
+        foreach (var result in results.RootElement.EnumerateArray()) {
+            if (result.ValueKind != JsonValueKind.Object) {
+                throw new FirestoreException("invalid-response");
+            }
+
+            if (result.TryGetProperty("error", out _)) {
+                throw new FirestoreException("provider-error");
+            }
+
+            // An empty result is one element without a document, which only carries the read time.
+            if (result.TryGetProperty("document", out var document)) {
+                documents.Add(FirestoreDocument.Parse(document));
+            }
+        }
+
+        return documents;
     }
 
     /// <summary>
