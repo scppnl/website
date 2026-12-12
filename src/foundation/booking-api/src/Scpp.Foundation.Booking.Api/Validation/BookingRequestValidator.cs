@@ -1,12 +1,12 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.RegularExpressions;
 using Scpp.Foundation.Booking.Contracts;
 using Scpp.Shared.Gmail;
 
 namespace Scpp.Foundation.Booking.Api.Validation;
 
-internal sealed class BookingRequestValidator(TimeProvider clock)
+internal sealed partial class BookingRequestValidator(TimeProvider clock)
 {
-    private static readonly TimeZoneInfo VenueTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Amsterdam");
     private static readonly HashSet<string> Buildings = ["groot", "klein", "beide", "terrein"];
     private static readonly HashSet<string> GroupTypes = ["family", "school", "business", "other"];
     private static readonly HashSet<string> Dayparts = ["ochtend", "middag", "avond"];
@@ -16,6 +16,10 @@ internal sealed class BookingRequestValidator(TimeProvider clock)
         var errors = new Dictionary<string, string[]>();
         if (string.IsNullOrWhiteSpace(request.TurnstileToken) || request.TurnstileToken.Length > 2048) {
             errors["turnstileToken"] = ["A current security verification token is required (at most 2,048 characters)."];
+        }
+
+        if (request.SubmissionId is null || !SubmissionIdPattern().IsMatch(request.SubmissionId)) {
+            errors["submissionId"] = ["A submission id (a lowercase UUID) is required."];
         }
 
         if (string.IsNullOrWhiteSpace(request.Name)) {
@@ -40,7 +44,7 @@ internal sealed class BookingRequestValidator(TimeProvider clock)
 
     private void ValidateBooking(BookingRequestDto request, Dictionary<string, string[]> errors)
     {
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), VenueTimeZone).DateTime);
+        var today = VenueTime.DayOf(clock.GetUtcNow());
         if (request.Date < today) {
             errors["date"] = ["Choose today or a future date."];
         }
@@ -55,4 +59,7 @@ internal sealed class BookingRequestValidator(TimeProvider clock)
             errors["guests"] = ["Guests must be between 1 and 45."];
         }
     }
+
+    [GeneratedRegex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")]
+    private static partial Regex SubmissionIdPattern();
 }

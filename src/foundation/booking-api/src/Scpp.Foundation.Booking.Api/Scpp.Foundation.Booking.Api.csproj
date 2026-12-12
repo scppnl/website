@@ -14,6 +14,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../../../shared/api-hosting/src/Scpp.Shared.Api.Hosting/Scpp.Shared.Api.Hosting.csproj" />
+    <ProjectReference Include="../../../../shared/firestore/src/Scpp.Shared.Firestore/Scpp.Shared.Firestore.csproj" />
     <ProjectReference Include="../../../../shared/gmail/src/Scpp.Shared.Gmail/Scpp.Shared.Gmail.csproj" />
     <ProjectReference Include="../Scpp.Foundation.Booking.Contracts/Scpp.Foundation.Booking.Contracts.csproj" />
     <InternalsVisibleTo Include="Scpp.Foundation.Booking.Api.UnitTests" />

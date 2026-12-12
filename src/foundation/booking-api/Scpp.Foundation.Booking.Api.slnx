@@ -5,6 +5,7 @@
   </Folder>
   <Folder Name="/shared/">
     <Project Path="../../shared/api-hosting/src/Scpp.Shared.Api.Hosting/Scpp.Shared.Api.Hosting.csproj" />
+    <Project Path="../../shared/firestore/src/Scpp.Shared.Firestore/Scpp.Shared.Firestore.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Scpp.Foundation.Booking.Api.UnitTests/Scpp.Foundation.Booking.Api.UnitTests.csproj" />
