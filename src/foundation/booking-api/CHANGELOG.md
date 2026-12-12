@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.6] - 2026-12-12
+
+Needs `Booking__Auth__Issuer`, `Booking__Auth__Audience`, `Booking__ManagePermission` and `BookingEmail__ManageUrl`
+(Terraform sets them, and grants `bookings.manage` in the auth API): apply Terraform before this image is deployed, or the
+API does not start. The page `/beheer/reserveringen` comes with foundation site 1.0.13.
+
+### Added
+
+- Managers (token with `bookings.manage`) can list and read reservations (`GET /bookings`, `GET /bookings/{id}`), change their
+  status with undo and an optional mail to the renter (`PUT /bookings/{id}/status`), replace their details
+  (`PUT /bookings/{id}`) and add one by hand (`POST /bookings` with a token). Changes need `If-Match` (`428`, `412`).
+- Approving, completing, undoing, cancelling, rejecting and editing take and release the slots in one Firestore commit with
+  preconditions: two approvals for one daypart cannot both succeed (`409` `slot-taken`).
+- A rejected or cancelled reservation is kept three months after the decision.
+- The mail to the rental team links to `BookingEmail:ManageUrl`.
+- CORS allows `PUT` and the headers `Authorization` and `If-Match`.
+
+### Changed
+
+- Every route that is not `GET /`, `GET /bookings/availability` or `POST /bookings` needs a signed-in user; a request with
+  an unknown route or content type without a token is `401` instead of `404` or `415`.
+
 ## [1.0.5] - 2026-12-12
 
 Needs `Booking__Firestore__ProjectId` (Terraform sets it): apply Terraform before this image is deployed, or the API does
