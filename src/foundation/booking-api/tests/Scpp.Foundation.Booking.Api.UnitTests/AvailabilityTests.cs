@@ -230,7 +230,10 @@ public sealed class AvailabilityTests
     [TestMethod]
     public async Task OnlyGetIsAllowedOnTheRoute()
     {
-        using var response = await client.PostAsync("/bookings/availability", new StringContent("{}", System.Text.Encoding.UTF8, "application/json"));
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/bookings/availability") {
+            Content = new StringContent("{}", System.Text.Encoding.UTF8, "application/json") };
+        request.Headers.Authorization = new("Bearer", TestTokens.Karin());
+        using var response = await client.SendAsync(request);
 
         Assert.AreEqual(HttpStatusCode.MethodNotAllowed, response.StatusCode);
     }
@@ -238,7 +241,9 @@ public sealed class AvailabilityTests
     [TestMethod]
     public async Task ThereIsNoApiPrefixedRoute()
     {
-        using var response = await client.GetAsync("/api/bookings/availability?from=2027-03-13&to=2027-03-13");
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/bookings/availability?from=2027-03-13&to=2027-03-13");
+        request.Headers.Authorization = new("Bearer", TestTokens.Karin());
+        using var response = await client.SendAsync(request);
 
         Assert.AreEqual(HttpStatusCode.NotFound, response.StatusCode);
     }

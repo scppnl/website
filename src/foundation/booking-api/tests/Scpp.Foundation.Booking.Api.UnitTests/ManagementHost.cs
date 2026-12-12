@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Http;
 using Scpp.Shared.Api.Authentication;
-using Scpp.Shared.Firestore;
 
 namespace Scpp.Foundation.Booking.Api.UnitTests;
 
@@ -27,6 +27,8 @@ internal static class ManagementHost
         builder.Configuration["BookingEmail:ManageUrl"] = ManageUrl;
         builder.Configuration["BOOKING_GMAIL_OAUTH_JSON"] = "{\"client_id\":\"client\",\"client_secret\":\"secret\",\"refresh_token\":\"refresh\"}";
         var keys = jwks ?? new JwksStub();
-        builder.Services.AddHttpClient(ApiAuthentication.JwksClient).ConfigurePrimaryHttpMessageHandler(() => keys);
+        // Applied after the registration of the authentication library, which happens when the API is built and would otherwise win.
+        builder.Services.PostConfigure<HttpClientFactoryOptions>(ApiAuthentication.JwksClient,
+            options => options.HttpMessageHandlerBuilderActions.Add(handler => handler.PrimaryHandler = keys));
     }
 }

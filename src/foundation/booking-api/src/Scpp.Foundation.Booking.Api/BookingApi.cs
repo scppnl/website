@@ -25,11 +25,7 @@ internal static class BookingApi
         builder.AddApiLogging();
         AddServices(builder);
         configure?.Invoke(builder);
-        builder.Services.AddSingleton(TurnstileSettings.Load(builder.Configuration, builder.Environment));
-        builder.Services.AddSingleton(BookingEmailSettings.Load(builder.Configuration));
-        // After the configuration is complete: the settings are read here, and the host does not start without them.
-        builder.AddBearerAuthentication(BookingPolicies.AuthSection);
-        builder.AddPermissionPolicy(BookingPolicies.Manage, BookingPolicies.PermissionSetting, BookingPolicies.DefaultPermission);
+        AddConfiguredServices(builder);
         builder.AddApiTelemetry("booking-api", typeof(BookingApi).Assembly);
 
         AddCors(builder);
@@ -52,6 +48,15 @@ internal static class BookingApi
             endpoint.GetAsync(from, to, context, cancellationToken)).AllowAnonymous();
         app.MapPost("/bookings", (BookingRequestDto request, BookingEndpoint endpoint, CancellationToken cancellationToken) =>
             endpoint.PostAsync(request, cancellationToken)).AllowAnonymous();
+    }
+
+    /// <summary>Registers what reads the settings, after the configuration is complete: the host does not start without them.</summary>
+    private static void AddConfiguredServices(WebApplicationBuilder builder)
+    {
+        builder.Services.AddSingleton(TurnstileSettings.Load(builder.Configuration, builder.Environment));
+        builder.Services.AddSingleton(BookingEmailSettings.Load(builder.Configuration));
+        builder.AddBearerAuthentication(BookingPolicies.AuthSection);
+        builder.AddPermissionPolicy(BookingPolicies.Manage, BookingPolicies.PermissionSetting, BookingPolicies.DefaultPermission);
     }
 
     private static void AddServices(WebApplicationBuilder builder)
