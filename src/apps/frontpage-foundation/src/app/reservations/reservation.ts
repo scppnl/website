@@ -83,6 +83,11 @@ export interface ReservationDetails {
 /** A reservation a manager adds by hand: it starts as requested, or approved. */
 export interface NewReservation extends ReservationDetails {
   readonly status: 'requested' | 'approved';
+  /**
+   * One per filled-in form and kept across retries. It becomes the reservation's id, so sending the same addition again after a
+   * lost answer never stores a second reservation.
+   */
+  readonly submissionId: string;
 }
 
 /** The move to a status, with what to record and whether to mail the renter. */

@@ -28,6 +28,7 @@ import {
   ReservationNotFoundError,
   ReservationSlotTakenError,
   ReservationStaleError,
+  ReservationSubmissionConflictError,
   ReservationTransitionError,
   ReservationUnavailableError,
   ReservationValidationError,
@@ -58,13 +59,15 @@ function toReservationError(error: unknown): Error {
   return new ReservationUnavailableError(apiTraceId(error));
 }
 
-/** A `409`: a daypart is held, or the status cannot move. */
+/** A `409`: a daypart is held, the status cannot move, or the id of an addition is another reservation's. */
 function conflictError(error: HttpErrorResponse): Error {
   switch (apiErrorCode(error)) {
     case 'slot-taken':
       return new ReservationSlotTakenError(apiDayparts(error));
     case 'transition-not-allowed':
       return new ReservationTransitionError();
+    case 'submission-conflict':
+      return new ReservationSubmissionConflictError();
     default:
       return new ReservationUnavailableError(apiTraceId(error));
   }

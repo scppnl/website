@@ -1046,6 +1046,8 @@ export const reservationsPage = {
       'De reservering kan niet naar die status: ze is in de tussentijd gewijzigd. De lijst is bijgewerkt: bekijk de reservering opnieuw. Er is niets opgeslagen.',
     slotTaken:
       'Een andere reservering houdt al een van deze dagdelen vast: {dayparts}. Er is niets opgeslagen. Kies een ander dagdeel of een andere datum, of annuleer eerst de andere reservering.',
+    submissionConflict:
+      'Er bestaat al een reservering die bij dit formulier hoort, maar met andere gegevens. De lijst is bijgewerkt: controleer die reservering. Er is niets opgeslagen.',
     slotTakenUnknown: 'dagdelen die al zijn vergeven',
     validation: 'De gegevens zijn niet aangenomen. Controleer ze en probeer het opnieuw.',
     refreshFailed:

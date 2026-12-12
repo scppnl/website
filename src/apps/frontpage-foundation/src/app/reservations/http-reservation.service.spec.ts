@@ -10,6 +10,7 @@ import {
   ReservationForbiddenError,
   ReservationNotFoundError,
   ReservationSlotTakenError,
+  ReservationSubmissionConflictError,
   ReservationStaleError,
   ReservationTransitionError,
   ReservationUnavailableError,
@@ -98,7 +99,11 @@ describe('HttpReservationService', () => {
 
   it('adds a reservation with its starting status, without If-Match', async () => {
     const { service, http } = setup();
-    const added = { ...detailsOf(reservation), status: 'approved' as const };
+    const added = {
+      ...detailsOf(reservation),
+      status: 'approved' as const,
+      submissionId: '5b0f3a52-6a62-4c7a-9a5e-0c3b6f5c9d11',
+    };
 
     const result = service.add(added);
     const call = http.expectOne(base);
@@ -188,6 +193,12 @@ describe('HttpReservationService', () => {
     it('reads a 409 transition-not-allowed', async () => {
       expect(await failure(409, apiErrorBody(409, 'transition-not-allowed'))).toBeInstanceOf(
         ReservationTransitionError,
+      );
+    });
+
+    it('reads a 409 submission-conflict', async () => {
+      expect(await failure(409, apiErrorBody(409, 'submission-conflict'))).toBeInstanceOf(
+        ReservationSubmissionConflictError,
       );
     });
 

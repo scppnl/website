@@ -152,7 +152,11 @@ returned, without a mail. The panel also offers to take the latest change back w
 possible), and, when the API reports that the renter's mail was not accepted, to try that mail again (the same change
 with *notify*). *Gegevens wijzigen* replaces all details (`PUT /bookings/{id}`), and *Reservering toevoegen* adds a
 reservation by hand (`POST /bookings`, starting as aangevraagd or goedgekeurd, no mail). Opening a reservation is page
-state, not an address.
+state, not an address. An edit is a change to the revision the form was opened on, also when the list was read again
+meanwhile (a save after somebody else's change is `412`, and what was typed is not sent over it). The add form makes one
+`submissionId` and sends it again on a retry, so a save whose answer was lost adds one reservation; `409`
+`submission-conflict` (the id belongs to a reservation with other details) starts the form over with a new id. After a
+save the list keeps the order of the API (date, first daypart).
 
 The calls are `HttpReservationService` (provided by the route for `ReservationService`). Every call opts in to the bearer
 token with the `MANAGEMENT_REQUEST` context token of `accessTokenInterceptor`, which attaches it only below

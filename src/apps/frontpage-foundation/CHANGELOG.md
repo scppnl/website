@@ -15,7 +15,10 @@ Needs booking API 1.1.0 and auth API 1.1.0 (the permission `bookings.manage` and
   details and history of a reservation, moving it to another status with a comment and an optional e-mail to the
   renter, *Ongedaan maken*, changing all details, and adding a reservation by hand. It says what the API answers: a
   daypart another reservation holds, a reservation somebody else changed, a session that ended, and an API that did
-  not answer.
+  not answer. An edit is a change to the version it was opened on, so a save after somebody else's change is refused
+  (`412`) instead of overwriting it. Adding a reservation sends one `submissionId` per filled-in form, also on a retry, so
+  a save whose answer was lost cannot add a second reservation. The list keeps its order (date, first daypart) after a
+  save.
 - The admin menu links *Reserveringen* for people with the permission `bookings.manage` and *Toegangsaanvragen* for the
   permission `access-requests.manage`.
 - `accessTokenInterceptor` adds the bearer token to a request to the booking API when the request opts in

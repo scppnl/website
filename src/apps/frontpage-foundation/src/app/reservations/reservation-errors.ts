@@ -61,3 +61,11 @@ export class ReservationUnavailableError extends Error {
     this.name = 'ReservationUnavailableError';
   }
 }
+
+/** The submission id of an addition belongs to a reservation with other details (`409` `submission-conflict`). */
+export class ReservationSubmissionConflictError extends Error {
+  constructor() {
+    super('The submission id belongs to another reservation');
+    this.name = 'ReservationSubmissionConflictError';
+  }
+}

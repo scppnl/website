@@ -17,6 +17,7 @@ import {
   ReservationNotFoundError,
   ReservationSlotTakenError,
   ReservationStaleError,
+  ReservationSubmissionConflictError,
   ReservationTransitionError,
   ReservationUnavailableError,
   ReservationValidationError,
@@ -665,6 +666,60 @@ describe('foundation /beheer/reserveringen page', () => {
       expect($('app-reservation-panel')).toBeTruthy();
     });
 
+    it('keeps saving on the revision the form was opened on, even when the list moved on meanwhile', async () => {
+      await render();
+      await startEdit();
+      await type('#res-guests', '12');
+      // The save cannot be confirmed; meanwhile somebody else changed the reservation, which the reload shows.
+      service.beforeChange = () => {
+        service.beforeChange = null;
+        service.items = service.items.map((item) =>
+          item.id === 'r-anna' ? { ...item, remarks: 'Door iemand anders', revision: 'r9' } : item,
+        );
+      };
+      service.failNext(new ReservationUnavailableError(null));
+      await submit();
+      expect(alert()).toContain('Het opslaan kon niet worden bevestigd.');
+      expect($('app-reservation-form')).toBeTruthy();
+
+      await submit();
+
+      // The second save is still a change to r1, so it cannot overwrite the change made in between.
+      expect(service.editCalls.map((call) => call.revision)).toEqual(['r1', 'r1']);
+      expect(alert()).toContain('net door iemand anders gewijzigd');
+      expect($('app-reservation-form')).toBeNull();
+      expect(text($('app-reservation-panel'))).toContain('Door iemand anders');
+    });
+
+    it('opens the next edit on the revision the reservation has then', async () => {
+      await render();
+      await startEdit();
+      await type('#res-guests', '12');
+      await submit();
+      await click(button('Gegevens wijzigen'));
+      await type('#res-guests', '14');
+      await submit();
+
+      expect(service.editCalls.map((call) => call.revision)).toEqual(['r1', 'r2']);
+      expect(text($('app-reservation-panel'))).toContain('14 personen');
+    });
+
+    it('puts the reservation where its new date belongs in the list', async () => {
+      await render();
+      await click(button('Alle'));
+      expect(rows().map((row) => text(row))[0]).toContain('Anna');
+      await open('Anna');
+      await click(button('Gegevens wijzigen'));
+
+      await type('#res-date', future);
+      await submit();
+
+      const names = rows().map((row) => text(row));
+      expect(names).toHaveLength(4);
+      // Daan (March 2027), Bram (April), Carla (May), and now Anna (2031) last.
+      expect(names.map((name) => name.slice(0, 4))).toEqual(['Daan', 'Bram', 'Carl', 'Anna']);
+    });
+
     it('cancels without saving', async () => {
       await render();
       await startEdit();
@@ -709,6 +764,7 @@ describe('foundation /beheer/reserveringen page', () => {
 
       expect(service.addCalls).toEqual([
         {
+          submissionId: expect.any(String),
           status: 'approved',
           name: 'Els Peters',
           organisation: '',
@@ -758,6 +814,78 @@ describe('foundation /beheer/reserveringen page', () => {
       expect(alert()).toContain('avond');
       expect(rows()).toHaveLength(2);
       expect($('app-reservation-form')).toBeTruthy();
+    });
+
+    it('keeps the same submission id when the save could not be confirmed, so the retry cannot add twice', async () => {
+      await render();
+      await fill('approved');
+      // The API stored it, but the answer was lost.
+      service.failNext(new ReservationUnavailableError(null));
+      await submit();
+      expect(alert()).toContain('Het opslaan kon niet worden bevestigd.');
+      await submit();
+
+      expect(service.addCalls).toHaveLength(2);
+      expect(service.addCalls[1].submissionId).toBe(service.addCalls[0].submissionId);
+      expect(service.addCalls[0].submissionId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+      expect(toast()).toContain('toegevoegd als goedgekeurd');
+    });
+
+    it('adds one reservation when the first save was stored but its answer was lost', async () => {
+      await render();
+      await fill('approved');
+      const lost = new ReservationUnavailableError(null);
+      const add = service.add.bind(service);
+      service.add = async (request) => {
+        await add(request);
+        throw lost;
+      };
+      await submit();
+      service.add = add;
+      await submit();
+
+      expect(service.items.filter((item) => item.renter.name === 'Els Peters')).toHaveLength(1);
+      expect(caption()).toBe('2 goedgekeurde reserveringen');
+    });
+
+    it('uses a new submission id for the next reservation', async () => {
+      await render();
+      await fill();
+      await submit();
+      await click(button('Reservering toevoegen'));
+      await type('#res-name', 'Tim Kok');
+      await type('#res-email', 'tim@example.org');
+      await type('#res-phone', '0622222222');
+      await choose('#res-building', 'klein');
+      await choose('#res-group', 'family');
+      await type('#res-date', future);
+      await type('#res-guests', '8');
+      await tick('.dayparts label:nth-child(1) input', true);
+      await submit();
+
+      expect(service.addCalls).toHaveLength(2);
+      expect(service.addCalls[1].submissionId).not.toBe(service.addCalls[0].submissionId);
+    });
+
+    it('starts over with a new id when the id belongs to another reservation', async () => {
+      await render();
+      await fill();
+      service.failNext(new ReservationSubmissionConflictError());
+      await submit();
+
+      expect(alert()).toContain('Er bestaat al een reservering die bij dit formulier hoort');
+      expect($('app-reservation-form')).toBeTruthy();
+      await submit();
+      expect(service.addCalls[1].submissionId).not.toBe(service.addCalls[0].submissionId);
+    });
+
+    it('places the added reservation in date order', async () => {
+      await render();
+      await fill();
+      await type('#res-date', '2027-03-01');
+      await submit();
+
+      expect(rows().map((row) => text(row))[0]).toContain('Els');
     });
 
     it('cancels without adding', async () => {

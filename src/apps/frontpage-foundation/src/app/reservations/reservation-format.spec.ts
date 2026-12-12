@@ -6,7 +6,7 @@ import {
   renterName,
   whenLabel,
 } from './reservation-format';
-import { countByStatus, filterReservations } from './reservation-queries';
+import { countByStatus, filterReservations, sortReservations } from './reservation-queries';
 import { sampleReservation } from './reservation-testing';
 
 describe('reservation format', () => {
@@ -77,5 +77,21 @@ describe('reservation queries', () => {
     expect(filterReservations(list, 'requested').map((item) => item.id)).toEqual(['a', 'b']);
     expect(filterReservations(list, 'completed')).toEqual([]);
     expect(filterReservations(list, 'all').map((item) => item.id)).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  it('orders by date, first daypart, submission and id', () => {
+    const at = (id: string, date: string, dayparts: ('ochtend' | 'middag' | 'avond')[], submittedAt = '2026-11-01T10:00:00Z') =>
+      sampleReservation({ id, date, dayparts, submittedAt });
+    const list = [
+      at('e', '2027-05-01', ['ochtend']),
+      at('d', '2027-04-01', ['avond']),
+      at('c', '2027-04-01', ['middag', 'avond']),
+      at('b', '2027-04-01', ['ochtend'], '2026-11-02T10:00:00Z'),
+      at('a', '2027-04-01', ['ochtend']),
+    ];
+
+    expect(sortReservations(list).map((item) => item.id)).toEqual(['a', 'b', 'c', 'd', 'e']);
+    // The list that came in is left as it was.
+    expect(list[0].id).toBe('e');
   });
 });

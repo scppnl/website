@@ -7,7 +7,11 @@ import {
   ReservationStatus,
   StatusChange,
 } from './reservation';
-import { ReservationNotFoundError, ReservationStaleError } from './reservation-errors';
+import {
+  ReservationNotFoundError,
+  ReservationStaleError,
+  ReservationSubmissionConflictError,
+} from './reservation-errors';
 import { ReservationService } from './reservation.service';
 
 /** A reservation of the sample renter, with the details of the test. */
@@ -142,10 +146,18 @@ export class FakeReservationService extends ReservationService {
     this.addCalls.push(reservation);
     const failure = this.failures.shift();
     if (failure) throw failure;
-    const { status, ...details } = reservation;
+    const { status, submissionId, ...details } = reservation;
+    // The same id again is the same addition, as the API treats it: one reservation, and another one's id is refused.
+    const existing = this.items.find((item) => item.id === submissionId);
+    if (existing) {
+      if (existing.renter.name !== details.name || existing.date !== details.date) {
+        throw new ReservationSubmissionConflictError();
+      }
+      return existing;
+    }
     const added: Reservation = {
       ...sampleReservation(),
-      id: `00000000-0000-4000-8000-${String(this.sequence++).padStart(12, '0')}`,
+      id: submissionId,
       status,
       source: 'manager',
       renter: {

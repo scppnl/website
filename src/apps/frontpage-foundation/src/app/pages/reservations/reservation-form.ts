@@ -187,7 +187,8 @@ export class ReservationForm implements OnInit, AfterViewInit {
   /** What the API refused, per field (`name`, `dayparts`, ...). */
   readonly fieldErrors = input<Readonly<Record<string, readonly string[]>>>({});
   readonly now = input(new Date());
-  readonly saved = output<NewReservation | ReservationDetails>();
+  /** An addition carries its `status`; the page adds the submission id, so a retry sends the same one. */
+  readonly saved = output<Omit<NewReservation, 'submissionId'> | ReservationDetails>();
   readonly cancelled = output<void>();
 
   protected readonly content = reservationsPage.form;

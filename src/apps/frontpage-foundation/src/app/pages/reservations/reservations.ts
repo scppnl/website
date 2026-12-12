@@ -15,6 +15,7 @@ import { AUTH_API_BASE_URL } from '../../auth/auth-api-config';
 import { AuthSessionService } from '../../auth/auth-session.service';
 import { canManageBookings } from '../../auth/permissions';
 import { signInUrl } from '../../auth/sign-in-url';
+import { newSubmissionId } from '../../booking/submission-id';
 import { reservationsPage } from '../../content/site-content';
 import { SessionExpiredError } from '../../lock-access/lock-access-request.service';
 import {
@@ -28,6 +29,7 @@ import {
   ReservationNotFoundError,
   ReservationSlotTakenError,
   ReservationStaleError,
+  ReservationSubmissionConflictError,
   ReservationTransitionError,
   ReservationUnavailableError,
   ReservationValidationError,
@@ -41,6 +43,7 @@ import {
   countByStatus,
   filterReservations,
   ReservationTab,
+  sortReservations,
 } from '../../reservations/reservation-queries';
 import { latestEntry } from '../../reservations/reservation-rules';
 import { ReservationService } from '../../reservations/reservation.service';
@@ -63,6 +66,7 @@ type ActionAlert =
   | 'not-found'
   | 'transition'
   | 'slot-taken'
+  | 'submission-conflict'
   | 'unavailable'
   | 'validation';
 
@@ -108,6 +112,11 @@ export class Reservations {
   protected readonly fieldErrors = signal<Readonly<Record<string, readonly string[]>>>({});
   /** The list could not be refreshed after something went wrong, so what is shown may be old. */
   protected readonly listStale = signal(false);
+
+  /** The id of the addition being filled in. It stays the same for retries, so a lost answer never adds a second reservation. */
+  private submissionId = newSubmissionId();
+  /** The revision the edit form was opened on: what was typed is a change to that version, however the list moves meanwhile. */
+  private editRevision = '';
 
   private readonly toastElement = viewChild<ElementRef<HTMLElement>>('toastElement');
   private readonly alertElement = viewChild<ElementRef<HTMLElement>>('alertElement');
@@ -224,6 +233,7 @@ export class Reservations {
   protected startEdit(): void {
     this.alert.set(null);
     this.fieldErrors.set({});
+    this.editRevision = this.selected()?.revision ?? '';
     this.view.set('edit');
   }
 
@@ -286,15 +296,21 @@ export class Reservations {
     });
   }
 
-  protected async saveForm(shown: Reservation | null, details: NewReservation | ReservationDetails): Promise<void> {
+  protected async saveForm(
+    shown: Reservation | null,
+    details: Omit<NewReservation, 'submissionId'> | ReservationDetails,
+  ): Promise<void> {
     const adding = 'status' in details;
     const updated = await this.save(() =>
       adding || !shown
-        ? this.service.add(details as NewReservation)
-        : this.service.edit(shown.id, details, shown.revision),
+        ? this.service.add({ ...(details as Omit<NewReservation, 'submissionId'>), submissionId: this.submissionId })
+        : this.service.edit(shown.id, details, this.editRevision),
     );
     if (!updated) return;
-    if (adding) this.tab.set(updated.status);
+    if (adding) {
+      this.submissionId = newSubmissionId();
+      this.tab.set(updated.status);
+    }
     this.selectedId.set(updated.id);
     this.view.set('detail');
     this.toast.set({
@@ -339,10 +355,13 @@ export class Reservations {
 
   private apply(updated: Reservation): void {
     const known = this.all().some((item) => item.id === updated.id);
+    // A changed date or daypart moves the reservation: keep the order the API lists in.
     this.all.set(
-      known
-        ? this.all().map((item) => (item.id === updated.id ? updated : item))
-        : [...this.all(), updated],
+      sortReservations(
+        known
+          ? this.all().map((item) => (item.id === updated.id ? updated : item))
+          : [...this.all(), updated],
+      ),
     );
   }
 
@@ -354,6 +373,10 @@ export class Reservations {
     } else if (error instanceof ReservationSlotTakenError) {
       this.alertDayparts.set(error.dayparts);
       this.alert.set('slot-taken');
+    } else if (error instanceof ReservationSubmissionConflictError) {
+      // The id belongs to another reservation: this form starts over with a new one, and the list shows what is there.
+      this.submissionId = newSubmissionId();
+      await this.refresh(error);
     } else if (error instanceof SessionExpiredError) {
       this.alert.set('session-expired');
     } else if (error instanceof ReservationForbiddenError) {
@@ -368,6 +391,7 @@ export class Reservations {
     if (error instanceof ReservationStaleError) this.alert.set('stale');
     else if (error instanceof ReservationNotFoundError) this.alert.set('not-found');
     else if (error instanceof ReservationTransitionError) this.alert.set('transition');
+    else if (error instanceof ReservationSubmissionConflictError) this.alert.set('submission-conflict');
     else this.alert.set('unavailable');
     // What was typed belongs to an older version of the reservation: look at the new one first.
     if (this.view() === 'edit' && this.alert() !== 'unavailable') this.view.set('detail');
@@ -412,6 +436,8 @@ export class Reservations {
         const names = daypartNames(this.alertDayparts()).toLowerCase();
         return errors.slotTaken.replace('{dayparts}', names || errors.slotTakenUnknown);
       }
+      case 'submission-conflict':
+        return errors.submissionConflict;
       case 'validation':
         return errors.validation;
       case 'unavailable':
