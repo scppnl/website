@@ -233,6 +233,75 @@ describe('LockAccess', () => {
     expect(text('.period__summary')).toBe('donderdag 4 juni, 19:00 – 21:30 · 2 uur en 30 minuten');
   });
 
+  describe('late access warning', () => {
+    it('stays away while the period ends at 22:00 or earlier', async () => {
+      const { setPeriod, element } = await setup();
+      await setPeriod('19:00', '21:30');
+      expect(element.querySelector('.late')).toBeNull();
+
+      await setPeriod('19:00', '22:00');
+      expect(element.querySelector('.late')).toBeNull();
+    });
+
+    it('warns that requests after 22:00 are denied unless the comment explains them', async () => {
+      const { setPeriod, text, element } = await setup();
+      await setPeriod('19:00', '23:00');
+
+      expect(text('.late__title')).toBe('Toegang na 22.00 uur wordt standaard geweigerd');
+      expect(text('.late')).toContain('worden afgewezen');
+      expect(text('.late')).toContain('waarom het niet vóór 22.00 uur kan');
+      expect(text('.late')).toContain('weekendkamp');
+      expect(text('.late-region')).toContain('Toegang na 22.00 uur');
+    });
+
+    it('keeps its live region on the page, so screen readers announce the warning', async () => {
+      const { setPeriod, element } = await setup();
+      const region = () => element.querySelector('.late-region');
+      expect(region()?.getAttribute('role')).toBe('status');
+      expect(region()?.querySelector('.late')).toBeNull();
+
+      await setPeriod('19:00', '23:00');
+      expect(region()?.querySelector('.late')).toBeTruthy();
+    });
+
+    it('links the warning to the reason field while it shows', async () => {
+      const { setPeriod, field } = await setup();
+      expect(field('#reason').getAttribute('aria-describedby')).toBe('reason-hint');
+
+      await setPeriod('19:00', '23:00');
+      expect(field('#reason').getAttribute('aria-describedby')).toBe('reason-hint late-hint');
+    });
+
+    it('warns for access in the small hours, before 06:00', async () => {
+      const { setPeriod, element } = await setup();
+      await setPeriod('00:30', '03:00');
+      expect(element.querySelector('.late')).toBeTruthy();
+
+      await setPeriod('06:00', '08:00');
+      expect(element.querySelector('.late')).toBeNull();
+    });
+
+    it('warns for a period of several days, whose nights are after 22:00', async () => {
+      const { setPeriod, element } = await setup();
+      await setPeriod('18:00', '14:00', DAY, '2099-06-06');
+      expect(element.querySelector('.late')).toBeTruthy();
+    });
+
+    it('goes away again when the period is moved before 22:00, and does not block sending', async () => {
+      const { fillValidForm, setPeriod, setValue, submitForm, element } = await setup();
+      await fillValidForm();
+      await setPeriod('20:00', '23:00');
+      expect(element.querySelector('.late')).toBeTruthy();
+
+      await setValue('[formControlName="endTime"]', '21:45');
+      expect(element.querySelector('.late')).toBeNull();
+
+      await setValue('[formControlName="endTime"]', '23:00');
+      await submitForm();
+      expect(submit).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('submits the request, then shows what was sent', async () => {
     const { fillValidForm, submitForm, text, element } = await setup();
     await fillValidForm();

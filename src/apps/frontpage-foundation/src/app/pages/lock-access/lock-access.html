@@ -217,6 +217,19 @@
               </section>
             </div>
 
+            <!-- The live region stays on the page and only its content comes and goes, so screen readers announce the warning. -->
+            <div class="late-region" role="status">
+              @if (lateAccess()) {
+                <div class="late">
+                  <app-icon name="alert-circle" [size]="22" [strokeWidth]="2.2" />
+                  <div>
+                    <p class="late__title">{{ content.late.title }}</p>
+                    <p id="late-hint">{{ content.late.text }}</p>
+                  </div>
+                </div>
+              }
+            </div>
+
             <div id="field-reason" class="reason">
               <label for="reason">{{ content.reasonLabel }}</label>
               <p id="reason-hint" class="hint">{{ content.reasonHint }}</p>
@@ -225,7 +238,7 @@
                 rows="4"
                 [maxLength]="content.reasonMaxLength"
                 formControlName="reason"
-                aria-describedby="reason-hint"
+                [attr.aria-describedby]="lateAccess() ? 'reason-hint late-hint' : 'reason-hint'"
                 [attr.aria-invalid]="!!errors().reason"
               ></textarea>
               <div class="reason__foot">

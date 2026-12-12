@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Scpp.Shared.Firestore/Scpp.Shared.Firestore.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Scpp.Shared.Firestore.UnitTests/Scpp.Shared.Firestore.UnitTests.csproj" />
+  </Folder>
+</Solution>

@@ -39,6 +39,7 @@ import {
   clubhouseInstant,
   isAmbiguousClubhouseTime,
   clubhouseNow,
+  runsPastLateHour,
   formatDay,
   formatDuration,
   formatPeriod,
@@ -184,6 +185,12 @@ export class LockAccess {
           duration: formatDuration(start, end),
         }
       : null;
+  });
+
+  /** Warns while the period has access after 22:00, so the reason can explain it before the form is sent. */
+  protected readonly lateAccess = computed(() => {
+    const { startDate, startTime, endDate, endTime } = this.value().period;
+    return runsPastLateHour(startDate, startTime, endDate, endTime);
   });
 
   protected readonly reasonCount = computed(

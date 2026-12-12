@@ -595,6 +595,11 @@ export const bookingPage = {
   daypartsHint:
     'Kies één of meer dagdelen. U betaalt per dagdeel; een hele dag (ochtend + middag) telt als twee.',
   daypartsError: 'Kies minstens één dagdeel.',
+  daypartTaken: 'Niet beschikbaar',
+  daypartsTakenNotice:
+    'Een of meer dagdelen zijn al verhuurd op deze datum. Kies een ander dagdeel of een andere datum.',
+  slotTakenError:
+    'Een van de gekozen dagdelen is net verhuurd. Kies een ander dagdeel of een andere datum en verstuur uw aanvraag opnieuw.',
   remarksHint:
     'Wat voor activiteit plant u? Andere aankomst- of vertrektijden binnen uw dagdelen kunt u hier ook kwijt.',
   price: {
@@ -664,6 +669,10 @@ export const lockAccessPage = {
   reasonLabel: 'Waarvoor heb je toegang nodig?',
   reasonHint:
     'Bijvoorbeeld de opkomst, de klus of het materiaal dat je ophaalt. Het bestuur leest dit bij het beoordelen.',
+  late: {
+    title: 'Toegang na 22.00 uur wordt standaard geweigerd',
+    text: 'Aanvragen voor toegang na 22.00 uur (ook in de nacht, tot 06.00 uur) worden afgewezen, tenzij uit de toelichting duidelijk blijkt waarom de toegang na dat uur nodig is en waarom het niet vóór 22.00 uur kan. Een weekendkamp is daar een voorbeeld van. Leg het hieronder uit.',
+  },
   reasonMinLength: 10,
   reasonMaxLength: 500,
   errors: {

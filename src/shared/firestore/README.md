@@ -1,0 +1,49 @@
+# Firestore client
+
+A small library for the APIs that keep documents in the project's one Firestore database. It calls
+Firestore's REST API with the Cloud Run service account's token from the metadata server, so there are
+no keys to store. It is AOT-compatible, logs nothing itself, and has no endpoints.
+
+Only the booking API uses it for now. The access API still has its own Firestore code and moves onto
+this library when it next changes it.
+
+Changing it changes the image of each API that uses it, so **bump the version of each of them**
+(`booking-api`) in the same change; CI's "Check API image versions are unused" otherwise fails.
+
+## Using it
+
+```csharp
+// Setup: a missing {section}:ProjectId stops the API from starting. The settings are read when first needed, so a test
+// can still change the configuration and replace the HTTP clients after this has run.
+builder.Services.AddFirestore("Booking:Firestore");
+
+// Create: never overwrites. A taken id answers AlreadyExists.
+var created = await firestore.CreateAsync("things", id,
+    FirestoreContent.Fields(fields => fields.Text("title", "Hello")), cancellationToken);
+
+// Read: null when there is none. Read<T> reports a document of the wrong shape as an unusable answer.
+var document = await firestore.GetAsync("things", id, cancellationToken);
+var title = document?.Read(d => FirestoreFieldReader.Text(d.Fields, "title"));
+
+// Update: only the named fields, and only if the document is still the version that was read.
+var update = new FirestoreUpdate(document.UpdateTime, ["title"], FirestoreContent.Fields(f => f.Text("title", "Bye")));
+var result = await firestore.UpdateAsync("things", id, update, cancellationToken);   // Written, NotFound or Changed
+```
+
+- **Settings.** `{section}:ProjectId` is a Google Cloud project id. `{section}:EmulatorHost`
+  (`host:port` of a local Firestore emulator, which gets the fixed token `owner`) is accepted in
+  Development only.
+- **Failures.** A transport failure, a status that is not a precondition's answer, or an unusable body
+  is a `FirestoreException` whose `Category` is `network`, `timeout`, `provider-error` or
+  `invalid-response`. Nothing from a request or an answer is kept, so the category is safe to log.
+- **Preconditions.** `CreateAsync` sends `currentDocument.exists=false`; `UpdateAsync` sends
+  `currentDocument.updateTime` and an `updateMask`, so a field the update names but does not write is
+  removed. `revision`s in the APIs are Firestore's `updateTime`.
+- **Queries.** `FirestoreQuery.StringRange` filters one string field between two values; a range on one
+  field needs only the single-field index Firestore creates itself.
+- **Writing and reading by hand.** Reflection-based serialization is not available in a Native AOT
+  build, so `FirestoreFieldWriter` and `FirestoreFieldReader` wrap and unwrap Firestore's typed values
+  (`stringValue`, `timestampValue`, `mapValue`, ...). Never use reflection-based `{@Object}` logging or
+  serialization of a document.
+- **Tests.** Replace Google with stubs through the named HTTP clients `FirestoreClients.Rest` and
+  `FirestoreClients.Metadata`.
