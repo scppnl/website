@@ -38,3 +38,19 @@ test('the auth API and the site list the same return pages', () => {
   );
   assert.equal(new Set(api).size, api.length, 'the return pages have duplicates');
 });
+
+// A link to one access request survives signing in only when both sides accept the same shape: this prefix and an id.
+test('the auth API and the site use the same prefix and id shape for access request pages', () => {
+  const api = read('src/foundation/auth-api/src/Scpp.Foundation.Auth.Api/Configuration/AuthSettings.cs');
+  const site = read('src/apps/frontpage-foundation/src/app/auth/return-paths.ts');
+
+  const apiPrefix = api.match(/AccessRequestReturnPrefix = "([^"]+)"/)?.[1];
+  const sitePrefix = site.match(/ACCESS_REQUEST_RETURN_PREFIX = '([^']+)'/)?.[1];
+  assert.ok(apiPrefix, 'the API prefix was not found');
+  assert.equal(sitePrefix, apiPrefix, 'AccessRequestReturnPrefix (auth API) and ACCESS_REQUEST_RETURN_PREFIX (site) differ: change both');
+
+  const apiLength = api.match(/AccessRequestIdLength = (\d+)/)?.[1];
+  const siteLength = site.match(/ACCESS_REQUEST_ID = \/\^\[A-Za-z0-9\]\{(\d+)\}\$\//)?.[1];
+  assert.ok(apiLength, 'the API id length was not found');
+  assert.equal(siteLength, apiLength, 'the id length differs between the auth API and the site: change both');
+});

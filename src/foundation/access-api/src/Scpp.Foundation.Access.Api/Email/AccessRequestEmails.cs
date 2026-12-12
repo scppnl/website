@@ -59,7 +59,7 @@ internal static class AccessRequestEmails
         text.AppendLine($"Sloten: {AccessLockNames.List(request.Locks)}");
         text.AppendLine($"Periode: {DutchDateTime.Period(request.Start, request.End)}");
         text.AppendLine($"Reden: {request.Reason}").AppendLine();
-        text.AppendLine($"Keur de aanvraag goed of af op {settings.ManageUrl.AbsoluteUri}");
+        text.AppendLine($"Bekijk de aanvraag en keur hem goed of af op {settings.RequestUrl(request.Id).AbsoluteUri}");
         text.AppendLine().Append("Beantwoord deze e-mail om de aanvrager te bereiken.");
 
         return new()

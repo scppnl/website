@@ -2,6 +2,7 @@ import { afterNextRender, Component, effect, inject, signal } from '@angular/cor
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationStart, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthSessionService } from '../../auth/auth-session.service';
+import { returnQuery } from '../../auth/return-paths';
 import { foundation } from '../../content/site-content';
 import { Icon } from '../../shared/icon/icon';
 import { Logo } from '../../shared/logo/logo';
@@ -103,10 +104,14 @@ export class AdminLayout {
 
     // Only the browser ever leaves `unknown`: the prerendered page keeps the placeholder.
     afterNextRender(() => void this.authSession.ensureLoaded());
-    // Covers a session that was never there, one that ended, and signing out from this header.
+    // Covers a session that was never there, one that ended, and signing out from this header. Signing in again leads back to
+    // the page that was open, except after signing out on purpose.
     effect(() => {
       if (this.authSession.status() === 'signed-out') {
-        void this.router.navigateByUrl('/inloggen', { replaceUrl: true });
+        void this.router.navigate(['/inloggen'], {
+          queryParams: this.authSession.signedOut() ? {} : returnQuery(this.router.url),
+          replaceUrl: true,
+        });
       }
     });
   }
