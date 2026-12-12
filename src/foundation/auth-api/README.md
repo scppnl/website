@@ -53,7 +53,7 @@ are all the current pages of the foundation site except the sign-in pages (retur
 only loop) and the 404 page:
 
 `/`, `/gebouw`, `/ligging`, `/tarieven`, `/reserveren`, `/contact`, `/toegang-aanvragen`,
-`/beheer` and `/beheer/toegangsaanvragen`.
+`/beheer`, `/beheer/toegangsaanvragen` and `/beheer/reserveringen`.
 
 Anything else, such as an absolute or protocol-relative URL, another path, a different case or a
 trailing slash, a repeated parameter or an empty value, is ignored without an error and the
