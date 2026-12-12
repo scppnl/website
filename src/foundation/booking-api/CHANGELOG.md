@@ -5,11 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.6] - 2026-12-12
+## [1.1.0] - 2026-12-12
 
 Needs `Booking__Auth__Issuer`, `Booking__Auth__Audience`, `Booking__ManagePermission` and `BookingEmail__ManageUrl`
 (Terraform sets them, and grants `bookings.manage` in the auth API): apply Terraform before this image is deployed, or the
-API does not start. The page `/beheer/reserveringen` comes with foundation site 1.0.14.
+API does not start. The page `/beheer/reserveringen` comes with foundation site 1.1.0.
 
 ### Added
 
