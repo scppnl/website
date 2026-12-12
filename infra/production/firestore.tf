@@ -30,6 +30,7 @@ locals {
     "access-request-board-notifications",
     "access-requests",
     "booking-requests",
+    "booking-slots",
   ])
 
   # APIs (keys of local.apis) that may read and write documents in the database.
