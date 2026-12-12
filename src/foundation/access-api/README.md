@@ -192,8 +192,8 @@ The texts are plain Dutch text, with dates in `Europe/Amsterdam`.
   - A withdrawal (`DELETE`) never mails.
   - A requester address that is not a plain mailbox is not mailed (category `invalid-recipient`).
 - **A new request** (`POST /access/requests`). The board (`AccessEmail:BoardTo`) can be mailed
-  once per signed-in member per UTC hour, with Reply-To the requester and a link to
-  `AccessEmail:ManageUrl`. Firestore coordinates the limit across API instances and expires
+  once per signed-in member per UTC hour, with Reply-To the requester and a link to that request on the
+  manager page (`AccessEmail:ManageUrl` and the request id: `…/beheer/toegangsaanvragen/{id}`). Firestore coordinates the limit across API instances and expires
   the claims. All valid requests are stored and return `201` regardless of e-mail delivery.
 
 Each mail is one attempt within 15 seconds, with no retry of its own. Logs hold the request id, the
@@ -326,7 +326,7 @@ routing table, so a route added later cannot be reachable without a policy. Toke
 | `AccessEmail__From` | Cloud Run env | the sender, a plain address (`noreply@blokhutdewildert.nl`) |
 | `AccessEmail__ReplyTo` | Cloud Run env | Reply-To of the decision mail (`bestuur@blokhutdewildert.nl`) |
 | `AccessEmail__BoardTo` | Cloud Run env | recipient of the new-request mail (`bestuur@blokhutdewildert.nl`) |
-| `AccessEmail__ManageUrl` | Cloud Run env | link to the manager page in the board mail (`https://blokhutdewildert.nl/beheer/toegangsaanvragen`); `https` and no credentials, loopback only in Development |
+| `AccessEmail__ManageUrl` | Cloud Run env | the manager page; the board mail links to one request below it, `{ManageUrl}/{id}` (`https://blokhutdewildert.nl/beheer/toegangsaanvragen`); `https` and no credentials, loopback only in Development |
 | `ACCESS_GMAIL_OAUTH_JSON` | Secret Manager `access-gmail-oauth` | Gmail credential JSON (see [E-mail](#the-mailbox-and-its-credential)) |
 | `Bold__OrganizationId` | Cloud Run env | the Bold organization the locks and users belong to (`142540`) |
 | `Bold__Devices__<lock>` | Cloud Run env | the Bold device id of each lock, for all four: `FrontDoorLargeBuilding`, `FrontDoorSmallBuilding`, `WarehouseInnerDoor`, `WarehouseOuterDoor` |
