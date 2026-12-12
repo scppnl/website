@@ -57,6 +57,7 @@ public sealed class BookingStorageTests
         CollectionAssert.AreEqual(booking.Dayparts.ToArray(), existing.Stored.Booking.Dayparts.ToArray());
         Assert.AreEqual(booking.ExpiresAt, existing.Stored.Booking.ExpiresAt);
         Assert.AreEqual(BookingStatus.Requested, existing.Stored.Booking.Status);
+        CollectionAssert.AreEqual(booking.History.ToArray(), existing.Stored.Booking.History.ToArray(), "Fields an entry does not have stay absent: no From, To or Notified.");
         Assert.IsTrue(booking.IsSameSubmissionAs(existing.Stored.Booking));
     }
 
