@@ -30,6 +30,17 @@ var update = new FirestoreUpdate(document.UpdateTime, ["title"], FirestoreConten
 var result = await firestore.UpdateAsync("things", id, update, cancellationToken);   // Written, NotFound or Changed
 ```
 
+- **Commit.** `CommitAsync` writes several documents at once, all or nothing, each with its own
+  precondition (`FirestoreWrite.Create`: must not exist; `Update` and `Delete`: still the version that was read).
+  A commit that misses a precondition is `NotApplied` and writes nothing, and Firestore does not say which write
+  it was: read the documents again to tell a changed document from a taken id.
+  ```csharp
+  var result = await firestore.CommitAsync([
+      FirestoreWrite.Update("things", id, new FirestoreUpdate(version, ["title"], FirestoreContent.Fields(f => f.Text("title", "Bye")))),
+      FirestoreWrite.Create("claims", claimId, FirestoreContent.Fields(f => f.Text("thingId", id))),
+      FirestoreWrite.Delete("claims", oldClaimId, oldClaimVersion),
+  ], cancellationToken);
+  ```
 - **Settings.** `{section}:ProjectId` is a Google Cloud project id. `{section}:EmulatorHost`
   (`host:port` of a local Firestore emulator, which gets the fixed token `owner`) is accepted in
   Development only.
