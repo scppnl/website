@@ -356,6 +356,13 @@ Firestore emulator on port 8085, see the guide):
 ASPNETCORE_ENVIRONMENT=Development dotnet run --project src/foundation/access-api/src/Scpp.Foundation.Access.Api -- --urls http://localhost:5083
 ```
 
+### API authentication
+
+APIs that need a signed-in user use `src/shared/api-authentication` (`Scpp.Shared.Api.Authentication`, see its
+[README](src/shared/api-authentication/README.md)): offline validation of the auth API's bearer tokens, a fallback policy
+that closes every route that does not opt out, and policies for permissions. The booking API uses it; the access API
+still has its own copy.
+
 ### API responses and tracing
 
 The four APIs share one library, `src/shared/api-hosting` (`Scpp.Shared.Api.Hosting`, see its

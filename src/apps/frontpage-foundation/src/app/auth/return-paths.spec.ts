@@ -1,13 +1,20 @@
 import { Routes } from '@angular/router';
 import { routes } from '../app.routes';
+import { managementLanding } from './management-landing.guard';
 import { isReturnPath, RETURN_PATHS, returnQuery } from './return-paths';
 
-/** Every page the router can show, as a path: a route with a component or a redirect, not wildcards. */
+/**
+ * Every page the router can show, as a path: a route with a component, a redirect or the landing guard of `/beheer` (which
+ * sends the visitor on to a page), not wildcards.
+ */
 function pagePaths(list: Routes, parent = ''): string[] {
   return list.flatMap((route) => {
     if (route.path === '**') return [];
     const path = [parent, route.path ?? ''].filter(Boolean).join('/');
-    const isPage = route.loadComponent !== undefined || route.redirectTo !== undefined;
+    const isPage =
+      route.loadComponent !== undefined ||
+      route.redirectTo !== undefined ||
+      route.canActivate?.includes(managementLanding) === true;
     return [...(isPage ? [`/${path}`] : []), ...pagePaths(route.children ?? [], path)];
   });
 }

@@ -20,12 +20,7 @@ public sealed class AvailabilityTests
     public async Task Start()
     {
         app = BookingApi.Build(["--urls", "http://127.0.0.1:0", "--environment", "Testing"], builder => {
-            builder.Configuration["BOOKING_TURNSTILE_SECRET_KEY"] = "test-secret";
-            builder.Configuration["Turnstile:AllowedHostnames:0"] = "blokhutdewildert.nl";
-            builder.Configuration["Booking:Firestore:ProjectId"] = "scpp-test-project";
-            builder.Configuration["BookingEmail:From"] = "noreply@scpp.nl";
-            builder.Configuration["BookingEmail:To"] = "verhuur@scpp.nl";
-            builder.Configuration["BOOKING_GMAIL_OAUTH_JSON"] = "{\"client_id\":\"client\",\"client_secret\":\"secret\",\"refresh_token\":\"refresh\"}";
+            ManagementHost.Configure(builder);
             builder.Configuration["Cors:AllowedOrigins:0"] = AllowedOrigin;
             builder.Services.AddSingleton<IBookingEmailSender>(new BookingEmailStub());
             builder.Services.AddHttpClient(FirestoreClients.Rest).ConfigurePrimaryHttpMessageHandler(() => firestore);
@@ -235,7 +230,10 @@ public sealed class AvailabilityTests
     [TestMethod]
     public async Task OnlyGetIsAllowedOnTheRoute()
     {
-        using var response = await client.PostAsync("/bookings/availability", new StringContent("{}", System.Text.Encoding.UTF8, "application/json"));
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/bookings/availability") {
+            Content = new StringContent("{}", System.Text.Encoding.UTF8, "application/json") };
+        request.Headers.Authorization = new("Bearer", TestTokens.Karin());
+        using var response = await client.SendAsync(request);
 
         Assert.AreEqual(HttpStatusCode.MethodNotAllowed, response.StatusCode);
     }
@@ -243,7 +241,9 @@ public sealed class AvailabilityTests
     [TestMethod]
     public async Task ThereIsNoApiPrefixedRoute()
     {
-        using var response = await client.GetAsync("/api/bookings/availability?from=2027-03-13&to=2027-03-13");
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/bookings/availability?from=2027-03-13&to=2027-03-13");
+        request.Headers.Authorization = new("Bearer", TestTokens.Karin());
+        using var response = await client.SendAsync(request);
 
         Assert.AreEqual(HttpStatusCode.NotFound, response.StatusCode);
     }

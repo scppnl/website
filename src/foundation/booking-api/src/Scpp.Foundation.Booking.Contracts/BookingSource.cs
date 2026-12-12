@@ -1,13 +1,16 @@
 using System.Text.Json.Serialization;
-using Scpp.Foundation.Booking.Contracts;
 
-namespace Scpp.Foundation.Booking.Api.Storage;
+namespace Scpp.Foundation.Booking.Contracts;
 
 /// <summary>How a booking came in.</summary>
 [JsonConverter(typeof(StrictStringEnumConverter<BookingSource>))]
-internal enum BookingSource
+public enum BookingSource
 {
     /// <summary>Through the booking form on the website.</summary>
     [JsonStringEnumMemberName("form")]
     Form,
+
+    /// <summary>Added by a manager, for a booking that came in by phone or mail.</summary>
+    [JsonStringEnumMemberName("manager")]
+    Manager,
 }

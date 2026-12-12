@@ -39,6 +39,8 @@ internal static class BookingEmailMessage
 
             Opmerkingen:
             {Optional(request.Remarks)}
+
+            Beheer de reservering: {settings.ManageUrl.AbsoluteUri}
             """;
         return GmailRawMessage.Create(new()
         {

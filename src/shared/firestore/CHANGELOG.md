@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.0] - 2026-12-12
+
+### Added
+
+- `FirestoreQuery.All` (every document of a collection) and `FirestoreQuery.StringEquals` (documents whose string field
+  equals a value).
+- `FirestoreClient.CommitAsync`: applies several writes in one `documents:commit`, all or nothing. Each write
+  (`FirestoreWrite.Create`, `Update` or `Delete`) carries its own precondition: `exists=false` for a create, the
+  `updateTime` that was read for an update or a delete. A commit that misses a precondition (400 `FAILED_PRECONDITION`,
+  409, or 404 for a document that is gone) is `FirestoreCommitOutcome.NotApplied` and writes nothing; Firestore does not
+  say which write it was, so read the documents to find out. Other failures are a `FirestoreException`, as before.
+  The same writes can be committed again after a `409` (`ABORTED`): the body is built from bytes that are read again.
+  Resource names in the body keep the ids literal (an id that is not one path segment is an `ArgumentException`); only
+  the request path is percent-encoded. A create or update answer without an `updateTime` is a `FirestoreException`
+  (`invalid-response`) instead of a missing revision.
+
 ## [0.0.1] - 2026-12-12
 
 ### Added

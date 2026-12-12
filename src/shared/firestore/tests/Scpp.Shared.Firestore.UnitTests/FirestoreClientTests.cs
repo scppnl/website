@@ -144,6 +144,30 @@ public sealed class FirestoreClientTests
     }
 
     [TestMethod]
+    public async Task AQueryForAllDocumentsHasNoFilter()
+    {
+        using var harness = new FirestoreHarness(_ => StubHandler.Json(HttpStatusCode.OK, $"[{{\"document\":{Document}}}]"));
+
+        var documents = await harness.Client.QueryAsync(FirestoreQuery.All("things"), CancellationToken.None);
+
+        Assert.HasCount(1, documents);
+        Assert.AreEqual("""{"structuredQuery":{"from":[{"collectionId":"things"}]}}""", harness.Rest.Requests.Single().Body);
+    }
+
+    [TestMethod]
+    public async Task AQueryForAStringThatIsEqualFiltersOnOneField()
+    {
+        using var harness = new FirestoreHarness(_ => StubHandler.Json(HttpStatusCode.OK, """[{"readTime":"2026-12-12T12:00:02Z"}]"""));
+
+        await harness.Client.QueryAsync(FirestoreQuery.StringEquals("things", "status", "approved"), CancellationToken.None);
+
+        Assert.AreEqual(
+            """{"structuredQuery":{"from":[{"collectionId":"things"}],"where":""" +
+            """{"fieldFilter":{"field":{"fieldPath":"status"},"op":"EQUAL","value":{"stringValue":"approved"}}}}}""",
+            harness.Rest.Requests.Single().Body);
+    }
+
+    [TestMethod]
     public async Task AQueryWithOnlyTheReadTimeFoundNothing()
     {
         using var harness = new FirestoreHarness(_ => StubHandler.Json(HttpStatusCode.OK, """[{"readTime":"2026-12-12T12:00:02Z"}]"""));

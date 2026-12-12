@@ -15,6 +15,12 @@ export const managerSession: AuthSession = {
   permissions: ['access-requests.manage'],
 };
 
+/** The same person, in the rental team that may manage reservations. */
+export const bookingManagerSession: AuthSession = {
+  ...testSession,
+  permissions: ['bookings.manage'],
+};
+
 /** An already answered session, for tests of pages that sit behind the sign-in. */
 export function provideSessionStatus(
   status: AuthStatus = 'signed-in',

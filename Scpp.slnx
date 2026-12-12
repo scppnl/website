@@ -14,6 +14,10 @@
     <Project Path="src/foundation/booking-api/src/Scpp.Foundation.Booking.Contracts/Scpp.Foundation.Booking.Contracts.csproj" />
     <Project Path="src/foundation/booking-api/tests/Scpp.Foundation.Booking.Api.UnitTests/Scpp.Foundation.Booking.Api.UnitTests.csproj" />
   </Folder>
+  <Folder Name="/src/shared/api-authentication/">
+    <Project Path="src/shared/api-authentication/src/Scpp.Shared.Api.Authentication/Scpp.Shared.Api.Authentication.csproj" />
+    <Project Path="src/shared/api-authentication/tests/Scpp.Shared.Api.Authentication.UnitTests/Scpp.Shared.Api.Authentication.UnitTests.csproj" />
+  </Folder>
   <Folder Name="/src/shared/api-hosting/">
     <Project Path="src/shared/api-hosting/src/Scpp.Shared.Api.Hosting/Scpp.Shared.Api.Hosting.csproj" />
     <Project Path="src/shared/api-hosting/tests/Scpp.Shared.Api.Hosting.UnitTests/Scpp.Shared.Api.Hosting.UnitTests.csproj" />

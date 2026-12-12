@@ -18,6 +18,7 @@ public sealed class BookingApiTests
     private const string AllowedOrigin = "https://booking.example.org";
     private WebApplication app = null!;
     private HttpClient client = null!;
+    private readonly JwksStub jwks = new();
     private readonly SiteverifyStub verification = new();
     private readonly BookingEmailStub email = new();
     private readonly FakeFirestore firestore = new();
@@ -29,7 +30,7 @@ public sealed class BookingApiTests
     {
         app = BookingApi.Build(["--urls", "http://127.0.0.1:0", "--environment", "Testing"],
             builder => {
-                ConfigureTurnstile(builder);
+                ManagementHost.Configure(builder, jwks);
                 builder.Configuration["Cors:AllowedOrigins:0"] = AllowedOrigin;
                 builder.Services.AddHttpClient<TurnstileVerifier>()
                     .ConfigurePrimaryHttpMessageHandler(() => verification);
@@ -137,19 +138,27 @@ public sealed class BookingApiTests
     [TestMethod]
     public async Task FormerApiPrefixedRouteRemainsAbsent()
     {
-        using var response = await client.PostAsJsonAsync("/api/bookings", new BookingRequestDto(),
-            BookingJsonContext.Default.BookingRequestDto);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/bookings") {
+            Content = JsonContent.Create(new BookingRequestDto(), BookingJsonContext.Default.BookingRequestDto) };
+        request.Headers.Authorization = new("Bearer", TestTokens.Karin());
+        using var response = await client.SendAsync(request);
         Assert.AreEqual(HttpStatusCode.NotFound, response.StatusCode);
         Assert.AreEqual(0, verification.Calls);
     }
 
     [TestMethod]
-    [DataRow("{", "application/json", HttpStatusCode.BadRequest)]
-    [DataRow("hello", "text/plain", HttpStatusCode.UnsupportedMediaType)]
-    public async Task InvalidRequestBodyIsRejected(string body, string contentType, HttpStatusCode status)
+    [DataRow("{", "application/json", null, HttpStatusCode.BadRequest)]
+    [DataRow("hello", "text/plain", "karin", HttpStatusCode.UnsupportedMediaType)]
+    // Routing answers a content type the route does not accept with its own endpoint, which carries no AllowAnonymous.
+    [DataRow("hello", "text/plain", null, HttpStatusCode.Unauthorized)]
+    public async Task InvalidRequestBodyIsRejected(string body, string contentType, string? user, HttpStatusCode status)
     {
-        using var response = await client.PostAsync("/bookings",
-            new StringContent(body, Encoding.UTF8, contentType));
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/bookings") { Content = new StringContent(body, Encoding.UTF8, contentType) };
+        if (user is not null) {
+            request.Headers.Authorization = new("Bearer", TestTokens.Karin());
+        }
+
+        using var response = await client.SendAsync(request);
 
         Assert.AreEqual(status, response.StatusCode);
         using var envelope = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
@@ -177,7 +186,7 @@ public sealed class BookingApiTests
         using var request = new HttpRequestMessage(HttpMethod.Options, "/bookings");
         request.Headers.Add("Origin", origin);
         request.Headers.Add("Access-Control-Request-Method", "POST");
-        request.Headers.Add("Access-Control-Request-Headers", "content-type");
+        request.Headers.Add("Access-Control-Request-Headers", "content-type,authorization,if-match");
         using var response = await client.SendAsync(request);
 
         Assert.AreEqual(HttpStatusCode.NoContent, response.StatusCode);
@@ -186,9 +195,10 @@ public sealed class BookingApiTests
         if (allowed)
         {
             Assert.AreEqual(origin, response.Headers.GetValues("Access-Control-Allow-Origin").Single());
-            CollectionAssert.AreEquivalent(new[] { "GET", "POST" },
+            CollectionAssert.AreEquivalent(new[] { "GET", "POST", "PUT" },
                 string.Join(',', response.Headers.GetValues("Access-Control-Allow-Methods")).Split(',', StringSplitOptions.TrimEntries));
-            Assert.AreEqual("Content-Type", response.Headers.GetValues("Access-Control-Allow-Headers").Single());
+            CollectionAssert.AreEquivalent(new[] { "Authorization", "Content-Type", "If-Match" },
+                string.Join(',', response.Headers.GetValues("Access-Control-Allow-Headers")).Split(',', StringSplitOptions.TrimEntries));
         }
     }
 
@@ -219,15 +229,7 @@ public sealed class BookingApiTests
         StringAssert.Contains(exception.Message, "Booking:Firestore:ProjectId");
     }
 
-    private static void ConfigureTurnstile(WebApplicationBuilder builder)
-    {
-        builder.Configuration["BOOKING_TURNSTILE_SECRET_KEY"] = "test-secret";
-        builder.Configuration["Turnstile:AllowedHostnames:0"] = "blokhutdewildert.nl";
-        builder.Configuration["Booking:Firestore:ProjectId"] = "scpp-test-project";
-        builder.Configuration["BookingEmail:From"] = "noreply@scpp.nl";
-        builder.Configuration["BookingEmail:To"] = "verhuur@scpp.nl";
-        builder.Configuration["BOOKING_GMAIL_OAUTH_JSON"] = "{\"client_id\":\"client\",\"client_secret\":\"secret\",\"refresh_token\":\"refresh\"}";
-    }
+    private static void ConfigureTurnstile(WebApplicationBuilder builder) => ManagementHost.Configure(builder);
 
     [TestMethod]
     public async Task EmailFailureReturnsSerialized503()

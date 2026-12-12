@@ -100,6 +100,52 @@ public sealed class FirestoreClient(IHttpClientFactory clients, MetadataAccessTo
         };
     }
 
+    /// <summary>
+    /// Applies the writes together, all or nothing, each with its precondition: <see cref="FirestoreCommitOutcome.NotApplied"/> when
+    /// one is not met (and nothing is written). A failure on the way, or an answer that is unusable, is a <see cref="FirestoreException"/>.
+    /// </summary>
+    public async Task<FirestoreCommitResult> CommitAsync(IReadOnlyList<FirestoreWrite> writes, CancellationToken cancellationToken)
+    {
+        using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(settings.BaseUri, $"{settings.DocumentsPath}:commit"))
+        {
+            Content = await FirestoreCommitBody.BuildAsync(settings.DocumentsPath, writes, cancellationToken),
+        };
+        using var response = await SendAsync(message, cancellationToken);
+        if (response.IsSuccessStatusCode) {
+            return new(FirestoreCommitOutcome.Committed, await ReadWriteResultsAsync(response, writes, cancellationToken));
+        }
+
+        // A precondition that is not met is 400 FAILED_PRECONDITION, or 409 for a create over a document and for an aborted commit;
+        // 404 is an update of a document that is gone.
+        return response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Conflict || await IsFailedPreconditionAsync(response, cancellationToken)
+            ? new(FirestoreCommitOutcome.NotApplied, [])
+            : throw new FirestoreException("provider-error");
+    }
+
+    private static async Task<IReadOnlyList<string?>> ReadWriteResultsAsync(HttpResponseMessage response, IReadOnlyList<FirestoreWrite> writes, CancellationToken cancellationToken)
+    {
+        using var body = await ReadJsonAsync(response, cancellationToken);
+        if (body.RootElement.ValueKind != JsonValueKind.Object || !body.RootElement.TryGetProperty("writeResults", out var results) ||
+            results.ValueKind != JsonValueKind.Array || results.GetArrayLength() != writes.Count) {
+            throw new FirestoreException("invalid-response");
+        }
+
+        var times = new List<string?>(writes.Count);
+        foreach (var (result, write) in results.EnumerateArray().Zip(writes)) {
+            var time = result.ValueKind == JsonValueKind.Object && result.TryGetProperty("updateTime", out var value) && value.ValueKind == JsonValueKind.String
+                ? value.GetString()
+                : null;
+            // A delete has no update time. A create or an update without one leaves the caller without the version its next change names.
+            if (write.Fields is not null && string.IsNullOrEmpty(time)) {
+                throw new FirestoreException("invalid-response");
+            }
+
+            times.Add(string.IsNullOrEmpty(time) ? null : time);
+        }
+
+        return times;
+    }
+
     private Uri DocumentUri(string collection, string id) =>
         new(settings.BaseUri, $"{settings.DocumentsPath}/{Uri.EscapeDataString(collection)}/{Uri.EscapeDataString(id)}");
 

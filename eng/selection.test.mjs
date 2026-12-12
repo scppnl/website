@@ -8,12 +8,13 @@ import { affectsImages, changedFiles } from './select-projects.mjs';
 const env = { ...process.env };
 delete env.NODE_TEST_CONTEXT;
 const both = ['frontpage-association', 'frontpage-foundation'];
-const all = ['access-api', 'api-gateway', 'api-hosting', 'auth-api', 'booking-api', 'contact-api', 'firestore', ...both, 'gmail'];
+const all = ['access-api', 'api-authentication', 'api-gateway', 'api-hosting', 'auth-api', 'booking-api', 'contact-api', 'firestore', ...both, 'gmail'];
 const accessRoot = 'src/foundation/access-api';
 const authRoot = 'src/foundation/auth-api';
 const bookingRoot = 'src/foundation/booking-api';
 const contactRoot = 'src/shared/contact-api';
 const hostingRoot = 'src/shared/api-hosting';
+const authenticationRoot = 'src/shared/api-authentication';
 const firestoreRoot = 'src/shared/firestore';
 for (const [files, expected] of [
   [['src/apps/frontpage-association/src/app.ts'], [both[0]]],
@@ -56,11 +57,15 @@ for (const [files, expected] of [
   [[`${contactRoot}/project.json`], ['contact-api']],
   [[`${contactRoot}/Dockerfile`], ['contact-api']],
   [[`${contactRoot}/Scpp.Shared.Contact.slnx`], ['contact-api']],
-  [['Scpp.slnx'], ['access-api', 'api-hosting', 'auth-api', 'booking-api', 'contact-api', 'firestore', 'gmail']],
+  [['Scpp.slnx'], ['access-api', 'api-authentication', 'api-hosting', 'auth-api', 'booking-api', 'contact-api', 'firestore', 'gmail']],
   [[`${hostingRoot}/src/Scpp.Shared.Api.Hosting/Results/ApiResults.cs`], ['access-api', 'api-hosting', 'auth-api', 'booking-api', 'contact-api', 'firestore']],
   [[`${hostingRoot}/tests/Scpp.Shared.Api.Hosting.UnitTests/Errors/ErrorHandlingTests.cs`], ['access-api', 'api-hosting', 'auth-api', 'booking-api', 'contact-api', 'firestore']],
   [[`${hostingRoot}/project.json`], ['access-api', 'api-hosting', 'auth-api', 'booking-api', 'contact-api', 'firestore']],
   [[`${hostingRoot}/README.md`, `${hostingRoot}/CHANGELOG.md`], []],
+  [[`${authenticationRoot}/src/Scpp.Shared.Api.Authentication/ApiAuthentication.cs`], ['api-authentication', 'booking-api']],
+  [[`${authenticationRoot}/tests/Scpp.Shared.Api.Authentication.UnitTests/Authentication/BearerTokenTests.cs`], ['api-authentication', 'booking-api']],
+  [[`${authenticationRoot}/project.json`], ['api-authentication', 'booking-api']],
+  [[`${authenticationRoot}/README.md`, `${authenticationRoot}/CHANGELOG.md`], []],
   [[`${firestoreRoot}/src/Scpp.Shared.Firestore/FirestoreClient.cs`], ['booking-api', 'firestore']],
   [[`${firestoreRoot}/tests/Scpp.Shared.Firestore.UnitTests/FirestoreClientTests.cs`], ['booking-api', 'firestore']],
   [[`${firestoreRoot}/project.json`], ['booking-api', 'firestore']],
