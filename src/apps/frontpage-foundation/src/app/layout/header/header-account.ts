@@ -15,7 +15,7 @@ import { NavigationStart, Router, RouterLink } from '@angular/router';
 import { accountFullName, accountInitials, accountShortName } from '../../auth/account-display';
 import { AuthSession } from '../../auth/auth-session';
 import { AuthSessionService } from '../../auth/auth-session.service';
-import { canManageAccessRequests } from '../../auth/permissions';
+import { canManageSomething } from '../../auth/permissions';
 import { Icon } from '../../shared/icon/icon';
 
 /**
@@ -122,7 +122,7 @@ export class HeaderAccount {
 
   /** Only managers have anything to see at `/beheer`. */
   protected readonly canManage = computed(() =>
-    canManageAccessRequests(this.authSession.session()),
+    canManageSomething(this.authSession.session()),
   );
   protected readonly open = signal(false);
   protected readonly signingOut = signal(false);
