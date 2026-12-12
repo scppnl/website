@@ -16,6 +16,17 @@ internal sealed class FakeBookingStore : IBookingStore
     internal bool FailToRelease { get; set; }
     internal int ClaimCalls { get; private set; }
 
+    // The management routes are tested against the HTTP-level FakeFirestore, which also commits slots.
+    public Task<StoredBooking?> GetAsync(string id, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public Task<IReadOnlyList<StoredBooking>> ListAsync(Scpp.Foundation.Booking.Contracts.BookingStatus? status, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    public Task<StoredBooking?> CommitAsync(BookingCommit commit, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public Task<StoredBooking?> SetHistoryAsync(StoredBooking stored, IReadOnlyList<BookingHistoryRecord> history, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
     public Task<BookingCreation> CreateAsync(BookingRecord booking, CancellationToken cancellationToken)
     {
         CreateCalls++;

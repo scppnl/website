@@ -1,3 +1,6 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Mvc;
+using Scpp.Foundation.Booking.Api.Management;
 using Scpp.Foundation.Booking.Contracts;
 using Scpp.Shared.Api.Authentication;
 using Scpp.Shared.Api.Hosting.Hosting;
@@ -46,8 +49,23 @@ internal static class BookingApi
         app.MapGet("/", DummyEndpoint.Get).AllowAnonymous();
         app.MapGet("/bookings/availability", (string? from, string? to, HttpContext context, AvailabilityEndpoint endpoint, CancellationToken cancellationToken) =>
             endpoint.GetAsync(from, to, context, cancellationToken)).AllowAnonymous();
-        app.MapPost("/bookings", (BookingRequestDto request, BookingEndpoint endpoint, CancellationToken cancellationToken) =>
-            endpoint.PostAsync(request, cancellationToken)).AllowAnonymous();
+        app.MapPost("/bookings", (BookingRequestDto request, HttpContext context, BookingPostEndpoint endpoint, CancellationToken cancellationToken) =>
+            endpoint.PostAsync(request, context, cancellationToken)).AllowAnonymous();
+        MapManagement(app);
+    }
+
+    /// <summary>The reservations, for managers: a route group so none of them can be added without the permission.</summary>
+    private static void MapManagement(WebApplication app)
+    {
+        var managed = app.MapGroup("/bookings").RequireAuthorization(BookingPolicies.Manage);
+        managed.MapGet("/", (string? status, BookingReadEndpoint endpoint, CancellationToken cancellationToken) =>
+            endpoint.ListAsync(status, cancellationToken));
+        managed.MapGet("/{id}", (string id, BookingReadEndpoint endpoint, CancellationToken cancellationToken) =>
+            endpoint.GetAsync(id, cancellationToken));
+        managed.MapPut("/{id}", (string id, BookingEditDto edit, [FromHeader(Name = "If-Match")] string? ifMatch, ClaimsPrincipal user, BookingEditEndpoint endpoint, CancellationToken cancellationToken) =>
+            endpoint.PutAsync(id, edit, ifMatch, user, cancellationToken));
+        managed.MapPut("/{id}/status", (string id, BookingStatusUpdateDto update, [FromHeader(Name = "If-Match")] string? ifMatch, ClaimsPrincipal user, BookingStatusEndpoint endpoint, CancellationToken cancellationToken) =>
+            endpoint.PutAsync(id, update, ifMatch, user, cancellationToken));
     }
 
     /// <summary>Registers what reads the settings, after the configuration is complete: the host does not start without them.</summary>
@@ -74,6 +92,20 @@ internal static class BookingApi
         builder.Services.AddSingleton<ISlotReader, FirestoreSlotReader>();
         builder.Services.AddScoped<BookingEndpoint>();
         builder.Services.AddScoped<AvailabilityEndpoint>();
+        AddManagementServices(builder);
+    }
+
+    private static void AddManagementServices(WebApplicationBuilder builder)
+    {
+        builder.Services.AddScoped<BookingPostEndpoint>();
+        builder.Services.AddSingleton<SlotPlanner>();
+        builder.Services.AddSingleton<BookingChanger>();
+        builder.Services.AddSingleton<BookingLoader>();
+        builder.Services.AddScoped<ManagerBookingEndpoint>();
+        builder.Services.AddScoped<BookingReadEndpoint>();
+        builder.Services.AddScoped<BookingStatusEndpoint>();
+        builder.Services.AddScoped<BookingEditEndpoint>();
+        builder.Services.AddTransient<IRenterEmailSender, GmailRenterEmailSender>();
     }
 
     private static void AddCors(WebApplicationBuilder builder)

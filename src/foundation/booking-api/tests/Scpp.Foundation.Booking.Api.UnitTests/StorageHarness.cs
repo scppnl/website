@@ -27,7 +27,7 @@ internal sealed class StorageHarness : IDisposable
         services.AddHttpClient(FirestoreClients.Metadata).ConfigurePrimaryHttpMessageHandler(() => new MetadataServerStub());
         provider = services.BuildServiceProvider();
         var client = provider.GetRequiredService<FirestoreClient>();
-        Bookings = new FirestoreBookingStore(client);
+        Bookings = new FirestoreBookingStore(client, Clock);
         Slots = new FirestoreSlotReader(client, Clock);
     }
 

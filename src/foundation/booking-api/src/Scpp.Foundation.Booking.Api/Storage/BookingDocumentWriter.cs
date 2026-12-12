@@ -18,6 +18,31 @@ internal static class BookingDocumentWriter
     /// <summary>The field a claim writes.</summary>
     internal static readonly string[] ClaimFields = [BookingNotification.ClaimField];
 
+    /// <summary>What a manager's change writes: everything except the id, the source, the submission time and the mail to the rental team.</summary>
+    internal static readonly string[] ManagementFields =
+        ["status", "renter", "building", "groupType", "date", "dayparts", "guests", "remarks", "history", "expiresAt"];
+
+    /// <summary>The field that records what happened to the booking.</summary>
+    internal static readonly string[] HistoryFields = ["history"];
+
+    /// <summary>The values of <see cref="ManagementFields"/>.</summary>
+    internal static HttpContent ManagementContent(BookingRecord booking) => FirestoreContent.Fields(fields => {
+        fields.Text("status", EnumWireName.Of(booking.Status, BookingJsonContext.Default.BookingStatus));
+        fields.Map("renter", renter => WriteRenter(renter, booking.Renter));
+        fields.Text("building", booking.Building);
+        fields.Text("groupType", booking.GroupType);
+        fields.Text("date", booking.Date.ToString(DateFormat, CultureInfo.InvariantCulture));
+        fields.TextArray("dayparts", booking.Dayparts);
+        fields.Integer("guests", booking.Guests);
+        fields.Text("remarks", booking.Remarks);
+        fields.MapArray("history", booking.History, WriteHistoryEntry);
+        fields.Instant("expiresAt", booking.ExpiresAt);
+    });
+
+    /// <summary>The history only.</summary>
+    internal static HttpContent HistoryContent(IReadOnlyList<BookingHistoryRecord> history) =>
+        FirestoreContent.Fields(fields => fields.MapArray("history", history, WriteHistoryEntry));
+
     /// <summary>Every field, for a new booking.</summary>
     internal static HttpContent ToContent(BookingRecord booking) => FirestoreContent.Fields(fields => {
         fields.Text("id", booking.Id);
