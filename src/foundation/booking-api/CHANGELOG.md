@@ -5,6 +5,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.5] - 2026-12-12
+
+Needs `Booking__Firestore__ProjectId` (Terraform sets it): apply Terraform before this image is deployed, or the API does
+not start. The website sends `submissionId` from foundation site 1.0.11; deploy this API first.
+
+### Added
+
+- Bookings are stored in the `booking-requests` collection of Firestore, as `requested`, under the `submissionId` of the
+  form. The booking and slot documents are documented in the README.
+- `GET /bookings/availability?from=yyyy-MM-dd&to=yyyy-MM-dd` lists the dayparts (`ochtend`, `middag`, `avond`) that are
+  held, for anyone, up to 92 days at a time. It names no booking and no renter and is never cached.
+- `POST /bookings` refuses a daypart that is held with `409` `slot-unavailable` and `error.fields.dayparts`, and a
+  `submissionId` that was used for another booking with `409` `submission-conflict`.
+- The booking receipt log has the `bookingId`.
+
+### Changed
+
+- `POST /bookings` requires `submissionId`, a lowercase UUID (`400` otherwise).
+- `POST /bookings` answers `201` with `Location: /bookings/{id}` and `data { id, status }`, not `200` with an empty
+  envelope. A retry with the same `submissionId` stores nothing twice and mails the rental team only when the first mail
+  was not accepted.
+- CORS allows `GET` as well as `POST`.
+- Built on api-hosting 0.0.3 and the new Firestore library 0.0.1.
+
 ## [1.0.4] - 2026-12-06
 
 ### Fixed
