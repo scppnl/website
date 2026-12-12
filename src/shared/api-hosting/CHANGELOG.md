@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `ApiResults.Error` takes optional `fields`, so an error with its own code can say which fields it is about, as
+- `ApiResults.Error` has an overload with `fields`, so an error with its own code can say which fields it is about, as
   `validation-failed` does.
 
 ## [0.0.2] - 2026-12-06
