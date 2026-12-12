@@ -15,6 +15,11 @@ Works with booking API 1.0.5 and later: deploy the API first, because it require
   ticked; one that was ticked is unticked, with a short notice. The form works as before when availability cannot be read.
 - Every filled-in form sends a `submissionId`. A retry of the same request keeps it, so nothing is booked twice.
 
+### Fixed
+
+- A dagdeel the API refused (`409`) stays unavailable when asking for the availability again fails, until another date
+  is chosen or a lookup says otherwise.
+
 ### Changed
 
 - A booking that was stored and mailed is answered with `201`; the page treats `200` and `201` as sent.

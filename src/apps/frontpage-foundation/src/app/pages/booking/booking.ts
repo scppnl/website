@@ -109,6 +109,8 @@ export class Booking {
   protected readonly takenNotice = signal(false);
   /** Counts the availability requests, so a late answer for another date is ignored. */
   private availabilityRun = 0;
+  /** The date `taken` is known for, which is what a failed refresh may keep. */
+  private takenFor: string | null = null;
   /** The id of the request being sent, kept for a retry of the same request. */
   private attempt: { readonly fingerprint: string; readonly id: string } | null = null;
 
@@ -301,6 +303,7 @@ export class Booking {
   private fail(error: unknown, date: string): void {
     if (error instanceof BookingSlotUnavailableError) {
       this.status.set('slot-taken');
+      this.takenFor = date;
       this.applyTaken([...new Set([...this.taken(), ...error.dayparts])]);
       void this.refreshAvailability(date);
       return;
@@ -320,22 +323,33 @@ export class Booking {
     return { ...request, submissionId: this.attempt.id };
   }
 
-  /** Looks up the taken dagdelen of a date. The form works without: a failed lookup shows none. */
+  /**
+   * Looks up the taken dagdelen of a date. The form works without: a failed lookup shows none, except for what the API already
+   * refused for this date, which stays taken until a lookup says otherwise or the date changes.
+   */
   private async refreshAvailability(date: string): Promise<void> {
     const run = ++this.availabilityRun;
     if (!this.available || !ISO_DATE.test(date) || date < this.today().today) {
-      this.applyTaken([]);
+      this.forgetTaken();
       return;
     }
-    let taken: readonly DaypartId[] = [];
+    if (date !== this.takenFor) {
+      this.forgetTaken();
+    }
     try {
-      taken = await this.bookingService.takenDayparts(date);
+      const taken = await this.bookingService.takenDayparts(date);
+      if (run === this.availabilityRun) {
+        this.takenFor = date;
+        this.applyTaken(taken);
+      }
     } catch {
       // The API refuses a taken dagdeel on submit, so a missing answer here costs nothing.
     }
-    if (run === this.availabilityRun) {
-      this.applyTaken(taken);
-    }
+  }
+
+  private forgetTaken(): void {
+    this.takenFor = null;
+    this.applyTaken([]);
   }
 
   private applyTaken(taken: readonly DaypartId[]): void {

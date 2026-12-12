@@ -457,6 +457,35 @@ describe('Booking', () => {
       expect(api.reset).toHaveBeenCalledWith('booking-widget');
     });
 
+    it('keeps a dagdeel the API refused when asking for the availability again fails', async () => {
+      submit.mockRejectedValueOnce(new BookingSlotUnavailableError(['middag']));
+      takenDayparts.mockResolvedValueOnce([]).mockRejectedValueOnce({ status: 503 });
+      const { fixture, element, fillValidForm, submitForm } = await setup();
+      fillValidForm();
+      await fixture.whenStable();
+      await submitForm();
+      await fixture.whenStable();
+
+      const inputs = Array.from(element.querySelectorAll<HTMLInputElement>('.daypart-card input'));
+      expect(inputs.map((input) => input.disabled)).toEqual([false, true, false]);
+      expect(inputs[1].checked).toBe(false);
+      expect(element.querySelectorAll('.daypart-card')[1].textContent).toContain('Niet beschikbaar');
+    });
+
+    it('frees a refused dagdeel when another date is chosen after the failed lookup', async () => {
+      submit.mockRejectedValueOnce(new BookingSlotUnavailableError(['middag']));
+      takenDayparts.mockResolvedValueOnce([]).mockRejectedValueOnce({ status: 503 }).mockResolvedValueOnce([]);
+      const { fixture, element, fillValidForm, setValue, submitForm } = await setup();
+      fillValidForm();
+      await fixture.whenStable();
+      await submitForm();
+      setValue('date', '2099-06-05');
+      await fixture.whenStable();
+
+      const inputs = Array.from(element.querySelectorAll<HTMLInputElement>('.daypart-card input'));
+      expect(inputs.every((input) => !input.disabled)).toBe(true);
+    });
+
     it('lets the renter send the remaining dagdeel after a slot conflict', async () => {
       submit.mockRejectedValueOnce(new BookingSlotUnavailableError(['middag']));
       takenDayparts.mockResolvedValue(['middag']);
