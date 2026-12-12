@@ -29,6 +29,10 @@ internal static class ManagementResults
         ApiResults.Error(StatusCodes.Status409Conflict, BookingErrorCodes.SlotTaken,
             "One or more of the dayparts are held by another reservation.", new Dictionary<string, string[]> { ["dayparts"] = [.. dayparts] });
 
+    internal static ApiErrorResult SubmissionConflict() =>
+        ApiResults.Error(StatusCodes.Status409Conflict, BookingErrorCodes.SubmissionConflict,
+            "A reservation with this submission id exists already, with other details.");
+
     internal static ApiErrorResult TransitionNotAllowed(BookingStatus from, BookingStatus to) =>
         ApiResults.Error(StatusCodes.Status409Conflict, BookingErrorCodes.TransitionNotAllowed,
             $"A reservation cannot move from {Name(from)} to {Name(to)}.");

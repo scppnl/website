@@ -27,12 +27,22 @@ internal sealed class BookingChanger(IBookingStore store, SlotPlanner planner)
             }
 
             // Not applied: find out why. A booking that moved on or is gone is the manager's to hear; a slot that moved is planned again.
-            if (before is not null && await FindMovedAsync(before, cancellationToken) is { } moved) {
-                return moved;
+            if (await FindWhyAsync(before, after.Id, cancellationToken) is { } why) {
+                return why;
             }
         }
 
         throw new FirestoreException("provider-error");
+    }
+
+    private async Task<BookingChangeResult?> FindWhyAsync(StoredBooking? before, string id, CancellationToken cancellationToken)
+    {
+        if (before is not null) {
+            return await FindMovedAsync(before, cancellationToken);
+        }
+
+        // A new booking is only refused when its id is taken: by a retry of the same request, or by another booking.
+        return await store.GetAsync(id, cancellationToken) is { } existing ? BookingChangeResult.AlreadyExists(existing) : null;
     }
 
     private async Task<BookingChangeResult?> FindMovedAsync(StoredBooking before, CancellationToken cancellationToken)

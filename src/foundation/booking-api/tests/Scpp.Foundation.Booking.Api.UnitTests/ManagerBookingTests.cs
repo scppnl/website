@@ -7,9 +7,11 @@ namespace Scpp.Foundation.Booking.Api.UnitTests;
 [TestClass]
 public sealed class ManagerBookingTests
 {
-    private static string Body(string? status = null, string date = "2099-06-04", string dayparts = "\"ochtend\"") => $$"""
-        {"name":"Anne de Vries","email":"anne@example.org","phone":"0612345678","building":"groot","groupType":"family",
-         "date":"{{date}}","dayparts":[{{dayparts}}],"guests":10{{(status is null ? "" : $",\"status\":\"{status}\"")}}}
+    private const string SubmissionId = "7d9c6f0a-3b1e-4c58-9a2d-5e4f3a2b1c0d";
+
+    private static string Body(string? status = null, string date = "2099-06-04", string dayparts = "\"ochtend\"", string? submissionId = null, string name = "Anne de Vries") => $$"""
+        {"name":"{{name}}","email":"anne@example.org","phone":"0612345678","building":"groot","groupType":"family",
+         "date":"{{date}}","dayparts":[{{dayparts}}],"guests":10{{(status is null ? "" : $",\"status\":\"{status}\"")}}{{(submissionId is null ? "" : $",\"submissionId\":\"{submissionId}\"")}}}
         """;
 
     [TestMethod]
@@ -34,6 +36,64 @@ public sealed class ManagerBookingTests
         Assert.IsEmpty(api.Renter.Sent);
         Assert.IsEmpty(api.SlotIds());
         Assert.IsTrue(api.Stored(id)["teamNotified"]!["booleanValue"]!.GetValue<bool>());
+    }
+
+    [TestMethod]
+    public async Task SendingTheSameAdditionAgainStoresNothingTwiceAndAnswersWithTheSameReservation()
+    {
+        await using var api = await ManagementApi.StartAsync();
+        using var first = await api.SendAsync(HttpMethod.Post, "/bookings", Body("approved", submissionId: SubmissionId), TestTokens.Karin());
+        var commits = api.Firestore.Commits;
+
+        using var again = await api.SendAsync(HttpMethod.Post, "/bookings", Body("approved", submissionId: SubmissionId), TestTokens.Karin());
+
+        Assert.AreEqual(HttpStatusCode.Created, first.StatusCode);
+        Assert.AreEqual(HttpStatusCode.Created, again.StatusCode);
+        Assert.AreEqual(SubmissionId, (await ManagementApi.DataAsync(first)).GetProperty("id").GetString());
+        Assert.AreEqual(SubmissionId, (await ManagementApi.DataAsync(again)).GetProperty("id").GetString());
+        Assert.AreEqual($"/bookings/{SubmissionId}", again.Headers.Location!.OriginalString);
+        CollectionAssert.AreEqual(new[] { SubmissionId }, api.Firestore.Ids("booking-requests").ToArray());
+        Assert.HasCount(1, api.SlotIds());
+        Assert.AreEqual(commits, api.Firestore.Commits, "The retry writes nothing.");
+    }
+
+    [TestMethod]
+    public async Task ARetryAfterTheReservationWasChangedStillAnswersWithItAsItIsNow()
+    {
+        await using var api = await ManagementApi.StartAsync();
+        (await api.SendAsync(HttpMethod.Post, "/bookings", Body(submissionId: SubmissionId), TestTokens.Karin())).Dispose();
+        (await api.SetStatusAsync(SubmissionId, "rejected")).Dispose();
+
+        using var again = await api.SendAsync(HttpMethod.Post, "/bookings", Body(submissionId: SubmissionId), TestTokens.Karin());
+
+        Assert.AreEqual(HttpStatusCode.Created, again.StatusCode);
+        Assert.AreEqual("rejected", (await ManagementApi.DataAsync(again)).GetProperty("status").GetString());
+    }
+
+    [TestMethod]
+    public async Task TheSameSubmissionIdWithOtherDetailsIs409AndChangesNothing()
+    {
+        await using var api = await ManagementApi.StartAsync();
+        (await api.SendAsync(HttpMethod.Post, "/bookings", Body(submissionId: SubmissionId), TestTokens.Karin())).Dispose();
+        var commits = api.Firestore.Commits;
+
+        using var other = await api.SendAsync(HttpMethod.Post, "/bookings", Body(submissionId: SubmissionId, name: "Iemand Anders"), TestTokens.Karin());
+
+        Assert.AreEqual(HttpStatusCode.Conflict, other.StatusCode);
+        Assert.AreEqual("submission-conflict", await ManagementApi.ErrorCodeAsync(other));
+        Assert.AreEqual(commits, api.Firestore.Commits);
+        Assert.AreEqual("Anne de Vries", api.Stored(SubmissionId)["renter"]!["mapValue"]!["fields"]!["name"]!["stringValue"]!.GetValue<string>());
+    }
+
+    [TestMethod]
+    public async Task ASubmissionIdThatIsNotALowercaseUuidIs400()
+    {
+        await using var api = await ManagementApi.StartAsync();
+
+        using var response = await api.SendAsync(HttpMethod.Post, "/bookings", Body(submissionId: "ABC"), TestTokens.Karin());
+
+        Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.IsEmpty(api.Firestore.Ids("booking-requests"));
     }
 
     [TestMethod]

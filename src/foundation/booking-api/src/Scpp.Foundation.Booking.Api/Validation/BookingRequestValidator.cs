@@ -33,12 +33,19 @@ internal sealed partial class BookingRequestValidator(TimeProvider clock)
         return new System.Collections.ObjectModel.ReadOnlyDictionary<string, string[]>(errors);
     }
 
-    /// <summary>A reservation a manager adds by hand: the same details, a status that is <c>requested</c> or <c>approved</c>, and no token or id.</summary>
+    /// <summary>
+    /// A reservation a manager adds by hand: the same details, a status that is <c>requested</c> or <c>approved</c>, and no token. A
+    /// submission id is optional; when there is one it makes a retry of the same request safe, like the form's.
+    /// </summary>
     internal IReadOnlyDictionary<string, string[]> ValidateAdded(BookingRequestDto request)
     {
         var errors = new Dictionary<string, string[]>();
         if (request.Status is not (null or BookingStatus.Requested or BookingStatus.Approved)) {
             errors["status"] = ["A reservation is added as requested or approved."];
+        }
+
+        if (request.SubmissionId is not null && !SubmissionIdPattern().IsMatch(request.SubmissionId)) {
+            errors["submissionId"] = ["A submission id must be a lowercase UUID."];
         }
 
         Details(new(request.Name, request.Email, request.Building, request.GroupType, request.Date, request.Dayparts, request.Guests), null, errors);

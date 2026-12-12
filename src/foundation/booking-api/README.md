@@ -270,7 +270,8 @@ Any other move is `409 transition-not-allowed`.
 
 Repeating the change that was just made (same status and comment) changes nothing and answers `200`; the `If-Match` of the
 repeat must be the revision of that change. With `notify` it mails the renter if that mail has not been accepted yet.
-The same status with another comment is `409 transition-not-allowed`. `comment` is optional, at most 1,000 characters.
+The same status with another comment is `409 transition-not-allowed`, and so is a repeat once anything else was recorded after
+that change (an edit or another change), so an old comment is never mailed to an address that was changed since. `comment` is optional, at most 1,000 characters.
 
 ### Slots and the commit
 
@@ -285,11 +286,17 @@ is held (`409`); anything else is `503` and nothing was stored.
 
 ### Adding by hand
 
-`POST /bookings` with a manager's token takes the fields of the form without `turnstileToken` and `submissionId`, and optionally
-`status`: `requested` (the default) or `approved`. It gets a new id (a lowercase UUID), `source: manager`, a history entry
+`POST /bookings` with a manager's token takes the fields of the form without `turnstileToken`, and optionally
+`status`: `requested` (the default) or `approved`, and `submissionId`. It gets that `submissionId` as its id, or a new one
+(a lowercase UUID) when none is sent. `source: manager`, a history entry
 `added` and no mail to the rental team or the renter. Approved takes the dayparts (`409 slot-taken`). The same validation as the
 form applies, so a date in the past is `400`. A request with an `Authorization` header is never treated as the public form: an
 invalid token is `401`, one without the permission `403`. The public form refuses `status` (`400`).
+
+A manager's page sends one `submissionId` per filled-in form, also when it retries after an answer was lost. The same id
+with the same details (and the same manager) is the same addition: the answer is `201` with the reservation as it is now
+(even when it was approved since) and nothing else is stored. The same id with other details, or for a reservation
+that was not added by hand, is `409 submission-conflict`.
 
 An **edit** is validated the same way, except that the date of the reservation may stay as it is when it is in the past, so a
 reservation of last month can still be corrected. Sending the details it already has changes nothing and adds no history.
@@ -302,7 +309,9 @@ geannuleerd and afgerond (thanks, all set); with the manager's comment as *Toeli
 it returns to, under the subject "Uw reservering ... is gewijzigd". One attempt is made per change, after the change is
 stored; the history entry has `notified` (false when asked for and not accepted, true when accepted, absent when not asked)
 and the answer is `200` either way. Repeating the same change with `notify` mails again until it is accepted. Two repeats at
-the same moment can mail twice; there is no claim for this mail.
+the same moment can mail twice; there is no claim for this mail. When the mail was accepted but marking `notified` in the
+history failed (tried once more), the answer still says `notified: true`, so the page does not offer a retry; if storage
+could not be updated, a later read shows `notified: false` and a retry could mail again, which is the one known edge.
 
 The mail to the rental team about a new request links to `BookingEmail:ManageUrl`.
 
