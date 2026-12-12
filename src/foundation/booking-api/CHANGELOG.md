@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Needs `Booking__Auth__Issuer`, `Booking__Auth__Audience`, `Booking__ManagePermission` and `BookingEmail__ManageUrl`
 (Terraform sets them, and grants `bookings.manage` in the auth API): apply Terraform before this image is deployed, or the
-API does not start. The page `/beheer/reserveringen` comes with foundation site 1.0.13.
+API does not start. The page `/beheer/reserveringen` comes with foundation site 1.0.14.
 
 ### Added
 

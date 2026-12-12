@@ -38,6 +38,14 @@ internal sealed record AuthSettings(
         "/beheer/reserveringen",
     }.ToFrozenSet(StringComparer.Ordinal);
 
+    /// <summary>
+    /// A single access request of the manager page is also a valid landing page: this prefix, directly followed by the 20 letters and digits
+    /// of an access request id. A frontend test and <c>eng/return-pages.test.mjs</c> check that the frontend uses the same prefix.
+    /// </summary>
+    internal const string AccessRequestReturnPrefix = "/beheer/toegangsaanvragen/";
+
+    private const int AccessRequestIdLength = 20;
+
     private const string ConfigurationError =
         "Configure AUTH_GOOGLE_CLIENT_SECRET, Auth:Google:ClientId, Auth:ApiOrigin, Auth:FrontendOrigin, Auth:PostSignInPath and Auth:AllowedDomains. " +
         "Each Auth:Permissions entry needs a lowercase dotted Name and Groups that are addresses on an allowed domain. " +
@@ -47,9 +55,21 @@ internal sealed record AuthSettings(
 
     internal Uri FrontendUri(string path) => new(FrontendOrigin, path);
 
-    /// <summary>The value when it is one of <see cref="ReturnPages"/>, otherwise <c>null</c>. Nothing else is ever echoed or followed.</summary>
+    /// <summary>
+    /// The value when it is one of <see cref="ReturnPages"/> or one access request page (<see cref="AccessRequestReturnPrefix"/> and an id),
+    /// otherwise <c>null</c>. Nothing else is ever echoed or followed: the id is matched character by character, so no query, fragment, slash,
+    /// dot or escape sequence can pass.
+    /// </summary>
     internal static string? AllowedReturnPath(string? value) =>
-        value is not null && ReturnPages.Contains(value) ? value : null;
+        value is not null && (ReturnPages.Contains(value) || IsAccessRequestPage(value)) ? value : null;
+
+    private static bool IsAccessRequestPage(string value) =>
+        value.Length == AccessRequestReturnPrefix.Length + AccessRequestIdLength &&
+        value.StartsWith(AccessRequestReturnPrefix, StringComparison.Ordinal) &&
+        value.AsSpan(AccessRequestReturnPrefix.Length).IndexOfAnyExcept(IdCharacters) < 0;
+
+    private static readonly System.Buffers.SearchValues<char> IdCharacters =
+        System.Buffers.SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789");
 
     internal static AuthSettings Load(IConfiguration configuration, IHostEnvironment environment)
     {

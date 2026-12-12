@@ -113,6 +113,36 @@ public sealed class GoogleCallbackSuccessTests
     }
 
     [TestMethod]
+    public async Task AnAccessRequestPageIsAnAcceptedLandingPage()
+    {
+        const string page = "/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr09";
+        await using var host = await AuthTestHost.StartAsync();
+
+        using var response = await host.CompleteAsync(await host.StartSignInAsync($"?return={page}"));
+
+        Assert.AreEqual(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.AreEqual("https://frontend.example.org" + page, response.Headers.Location!.AbsoluteUri);
+    }
+
+    [TestMethod]
+    [DataRow("/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr0")]
+    [DataRow("/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr012")]
+    [DataRow("/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr0-")]
+    [DataRow("/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr0_")]
+    [DataRow("/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr0%")]
+    [DataRow("/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr0/")]
+    [DataRow("/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQ?x")]
+    [DataRow("/beheer/toegangsaanvragen/..%2F..%2Fgebouw")]
+    [DataRow("/beheer/toegangsaanvragen//evil.example.org")]
+    [DataRow("/Beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr09")]
+    [DataRow("/beheer/toegangsaanvragen/ÀbCdEfGhIjKlMnOpQr09")]
+    [DataRow("//beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr09")]
+    public void AnythingThatIsNotAnAccessRequestPageIsNotAnAcceptedReturnPath(string value)
+    {
+        Assert.IsNull(AuthSettings.AllowedReturnPath(value));
+    }
+
+    [TestMethod]
     public async Task ReturnPageCanBeCombinedWithTheAccountPicker()
     {
         await using var host = await AuthTestHost.StartAsync();

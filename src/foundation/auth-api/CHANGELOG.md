@@ -5,12 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.6] - 2026-12-12
+## [1.0.7] - 2026-12-12
 
 ### Added
 
 - `/beheer/reserveringen`, the page where the rental team manages reservations, is a page a visitor can land on after
   signing in. Together with the frontend's `RETURN_PATHS`.
+
+## [1.0.6] - 2026-12-12
+
+### Added
+
+- Signing in can return to one access request of the manager page: `return` also accepts `/beheer/toegangsaanvragen/` followed
+  by exactly 20 ASCII letters and digits (an access request id). Nothing else is accepted, so there is still no open redirect.
 
 ## [1.0.5] - 2026-12-12
 
