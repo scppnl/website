@@ -112,15 +112,34 @@ public sealed class FirestoreBookedSlotReaderTests
         Assert.AreEqual(1, query["from"]!.AsArray().Count);
         Assert.AreEqual("booking-slots", query["from"]![0]!["collectionId"]!.GetValue<string>());
         var bounds = query["where"]!["compositeFilter"]!["filters"]!.AsArray()
-            .ToDictionary(filter => filter!["fieldFilter"]!["op"]!.GetValue<string>(), filter => filter!["fieldFilter"]!["value"]!["stringValue"]!.GetValue<string>());
+            .ToDictionary(filter => filter!["fieldFilter"]!["op"]!.GetValue<string>(), filter => filter!["fieldFilter"]!["value"]!["referenceValue"]!.GetValue<string>());
+        Assert.IsTrue(query["where"]!["compositeFilter"]!["filters"]!.AsArray().All(filter => filter!["fieldFilter"]!["field"]!["fieldPath"]!.GetValue<string>() == "__name__"),
+            "a slot is selected by its id, so one that lacks a field is still read");
         // The day asked for is the 13th; the period read is that day plus an hour on each side (the 12th at 23:00 to the 14th at
-        // 01:00), and the query reaches a day further each way, so that the hour of margin at midnight is caught.
-        Assert.AreEqual("2027-03-11", bounds["GREATER_THAN_OR_EQUAL"]);
-        Assert.AreEqual("2027-03-15", bounds["LESS_THAN_OR_EQUAL"]);
+        // 01:00), and the query reaches a day further each way, so that the hour of margin at midnight is caught: from the 11th up
+        // to, not including, the 16th, which takes in every daypart of the 15th.
+        const string Collection = "projects/test-project/databases/(default)/documents/booking-slots/";
+        Assert.AreEqual(Collection + "2027-03-11", bounds["GREATER_THAN_OR_EQUAL"]);
+        Assert.AreEqual(Collection + "2027-03-16", bounds["LESS_THAN"]);
         Assert.DoesNotContain("booking-requests", call.Body);
         Assert.DoesNotContain("booking-requests", call.Path);
         Assert.AreEqual(1, host.Cloud.MetadataRequests);
         Assert.AreEqual("https://www.googleapis.com/auth/datastore", host.Cloud.MetadataScopes.Single());
+    }
+
+    [TestMethod]
+    [DataRow("2000-01-01", "1999-12-30", "2000-01-04")]
+    [DataRow("2999-12-31", "2999-12-29", "3000-01-03")]
+    public async Task TheDaysAtTheEdgesOfWhatCanBeAskedForAreQueriedWithoutOverflowing(string day, string firstId, string beforeId)
+    {
+        await using var host = await AccessTestHost.StartWithFirestoreSlotsAsync();
+
+        using var response = await GetAsync(host, $"/access/blocked-periods?from={day}&to={day}");
+
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+        var filters = JsonNode.Parse(host.Cloud.FirestoreCalls.Single().Body)!["structuredQuery"]!["where"]!["compositeFilter"]!["filters"]!.AsArray();
+        Assert.EndsWith("/" + firstId, filters[0]!["fieldFilter"]!["value"]!["referenceValue"]!.GetValue<string>());
+        Assert.EndsWith("/" + beforeId, filters[1]!["fieldFilter"]!["value"]!["referenceValue"]!.GetValue<string>());
     }
 
     [TestMethod]
@@ -195,6 +214,72 @@ public sealed class FirestoreBookedSlotReaderTests
         Assert.AreEqual(0, host.Cloud.Writes, "nothing is stored");
         Assert.IsEmpty(host.Gmail.Mail);
         Assert.Contains("FailureCategory=\"invalid-response\"", host.LogText());
+    }
+
+    [TestMethod]
+    public async Task ASlotWithoutItsDateIsStillSelectedAndFailsClosedWithNothingStored()
+    {
+        await using var host = await AccessTestHost.StartWithFirestoreSlotsAsync();
+        var day = DaysAhead(10);
+        host.Cloud.Slots.Add(day, "ochtend", 8, 12);
+        var date = day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        // The booking API's availability would not show this daypart as free either: it is a daypart that is held, whatever is missing.
+        host.Cloud.Slots.Fields($"{date}-ochtend").Remove("date");
+
+        using var listing = await GetAsync(host, $"/access/blocked-periods?from={date}&to={date}");
+        using var submit = await host.SendWithTokenAsync(HttpMethod.Post, "/access/requests", TestTokens.Valid(),
+            AccessTestHost.SubmitJson(FakeBookedSlots.At(day.Year, day.Month, day.Day, 9), TimeSpan.FromHours(1)));
+
+        Assert.AreEqual(HttpStatusCode.ServiceUnavailable, listing.StatusCode);
+        Assert.AreEqual(HttpStatusCode.ServiceUnavailable, submit.StatusCode);
+        Assert.AreEqual(0, host.Cloud.Writes, "nothing is stored");
+        Assert.Contains("FailureCategory=\"invalid-response\"", host.LogText());
+    }
+
+    [TestMethod]
+    [DataRow("ochtend", 17, 22, DisplayName = "an ochtend that holds the evening")]
+    [DataRow("middag", 8, 12, DisplayName = "a middag that holds the morning")]
+    [DataRow("avond", 17, 23, DisplayName = "an avond that ends an hour late")]
+    [DataRow("ochtend", 7, 12, DisplayName = "an ochtend that starts an hour early")]
+    public async Task ASlotWhoseTimesAreNotThoseOfItsDaypartFailsClosedWithNothingStored(string daypart, int startHour, int endHour)
+    {
+        await using var host = await AccessTestHost.StartWithFirestoreSlotsAsync();
+        var day = DaysAhead(10);
+        host.Cloud.Slots.Add(day, daypart, startHour, endHour);
+        var date = day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
+        using var listing = await GetAsync(host, $"/access/blocked-periods?from={date}&to={date}");
+        using var submit = await host.SendWithTokenAsync(HttpMethod.Post, "/access/requests", TestTokens.Valid(),
+            AccessTestHost.SubmitJson(FakeBookedSlots.At(day.Year, day.Month, day.Day, 9), TimeSpan.FromHours(1)));
+
+        Assert.AreEqual(HttpStatusCode.ServiceUnavailable, listing.StatusCode, "the booking API shows the daypart as held, so it is not blocked somewhere else");
+        Assert.AreEqual(HttpStatusCode.ServiceUnavailable, submit.StatusCode);
+        Assert.AreEqual(0, host.Cloud.Writes, "nothing is stored");
+        Assert.Contains("FailureCategory=\"invalid-response\"", host.LogText());
+    }
+
+    [TestMethod]
+    [DataRow("2027-03-13", "ochtend", "2027-03-13T07:00:00Z", "2027-03-13T11:00:00Z", DisplayName = "winter time")]
+    [DataRow("2027-03-28", "ochtend", "2027-03-28T06:00:00Z", "2027-03-28T10:00:00Z", DisplayName = "the day summer time starts")]
+    [DataRow("2027-10-31", "avond", "2027-10-31T16:00:00Z", "2027-10-31T21:00:00Z", DisplayName = "the day summer time ends")]
+    [DataRow("2027-07-10", "middag", "2027-07-10T10:00:00Z", "2027-07-10T15:00:00Z", DisplayName = "summer time")]
+    public void TheHoursOfADaypartAreThoseOfAmsterdamOnThatDay(string date, string daypart, string start, string end)
+    {
+        using var fields = JsonDocument.Parse($$"""
+            {
+              "bookingId": {"stringValue": "3f2b8c1e"},
+              "date": {"stringValue": "{{date}}"},
+              "daypart": {"stringValue": "{{daypart}}"},
+              "start": {"timestampValue": "{{start}}"},
+              "end": {"timestampValue": "{{end}}"},
+              "expiresAt": {"timestampValue": "2028-01-01T00:00:00Z"}
+            }
+            """);
+
+        var slot = SlotDocumentReader.Read(new FirestoreDocument($"{date}-{daypart}", "2026-12-12T12:00:00.000001Z", fields.RootElement.Clone()));
+
+        Assert.AreEqual(DateTimeOffset.Parse(start), slot.Start);
+        Assert.AreEqual(DateTimeOffset.Parse(end), slot.End);
     }
 
     [TestMethod]

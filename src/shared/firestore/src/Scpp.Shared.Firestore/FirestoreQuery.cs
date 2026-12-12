@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Scpp.Shared.Firestore;
 
-/// <summary>Structured queries for <see cref="FirestoreClient.QueryAsync"/>.</summary>
+/// <summary>Structured queries for <see cref="FirestoreClient.QueryAsync(HttpContent, CancellationToken)"/>.</summary>
 public static class FirestoreQuery
 {
     /// <summary>
@@ -12,6 +12,28 @@ public static class FirestoreQuery
     /// </summary>
     public static HttpContent StringRange(string collection, string field, string from, string to) =>
         Build(collection, writer => Where(writer, field, from, to));
+
+    /// <summary>
+    /// The documents of a collection whose id starts at <paramref name="firstId"/> and comes before <paramref name="beforeId"/>
+    /// (the ids as text, in the order Firestore sorts them). It selects on the id alone, so a document is found whatever fields it has
+    /// or lacks, and it needs no index.
+    /// </summary>
+    public static HttpContent IdRange(FirestoreSettings settings, string collection, string firstId, string beforeId)
+    {
+        // A reference value is the whole resource name, which does not start with the API version that DocumentsPath carries.
+        var root = settings.DocumentsPath[(settings.DocumentsPath.IndexOf('/') + 1)..];
+        return Build(collection, writer => {
+            writer.WriteStartObject("where");
+            writer.WriteStartObject("compositeFilter");
+            writer.WriteString("op", "AND");
+            writer.WriteStartArray("filters");
+            ReferenceFilter(writer, "GREATER_THAN_OR_EQUAL", $"{root}/{collection}/{firstId}");
+            ReferenceFilter(writer, "LESS_THAN", $"{root}/{collection}/{beforeId}");
+            writer.WriteEndArray();
+            writer.WriteEndObject();
+            writer.WriteEndObject();
+        });
+    }
 
     /// <summary>Every document of a collection.</summary>
     public static HttpContent All(string collection) => Build(collection, null);
@@ -59,6 +81,21 @@ public static class FirestoreQuery
         writer.WriteEndObject();
         writer.WriteEndArray();
     }
+    private static void ReferenceFilter(Utf8JsonWriter writer, string op, string name)
+    {
+        writer.WriteStartObject();
+        writer.WriteStartObject("fieldFilter");
+        writer.WriteStartObject("field");
+        writer.WriteString("fieldPath", "__name__");
+        writer.WriteEndObject();
+        writer.WriteString("op", op);
+        writer.WriteStartObject("value");
+        writer.WriteString("referenceValue", name);
+        writer.WriteEndObject();
+        writer.WriteEndObject();
+        writer.WriteEndObject();
+    }
+
     private static void Filter(Utf8JsonWriter writer, string field, string op, string value)
     {
         writer.WriteStartObject();

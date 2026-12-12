@@ -6,7 +6,7 @@ namespace Scpp.Shared.Firestore;
 /// <summary>Builds the body of a <c>documents:commit</c> call, by hand, because reflection-based serialization is not available in Native AOT.</summary>
 internal static class FirestoreCommitBody
 {
-    internal static async Task<HttpContent> BuildAsync(string documentsPath, IReadOnlyList<FirestoreWrite> writes, CancellationToken cancellationToken)
+    internal static async Task<HttpContent> BuildAsync(string documentsPath, IReadOnlyList<FirestoreWrite> writes, FirestoreTransaction? transaction, CancellationToken cancellationToken)
     {
         // The resource names do not start with the API version that DocumentsPath carries.
         var root = documentsPath[(documentsPath.IndexOf('/') + 1)..];
@@ -19,6 +19,10 @@ internal static class FirestoreCommitBody
             }
 
             writer.WriteEndArray();
+            if (transaction is not null) {
+                writer.WriteString("transaction", transaction.Id);
+            }
+
             writer.WriteEndObject();
         }
 

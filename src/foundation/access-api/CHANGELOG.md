@@ -13,16 +13,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the period overlaps a blocked period, which is a daypart that an approved or completed reservation holds from an hour
   before it starts to an hour after it ends (neighbouring dayparts and back-to-back renters are joined), for every lock.
   A request that ends exactly where a blocked period starts, or starts where it ends, is allowed. Nothing is stored,
-  mailed or sent to Bold. The check runs after validation and before Bold is asked.
+  mailed or sent to Bold. The check runs after validation and before Bold is asked, and again when the request is
+  stored: a reservation approved while Bold was being asked still refuses it. The request is created in a Firestore
+  transaction that has read the slots of its period again, so Firestore does not apply the commit when a slot has
+  appeared since. A commit that Firestore aborts is tried again in a new transaction, up to three times, and then the
+  answer is `503`.
 - It fails closed: when the slots cannot be read, or one has an unexpected shape, the answer is `503` and nothing is
   stored.
 - `GET /access/blocked-periods?from=yyyy-MM-dd&to=yyyy-MM-dd` for every signed-in user: the merged blocked periods that
   overlap those days (days in Amsterdam, both included, at most 731 days from `from` to `to`), as UTC `start` and `end`
-  only, never a booking id, building or renter. `400` for a range that is missing or not valid, `503` when the slots
-  could not be read.
+  only, never a booking id, building or renter. `400` for a range that is missing, not valid or outside 2000-01-01 to
+  2999-12-31, `503` when the slots could not be read.
 - The slots are the booking API's `booking-slots` documents (booking API 1.0.5 and later), which this API only reads: one
-  query over the days around the period. A slot past its `expiresAt` counts as gone. The service account already has
-  access to the database.
+  query over the days around the period, by document id, so a slot that lacks a field is still read and refused, never
+  left out. A slot whose start and end are not the hours of its daypart on that day in Amsterdam (ochtend 08:00–12:00,
+  middag 12:00–17:00, avond 17:00–22:00) is refused as well. A slot past its `expiresAt` counts as gone. The service
+  account already has access to the database.
 
 ### Changed
 
@@ -30,8 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   affected: they never look at the reservations.
 - The Firestore settings, the named HTTP clients and the service account's token source come from the shared Firestore
   library (`AddFirestore("Access:Firestore")`) instead of this API's own copies. The metadata server is called with the
-  library's 5 second timeout instead of 10. The store of access requests still makes its own REST calls, and nothing in
-  the answers changes.
+  library's 5 second timeout instead of 10. The store of access requests still makes its own REST calls for reading and
+  deciding, and nothing in the answers changes.
 
 ## [1.0.13] - 2026-12-12
 

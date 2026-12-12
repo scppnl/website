@@ -42,6 +42,16 @@ var result = await firestore.UpdateAsync("things", id, update, cancellationToken
       FirestoreWrite.Delete("claims", oldClaimId, oldClaimVersion),
   ], cancellationToken);
   ```
+- **Transactions.** To write something only while what you read is still true, begin a transaction, run the
+  queries in it and commit the writes as its end: Firestore does not apply the commit (`NotApplied`) when a
+  document the queries returned has changed, or a document that matches them has appeared, since. A
+  transaction that is not committed is given up with `RollbackAsync`, so that it holds no locks until it times
+  out; a commit, applied or not, ends it. Retry with a new transaction after `NotApplied`.
+  ```csharp
+  var transaction = await firestore.BeginTransactionAsync(cancellationToken);
+  var held = await firestore.QueryAsync(query, transaction, cancellationToken);
+  var result = await firestore.CommitAsync([FirestoreWrite.Create("claims", claimId, fields)], transaction, cancellationToken);
+  ```
 - **Settings.** `{section}:ProjectId` is a Google Cloud project id. `{section}:EmulatorHost`
   (`host:port` of a local Firestore emulator, which gets the fixed token `owner`) is accepted in
   Development only.
@@ -53,7 +63,9 @@ var result = await firestore.UpdateAsync("things", id, update, cancellationToken
   removed. `revision`s in the APIs are Firestore's `updateTime`.
 - **Queries.** `FirestoreQuery.StringRange` filters one string field between two values; a range on one
   field needs only the single-field index Firestore creates itself. `StringEquals` filters one string
-  field on a value (the same index), and `All` takes every document of a collection.
+  field on a value (the same index), and `All` takes every document of a collection. `IdRange` takes the
+  documents whose id lies from one value up to, but not including, another (it needs no index and finds a
+  document whatever fields it has or lacks, so use it where a document that is damaged must not be skipped).
 - **Writing and reading by hand.** Reflection-based serialization is not available in a Native AOT
   build, so `FirestoreFieldWriter` and `FirestoreFieldReader` wrap and unwrap Firestore's typed values
   (`stringValue`, `timestampValue`, `mapValue`, ...). Never use reflection-based `{@Object}` logging or

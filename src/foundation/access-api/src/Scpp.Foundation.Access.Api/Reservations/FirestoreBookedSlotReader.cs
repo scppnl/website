@@ -6,19 +6,20 @@ namespace Scpp.Foundation.Access.Api.Reservations;
 
 /// <summary>
 /// Reads the booking API's <c>booking-slots</c> collection, and nothing else: never the reservations themselves. One query with a range
-/// on <c>date</c>, which needs only the single-field index Firestore creates itself, widened by a day on each side so that the hour of
-/// margin at midnight is caught. Firestore deletes a document some time after its <c>expiresAt</c>, so a slot that is past it counts as
+/// on the document id, which starts with the date and needs no index, widened by a day on each side so that the hour of margin at
+/// midnight is caught. A document is selected by its id alone, so one that lacks a field is read and refused, never left out. Firestore deletes a document some time after its <c>expiresAt</c>, so a slot that is past it counts as
 /// gone already.
 /// </summary>
-internal sealed class FirestoreBookedSlotReader(FirestoreClient firestore, TimeProvider clock) : IBookedSlotReader
+internal sealed class FirestoreBookedSlotReader(FirestoreClient firestore, FirestoreSettings settings, TimeProvider clock) : IBookedSlotReader
 {
     internal const string Collection = "booking-slots";
 
-    public async Task<IReadOnlyList<BookedSlot>> ReadAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<BookedSlot>> ReadAsync(DateTimeOffset from, DateTimeOffset to, FirestoreTransaction? transaction, CancellationToken cancellationToken)
     {
-        var query = FirestoreQuery.StringRange(Collection, "date", Format(Day(from).AddDays(-1)), Format(Day(to).AddDays(1)));
+        // An id is "{yyyy-MM-dd}-{daypart}", so every id of a day sorts before the id of the day after it.
+        var query = FirestoreQuery.IdRange(settings, Collection, Format(Day(from).AddDays(-1)), Format(Day(to).AddDays(2)));
         try {
-            var documents = await firestore.QueryAsync(query, cancellationToken);
+            var documents = await firestore.QueryAsync(query, transaction, cancellationToken);
             var now = clock.GetUtcNow();
             return [.. documents
                 .Select(SlotDocumentReader.Read)

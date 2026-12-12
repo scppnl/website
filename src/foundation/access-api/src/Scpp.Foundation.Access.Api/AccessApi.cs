@@ -106,6 +106,7 @@ internal static class AccessApi
         builder.Services.AddScoped<AccessDecisionNotifier>();
         builder.Services.AddSingleton<IBookedSlotReader, FirestoreBookedSlotReader>();
         builder.Services.AddScoped<BlockedPeriodReader>();
+        builder.Services.AddScoped<AccessRequestSubmitter>();
         builder.Services.AddScoped<AccessRequestsEndpoint>();
         builder.Services.AddScoped<BlockedPeriodsEndpoint>();
         builder.Services.AddScoped<AccessRequestDecisionEndpoint>();

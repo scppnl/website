@@ -24,22 +24,6 @@ internal sealed class FirestoreAccessRequestStore(
     internal const string Collection = "access-requests";
     private const string BoardNotificationClaims = "access-request-board-notifications";
 
-    /// <summary>An id is random, so a clash is not expected; a few fresh ids make it harmless anyway.</summary>
-    private const int Attempts = 3;
-
-    public async Task<StoredAccessRequest> CreateAsync(AccessRequestRecord request, CancellationToken cancellationToken)
-    {
-        for (var attempt = 1; attempt <= Attempts; attempt++) {
-            if (await TryCreateAsync(Collection, request.Id, FirestoreAccessRequestDocument.ToContent(request), cancellationToken) is { } updateTime) {
-                return new(request, updateTime);
-            }
-
-            request = request with { Id = AccessRequestId.New() };
-        }
-
-        throw new GoogleUnavailableException("id-conflict");
-    }
-
     public async Task<bool> TryClaimBoardNotificationAsync(string memberId, DateTimeOffset submittedAt, CancellationToken cancellationToken)
     {
         const long secondsPerHour = 3600;

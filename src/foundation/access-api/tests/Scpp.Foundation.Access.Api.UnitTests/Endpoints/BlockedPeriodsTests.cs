@@ -128,6 +128,19 @@ public sealed class BlockedPeriodsTests
     }
 
     [TestMethod]
+    [DataRow("?from=2000-01-01&to=2000-01-01", DisplayName = "the first supported day")]
+    [DataRow("?from=2999-12-31&to=2999-12-31", DisplayName = "the last supported day")]
+    public async Task TheFirstAndTheLastSupportedDayAreAccepted(string query)
+    {
+        await using var host = await AccessTestHost.StartAsync();
+
+        using var response = await GetAsync(host, query);
+
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+        Assert.HasCount(1, host.Slots.Reads);
+    }
+
+    [TestMethod]
     [DataRow("", "from", "to", DisplayName = "no dates")]
     [DataRow("?to=2027-03-31", "from", null, DisplayName = "no from")]
     [DataRow("?from=2027-03-01", "to", null, DisplayName = "no to")]
@@ -136,6 +149,11 @@ public sealed class BlockedPeriodsTests
     [DataRow("?from=2027-02-30&to=2027-03-31", "from", null, DisplayName = "a day that does not exist")]
     [DataRow("?from=2027-03-31&to=2027-03-01", "to", null, DisplayName = "to before from")]
     [DataRow("?from=2027-01-01&to=2029-01-02", "to", null, DisplayName = "732 days after the start")]
+    [DataRow("?from=9999-12-31&to=9999-12-31", "from", "to", DisplayName = "the last day a date can hold, which has no day after it")]
+    [DataRow("?from=2027-03-13&to=9999-12-30", "to", null, DisplayName = "a day whose widened query would overflow")]
+    [DataRow("?from=0001-01-01&to=0001-01-01", "from", "to", DisplayName = "the first day a date can hold, which has no day before it")]
+    [DataRow("?from=1999-12-31&to=2000-01-02", "from", null, DisplayName = "from before the first supported day")]
+    [DataRow("?from=2999-12-31&to=3000-01-01", "to", null, DisplayName = "to after the last supported day")]
     public async Task InvalidDatesAreRefusedPerField(string query, string field, string? otherField)
     {
         await using var host = await AccessTestHost.StartAsync();

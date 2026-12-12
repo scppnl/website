@@ -18,14 +18,14 @@ namespace Scpp.Foundation.Access.Api.Endpoints;
 /// The collection of access requests. Submitting is open to every signed-in user; reading is for managers.
 /// </summary>
 internal sealed class AccessRequestsEndpoint(
-    AccessRequestValidator validator, IAccessRequestStore store, IAccessRequestEmailSender email, BoldRequesterCheck boldCheck, BlockedPeriodReader blockedPeriods, TimeProvider clock,
+    AccessRequestValidator validator, IAccessRequestStore store, IAccessRequestEmailSender email, BoldRequesterCheck boldCheck, BlockedPeriodReader blockedPeriods, AccessRequestSubmitter submitter, TimeProvider clock,
     ILogger<AccessRequestsEndpoint> logger)
 {
     /// <summary>
     /// <c>POST /access/requests</c>: 201 with <c>Location</c> and the request, 400 for invalid input, 403 when the session has no
     /// e-mail address, 409 <c>period-reserved</c> when the period overlaps a time in which the clubhouse is rented (nothing is
-    /// stored, the board is not mailed and Bold is not asked; 503 when that could not be checked, because a request is only
-    /// stored when it is known to be free), 409 <c>bold-user-not-found</c> when Bold has no user with the requester's e-mail address (nothing is stored
+    /// stored and the board is not mailed; Bold is not asked either, unless the reservation was approved after it was; 503 when
+    /// that could not be checked, because a request is only stored when it is known to be free), 409 <c>bold-user-not-found</c> when Bold has no user with the requester's e-mail address (nothing is stored
     /// and the board is not mailed), or 503 when the request could not be stored. The requester is the signed-in user, never the
     /// body, and is the only address ever looked up in Bold (read-only). Bold being unreachable does not stop the request: the
     /// check at approval still applies. Once it is stored the board can be mailed once per requester per UTC hour. E-mail does not
@@ -42,12 +42,18 @@ internal sealed class AccessRequestsEndpoint(
             return refusal;
         }
 
-        StoredAccessRequest created;
+        StoredAccessRequest? created;
         try {
-            created = await store.CreateAsync(NewRequest(request, requester), cancellationToken);
+            // The reservations were checked before Bold was asked; a booking approved since is found when the request is created.
+            created = await submitter.CreateIfFreeAsync(NewRequest(request, requester), cancellationToken);
         } catch (GoogleUnavailableException exception) {
             logger.LogError(exception, "Access request could not be stored: {FailureCategory}", exception.Category);
             return ApiResults.Unavailable("The request could not be saved");
+        }
+
+        if (created is null) {
+            logger.LogInformation("Access request refused: the period is reserved");
+            return ReservationProblems.PeriodReserved();
         }
 
         logger.LogInformation("Access request {AccessRequestId} submitted for {LockCount} locks", created.Request.Id, created.Request.Locks.Count);
@@ -77,7 +83,7 @@ internal sealed class AccessRequestsEndpoint(
     private async Task<ApiErrorResult?> CheckReservationsAsync(SubmitAccessRequestDto request, CancellationToken cancellationToken)
     {
         try {
-            if ((await blockedPeriods.ReadAsync(request.Start.ToUniversalTime(), request.End.ToUniversalTime(), cancellationToken)).Count > 0) {
+            if ((await blockedPeriods.ReadAsync(request.Start.ToUniversalTime(), request.End.ToUniversalTime(), null, cancellationToken)).Count > 0) {
                 logger.LogInformation("Access request refused: the period is reserved");
                 return ReservationProblems.PeriodReserved();
             }

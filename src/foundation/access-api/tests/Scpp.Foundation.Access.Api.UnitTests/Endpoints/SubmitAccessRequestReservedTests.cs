@@ -167,9 +167,12 @@ public sealed class SubmitAccessRequestReservedTests
         using var response = await SubmitAsync(host);
 
         Assert.AreEqual(HttpStatusCode.Created, response.StatusCode);
-        var read = host.Slots.Reads.Single();
-        Assert.AreEqual(Start.AddHours(-1), read.From);
-        Assert.AreEqual(Start.AddHours(3), read.To);
+        // Once before Bold is asked, and once in the transaction that stores the request.
+        Assert.HasCount(2, host.Slots.Reads);
+        foreach (var read in host.Slots.Reads) {
+            Assert.AreEqual(Start.AddHours(-1), read.From);
+            Assert.AreEqual(Start.AddHours(3), read.To);
+        }
     }
 
     [TestMethod]

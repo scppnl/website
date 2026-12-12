@@ -13,6 +13,19 @@ internal sealed class FakeBookedSlots : IBookedSlotReader
     /// <summary>Set to make every read fail, as when Firestore cannot be reached.</summary>
     internal bool Down { get; set; }
 
+    /// <summary>When set, the first read finds no slot, as when the reservation is approved only after the first check.</summary>
+    internal bool HideFromTheFirstRead { get; set; }
+
+    private Action? afterReads;
+    private int afterReadCount;
+
+    /// <summary>Runs <paramref name="action"/> once, after this many reads, as when a reservation is approved in between two of them.</summary>
+    internal void AfterReads(int count, Action action)
+    {
+        afterReadCount = count;
+        afterReads = action;
+    }
+
     /// <summary>The ranges the API asked for, as (from, to).</summary>
     internal List<(DateTimeOffset From, DateTimeOffset To)> Reads { get; } = [];
 
@@ -27,13 +40,19 @@ internal sealed class FakeBookedSlots : IBookedSlotReader
     /// <summary>Holds a daypart by its instants.</summary>
     internal void Hold(DateTimeOffset start, DateTimeOffset end) => slots.Add(new BookedSlot(start, end));
 
-    public Task<IReadOnlyList<BookedSlot>> ReadAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<BookedSlot>> ReadAsync(DateTimeOffset from, DateTimeOffset to, Scpp.Shared.Firestore.FirestoreTransaction? transaction, CancellationToken cancellationToken)
     {
         Reads.Add((from, to));
         if (Down) {
             throw new GoogleUnavailableException("network");
         }
 
-        return Task.FromResult<IReadOnlyList<BookedSlot>>([.. slots.Where(slot => slot.Start < to && from < slot.End)]);
+        IReadOnlyList<BookedSlot> found = HideFromTheFirstRead && Reads.Count == 1 ? [] : [.. slots.Where(slot => slot.Start < to && from < slot.End)];
+        if (afterReads is { } action && Reads.Count == afterReadCount) {
+            afterReads = null;
+            action();
+        }
+
+        return Task.FromResult(found);
     }
 }

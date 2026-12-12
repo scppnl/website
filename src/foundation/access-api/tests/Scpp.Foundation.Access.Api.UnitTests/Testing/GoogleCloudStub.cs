@@ -116,6 +116,17 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
         }
     }
 
+    /// <summary>How many transactions were begun, and how many of them were given up with a rollback.</summary>
+    internal int TransactionsBegun => Volatile.Read(ref transactionsBegun);
+
+    internal int TransactionsRolledBack => Volatile.Read(ref transactionsRolledBack);
+
+    /// <summary>When set, a transaction cannot be begun: Firestore answers with this status.</summary>
+    internal HttpStatusCode? BeginTransactionStatus { get; set; }
+
+    /// <summary>When set, giving a transaction up fails: Firestore answers with this status.</summary>
+    internal HttpStatusCode? RollbackStatus { get; set; }
+
     /// <summary>How many writes (creates and updates) reached the stored documents.</summary>
     internal int Writes => Volatile.Read(ref writes);
 
@@ -160,8 +171,13 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
         }
 
         var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken);
-        FirestoreCalls.Enqueue(new(
-            query.TryGetValue("documentId", out var documentId) ? documentId.ToString() : null,
+        if (target is ":beginTransaction" or ":rollback") {
+            return Transaction(target);
+        }
+
+        var documentId = query.TryGetValue("documentId", out var found) ? found.ToString() : null;
+        FirestoreCalls.Enqueue(target == ":commit" ? CommittedCreate(uri, request, body) : new(
+            documentId,
             uri.AbsolutePath,
             request.Headers.Authorization?.ToString(),
             body,
@@ -180,12 +196,56 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
             {
                 ":runQuery" when Slots.Handles(body) => Json(HttpStatusCode.OK, Slots.Query(body)),
                 ":runQuery" => RunQuery(body),
-                "/access-requests" when request.Method == HttpMethod.Post => Create(documentId.ToString(), body),
+                ":commit" => Commit(body),
+                "/access-requests" when request.Method == HttpMethod.Post => Create(documentId!, body),
                 _ when request.Method == HttpMethod.Get => Read(IdOf(target)),
                 _ when request.Method == HttpMethod.Patch => Update(IdOf(target), query, body),
                 _ => new HttpResponseMessage(HttpStatusCode.NotFound),
             };
         }
+    }
+
+    /// <summary>A transaction is begun, or given up; nothing is locked, because the stub is answering one request at a time.</summary>
+    private HttpResponseMessage Transaction(string target)
+    {
+        if (target == ":rollback") {
+            Interlocked.Increment(ref transactionsRolledBack);
+            return Json(RollbackStatus ?? HttpStatusCode.OK, "{}");
+        }
+
+        if (BeginTransactionStatus is { } status) {
+            return Json(status, "{}");
+        }
+
+        return Json(HttpStatusCode.OK, $$"""{"transaction":"dHJhbnNhY3Rpb24{{Interlocked.Increment(ref transactionsBegun)}}="}""");
+    }
+
+    /// <summary>
+    /// A commit of one create, as the call the create used to be: the id, the collection's path and the document's fields, which is
+    /// what the tests of what is stored look at.
+    /// </summary>
+    private static FirestoreCall CommittedCreate(Uri uri, HttpRequestMessage request, string body)
+    {
+        var update = JsonNode.Parse(body)!["writes"]![0]!["update"]!;
+        var id = update["name"]!.GetValue<string>().Split('/')[^1];
+        var collection = uri.AbsolutePath[..uri.AbsolutePath.LastIndexOf(':')] + "/access-requests";
+        return new(id, collection, request.Headers.Authorization?.ToString(),
+            new JsonObject { ["fields"] = JsonNode.Parse(update["fields"]!.ToJsonString()) }.ToJsonString(), "POST", $"?documentId={id}");
+    }
+
+    /// <summary>A commit of one create that must not exist yet, as Firestore applies it: all or nothing.</summary>
+    private HttpResponseMessage Commit(string body)
+    {
+        var write = JsonNode.Parse(body)!["writes"]![0]!;
+        var id = write["update"]!["name"]!.GetValue<string>().Split('/')[^1];
+        if (documents.ContainsKey(id)) {
+            return Json(HttpStatusCode.Conflict, """{"error":{"code":409,"status":"ALREADY_EXISTS"}}""");
+        }
+
+        var created = new StubFirestoreDocument(write["update"]!["fields"]!.DeepClone().AsObject(), NextVersion());
+        documents[id] = created;
+        Interlocked.Increment(ref writes);
+        return Json(HttpStatusCode.OK, $$"""{"writeResults":[{"updateTime":"{{created.UpdateTime}}"}],"commitTime":"{{created.UpdateTime}}"}""");
     }
 
     private static string IdOf(string target) => Uri.UnescapeDataString(target[(target.LastIndexOf('/') + 1)..]);
@@ -280,6 +340,10 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
         new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(Interlocked.Increment(ref versions)).ToString("yyyy-MM-dd'T'HH:mm:ss.ffffff'Z'", CultureInfo.InvariantCulture);
 
     private int versions;
+
+    private int transactionsBegun;
+
+    private int transactionsRolledBack;
 
     private static HttpResponseMessage Json(HttpStatusCode status, string body) =>
         new(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };

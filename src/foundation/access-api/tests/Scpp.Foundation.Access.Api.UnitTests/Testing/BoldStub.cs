@@ -76,6 +76,9 @@ internal sealed class BoldStub : HttpMessageHandler
     /// <summary>Runs before the shares are listed, to let something else happen in between, such as another manager deciding.</summary>
     internal Func<Task>? BeforeListAsync { get; set; }
 
+    /// <summary>Runs before the users are searched, to let something else happen while Bold is being asked, such as a reservation being approved.</summary>
+    internal Func<Task>? BeforeUserSearchAsync { get; set; }
+
     /// <summary>How long Bold takes to answer a search for users, as when it is slow.</summary>
     internal TimeSpan UserLatency { get; set; }
 
@@ -172,6 +175,10 @@ internal sealed class BoldStub : HttpMessageHandler
         }
 
         if (call is { Method: "GET", Path: "/v2/users" }) {
+            if (BeforeUserSearchAsync is { } beforeSearch) {
+                await beforeSearch();
+            }
+
             await Task.Delay(UserLatency, cancellationToken);
             return ListUsers(query);
         }

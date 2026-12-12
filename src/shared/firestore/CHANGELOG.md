@@ -7,10 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.1.1] - 2026-12-12
 
+### Added
+
+- Transactions: `FirestoreClient.BeginTransactionAsync` (a `FirestoreTransaction`), `QueryAsync(query, transaction, ...)` and
+  `CommitAsync(writes, transaction, ...)`, and `RollbackAsync` to give one up. A commit that ends a transaction is
+  `NotApplied` when Firestore aborts it because what the transaction read has changed. The commit and query without a
+  transaction are unchanged.
+- `FirestoreQuery.IdRange`: the documents whose id lies from one value up to, but not including, another. It needs no
+  index and selects a document whatever fields it has or lacks.
+
 ### Changed
 
-- Documentation only: the access API now uses the library too (its settings, named HTTP clients and token source, and the
-  client to read the booking API's slot documents), so changing it changes the images of both APIs.
+- The access API now uses the library too (its settings, named HTTP clients and token source, and the client to read the
+  booking API's slot documents), so changing it changes the images of both APIs.
 
 ## [0.1.0] - 2026-12-12
 

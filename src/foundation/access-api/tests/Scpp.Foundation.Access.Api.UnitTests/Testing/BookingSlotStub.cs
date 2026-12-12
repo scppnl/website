@@ -4,7 +4,7 @@ namespace Scpp.Foundation.Access.Api.UnitTests.Testing;
 
 /// <summary>
 /// The booking API's <c>booking-slots</c> collection in the stub Firestore, in the shape the booking API's README documents. It
-/// answers a query with a range on <c>date</c> as Firestore does, and remembers nothing else.
+/// answers a query with a range on the document id as Firestore does, and remembers nothing else.
 /// </summary>
 internal sealed class BookingSlotStub
 {
@@ -41,16 +41,15 @@ internal sealed class BookingSlotStub
     internal bool Handles(string queryBody) =>
         JsonNode.Parse(queryBody)?["structuredQuery"]?["from"]?[0]?["collectionId"]?.GetValue<string>() == Collection;
 
-    /// <summary>The answer to a query with a range on <c>date</c>: one element per slot in it, or one without a document.</summary>
+    /// <summary>The answer to a query with a range on the document id: one element per slot in it, or one without a document.</summary>
     internal string Query(string body)
     {
         var filters = JsonNode.Parse(body)!["structuredQuery"]!["where"]!["compositeFilter"]!["filters"]!.AsArray();
         var from = Bound(filters, "GREATER_THAN_OR_EQUAL");
-        var to = Bound(filters, "LESS_THAN_OR_EQUAL");
+        var before = Bound(filters, "LESS_THAN");
         var results = new JsonArray();
         foreach (var (id, fields) in documents.OrderBy(pair => pair.Key, StringComparer.Ordinal)) {
-            var date = fields["date"]?["stringValue"]?.GetValue<string>();
-            if (date is not null && string.CompareOrdinal(date, from) >= 0 && string.CompareOrdinal(date, to) <= 0) {
+            if (string.CompareOrdinal(id, from) >= 0 && string.CompareOrdinal(id, before) < 0) {
                 results.Add(new JsonObject
                 {
                     ["document"] = new JsonObject
@@ -72,8 +71,13 @@ internal sealed class BookingSlotStub
         return results.ToJsonString();
     }
 
-    private static string Bound(JsonArray filters, string op) =>
-        filters.Single(filter => filter!["fieldFilter"]!["op"]!.GetValue<string>() == op)!["fieldFilter"]!["value"]!["stringValue"]!.GetValue<string>();
+    /// <summary>The id a bound names: the last segment of the document name it holds as a reference.</summary>
+    private static string Bound(JsonArray filters, string op)
+    {
+        var filter = filters.Single(filter => filter!["fieldFilter"]!["op"]!.GetValue<string>() == op)!["fieldFilter"]!;
+        Assert.AreEqual("__name__", filter["field"]!["fieldPath"]!.GetValue<string>(), "slots are selected by their id alone");
+        return filter["value"]!["referenceValue"]!.GetValue<string>().Split('/')[^1];
+    }
 
     private static JsonObject Text(string value) => new() { ["stringValue"] = value };
 

@@ -1,6 +1,6 @@
 namespace Scpp.Shared.Firestore;
 
-/// <summary>One write of a <see cref="FirestoreClient.CommitAsync"/>: a new document, a change to named fields, or a delete.</summary>
+/// <summary>One write of a <see cref="FirestoreClient.CommitAsync(IReadOnlyList{FirestoreWrite}, CancellationToken)"/>: a new document, a change to named fields, or a delete.</summary>
 public sealed record FirestoreWrite
 {
     private FirestoreWrite(string collection, string id, FirestorePrecondition precondition)
