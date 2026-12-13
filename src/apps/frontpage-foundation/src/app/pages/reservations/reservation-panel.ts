@@ -1,8 +1,24 @@
-import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { formatPeriod } from '../../access-requests/access-request-format';
 import { formatLongDate, parseIsoDate } from '../../booking/price';
 import { reservationsPage } from '../../content/site-content';
-import { Reservation, ReservationStatus, StatusChange } from '../../reservations/reservation';
+import {
+  AccessConflict,
+  Reservation,
+  ReservationStatus,
+  StatusChange,
+} from '../../reservations/reservation';
 import {
   buildingLabel,
   daypartNames,
@@ -25,7 +41,7 @@ import { ReservationStatusBadge } from './reservation-status-badge';
 /** The details of one reservation, what its status can become, and the history. The page does the saving. */
 @Component({
   selector: 'app-reservation-panel',
-  imports: [ReactiveFormsModule, Icon, ReservationStatusBadge],
+  imports: [ReactiveFormsModule, RouterLink, Icon, ReservationStatusBadge],
   styleUrl: './reservation-panel.scss',
   template: `
     <section class="panel" aria-labelledby="reservation-title">
@@ -40,6 +56,36 @@ import { ReservationStatusBadge } from './reservation-status-badge';
       </div>
       <h2 id="reservation-title" tabindex="-1">{{ reservation().renter.name }}</h2>
       <p class="panel__when">{{ longDate() }} · {{ times() }}</p>
+
+      @if (reservation().accessConflicts; as conflicts) {
+        <div class="conflicts" role="note">
+          <p class="conflicts__title">
+            <app-icon name="alert-circle" [size]="18" [strokeWidth]="2.2" />
+            {{ content.conflicts.title }}
+          </p>
+          <p>{{ content.conflicts.text }}</p>
+          <ul class="conflicts__list">
+            @for (conflict of conflicts; track conflict.requestId) {
+              <li>
+                {{ period(conflict) }} · {{ content.conflicts.status[conflict.status] }}
+                @if (canOpenAccessRequests()) {
+                  ·
+                  <a
+                    routerLink="/beheer/toegangsaanvragen"
+                    [queryParams]="{ aanvraag: conflict.requestId }"
+                    >{{ content.conflicts.open }}</a
+                  >
+                }
+              </li>
+            }
+          </ul>
+        </div>
+      }
+      @if (reservation().accessConflictsUnavailable) {
+        <p class="panel__note conflicts-unavailable" role="note">
+          {{ content.conflicts.unavailable }}
+        </p>
+      }
 
       <h3>{{ content.panel.rental }}</h3>
       <dl class="facts">
@@ -121,11 +167,7 @@ import { ReservationStatusBadge } from './reservation-status-badge';
               [attr.aria-invalid]="commentTooLong() ? 'true' : null"
               aria-describedby="status-comment-hint status-comment-count"
             ></textarea>
-            <p
-              id="status-comment-count"
-              class="hint count"
-              [class.count--over]="commentTooLong()"
-            >
+            <p id="status-comment-count" class="hint count" [class.count--over]="commentTooLong()">
               {{ countText() }}
             </p>
           </div>
@@ -222,6 +264,8 @@ export class ReservationPanel {
   readonly saving = input(false);
   /** The list could not be refreshed, so changes wait. */
   readonly blocked = input(false);
+  /** The manager may also manage access requests, so a conflict links to the request. */
+  readonly canOpenAccessRequests = input(false);
   readonly changed = output<StatusChange>();
   readonly retryMail = output<void>();
   readonly edit = output<void>();
@@ -236,6 +280,8 @@ export class ReservationPanel {
   });
   private readonly commentText = signal('');
 
+  protected readonly period = (conflict: AccessConflict) =>
+    formatPeriod(conflict.start, conflict.end);
   protected readonly source = computed(() => this.content.sources[this.reservation().source]);
   protected readonly longDate = computed(() => {
     const date = parseIsoDate(this.reservation().date);

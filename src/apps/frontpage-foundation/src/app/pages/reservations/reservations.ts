@@ -13,7 +13,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { AUTH_API_BASE_URL } from '../../auth/auth-api-config';
 import { AuthSessionService } from '../../auth/auth-session.service';
-import { canManageBookings } from '../../auth/permissions';
+import { canManageAccessRequests, canManageBookings } from '../../auth/permissions';
 import { signInUrl } from '../../auth/sign-in-url';
 import { newSubmissionId } from '../../booking/submission-id';
 import { reservationsPage } from '../../content/site-content';
@@ -34,11 +34,7 @@ import {
   ReservationUnavailableError,
   ReservationValidationError,
 } from '../../reservations/reservation-errors';
-import {
-  daypartNames,
-  renterName,
-  statusLabel,
-} from '../../reservations/reservation-format';
+import { daypartNames, renterName, statusLabel } from '../../reservations/reservation-format';
 import {
   countByStatus,
   filterReservations,
@@ -123,6 +119,9 @@ export class Reservations {
   private readonly staleElement = viewChild<ElementRef<HTMLElement>>('staleElement');
 
   protected readonly email = computed(() => this.authSession.session()?.email ?? '');
+  protected readonly canOpenAccessRequests = computed(() =>
+    canManageAccessRequests(this.authSession.session()),
+  );
   protected readonly counts = computed(() => countByStatus(this.all()));
   protected readonly rows = computed(() => filterReservations(this.all(), this.tab()));
   protected readonly selected = computed(
@@ -130,9 +129,7 @@ export class Reservations {
   );
   /** A reservation was open that is no longer there. */
   protected readonly missing = computed(() => !!this.selectedId() && !this.selected());
-  protected readonly showDetail = computed(
-    () => this.view() !== 'detail' || !!this.selectedId(),
-  );
+  protected readonly showDetail = computed(() => this.view() !== 'detail' || !!this.selectedId());
   protected readonly editable = computed(() => {
     const reservation = this.selected();
     return reservation ? detailsOf(reservation) : null;
@@ -262,7 +259,11 @@ export class Reservations {
   protected async retryMail(shown: Reservation): Promise<void> {
     const comment = latestEntry(shown)?.comment ?? '';
     const updated = await this.save(() =>
-      this.service.setStatus(shown.id, { status: shown.status, comment, notify: true }, shown.revision),
+      this.service.setStatus(
+        shown.id,
+        { status: shown.status, comment, notify: true },
+        shown.revision,
+      ),
     );
     if (!updated) return;
     this.toast.set({
@@ -303,7 +304,10 @@ export class Reservations {
     const adding = 'status' in details;
     const updated = await this.save(() =>
       adding || !shown
-        ? this.service.add({ ...(details as Omit<NewReservation, 'submissionId'>), submissionId: this.submissionId })
+        ? this.service.add({
+            ...(details as Omit<NewReservation, 'submissionId'>),
+            submissionId: this.submissionId,
+          })
         : this.service.edit(shown.id, details, this.editRevision),
     );
     if (!updated) return;
@@ -391,7 +395,8 @@ export class Reservations {
     if (error instanceof ReservationStaleError) this.alert.set('stale');
     else if (error instanceof ReservationNotFoundError) this.alert.set('not-found');
     else if (error instanceof ReservationTransitionError) this.alert.set('transition');
-    else if (error instanceof ReservationSubmissionConflictError) this.alert.set('submission-conflict');
+    else if (error instanceof ReservationSubmissionConflictError)
+      this.alert.set('submission-conflict');
     else this.alert.set('unavailable');
     // What was typed belongs to an older version of the reservation: look at the new one first.
     if (this.view() === 'edit' && this.alert() !== 'unavailable') this.view.set('detail');

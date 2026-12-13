@@ -70,6 +70,8 @@ export type AccessRequestDto = {
    * and only when there are some.
    */
   readonly reservedPeriods?: readonly ReservedPeriodDto[];
+  /** True when the reservations could not be read, so the request may overlap a rented period without showing it. */
+  readonly reservedPeriodsUnavailable?: true;
   /** The version of the request this answer shows; sent back in `If-Match` when changing the decision. */
   readonly revision: string;
 };

@@ -75,6 +75,8 @@ export interface AccessRequest {
    * Missing when there are none. It is only a warning: nothing was changed.
    */
   readonly reservedPeriods?: readonly ReservedPeriod[];
+  /** The reservations could not be read, so the lack of a warning says nothing: shown as a quiet notice. */
+  readonly reservedPeriodsUnavailable?: true;
 }
 
 /** One decision on one request, with whether the requester is e-mailed it. */

@@ -131,6 +131,12 @@ const MAX_TIMER_MS = 2 ** 31 - 1;
         </div>
       }
 
+      @if (request().reservedPeriodsUnavailable) {
+        <p class="panel__note reserved-unavailable" role="note">
+          {{ reservedContent.unavailable }}
+        </p>
+      }
+
       @if (overlaps().length > 0) {
         <div class="overlaps">
           <p class="overlaps__title">

@@ -53,6 +53,13 @@ describe('access request mapping', () => {
     expect('reservedPeriods' in toAccessRequest(pending)).toBe(false);
   });
 
+  it('keeps the flag that the reserved periods could not be checked', () => {
+    expect(toAccessRequest({ ...pending, reservedPeriodsUnavailable: true })).toMatchObject({
+      reservedPeriodsUnavailable: true,
+    });
+    expect('reservedPeriodsUnavailable' in toAccessRequest(pending)).toBe(false);
+  });
+
   it('flattens the decision, and names who decided', () => {
     const request = toAccessRequest({
       ...pending,

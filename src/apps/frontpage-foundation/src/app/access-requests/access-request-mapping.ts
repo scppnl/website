@@ -62,5 +62,6 @@ export function toAccessRequest(dto: AccessRequestDto): AccessRequest {
     ...(dto.reservedPeriods?.length
       ? { reservedPeriods: dto.reservedPeriods.map(({ start, end }) => ({ start, end })) }
       : {}),
+    ...(dto.reservedPeriodsUnavailable ? { reservedPeriodsUnavailable: true as const } : {}),
   };
 }

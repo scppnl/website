@@ -374,6 +374,24 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     expect($$('app-access-request-panel .reserved__list li')).toHaveLength(1);
   });
 
+  it('says when the rented periods could not be checked, instead of showing no warning', async () => {
+    await render('/beheer/toegangsaanvragen?aanvraag=m2', {
+      configure: (fake) => {
+        fake.replace(
+          fake.stored.map((request) =>
+            request.id === 'm2'
+              ? { ...request, reservedPeriodsUnavailable: true as const }
+              : request,
+          ),
+        );
+      },
+    });
+
+    expect(text($('app-access-request-panel .reserved-unavailable'))).toContain('niet');
+    expect($('app-access-request-panel .reserved')).toBeNull();
+    expect($('app-access-request-row .row__reserved')).toBeNull();
+  });
+
   it('shows no warning on a request without rented periods, and keeps the decision form', async () => {
     await render('/beheer/toegangsaanvragen?aanvraag=m2');
 
