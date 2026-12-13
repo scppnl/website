@@ -152,6 +152,24 @@ describe('foundation /beheer protection', () => {
     );
   });
 
+  it('keeps one reservation, but not its query string or fragment, through signing in', async () => {
+    const harness = await RouterTestingHarness.create('/');
+    await harness.fixture.whenStable();
+    const http = TestBed.inject(HttpTestingController);
+
+    const navigation = TestBed.inject(Router).navigateByUrl(
+      '/beheer/reserveringen/0f8b2c1e-4d3a-4b6c-9e7f-1a2b3c4d5e6f?x=1#top',
+    );
+    await new Promise((resolve) => setTimeout(resolve));
+    answer(http, 'signed-out');
+    await navigation;
+    await settle(harness);
+
+    expect(TestBed.inject(Router).url).toBe(
+      '/inloggen?return=%2Fbeheer%2Freserveringen%2F0f8b2c1e-4d3a-4b6c-9e7f-1a2b3c4d5e6f',
+    );
+  });
+
   it('keeps the request of an older link, made while the app is running, through signing in', async () => {
     const harness = await RouterTestingHarness.create('/');
     await harness.fixture.whenStable();

@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.2.1] - 2026-12-13
+## [1.2.2] - 2026-12-13
 
 Works with access API 1.0.14 and later, like 1.1.1.
 
@@ -14,6 +14,18 @@ Works with access API 1.0.14 and later, like 1.1.1.
 - `/toegang-aanvragen` no longer lists every rented time. A warning box shows only when the chosen period overlaps a
   rented time, names just the times it overlaps, and turns into an error when the request is not sent because of it. A
   period that does not overlap a rental shows nothing about rentals.
+
+## [1.2.1] - 2026-12-13
+
+Works with auth API 1.1.2 and later; with an older one, a signed-out visitor still lands on the default page after signing in.
+
+### Fixed
+
+- Signing in leads back to the reservation that was open: a signed-out visitor who opens `/beheer/reserveringen/{id}` comes
+  back to that reservation, and so does the "log opnieuw in" link of the reservations page when the session ended while
+  one was open (not while one is being added: that leads to the list). Until now a signed-out visitor landed on
+  `Auth:PostSignInPath` (the home page by default), because the link was left out of the sign-in address, and "log opnieuw in" led
+  to the list. The auth API accepts a reservation address (a lowercase UUID) as a return page.
 
 ## [1.2.0] - 2026-12-13
 

@@ -16,10 +16,15 @@ import { filter, map } from 'rxjs';
 import { AUTH_API_BASE_URL } from '../../auth/auth-api-config';
 import { AuthSessionService } from '../../auth/auth-session.service';
 import { canManageAccessRequests, canManageBookings } from '../../auth/permissions';
+import { returnQuery } from '../../auth/return-paths';
 import { signInUrl } from '../../auth/sign-in-url';
 import { newSubmissionId } from '../../booking/submission-id';
 import { reservationsPage } from '../../content/site-content';
-import { reservationLink } from '../../reservations/reservation-links';
+import {
+  RESERVATIONS_PATH,
+  reservationLink,
+  reservationPath,
+} from '../../reservations/reservation-links';
 import { SessionExpiredError } from '../../lock-access/lock-access-request.service';
 import {
   NewReservation,
@@ -163,10 +168,18 @@ export class Reservations {
     };
   });
   protected readonly alertText = computed(() => this.textOf(this.alert()));
-  /** Where to sign in again, in a new tab, so what was typed stays. `null` while no auth API is configured. */
-  protected readonly signInHref = computed(() =>
-    signInUrl(this.authApiBaseUrl, { returnTo: '/beheer/reserveringen' }),
-  );
+  /**
+   * Where to sign in again, in a new tab, so what was typed stays. Signing in leads back to the open reservation (or to the list, when none
+   * is open or the auth API would not accept the id). While a reservation is being added the previous one is still selected, so that
+   * cancelling can show it again, but it is not what the manager is working on: that leads to the list. `null` while no auth API is
+   * configured.
+   */
+  protected readonly signInHref = computed(() => {
+    const id = this.view() === 'add' ? null : this.selectedId();
+    return signInUrl(this.authApiBaseUrl, {
+      returnTo: (id ? returnQuery(reservationPath(id)).return : undefined) ?? RESERVATIONS_PATH,
+    });
+  });
   protected readonly now = signal(new Date());
 
   constructor() {

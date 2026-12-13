@@ -67,6 +67,38 @@ describe('isReturnPath', () => {
   });
 
   it.each([
+    '/beheer/reserveringen/0f8b2c1e-4d3a-4b6c-9e7f-1a2b3c4d5e6f',
+    '/beheer/reserveringen/00000000-0000-0000-0000-000000000000',
+    '/beheer/reserveringen/ffffffff-ffff-ffff-ffff-ffffffffffff',
+  ])('accepts the reservation page %s', (value) => {
+    expect(isReturnPath(value)).toBe(true);
+  });
+
+  it.each([
+    '/beheer/reserveringen/',
+    '/beheer/reserveringen/r-anna',
+    '/beheer/reserveringen/0f8b2c1e-4d3a-4b6c-9e7f-1a2b3c4d5e6',
+    '/beheer/reserveringen/0f8b2c1e-4d3a-4b6c-9e7f-1a2b3c4d5e6f0',
+    '/beheer/reserveringen/0F8B2C1E-4D3A-4B6C-9E7F-1A2B3C4D5E6F',
+    '/beheer/reserveringen/0f8b2c1e4d3a4b6c9e7f1a2b3c4d5e6f',
+    '/beheer/reserveringen/0f8b2c1e-4d3a-4b6c-9e7f-1a2b3c4d5e6g',
+    '/beheer/reserveringen/0f8b2c1-e4d3a-4b6c-9e7f-1a2b3c4d5e6f',
+    '/beheer/reserveringen/{0f8b2c1e-4d3a-4b6c-9e7f-1a2b3c4d5e6}',
+    '/beheer/reserveringen/0f8b2c1e-4d3a-4b6c-9e7f-1a2b3c4d5e6f/',
+    '/beheer/reserveringen/0f8b2c1e-4d3a-4b6c-9e7f-1a2b3c4d5e6f?x',
+    '/beheer/reserveringen/0f8b2c1e-4d3a-4b6c-9e7f-1a2b3c4d5e6f#x',
+    '/beheer/reserveringen/0f8b2c1e-4d3a-4b6c-9e7f-1a2b3c4d5e%6f',
+    '/beheer/reserveringen/..%2F..%2Fgebouw',
+    '/beheer/reserveringen//evil.example.org',
+    '/beheer/reserveringen/0f8b2c1e-4d3a-4b6c-9e7f-1a2b3c4d5e6\u0663',
+    '/Beheer/reserveringen/0f8b2c1e-4d3a-4b6c-9e7f-1a2b3c4d5e6f',
+    '//beheer/reserveringen/0f8b2c1e-4d3a-4b6c-9e7f-1a2b3c4d5e6f',
+    '/beheer/reserveringen/0f8b2c1e-4d3a-4b6c-9e7f-1a2b3c4d5e6f\n',
+  ])('rejects the reservation page %j', (value) => {
+    expect(isReturnPath(value)).toBe(false);
+  });
+
+  it.each([
     '',
     'tarieven',
     'https://evil.example/',
@@ -101,6 +133,15 @@ describe('returnQuery', () => {
     expect(returnQuery('/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr09?x=1')).toEqual({
       return: '/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr09',
     });
+  });
+
+  it('names one reservation without its query string or fragment, and only an id the auth API accepts', () => {
+    const id = '0f8b2c1e-4d3a-4b6c-9e7f-1a2b3c4d5e6f';
+    expect(returnQuery(`/beheer/reserveringen/${id}?x=1#top`)).toEqual({
+      return: `/beheer/reserveringen/${id}`,
+    });
+    expect(returnQuery('/beheer/reserveringen/r-anna')).toEqual({});
+    expect(returnQuery('/beheer/reserveringen?x=1')).toEqual({ return: '/beheer/reserveringen' });
   });
 
   it('turns an older link to the list with a request in the query into that request', () => {

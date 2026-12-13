@@ -644,7 +644,7 @@ describe('foundation /beheer/reserveringen page', () => {
       expect(service.listCalls).toBe(2);
     });
 
-    it('offers to sign in again, in a new tab, when the session ended', async () => {
+    it('offers to sign in again, in a new tab, when the session ended (to the list for an id the auth API would not accept)', async () => {
       await approveAnna(new SessionExpiredError());
 
       expect(alert()).toContain('Je bent niet meer ingelogd');
@@ -653,6 +653,22 @@ describe('foundation /beheer/reserveringen page', () => {
         'https://auth.example.nl/auth/google?return=%2Fbeheer%2Freserveringen',
       );
       expect(link.getAttribute('target')).toBe('_blank');
+    });
+
+    it('leads back to the open reservation when signing in again', async () => {
+      const id = '0f8b2c1e-4d3a-4b6c-9e7f-1a2b3c4d5e6f';
+      await render({
+        items: [reservation(id, 'Anna de Vries', { date: '2027-03-13' })],
+        url: `/beheer/reserveringen/${id}`,
+      });
+      await click(button('Goedkeuren'));
+      service.failNext(new SessionExpiredError());
+      await submit();
+
+      expect(alert()).toContain('Je bent niet meer ingelogd');
+      expect($<HTMLAnchorElement>('.alert a')!.getAttribute('href')).toBe(
+        `https://auth.example.nl/auth/google?return=%2Fbeheer%2Freserveringen%2F${id}`,
+      );
     });
 
     it('says when the permission was taken away', async () => {
@@ -981,6 +997,22 @@ describe('foundation /beheer/reserveringen page', () => {
         /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
       );
       expect(toast()).toContain('toegevoegd als goedgekeurd');
+    });
+
+    it('leads back to the list, not to the reservation that was open, when signing in again while adding', async () => {
+      const id = '0f8b2c1e-4d3a-4b6c-9e7f-1a2b3c4d5e6f';
+      await render({
+        items: [reservation(id, 'Anna de Vries', { date: '2027-03-13' })],
+        url: `/beheer/reserveringen/${id}`,
+      });
+      await fill();
+      service.failNext(new SessionExpiredError());
+      await submit();
+
+      expect(alert()).toContain('Je bent niet meer ingelogd');
+      expect($<HTMLAnchorElement>('.alert a')!.getAttribute('href')).toBe(
+        'https://auth.example.nl/auth/google?return=%2Fbeheer%2Freserveringen',
+      );
     });
 
     it('adds one reservation when the first save was stored but its answer was lost', async () => {
