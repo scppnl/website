@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.2] - 2026-12-13
+
+### Changed
+
+- Mails to requesters and to the board show *Blokhut De Wildert* as the sender instead of only `noreply`. The address
+  (`AccessEmail__From`) and the Reply-To are unchanged. The name is fixed in the code, so the infrastructure does not change.
+- Rebuilt on Scpp.Shared.Gmail 1.0.2.
+
 ## [1.1.1] - 2026-12-13
 
 ### Changed

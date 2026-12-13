@@ -6,6 +6,9 @@ public sealed record GmailMessage
     /// <summary>The sending mailbox: the one the credentials belong to.</summary>
     public required string From { get; init; }
 
+    /// <summary>The name mail programs show for the sender, in place of the address; null shows only the address.</summary>
+    public string? FromName { get; init; }
+
     public required string To { get; init; }
 
     /// <summary>Where a reply goes; null when it can go to <see cref="From"/>.</summary>

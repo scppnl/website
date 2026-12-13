@@ -195,7 +195,8 @@ decision it undoes returned.
 
 ## E-mail
 
-Mail goes out through the Gmail API as `noreply@blokhutdewildert.nl`, using the shared
+Mail goes out through the Gmail API as `noreply@blokhutdewildert.nl`, shown as "Blokhut De Wildert" (the name is fixed in
+the code), using the shared
 [`Scpp.Shared.Gmail`](../../shared/gmail/README.md) library (the booking and contact APIs use it too).
 The texts are plain Dutch text, with dates in `Europe/Amsterdam`.
 
@@ -348,7 +349,7 @@ routing table, so a route added later cannot be reachable without a policy. Toke
 | `Access__ManagePermission` | Cloud Run env | permission that allows management; default `access-requests.manage` |
 | `Access__Firestore__ProjectId` | Cloud Run env | the Google Cloud project of the Firestore database; the host does not start without it |
 | `Access__Firestore__EmulatorHost` | Development only | `host:port` of a local Firestore emulator; refused in any other environment |
-| `AccessEmail__From` | Cloud Run env | the sender, a plain address (`noreply@blokhutdewildert.nl`) |
+| `AccessEmail__From` | Cloud Run env | the sender's address, a plain address without a name (`noreply@blokhutdewildert.nl`); the name is added by the API |
 | `AccessEmail__ReplyTo` | Cloud Run env | Reply-To of the decision mail (`bestuur@blokhutdewildert.nl`) |
 | `AccessEmail__BoardTo` | Cloud Run env | recipient of the new-request mail (`bestuur@blokhutdewildert.nl`) |
 | `AccessEmail__ManageUrl` | Cloud Run env | the manager page; the board mail links to one request below it, `{ManageUrl}/{id}` (`https://blokhutdewildert.nl/beheer/toegangsaanvragen`); `https` and no credentials, loopback only in Development |

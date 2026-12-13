@@ -44,7 +44,7 @@ internal static class BookingEmailMessage
             """;
         return GmailRawMessage.Create(new()
         {
-            From = settings.From, To = settings.To, ReplyTo = request.Email, Subject = $"Nieuwe verhuuraanvraag – {date}", Text = text,
+            From = settings.From, FromName = BookingEmailSettings.FromName, To = settings.To, ReplyTo = request.Email, Subject = $"Nieuwe verhuuraanvraag – {date}", Text = text,
         }, now);
     }
 

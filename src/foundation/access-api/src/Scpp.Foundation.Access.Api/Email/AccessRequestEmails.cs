@@ -22,7 +22,7 @@ internal static class AccessRequestEmails
         var revised = request.History.LastOrDefault(entry => entry.Event is AccessHistoryEvent.Approved or AccessHistoryEvent.Rejected)?.Revised == true;
         return new()
         {
-            From = settings.From, To = request.Requester.Email, ReplyTo = settings.ReplyTo,
+            From = settings.From, FromName = AccessEmailSettings.FromName, To = request.Requester.Email, ReplyTo = settings.ReplyTo,
             Subject = revised ? $"Besluit over je toegangsaanvraag gewijzigd: {result}" : $"Je toegangsaanvraag is {result}",
             Text = DecisionText(request, decision, result, revised),
         };
@@ -64,7 +64,7 @@ internal static class AccessRequestEmails
 
         return new()
         {
-            From = settings.From, To = settings.BoardTo,
+            From = settings.From, FromName = AccessEmailSettings.FromName, To = settings.BoardTo,
             ReplyTo = MailboxAddress.IsValid(request.Requester.Email) ? request.Requester.Email : null,
             Subject = $"Nieuwe toegangsaanvraag van {who}", Text = text.ToString(),
         };

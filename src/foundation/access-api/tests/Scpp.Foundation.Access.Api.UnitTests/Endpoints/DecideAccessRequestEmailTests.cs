@@ -43,7 +43,7 @@ public sealed class DecideAccessRequestEmailTests
 
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
         var mail = host.Gmail.Mail.Single();
-        Assert.AreEqual(AccessTestHost.From, mail.From);
+        Assert.AreEqual(AccessTestHost.FromHeader, mail.From);
         Assert.AreEqual("mila@scpp.nl", mail.To);
         Assert.AreEqual(AccessTestHost.ReplyTo, mail.ReplyTo);
         Assert.AreEqual("Je toegangsaanvraag is goedgekeurd", mail.Subject);

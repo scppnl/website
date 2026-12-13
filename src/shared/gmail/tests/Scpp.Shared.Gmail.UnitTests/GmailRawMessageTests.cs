@@ -52,6 +52,31 @@ public sealed class GmailRawMessageTests
     }
 
     [TestMethod]
+    public void ASenderNameIsWrittenInFrontOfTheAddress()
+    {
+        var message = Message() with { FromName = "Blokhut De Wildert" };
+        var (headers, _) = Decode(GmailRawMessage.Create(message, Now));
+        StringAssert.StartsWith(headers, "From: \"Blokhut De Wildert\" <noreply@blokhutdewildert.nl>\r\nTo: to@example.org\r\n");
+        Assert.IsTrue(System.Text.RegularExpressions.Regex.IsMatch(headers, @"Message-ID: <[0-9a-f]{32}@blokhutdewildert\.nl>"));
+    }
+
+    [TestMethod]
+    public void WithoutASenderNameTheFromHeaderIsTheBareAddress()
+    {
+        var (headers, _) = Decode(GmailRawMessage.Create(Message(), Now));
+        StringAssert.StartsWith(headers, "From: noreply@blokhutdewildert.nl\r\nTo: ");
+    }
+
+    [TestMethod]
+    [DataRow("Blokhut\r\nBcc: victim@example.org")]
+    [DataRow("Blokhut \"De\" Wildert")]
+    [DataRow("Blokhut\\")]
+    [DataRow("Blokhut Wildért")]
+    [DataRow("")]
+    public void UnsafeSenderNamesAreRefused(string name) =>
+        Assert.Throws<ArgumentException>(() => GmailRawMessage.Create(Message() with { FromName = name }, Now));
+
+    [TestMethod]
     public void WithoutAReplyAddressThereIsNoReplyHeader()
     {
         var (headers, _) = Decode(GmailRawMessage.Create(Message(replyTo: null), Now));

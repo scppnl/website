@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.2] - 2026-12-13
+
+### Added
+
+- `GmailMessage.FromName`: the name mail programs show for the sender, so a mail from `noreply@example.org` can show as
+  `Blokhut De Wildert` instead of `noreply`. `GmailRawMessage` writes `From: "Name" <address>`; without a name the header
+  is the bare address, as before.
+- `MailboxName` validates that name: 1 to 64 printable ASCII characters, no quotes or backslashes, no leading or trailing
+  space. A message with any other name is refused with an `ArgumentException`, so a name cannot add or end a header.
+
 ## [1.0.1] - 2026-12-13
 
 ### Added
