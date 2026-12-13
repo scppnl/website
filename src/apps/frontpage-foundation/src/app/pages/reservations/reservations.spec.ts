@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Meta } from '@angular/platform-browser';
-import { provideRouter, Routes, TitleStrategy } from '@angular/router';
+import { provideRouter, Router, Routes, TitleStrategy } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../../app.routes';
 import { AUTH_API_BASE_URL } from '../../auth/auth-api-config';
@@ -104,6 +104,8 @@ describe('foundation /beheer/reserveringen page', () => {
     /** Runs before the page asks for the reservations: make something fail. */
     readonly configure?: (service: FakeReservationService) => void;
     readonly session?: AuthSession;
+    /** The address the page is opened at; a reservation's own address opens that reservation. */
+    readonly url?: string;
   }
 
   async function render(options: RenderOptions = {}) {
@@ -117,7 +119,7 @@ describe('foundation /beheer/reserveringen page', () => {
         provideSessionStatus('signed-in', options.session ?? bookingManagerSession),
       ],
     });
-    harness = await RouterTestingHarness.create('/beheer/reserveringen');
+    harness = await RouterTestingHarness.create(options.url ?? '/beheer/reserveringen');
     await settle(harness);
     page = harness.routeNativeElement as HTMLElement;
   }
@@ -219,6 +221,50 @@ describe('foundation /beheer/reserveringen page', () => {
     expect(rows()).toHaveLength(4);
   });
 
+  describe('the address of a reservation', () => {
+    const address = () => TestBed.inject(Router).url;
+
+    it('is where opening a reservation goes, and the list is where closing it goes back to', async () => {
+      await render();
+      expect(address()).toBe('/beheer/reserveringen');
+
+      await open('Anna');
+      expect(address()).toBe('/beheer/reserveringen/r-anna');
+
+      await click(button('Terug'));
+      expect(address()).toBe('/beheer/reserveringen');
+      expect($('.detail__empty')).toBeTruthy();
+    });
+
+    it('opens the reservation it names, in the tab that holds it', async () => {
+      await render({ url: '/beheer/reserveringen/r-carla' });
+
+      expect(text($('app-reservation-panel h2'))).toBe('Carla Wolters');
+      expect(rows().map((row) => text(row.querySelector('.row__name')))).toEqual(['Carla Wolters']);
+      expect(rows()[0].querySelector('button')!.getAttribute('aria-current')).toBe('true');
+    });
+
+    it('opens another reservation when the address changes, and none when it goes back to the list', async () => {
+      await render({ url: '/beheer/reserveringen/r-anna' });
+      expect(text($('app-reservation-panel h2'))).toBe('Anna de Vries');
+
+      await harness.navigateByUrl('/beheer/reserveringen/r-bram');
+      await settle(harness);
+      expect(text($('app-reservation-panel h2'))).toBe('Bram Smit');
+
+      await harness.navigateByUrl('/beheer/reserveringen');
+      await settle(harness);
+      expect($('app-reservation-panel')).toBeNull();
+    });
+
+    it('says so when it names a reservation that is not there', async () => {
+      await render({ url: '/beheer/reserveringen/onbekend' });
+
+      expect(text($('#reservation-not-found'))).toBeTruthy();
+      expect($('app-reservation-panel')).toBeNull();
+    });
+  });
+
   describe('access that overlaps a reservation', () => {
     const conflict = {
       requestId: 'req-1',
@@ -250,7 +296,7 @@ describe('foundation /beheer/reserveringen page', () => {
       const panel = text($('app-reservation-panel .conflicts'));
       expect(panel).toContain('goedgekeurd');
       const link = $<HTMLAnchorElement>('app-reservation-panel .conflicts a')!;
-      expect(link.getAttribute('href')).toBe('/beheer/toegangsaanvragen?aanvraag=req-1');
+      expect(link.getAttribute('href')).toBe('/beheer/toegangsaanvragen/req-1');
     });
 
     it('names the access without a link for someone who may not open access requests', async () => {

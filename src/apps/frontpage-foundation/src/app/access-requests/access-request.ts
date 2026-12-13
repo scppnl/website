@@ -42,6 +42,8 @@ export const MAX_COMMENT_LENGTH = 1000;
 export interface ReservedPeriod {
   readonly start: string;
   readonly end: string;
+  /** The ids of the reservations that make up the period, to open them at `/beheer/reserveringen/{id}`. */
+  readonly bookingIds: readonly string[];
 }
 
 export interface AccessRequest {

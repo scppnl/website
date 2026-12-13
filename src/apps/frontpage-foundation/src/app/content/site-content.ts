@@ -787,6 +787,7 @@ export const accessRequestsPage = {
     short: 'Clubhuis verhuurd',
     text: 'Deze aanvraag is gedaan of goedgekeurd vóór de reservering. Er is niets gewijzigd; jij beslist of de toegang blijft staan.',
     periods: 'Verhuurd, met een uur ervoor en erna',
+    open: 'Reservering bekijken',
     unavailable:
       'Er kon niet worden gecontroleerd of het clubhuis in deze periode is verhuurd. Dat betekent niet dat het vrij is: kijk bij de reserveringen.',
   },

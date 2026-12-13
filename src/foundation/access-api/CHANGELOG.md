@@ -11,8 +11,9 @@ Works with booking API 1.1.2 and later, which reads `status`, `start` and `end` 
 
 ### Added
 
-- A pending or approved request that overlaps a rented period carries `reservedPeriods` (start and end only) in every answer
-  that has an `AccessRequestDto`, for the managers. Nothing is refused or changed. When the reservations cannot be read, the
+- A pending or approved request that overlaps a rented period carries `reservedPeriods` in every answer that has an
+  `AccessRequestDto`, for the managers: `start`, `end` and `bookingIds`, the ids of the reservations that make up the
+  period, so the rental team can open them. `GET /access/blocked-periods` still has start and end only. Nothing is refused or changed. When the reservations cannot be read, the
   request carries `reservedPeriodsUnavailable: true` instead, so a failed check never looks like "no warnings".
 
 ### Changed

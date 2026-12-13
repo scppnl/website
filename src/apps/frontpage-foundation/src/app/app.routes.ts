@@ -75,7 +75,14 @@ export const routes: Routes = [
         title: 'Reserveringen',
         data: { robots: 'noindex' },
         providers: [{ provide: ReservationService, useClass: HttpReservationService }],
-        loadComponent: () => import('./pages/reservations/reservations').then((m) => m.Reservations),
+        loadComponent: () =>
+          import('./pages/reservations/reservations').then((m) => m.Reservations),
+        // One component for the list and for every reservation, like the access requests: the children render nothing and the
+        // page reads which reservation is open from the child route's `reservering`.
+        children: [
+          { path: '', children: [], data: { robots: 'noindex' } },
+          { path: ':reservering', children: [], data: { robots: 'noindex' } },
+        ],
       },
     ],
   },

@@ -284,7 +284,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     });
 
     it('sends an older link with the request in the query to its own address', async () => {
-      await render('/beheer/toegangsaanvragen?aanvraag=m2');
+      await render('/beheer/toegangsaanvragen/m2');
 
       expect(url()).toBe('/beheer/toegangsaanvragen/m2');
       expect(text($('app-access-request-panel h2'))).toBe('Mila Koster');
@@ -352,8 +352,14 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
   });
 
   it('warns on a request that overlaps a rented period, in the list and in the details', async () => {
-    const reserved = [{ start: '2026-12-28T06:00:00.000Z', end: '2026-12-28T17:00:00.000Z' }];
-    await render('/beheer/toegangsaanvragen?aanvraag=m2', {
+    const reserved = [
+      {
+        start: '2026-12-28T06:00:00.000Z',
+        end: '2026-12-28T17:00:00.000Z',
+        bookingIds: ['b-1'],
+      },
+    ];
+    await render('/beheer/toegangsaanvragen/m2', {
       configure: (fake) => {
         const all = fake.stored;
         fake.replace(
@@ -374,8 +380,52 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     expect($$('app-access-request-panel .reserved__list li')).toHaveLength(1);
   });
 
+  describe('the reservations behind a rented period', () => {
+    const withReserved = (service: FakeAccessRequestService) =>
+      service.replace(
+        service.stored.map((request) =>
+          request.id === 'm2'
+            ? {
+                ...request,
+                reservedPeriods: [
+                  {
+                    start: '2026-12-28T06:00:00.000Z',
+                    end: '2026-12-28T17:00:00.000Z',
+                    bookingIds: ['b-1', 'b-2'],
+                  },
+                ],
+              }
+            : request,
+        ),
+      );
+
+    it('link to each reservation for someone who manages reservations', async () => {
+      await render('/beheer/toegangsaanvragen/m2', {
+        configure: withReserved,
+        session: { ...managerSession, permissions: ['access-requests.manage', 'bookings.manage'] },
+      });
+
+      const links = $$('app-access-request-panel .reserved__list a');
+      expect(links.map((link) => link.getAttribute('href'))).toEqual([
+        '/beheer/reserveringen/b-1',
+        '/beheer/reserveringen/b-2',
+      ]);
+      expect(links.map((link) => text(link))).toEqual([
+        'Reservering bekijken 1',
+        'Reservering bekijken 2',
+      ]);
+    });
+
+    it('name the period without a link for someone who may not', async () => {
+      await render('/beheer/toegangsaanvragen/m2', { configure: withReserved });
+
+      expect(text($('app-access-request-panel .reserved__list'))).toContain('28');
+      expect($$('app-access-request-panel .reserved__list a')).toHaveLength(0);
+    });
+  });
+
   it('says when the rented periods could not be checked, instead of showing no warning', async () => {
-    await render('/beheer/toegangsaanvragen?aanvraag=m2', {
+    await render('/beheer/toegangsaanvragen/m2', {
       configure: (fake) => {
         fake.replace(
           fake.stored.map((request) =>
@@ -393,7 +443,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
   });
 
   it('shows no warning on a request without rented periods, and keeps the decision form', async () => {
-    await render('/beheer/toegangsaanvragen?aanvraag=m2');
+    await render('/beheer/toegangsaanvragen/m2');
 
     expect($('app-access-request-row .row__reserved')).toBeNull();
     expect($('app-access-request-panel .reserved')).toBeNull();

@@ -43,8 +43,12 @@ describe('access request mapping', () => {
     });
   });
 
-  it('keeps only the start and end of the reserved periods, and leaves them out when there are none', () => {
-    const period = { start: '2026-12-28T06:00:00.000Z', end: '2026-12-28T17:00:00.000Z' };
+  it('keeps only the start, end and reservation ids of the reserved periods, and leaves them out when there are none', () => {
+    const period = {
+      start: '2026-12-28T06:00:00.000Z',
+      end: '2026-12-28T17:00:00.000Z',
+      bookingIds: ['b-1', 'b-2'],
+    };
     expect(
       toAccessRequest({ ...pending, reservedPeriods: [{ ...period, renter: 'x' } as never] })
         .reservedPeriods,

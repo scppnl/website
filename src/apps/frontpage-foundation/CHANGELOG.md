@@ -13,6 +13,9 @@ Works with access API 1.0.15 and booking API 1.1.2 and later; with older ones no
 
 - `/beheer/toegangsaanvragen` says when the rented periods of a request could not be checked, next to the existing warning
   on an overlapping request.
+- A rented period on a request links to its reservation(s) for someone with `bookings.manage`. Every reservation has its own
+  address, `/beheer/reserveringen/{id}`: opening one changes the address, a link opens it (in the tab it belongs to), and
+  the host answers it with the list page like it does for requests. Signing in does not lead back to a reservation yet.
 - `/beheer/reserveringen` marks a reservation in the list, and explains in its panel, when pending or approved access
   overlaps it. The panel links to the access request only for someone with `access-requests.manage`. When the check could
   not be done it says so, instead of showing no conflicts.

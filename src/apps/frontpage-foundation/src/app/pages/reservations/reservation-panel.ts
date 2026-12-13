@@ -11,6 +11,7 @@ import {
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { formatPeriod } from '../../access-requests/access-request-format';
+import { accessRequestLink } from '../../access-requests/access-request-links';
 import { formatLongDate, parseIsoDate } from '../../booking/price';
 import { reservationsPage } from '../../content/site-content';
 import {
@@ -70,11 +71,9 @@ import { ReservationStatusBadge } from './reservation-status-badge';
                 {{ period(conflict) }} · {{ content.conflicts.status[conflict.status] }}
                 @if (canOpenAccessRequests()) {
                   ·
-                  <a
-                    routerLink="/beheer/toegangsaanvragen"
-                    [queryParams]="{ aanvraag: conflict.requestId }"
-                    >{{ content.conflicts.open }}</a
-                  >
+                  <a [routerLink]="accessRequestLink(conflict.requestId)">{{
+                    content.conflicts.open
+                  }}</a>
                 }
               </li>
             }
@@ -280,6 +279,7 @@ export class ReservationPanel {
   });
   private readonly commentText = signal('');
 
+  protected readonly accessRequestLink = accessRequestLink;
   protected readonly period = (conflict: AccessConflict) =>
     formatPeriod(conflict.start, conflict.end);
   protected readonly source = computed(() => this.content.sources[this.reservation().source]);

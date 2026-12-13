@@ -35,6 +35,7 @@ import {
   SeriesMember,
 } from '../../access-requests/access-request-queries';
 import { accessRequestsPage } from '../../content/site-content';
+import { reservationLink } from '../../reservations/reservation-links';
 import { Icon } from '../../shared/icon/icon';
 import { AccessDecisionForm, DecisionError, ReversalPrefill } from './access-decision-form';
 import { AccessStatusBadge } from './access-status-badge';
@@ -125,7 +126,19 @@ const MAX_TIMER_MS = 2 ** 31 - 1;
           <p class="reserved__label">{{ reservedContent.periods }}</p>
           <ul class="reserved__list">
             @for (item of reserved; track item.start + item.end) {
-              <li>{{ formatPeriod(item.start, item.end) }}</li>
+              <li>
+                {{ formatPeriod(item.start, item.end) }}
+                @if (canOpenReservations()) {
+                  @for (id of item.bookingIds; track id; let index = $index) {
+                    ·
+                    <a [routerLink]="reservationLink(id)">{{
+                      item.bookingIds.length > 1
+                        ? reservedContent.open + ' ' + (index + 1)
+                        : reservedContent.open
+                    }}</a>
+                  }
+                }
+              </li>
             }
           </ul>
         </div>
@@ -298,6 +311,9 @@ export class AccessRequestPanel {
   readonly error = input<DecisionError | null>(null);
   /** The list may be out of date: nothing is saved until it was read again. */
   readonly blocked = input(false);
+  /** The manager may also manage reservations, so a reserved period links to them. */
+  readonly canOpenReservations = input(false);
+  protected readonly reservationLink = reservationLink;
 
   readonly decided = output<AccessDecisionDraft>();
   readonly reopen = output<void>();

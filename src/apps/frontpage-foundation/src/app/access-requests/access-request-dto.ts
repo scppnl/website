@@ -49,6 +49,8 @@ export type ReservedPeriodDto = {
   /** ISO 8601 instant. */
   readonly start: string;
   readonly end: string;
+  /** The booking API's ids of the reservations that make up the period: opaque, to link to them. */
+  readonly bookingIds: readonly string[];
 };
 
 export type AccessRequestDto = {
