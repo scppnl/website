@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.2.3] - 2026-12-13
+## [1.3.0] - 2026-12-13
 
 ### Changed
 
@@ -14,6 +14,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a request. The text is the same too: "Bekijk de aanvraag en keur hem goed of af op …", and a reply goes to the renter. A
   retry of a request whose mail failed links to the same reservation. `BookingEmail__ManageUrl` stays the address of the
   list. Signing in leads back to the reservation with auth API 1.1.2 and foundation site 1.2.1 or later.
+
+### Fixed
+
+- A submission id has to be a lowercase UUID to the last character. The pattern ended in `$`, which also matches before a final
+  newline, so a direct API client could store a reservation under `{uuid}\n`; the link in its mail would then end in `%0A` and
+  signing in would not lead back to it. Such an id is now answered with `400`. The site's form sends clean ids and is not
+  affected. The same pattern checks the id in the address of a read or a change: that answer is still `404`, but the id is no
+  longer looked up.
 
 ## [1.2.2] - 2026-12-13
 

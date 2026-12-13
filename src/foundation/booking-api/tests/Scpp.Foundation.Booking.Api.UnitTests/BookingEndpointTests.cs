@@ -110,6 +110,7 @@ public sealed class BookingEndpointTests
     [DataRow("submissionId", "not-a-uuid")]
     [DataRow("submissionId", "3F2B8C1E-5A4D-4E6F-9B7A-0C1D2E3F4A5B")]
     [DataRow("submissionId", "3f2b8c1e5a4d4e6f9b7a0c1d2e3f4a5b")]
+    [DataRow("submissionId", "3f2b8c1e-5a4d-4e6f-9b7a-0c1d2e3f4a5b\n")]
     [DataRow("submissionId", "../booking-requests/3f2b8c1e-5a4d-4e6f-9b7a-0c1d2e3f4a")]
     public void InvalidTextFieldIsRejectedWithoutLogging(string field, string? value)
     {
