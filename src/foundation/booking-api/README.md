@@ -409,9 +409,6 @@ sending share a 15-second deadline, after Turnstile's ten-second deadline.
    `https://developers.google.com/oauthplayground` as its authorized redirect URI.
    Under Data access, add `https://www.googleapis.com/auth/gmail.send`.
    Future contact email can use another client within the same app.
-   Also add `http://localhost:8765` as a redirect URI: with it,
-   [`infra/scripts/Set-GmailOAuthCredential.ps1 -Api booking`](../../../infra/scripts/Set-GmailOAuthCredential.ps1) does
-   steps 4 to 6 and the revision in one run, without the Playground.
 4. In [OAuth Playground](https://developers.google.com/oauthplayground), select
    **Use your own OAuth credentials** and enter that client's ID and secret. Use
    server-side flow, offline access, and consent prompting. Request **only**
