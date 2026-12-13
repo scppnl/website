@@ -8,7 +8,8 @@ internal static class ContactEmailMessage
     internal static string Create(ContactSubmission request, ContactEmailSettings settings, DateTimeOffset now)
     {
         var to = settings.Recipient(request.Source);
-        if (!MailboxAddress.IsValid(request.Email) || !MailboxAddress.IsValid(settings.From) || !MailboxAddress.IsValid(to)) {
+        var from = settings.Sender(request.Source);
+        if (!MailboxAddress.IsValid(request.Email) || !MailboxAddress.IsValid(from) || !MailboxAddress.IsValid(to)) {
             throw new ArgumentException("Invalid contact mailbox.");
         }
 
@@ -33,7 +34,7 @@ internal static class ContactEmailMessage
         var title = request.Source == "foundation" ? $"Contact stichting – {subject}" : "Contact vereniging";
         return GmailRawMessage.Create(new()
         {
-            From = settings.From, To = to, ReplyTo = request.Email, Subject = title, Text = text,
+            From = from, To = to, ReplyTo = request.Email, Subject = title, Text = text,
         }, now);
     }
 

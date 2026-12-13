@@ -1,8 +1,8 @@
 # Contact API
 
 The .NET 10 minimal API validates requests from both frontends, verifies Turnstile,
-and sends a Gmail notification from `noreply@scpp.nl`. Foundation requests go to
-`bestuur@blokhutdewildert.nl`; association requests go to `info@scpp.nl`. The visitor's validated
+and sends a Gmail notification. Foundation requests go from `noreply@blokhutdewildert.nl` to
+`bestuur@blokhutdewildert.nl`; association requests go from `noreply@scpp.nl` to `info@scpp.nl`. The visitor's validated
 email is Reply-To. HTTP 200 means Gmail accepted the notification, not guaranteed
 inbox delivery. No visitor confirmation email is sent.
 
@@ -62,8 +62,8 @@ Create a separate development widget (see below), then configure its secret thro
 your local secret manager or environment as `CONTACT_TURNSTILE_SECRET_KEY`. Set
 `Turnstile__AllowedHostnames__0=localhost` and optionally index `1` to `127.0.0.1`.
 Do not put real secrets in committed appsettings or shell command arguments.
-Email settings are also required in Development: configure `ContactEmail__From`,
-`ContactEmail__FoundationTo`, `ContactEmail__AssociationTo`, and
+Email settings are also required in Development: configure `ContactEmail__FoundationFrom`,
+`ContactEmail__AssociationFrom`, `ContactEmail__FoundationTo`, `ContactEmail__AssociationTo`, and
 `CONTACT_GMAIL_OAUTH_JSON` through a local secret manager/environment, using a
 separate authorized test mailbox and test recipients. Tests stub Google services.
 
@@ -311,12 +311,20 @@ Terraform already manages `contact-gmail-oauth`, its attachment as
 `contact-api-runtime@websites-514515.iam.gserviceaccount.com`. It also configures:
 
 ```text
-ContactEmail__From=noreply@scpp.nl
+ContactEmail__FoundationFrom=noreply@blokhutdewildert.nl
+ContactEmail__AssociationFrom=noreply@scpp.nl
 ContactEmail__FoundationTo=bestuur@blokhutdewildert.nl
 ContactEmail__AssociationTo=info@scpp.nl
 ```
 
-Startup validates all three mailbox settings and the JSON fields `client_id`,
+The earlier single `ContactEmail__From` is no longer read: the host does not start without both `*From` settings, so apply
+Terraform before deploying the image.
+
+There is one credential, authorized as `noreply@scpp.nl`. Gmail sends as the authorized mailbox, so
+`noreply@blokhutdewildert.nl` must be a verified "Send mail as" alias of it (Gmail settings, Accounts). Without the alias
+Gmail does not fail: it sends foundation mails from `noreply@scpp.nl`. Always check the From header of a received mail.
+
+Startup validates all four mailbox settings and the JSON fields `client_id`,
 `client_secret`, and `refresh_token`. It does not test credentials against Google.
 No credential value belongs in GitHub Actions, images or Terraform state.
 
@@ -336,8 +344,8 @@ No credential value belongs in GitHub Actions, images or Terraform state.
    outbound HTTPS to `oauth2.googleapis.com` and `gmail.googleapis.com`.
 4. From a frontend running on an allowed CORS/Turnstile hostname and configured to
    use the deployed API, verify one controlled foundation request arrives only in
-   `bestuur@blokhutdewildert.nl` and one association request only in `info@scpp.nl`, both from
-   `noreply@scpp.nl`. Check content, accents and Reply-To.
+   `bestuur@blokhutdewildert.nl`, from `noreply@blokhutdewildert.nl`, and one association request only in
+   `info@scpp.nl`, from `noreply@scpp.nl`. Check the From header, content, accents and Reply-To.
 5. Enable both production contact pages with `CONTACT_API_BASE_URL` and a websites-only
    rebuild as above. No additional GitHub email credential secret is needed.
 
