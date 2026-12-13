@@ -60,6 +60,11 @@ One access request of the manager page is also accepted, so a link to it survive
 an access request id). The id is matched character by character, so a query, fragment, extra
 slash, dot, percent escape or other character is not accepted.
 
+One reservation of the manager page is accepted in the same way: `/beheer/reserveringen/` directly
+followed by a lowercase UUID (`8-4-4-4-12` hexadecimal digits with hyphens, the shape of a
+reservation id). Uppercase digits, braces, a missing or moved hyphen and anything after the id are
+not accepted.
+
 Anything else, such as an absolute or protocol-relative URL, another path, a different case or a
 trailing slash, a repeated parameter or an empty value, is ignored without an error and the
 visitor lands on `Auth:PostSignInPath`. The accepted page is kept in the encrypted flow cookie,

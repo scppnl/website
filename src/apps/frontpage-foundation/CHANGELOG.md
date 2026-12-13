@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.1] - 2026-12-13
+
+Works with auth API 1.1.2 and later; with an older one, signing in still leads to the list of reservations.
+
+### Fixed
+
+- Signing in leads back to the reservation that was open: a signed-out visitor who opens `/beheer/reserveringen/{id}` comes
+  back to that reservation, and so does the "log opnieuw in" link of the reservations page when the session ended while
+  one was open. Until now both led to the list. The auth API accepts a reservation address (a lowercase UUID) as a return page.
+
 ## [1.2.0] - 2026-12-13
 
 Works with access API 1.1.0 and booking API 1.2.0 and later; with older ones no warnings are shown.

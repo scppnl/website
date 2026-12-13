@@ -27,8 +27,19 @@ export const ACCESS_REQUEST_RETURN_PREFIX = '/beheer/toegangsaanvragen/';
 /** An access request id: exactly 20 ASCII letters and digits, like the ids the access API makes. */
 const ACCESS_REQUEST_ID = /^[A-Za-z0-9]{20}$/;
 
+/**
+ * One reservation of the manager page is a landing page too: this prefix and the id of the reservation. The auth API accepts the
+ * same shape (`AuthSettings.ReservationReturnPrefix`; `eng/return-pages.test.mjs` checks that the prefix and the id shape are the same).
+ */
+export const RESERVATION_RETURN_PREFIX = '/beheer/reserveringen/';
+
+/** A reservation id: a lowercase UUID, like the ids the booking API accepts. */
+const RESERVATION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
 export type ReturnPath =
-  (typeof RETURN_PATHS)[number] | `${typeof ACCESS_REQUEST_RETURN_PREFIX}${string}`;
+  | (typeof RETURN_PATHS)[number]
+  | `${typeof ACCESS_REQUEST_RETURN_PREFIX}${string}`
+  | `${typeof RESERVATION_RETURN_PREFIX}${string}`;
 
 /** The page the lock access form lives on, which `/inloggen` words its sign-in prompt for. */
 export const LOCK_ACCESS_PATH: ReturnPath = '/toegang-aanvragen';
@@ -38,7 +49,9 @@ export function isReturnPath(value: unknown): value is ReturnPath {
   return (
     RETURN_PATHS.some((path) => path === value) ||
     (value.startsWith(ACCESS_REQUEST_RETURN_PREFIX) &&
-      ACCESS_REQUEST_ID.test(value.slice(ACCESS_REQUEST_RETURN_PREFIX.length)))
+      ACCESS_REQUEST_ID.test(value.slice(ACCESS_REQUEST_RETURN_PREFIX.length))) ||
+    (value.startsWith(RESERVATION_RETURN_PREFIX) &&
+      RESERVATION_ID.test(value.slice(RESERVATION_RETURN_PREFIX.length)))
   );
 }
 
