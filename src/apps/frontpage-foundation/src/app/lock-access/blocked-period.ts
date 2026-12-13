@@ -30,13 +30,22 @@ const clock = new Intl.DateTimeFormat('nl-NL', {
   hourCycle: 'h23',
 });
 
+/** The periods a request from `start` to `end` shares time with. Touching is not sharing. */
+export function overlappingBlockedPeriods(
+  periods: readonly BlockedPeriod[],
+  start: Date,
+  end: Date,
+): readonly BlockedPeriod[] {
+  return periods.filter((period) => start < period.end && period.start < end);
+}
+
 /** Whether a request from `start` to `end` shares time with one of the periods. Touching is not sharing. */
 export function overlapsBlockedPeriod(
   periods: readonly BlockedPeriod[],
   start: Date,
   end: Date,
 ): boolean {
-  return periods.some((period) => start < period.end && period.start < end);
+  return overlappingBlockedPeriods(periods, start, end).length > 0;
 }
 
 /**
