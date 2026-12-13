@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Text.Json;
 
 namespace Scpp.Shared.Gmail;
 
@@ -40,7 +41,7 @@ public sealed class GmailTokenProvider(IHttpClientFactory clients, GmailCredenti
         });
         using var response = await client.PostAsync("https://oauth2.googleapis.com/token", body, cancellationToken);
         if (!response.IsSuccessStatusCode) {
-            throw new GmailDeliveryException("oauth-rejected");
+            throw new GmailDeliveryException(await ReadFailureCategoryAsync(response, cancellationToken));
         }
 
         var token = await response.Content.ReadFromJsonAsync(GmailJsonContext.Default.GmailTokenResponse, cancellationToken);
@@ -52,6 +53,17 @@ public sealed class GmailTokenProvider(IHttpClientFactory clients, GmailCredenti
         accessToken = token.AccessToken;
         refreshAt = clock.GetUtcNow().AddSeconds(token.ExpiresIn - 60);
         return accessToken;
+    }
+
+    private static async Task<string> ReadFailureCategoryAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        try {
+            var failure = await response.Content.ReadFromJsonAsync(GmailJsonContext.Default.GmailTokenErrorResponse, cancellationToken);
+            return GmailOAuthFailure.Categorize(failure?.Error);
+        } catch (Exception exception) when (exception is JsonException or NotSupportedException) {
+            // An unreadable body (not JSON, or another content type) is still a refusal; the category just cannot say why.
+            return GmailOAuthFailure.Rejected;
+        }
     }
 
     internal async Task InvalidateAsync(string rejectedToken, CancellationToken cancellationToken)

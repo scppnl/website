@@ -55,6 +55,28 @@ public sealed class GmailSenderTests
     }
 
     [TestMethod]
+    [DataRow(400, "{\"error\":\"invalid_grant\",\"error_description\":\"secret text\"}", "oauth-rejected-invalid-grant")]
+    [DataRow(401, "{\"error\":\"invalid_client\",\"error_description\":\"secret text\"}", "oauth-rejected-invalid-client")]
+    [DataRow(400, "{\"error\":\"unauthorized_client\"}", "oauth-rejected-unauthorized-client")]
+    [DataRow(400, "{\"error\":\"something_new\",\"error_description\":\"secret text\"}", "oauth-rejected")]
+    [DataRow(400, "{\"error\":\"secret text\"}", "oauth-rejected")]
+    [DataRow(400, "{}", "oauth-rejected")]
+    [DataRow(400, "null", "oauth-rejected")]
+    [DataRow(400, "not-json", "oauth-rejected")]
+    [DataRow(400, "", "oauth-rejected")]
+    [DataRow(503, "<html>secret text</html>", "oauth-rejected")]
+    public async Task RefusedTokenRequestsNameOnlyAKnownErrorCode(int status, string body, string category)
+    {
+        using var stub = new GmailHttpStub { OAuthStatus = (HttpStatusCode)status, OAuthResponse = body };
+
+        var result = await SendAsync(stub);
+        Assert.IsFalse(result.Accepted);
+        Assert.AreEqual(category, result.FailureCategory);
+        Assert.IsTrue(result.SafeToRetry);
+        Assert.HasCount(1, stub.Requests);
+    }
+
+    [TestMethod]
     [DataRow(true, "not-json", "invalid-response")]
     [DataRow(true, "null", "oauth-invalid-response")]
     [DataRow(true, "{}", "oauth-invalid-response")]

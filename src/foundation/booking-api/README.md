@@ -495,7 +495,10 @@ projects and requires unused tags for every API it publishes.
 
 On `503`, the form retains its values and requires a fresh Turnstile token. Operational
 warnings log only `FailureCategory` (OAuth rejection, Gmail rejection, Gmail 401,
-network, timeout, or invalid response); provider bodies and tokens are never logged
+network, timeout, or invalid response). An OAuth rejection names Google's reason when it is a known one:
+`oauth-rejected-invalid-grant` means the refresh token expired or was revoked (repeat the mailbox consent and upload a
+new secret version), `oauth-rejected-invalid-client` means the OAuth client is gone or its secret is wrong (check the
+client and the secret), and plain `oauth-rejected` means Google gave no known reason; provider bodies and tokens are never logged
 or returned. A Gmail 401 invalidates only the rejected cached token, allowing the
 next submission to acquire a fresh one; the API does not retry the failed email.
 Use Cloud Run request/error logs and these warnings to investigate persistent failures.
