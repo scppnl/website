@@ -113,9 +113,16 @@ describe("registration form", () => {
         expect(button().getAttribute("aria-describedby")).toBe("registration-unavailable");
         expect(host.querySelector<HTMLAnchorElement>("#registration-unavailable a")!.href).toContain("docs.google.com/forms");
         expect(host.querySelector("app-turnstile")).toBeNull();
+        const notice = host.querySelector(".registration-notice")!;
+        expect(notice.querySelector("a")!.href).toContain("docs.google.com/forms");
+        expect(notice.compareDocumentPosition(input("registrationDate")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         submit();
         await fixture.whenStable();
         http.expectNone(url);
+        // A refused submission must not mark the untouched fields as invalid.
+        expect(input("section-bevers").hasAttribute("aria-invalid")).toBe(false);
+        expect(input("city").hasAttribute("aria-invalid")).toBe(false);
+        expect([...host.querySelectorAll(".registration-error")].map(error => error.id)).toEqual(["lastName-error"]);
     });
 
     it("requires bank details for direct debit and clears them for invoices", async () => {

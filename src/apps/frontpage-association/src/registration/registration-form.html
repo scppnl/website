@@ -1,5 +1,10 @@
 <form class="registration-sheet" [formGroup]="form" (ngSubmit)="submit()" method="post" novalidate
     [attr.aria-busy]="status() === 'pending' ? 'true' : null">
+    @if (!available && !preview) {
+        <p class="registration-notice" role="note">Let op: dit formulier kun je hier nog niet versturen en wat je invult
+            wordt niet overgenomen in het huidige inschrijfformulier. Wil je je nu aanmelden, ga dan direct naar het
+            <a [href]="googleForm">huidige inschrijfformulier</a> en vul daar je gegevens in.</p>
+    }
     <fieldset class="registration-controls" [disabled]="!ready() || status() === 'pending'">
         <legend class="registration-sr">Inschrijfformulier</legend>
 
