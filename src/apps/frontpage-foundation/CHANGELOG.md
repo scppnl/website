@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.3] - 2026-12-13
+
+### Fixed
+
+- On phones, the dagdeel cards on `/reserveren` keep their text inside the card. "Niet beschikbaar" on a taken dagdeel
+  wraps onto two lines and the times break after the dash, instead of running over the next card. On screens up to
+  375px wide the three cards stack as rows, because three columns are too tight for the label there.
+
 ## [1.2.2] - 2026-12-13
 
 Works with access API 1.0.14 and later, like 1.1.1.

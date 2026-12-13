@@ -80,7 +80,7 @@
                 <input type="checkbox" [formControlName]="part.id" />
                 <span class="daypart-card__text">
                   <strong>{{ part.label }}</strong>
-                  <span>{{ part.from }} – {{ part.to }}</span>
+                  <span>{{ part.from }}&nbsp;– {{ part.to }}</span>
                   @if (isTaken(part.id)) {
                     <span class="daypart-card__taken">{{ content.daypartTaken }}</span>
                   }
