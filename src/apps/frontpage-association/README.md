@@ -79,9 +79,10 @@ visitor as Reply-To. Success follows Gmail acceptance. Development uses
 then run CI on `main` with `sites_only=true` to rebuild both sites. Empty URL or
 Turnstile configuration disables submission; failures retain input for a fresh-token retry. See the [contact API guide](../../shared/contact-api/README.md) for local startup, validation, configuration and logging behavior.
 
-The `/inschrijven` page links to the current Google Form. The new form is disabled
-in production and can be used to check validation in development with `npm start`.
-The development preview checks values locally. Registration tests mock responses
+The `/inschrijven` page links to the current Google Form. The new form can be filled in and
+validated in every build, but its submit button stays disabled in production until submission is
+enabled (see below); a note beside it refers to the Google Form. In development (`npm start`) the
+button checks the values locally without sending them. Registration tests mock responses
 from the future `POST /registrations` endpoint at the existing contact API origin.
 
 Once the endpoint is deployed and verified through the gateway, set the

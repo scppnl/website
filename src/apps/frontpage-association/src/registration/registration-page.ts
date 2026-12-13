@@ -1,6 +1,7 @@
 import { afterNextRender, Component, DestroyRef, ElementRef, inject, signal } from "@angular/core";
 import { ViewportScroller } from "@angular/common";
 import { RegistrationForm } from "./registration-form";
+import { googleFormUrl } from "./google-form";
 import { RegistrationService } from "./registration.service";
 
 @Component({
@@ -13,7 +14,7 @@ export class RegistrationPage {
     private readonly destroy = inject(DestroyRef);
     private readonly scroller = inject(ViewportScroller);
     protected readonly available = inject(RegistrationService).available;
-    protected readonly googleForm = "https://docs.google.com/forms/d/e/1FAIpQLScV7EylRfBeqCBamDq-Ydwn9sUEsPExsJdEM1yokd6TAlmDSQ/viewform";
+    protected readonly googleForm = googleFormUrl;
 
     protected readonly sections = [
         { id: "inschrijving", label: "Inschrijving" },

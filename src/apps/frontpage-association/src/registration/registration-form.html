@@ -1,6 +1,6 @@
 <form class="registration-sheet" [formGroup]="form" (ngSubmit)="submit()" method="post" novalidate
     [attr.aria-busy]="status() === 'pending' ? 'true' : null">
-    <fieldset class="registration-controls" [disabled]="!ready() || (!available && !preview) || status() === 'pending'">
+    <fieldset class="registration-controls" [disabled]="!ready() || status() === 'pending'">
         <legend class="registration-sr">Inschrijfformulier</legend>
 
         <fieldset class="registration-block" id="inschrijving" tabindex="-1">
@@ -169,6 +169,7 @@
                 [attr.role]="status() === 'error' ? 'alert' : 'status'">{{ feedback() }}</p>
         }
         <button type="submit" class="button dark"
+            [attr.aria-describedby]="!available && !preview ? 'registration-unavailable' : null"
             [disabled]="!ready() || status() === 'pending' || (available ? !token() : !preview)">
             @if (status() === "pending") { Bezig met versturen… }
             @else if (preview && !available) { Gegevens controleren }
@@ -176,6 +177,10 @@
             @else { Inschrijving versturen }
             <span aria-hidden="true">↗</span>
         </button>
+        @if (!available && !preview) {
+            <p class="registration-hint registration-unavailable" id="registration-unavailable">Versturen via deze website kan
+                nog niet. Meld je aan via het <a [href]="googleForm">huidige inschrijfformulier</a>.</p>
+        }
     </div>
 </form>
 

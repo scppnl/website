@@ -5,7 +5,7 @@ import { apiBody, apiErrorBody } from "../api/api-response-testing";
 import { CONTACT_API_BASE_URL } from "../contact/contact-api-config";
 import { TURNSTILE_SITE_KEY, TurnstileLoader, WidgetOptions } from "../contact/turnstile-loader";
 import { RegistrationForm } from "./registration-form";
-import { REGISTRATION_SUBMISSIONS_ENABLED } from "./registration.service";
+import { REGISTRATION_PREVIEW, REGISTRATION_SUBMISSIONS_ENABLED } from "./registration.service";
 
 const url = "https://api.blokhutdewildert.nl/registrations";
 
@@ -85,6 +85,36 @@ describe("registration form", () => {
         submit();
         await fixture.whenStable();
         expect(host.querySelector("app-turnstile")).toBeNull();
+        http.expectNone(url);
+    });
+
+    it("lets visitors fill in the form while submission is disabled", async () => {
+        TestBed.overrideProvider(REGISTRATION_SUBMISSIONS_ENABLED, { useValue: false });
+        TestBed.overrideProvider(REGISTRATION_PREVIEW, { useValue: false });
+        const { fixture, host, input, button, set, choose, submit, http } = await setup();
+        expect(host.querySelector<HTMLFieldSetElement>("fieldset.registration-controls")!.disabled).toBe(false);
+
+        set("firstName", "Sam");
+        expect(input("firstName").value).toBe("Sam");
+        input("lastName").dispatchEvent(new Event("blur"));
+        input("lastName").focus();
+        input("lastName").blur();
+        await fixture.whenStable();
+        expect(input("lastName").getAttribute("aria-invalid")).toBe("true");
+
+        choose("directDebit-true");
+        await fixture.whenStable();
+        set("iban", "nl91 abna 0417 1643 00");
+        input("iban").dispatchEvent(new Event("blur"));
+        await fixture.whenStable();
+        expect(input("iban").value).toBe("NL91ABNA0417164300");
+
+        expect(button().disabled).toBe(true);
+        expect(button().getAttribute("aria-describedby")).toBe("registration-unavailable");
+        expect(host.querySelector<HTMLAnchorElement>("#registration-unavailable a")!.href).toContain("docs.google.com/forms");
+        expect(host.querySelector("app-turnstile")).toBeNull();
+        submit();
+        await fixture.whenStable();
         http.expectNone(url);
     });
 
