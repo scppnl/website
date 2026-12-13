@@ -97,6 +97,18 @@ public sealed class ManagerBookingTests
     }
 
     [TestMethod]
+    public async Task ASubmissionIdWithATrailingNewlineIs400()
+    {
+        await using var api = await ManagementApi.StartAsync();
+
+        // `$` in a pattern matches before a final newline: the id would be stored, and the link in the mail would end in %0A.
+        using var response = await api.SendAsync(HttpMethod.Post, "/bookings", Body(submissionId: SubmissionId + "\\n"), TestTokens.Karin());
+
+        Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.IsEmpty(api.Firestore.Ids("booking-requests"));
+    }
+
+    [TestMethod]
     public async Task AReservationAddedAsApprovedTakesItsDayparts()
     {
         await using var api = await ManagementApi.StartAsync();

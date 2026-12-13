@@ -140,7 +140,7 @@ internal sealed class BookingEndpoint(BookingRequestValidator validator, ILogger
     {
         var sent = false;
         try {
-            sent = await emailSender.SendAsync(request, cancellationToken);
+            sent = await emailSender.SendAsync(request, claimed.Booking.Id, cancellationToken);
         } finally {
             if (!sent) {
                 await ReleaseClaimAsync(claimed);

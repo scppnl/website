@@ -31,7 +31,8 @@ public sealed class GmailHostTests
         await app.StartAsync();
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
         // Dotless addresses remain accepted, as in the original API and Angular form.
-        foreach (var (address, submissionId) in new[] { ("renter@example.org", "3f2b8c1e-5a4d-4e6f-9b7a-0c1d2e3f4a5b"), ("renter@localhost", "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d") })
+        var submissions = new[] { ("renter@example.org", "3f2b8c1e-5a4d-4e6f-9b7a-0c1d2e3f4a5b"), ("renter@localhost", "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d") };
+        foreach (var (address, submissionId) in submissions)
         {
             using var response = await client.PostAsJsonAsync("/bookings", new BookingRequestDto {
                 Name = "Test Renter", Email = address, Building = "groot", GroupType = "family",
@@ -44,5 +45,13 @@ public sealed class GmailHostTests
         Assert.HasCount(2, gmail.Requests);
         Assert.IsTrue(gmail.Requests.All(request => request.Url == "https://gmail.googleapis.com/gmail/v1/users/me/messages/send" && request.Authorization == "Bearer access"));
         Assert.AreEqual(2, verification.Calls);
+
+        // Each mail links to its own reservation, through the production sender and template.
+        var sent = gmail.Requests.ToArray();
+        for (var index = 0; index < submissions.Length; index++)
+        {
+            StringAssert.Contains(GmailSentMessage.Text(sent[index].Body),
+                $"op {ManagementHost.ManageUrl}/{submissions[index].Item2}\r\n");
+        }
     }
 }

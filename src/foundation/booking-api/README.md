@@ -91,7 +91,7 @@ See the [infra guide](../../../infra/README.md#firestore).
 The management routes need the auth API's tokens, so the API also reads `Booking__Auth__Issuer` and
 `Booking__Auth__Audience` (the auth API's origin and this API's origin, as bare HTTPS origins), `Booking__ManagePermission`
 (`bookings.manage`) and `BookingEmail__ManageUrl` (the HTTPS URL of the management page, which the mail to the rental team
-links to). Terraform sets them, and the auth API must grant the permission. Without them the API does not start: **apply
+links to one reservation below). Terraform sets them, and the auth API must grant the permission. Without them the API does not start: **apply
 Terraform before the image that needs them is deployed**. See [Managing reservations](#managing-reservations).
 
 Settings are required at startup in every environment. Outside Development,
@@ -313,7 +313,8 @@ the same moment can mail twice; there is no claim for this mail. When the mail w
 history failed (tried once more), the answer still says `notified: true`, so the page does not offer a retry; if storage
 could not be updated, a later read shows `notified: false` and a retry could mail again, which is the one known edge.
 
-The mail to the rental team about a new request links to `BookingEmail:ManageUrl`.
+The mail to the rental team about a new request links to the reservation: `BookingEmail:ManageUrl` and the booking id, `{ManageUrl}/{id}`
+(`https://blokhutdewildert.nl/beheer/reserveringen/{id}`), the way the access API's mail links to a request.
 
 ### Retention
 
