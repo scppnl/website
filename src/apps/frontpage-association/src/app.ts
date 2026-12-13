@@ -43,4 +43,25 @@ const groups=[
 @Component({selector:'app-root',standalone:true,imports:[RouterOutlet,RouterLink,RouterLinkActive],template:`<a class="skip-link" href="#main">Ga naar inhoud</a><header class="site-header"><div class="wrap header-inner"><a class="brand" routerLink="/" aria-label="Scouting Petrus en Paulus – home"><img src="/assets/SCPP-logo-1.png" alt=""><span>Scouting<strong>Petrus & Paulus</strong></span></a><button class="menu-button" (click)="menuOpen.set(!menuOpen())" [attr.aria-expanded]="menuOpen()" aria-controls="main-navigation">{{menuOpen()?'Sluiten ✕':'Menu ☰'}}</button><nav id="main-navigation" [class.open]="menuOpen()" aria-label="Hoofdnavigatie"><a routerLink="/" [routerLinkActiveOptions]="{exact:true}" routerLinkActive="active">Home</a><a routerLink="/" fragment="over-ons">Over ons</a><a routerLink="/speltakken" routerLinkActive="active">Speltakken</a><a routerLink="/verhuur" routerLinkActive="active">Verhuur</a><a routerLink="/contact" routerLinkActive="active">Contact</a><a class="button dark nav-cta" routerLink="/contact">Kom kennismaken <span>↗</span></a></nav></div></header><main id="main" tabindex="-1"><router-outlet /></main><footer><div class="wrap footer-main"><a class="brand" routerLink="/"><img src="/assets/SCPP-logo-1.png" alt=""><span>Scouting<strong>Petrus & Paulus</strong></span></a><div><strong>Hier begint het avontuur</strong><p>Huijbergsebaan 415<br>4624 RG Bergen op Zoom</p></div><div class="footer-links"><a routerLink="/speltakken">Speltakken</a><a routerLink="/verhuur">Verhuur</a><a routerLink="/downloads">Downloads</a><a routerLink="/contact">Contact</a><a routerLink="/inschrijven">Inschrijven</a></div><div class="footer-links"><a href="https://www.facebook.com/scppnl/" target="_blank" rel="noopener">Facebook ↗</a><a href="https://www.instagram.com/scpp.nl/" target="_blank" rel="noopener">Instagram ↗</a></div></div><div class="wrap footer-bottom"><span>© {{year()}} Scouting Petrus & Paulus</span><span>Al sinds 1954. Voor het avontuur van morgen.</span></div></footer>`})
 export class App { menuOpen=signal(false);private date=currentDate();year=computed(()=>this.date().year);constructor(){inject(Router).events.subscribe(event=>{if(event instanceof NavigationEnd){this.menuOpen.set(false);}});} }
 @Component({standalone:true,imports:[RouterLink],template:`<section class="wrap section"><h1>Pagina niet gevonden</h1><p>Deze pagina bestaat niet (meer).</p><a class="button dark" routerLink="/">Naar de homepage</a></section>`}) class NotFoundPage {}
-export const appConfig = {providers:[provideHttpClient(),provideClientHydration(withEventReplay()),provideRouter([{path:'',component:HomePage},{path:'speltakken',component:GroupsPage},{path:'verhuur',component:RentalPage},{path:'contact',component:ContactPage},{path:'inschrijven',title:'Inschrijfformulier · Scouting Petrus & Paulus',loadComponent:()=>import('./registration/registration-page').then(page=>page.RegistrationPage)},{path:'downloads',component:DocumentsPage},{path:'404',component:NotFoundPage},{path:'**',component:NotFoundPage}],withInMemoryScrolling({scrollPositionRestoration:'enabled',anchorScrolling:'enabled'}))]};
+const siteTitle = 'Scouting Petrus & Paulus · Het avontuur begint buiten';
+
+export const appConfig = {
+    providers: [
+        provideHttpClient(),
+        provideClientHydration(withEventReplay()),
+        provideRouter([
+            { path: '', component: HomePage, title: siteTitle },
+            { path: 'speltakken', component: GroupsPage, title: siteTitle },
+            { path: 'verhuur', component: RentalPage, title: siteTitle },
+            { path: 'contact', component: ContactPage, title: siteTitle },
+            {
+                path: 'inschrijven',
+                title: 'Inschrijfformulier · Scouting Petrus & Paulus',
+                loadComponent: () => import('./registration/registration-page').then(page => page.RegistrationPage),
+            },
+            { path: 'downloads', component: DocumentsPage, title: siteTitle },
+            { path: '404', component: NotFoundPage, title: siteTitle },
+            { path: '**', component: NotFoundPage, title: siteTitle },
+        ], withInMemoryScrolling({ scrollPositionRestoration: 'enabled', anchorScrolling: 'enabled' })),
+    ],
+};

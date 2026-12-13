@@ -68,6 +68,11 @@
                             }
                         </div>
                         @if (error) { <p class="registration-error" [id]="key + '-error'">{{ error }}</p> }
+                        @if (!guardian.required) {
+                            <button type="button" class="text-link relationship-clear"
+                                aria-label="Wis keuze voor de relatie van ouder / verzorger 2"
+                                (click)="guardian.relationship.reset()">Wis keuze</button>
+                        }
                     </fieldset>
                     @for (field of guardian.contact; track field.key) {
                         <ng-container [ngTemplateOutlet]="textField" [ngTemplateOutletContext]="{ $implicit: field }" />

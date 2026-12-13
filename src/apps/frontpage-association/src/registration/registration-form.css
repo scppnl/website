@@ -207,6 +207,12 @@ h3 small { font: 450 14px "DM Sans", sans-serif; color: var(--muted); }
 input[aria-invalid="true"], textarea[aria-invalid="true"],
 .registration-choice:has([aria-invalid="true"]) { border-color: #9b3525; }
 
+.relationship-clear {
+    margin-top: 8px;
+    background: transparent;
+    border-width: 0 0 1px;
+}
+
 .registration-actions {
     border-top: 1px solid var(--line);
     padding: 26px 0 32px;

@@ -1,3 +1,4 @@
+import { Title } from "@angular/platform-browser";
 import { TestBed } from "@angular/core/testing";
 import { RouterTestingHarness } from "@angular/router/testing";
 import { appConfig } from "../app";
@@ -13,6 +14,18 @@ describe("association registration page", () => {
         );
         expect(page.querySelector("app-turnstile")).toBeNull();
         expect(page.querySelector('.registration-index a[href="/inschrijven#contributie"]')).toBeTruthy();
+    });
+
+    it("restores the site title when leaving the registration page", async () => {
+        TestBed.configureTestingModule({ providers: appConfig.providers });
+        const title = TestBed.inject(Title);
+        const harness = await RouterTestingHarness.create("/speltakken");
+        const siteTitle = "Scouting Petrus & Paulus · Het avontuur begint buiten";
+        expect(title.getTitle()).toBe(siteTitle);
+        await harness.navigateByUrl("/inschrijven");
+        expect(title.getTitle()).toBe("Inschrijfformulier · Scouting Petrus & Paulus");
+        await harness.navigateByUrl("/contact");
+        expect(title.getTitle()).toBe(siteTitle);
     });
 
     it.each(["/speltakken", "/contact"])("links to /inschrijven from %s", async (route) => {

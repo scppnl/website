@@ -124,6 +124,29 @@ describe("registration form", () => {
         expect(resetWidget).toHaveBeenCalledOnce();
     });
 
+    it("lets a parent undo the optional second guardian relationship and submit without guardian 2", async () => {
+        const { fixture, host, input, choose, fill, submit, http } = await setup();
+        widgetOptions.callback("token-1");
+        fill();
+        choose("guardian2.relationship-ouder");
+        submit();
+        await fixture.whenStable();
+        expect(input("guardian2.name").getAttribute("aria-invalid")).toBe("true");
+        http.expectNone(url);
+
+        host.querySelector<HTMLButtonElement>(".relationship-clear")!.click();
+        await fixture.whenStable();
+        expect((input("guardian2.relationship-ouder") as HTMLInputElement).checked).toBe(false);
+        expect(input("guardian2.name").hasAttribute("aria-invalid")).toBe(false);
+        expect(input("firstName").value).toBe(" Sam ");
+
+        submit();
+        const request = http.expectOne(url);
+        expect(request.request.body).not.toHaveProperty("guardian2");
+        request.flush(apiBody());
+        await fixture.whenStable();
+    });
+
     it("requires the declaration and sends normalized bank details and guardian 2 data", async () => {
         const { fixture, input, choose, set, fill, submit, http } = await setup();
         widgetOptions.callback("token-1");
