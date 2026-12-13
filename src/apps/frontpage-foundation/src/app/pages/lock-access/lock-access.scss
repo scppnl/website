@@ -231,6 +231,11 @@ legend,
   font-size: 0.9375rem;
 }
 
+/* The section is the target of the error summary's link; while nothing is shown it takes back the form's gap above it. */
+.blocked:not(:has(.reserved, .blocked__failed)) {
+  margin-top: -0.75rem;
+}
+
 .blocked {
   display: flex;
   flex-direction: column;
@@ -240,22 +245,25 @@ legend,
     outline: none;
   }
 
-  h3,
   p {
     margin: 0;
   }
 }
 
-.blocked__list {
+/* After a failed submit: the warning is the reason the request was not sent. */
+.reserved.reserved--error {
+  border-color: var(--color-error);
+  background: var(--color-rejected-bg);
+  color: var(--color-rejected);
+}
+
+.reserved__list {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  max-height: 12rem;
-  margin: 0;
-  padding: 0.75rem 1rem 0.75rem 2rem;
-  overflow-y: auto;
-  border: 1px solid var(--color-border);
-  border-radius: 0.75rem;
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
@@ -279,7 +287,8 @@ legend,
   margin-top: -1.75rem;
 }
 
-.late {
+.late,
+.reserved {
   display: flex;
   align-items: flex-start;
   gap: 0.75rem;
@@ -298,7 +307,8 @@ legend,
     margin: 0;
   }
 
-  .late__title {
+  .late__title,
+  .reserved__title {
     margin-bottom: 0.25rem;
     font-weight: 700;
   }

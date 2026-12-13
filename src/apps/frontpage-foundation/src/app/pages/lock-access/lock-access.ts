@@ -27,7 +27,7 @@ import {
   BlockedPeriod,
   formatBlockedPeriod,
   MAX_BLOCKED_RANGE_DAYS,
-  overlapsBlockedPeriod,
+  overlappingBlockedPeriods,
 } from '../../lock-access/blocked-period';
 import { BlockedPeriodsService } from '../../lock-access/blocked-periods.service';
 import { LockAccessRequest, LockId } from '../../lock-access/lock-access-request';
@@ -119,12 +119,25 @@ export class LockAccess {
   /** The times in which the clubhouse is rented, from today to `loadedTo`. */
   protected readonly blocked = signal<readonly BlockedPeriod[]>([]);
   protected readonly blockedState = signal<BlockedState>('loading');
-  protected readonly blockedLines = computed(() =>
-    this.blocked().map((period) => ({
-      key: period.start.getTime(),
-      text: formatBlockedPeriod(period),
-    })),
-  );
+  /**
+   * Shown while the chosen period shares time with a rental, or the access API refused it as rented: only the rented times that
+   * overlap it, never the whole schedule. `null` while the period is free, not yet filled in, or the clubhouse is not rented in it.
+   */
+  protected readonly reservedWarning = computed(() => {
+    const { period } = this.value();
+    const start = clubhouseInstant(period.startDate, period.startTime);
+    const end = clubhouseInstant(period.endDate, period.endTime);
+    if (!start || !end || end <= start) {
+      return null;
+    }
+    const lines = overlappingBlockedPeriods(this.blocked(), start, end).map((blocked) => ({
+      key: blocked.start.getTime(),
+      text: formatBlockedPeriod(blocked),
+    }));
+    return lines.length > 0 || this.refusedPeriod() === LockAccess.periodKey(period)
+      ? { lines }
+      : null;
+  });
   /** The last clubhouse day the blocked periods cover, or the one being loaded; `''` before the first load. */
   private loadedTo = '';
   /** Counts the loads, so only the latest one counts when they overtake each other. */
@@ -328,7 +341,7 @@ export class LockAccess {
       end &&
       !errors.start &&
       !errors.end &&
-      (overlapsBlockedPeriod(this.blocked(), start, end) ||
+      (overlappingBlockedPeriods(this.blocked(), start, end).length > 0 ||
         this.refusedPeriod() === LockAccess.periodKey(period))
     ) {
       errors.period = messages.periodReserved;

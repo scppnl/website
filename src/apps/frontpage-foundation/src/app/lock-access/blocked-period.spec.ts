@@ -3,6 +3,7 @@ import {
   addMonths,
   BlockedPeriod,
   formatBlockedPeriod,
+  overlappingBlockedPeriods,
   overlapsBlockedPeriod,
 } from './blocked-period';
 
@@ -94,5 +95,26 @@ describe('calendar dates', () => {
     expect(addMonths('2026-12-11', 3)).toBe('2027-03-11');
     expect(addMonths('2026-11-30', 3)).toBe('2027-03-02');
     expect(addMonths('2026-10-15', 3)).toBe('2027-01-15');
+  });
+});
+
+describe('overlappingBlockedPeriods', () => {
+  const first = period('2027-03-13T06:00:00Z', '2027-03-13T17:00:00Z');
+  const second = period('2027-03-20T06:00:00Z', '2027-03-20T17:00:00Z');
+  const at = (value: string) => new Date(value);
+
+  it('returns only the periods the request shares time with', () => {
+    expect(
+      overlappingBlockedPeriods([first, second], at('2027-03-13T16:00:00Z'), at('2027-03-13T20:00:00Z')),
+    ).toEqual([first]);
+    expect(
+      overlappingBlockedPeriods([first, second], at('2027-03-12T00:00:00Z'), at('2027-03-21T00:00:00Z')),
+    ).toEqual([first, second]);
+  });
+
+  it('returns nothing for a request that only touches a period', () => {
+    expect(
+      overlappingBlockedPeriods([first, second], at('2027-03-13T17:00:00Z'), at('2027-03-13T19:00:00Z')),
+    ).toEqual([]);
   });
 });

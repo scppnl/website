@@ -546,36 +546,41 @@ describe('LockAccess', () => {
       expect(listBlocked).toHaveBeenCalledWith(today, addMonths(today, 3));
     });
 
-    it('lists them, in clubhouse time and as times only, before a period is picked', async () => {
+    it('shows nothing about the rented times before a period is picked, or for a free one', async () => {
       listBlocked.mockResolvedValue([
         rented,
         { start: new Date('2099-06-11T05:00:00Z'), end: new Date('2099-06-11T11:00:00Z') },
       ]);
-      const { element, text } = await setup();
+      const { element, setPeriod, text } = await setup();
 
-      expect(text('.blocked h3')).toBe('Het clubhuis is dan verhuurd');
-      const items = Array.from(element.querySelectorAll('.blocked__list li')).map((item) =>
+      expect(element.querySelector('.reserved')).toBeNull();
+      expect(element.querySelector('.reserved__list')).toBeNull();
+      expect(text('.blocked')).not.toContain('verhuurd');
+
+      await setPeriod('19:00', '21:30');
+
+      expect(element.querySelector('.reserved')).toBeNull();
+      expect(text('.blocked')).not.toContain('verhuurd');
+    });
+
+    it('warns as soon as the period overlaps a rental, naming only the overlapping times', async () => {
+      listBlocked.mockResolvedValue([
+        rented,
+        { start: new Date('2099-06-11T05:00:00Z'), end: new Date('2099-06-11T11:00:00Z') },
+      ]);
+      const { element, setPeriod, text } = await setup();
+
+      await setPeriod('17:00', '19:00');
+
+      expect(text('.reserved__title')).toBe('Het clubhuis is in deze periode verhuurd');
+      const items = Array.from(element.querySelectorAll('.reserved__list li')).map((item) =>
         (item.textContent ?? '').trim(),
       );
-      expect(items).toEqual(['do 4 jun 2099, 07:00 – 18:00', 'do 11 jun 2099, 07:00 – 13:00']);
-      expect(element.querySelector('.blocked .error')).toBeNull();
-    });
-
-    it('says so when nothing is rented', async () => {
-      const { element, text } = await setup();
-
-      expect(text('.blocked')).toBe('Er zijn de komende maanden geen verhuurde tijden.');
-      expect(element.querySelector('.blocked__list')).toBeNull();
-    });
-
-    it('leaves out a period that is over', async () => {
-      listBlocked.mockResolvedValue([
-        { start: new Date('2020-06-04T05:00:00Z'), end: new Date('2020-06-04T16:00:00Z') },
-        rented,
-      ]);
-      const { element } = await setup();
-
-      expect(element.querySelectorAll('.blocked__list li').length).toBe(1);
+      expect(items).toEqual(['do 4 jun 2099, 07:00 – 18:00']);
+      // Nothing was submitted yet, so it is a warning and not yet the reason a send was refused.
+      expect(element.querySelector('.reserved--error')).toBeNull();
+      expect(element.querySelector('.summary')).toBeNull();
+      expect(element.querySelector('.blocked [role="status"] .reserved')).toBeTruthy();
     });
 
     it('refuses a period that overlaps one, shows the error and does not submit', async () => {
@@ -584,12 +589,13 @@ describe('LockAccess', () => {
       await toggleLock(0);
       await setPeriod('17:00', '19:00');
       await setValue('#reason', 'Tenten drogen en opbergen.');
-      expect(element.querySelector('.blocked .error')).toBeNull();
+      expect(element.querySelector('.reserved--error')).toBeNull();
 
       await submitForm();
 
       expect(submit).not.toHaveBeenCalled();
-      expect(text('.blocked .error')).toContain('In deze periode is het clubhuis verhuurd');
+      expect(element.querySelector('.reserved--error')).toBeTruthy();
+      expect(text('.summary')).toContain('In deze periode is het clubhuis verhuurd');
       expect(text('.summary__title')).toBe('Nog één ding voor je kunt versturen');
       expect(document.activeElement).toBe(element.querySelector('.summary'));
       expect(element.querySelector('.alert--error')).toBeNull();
@@ -638,11 +644,11 @@ describe('LockAccess', () => {
       await setPeriod('17:00', '19:00');
       await setValue('#reason', 'Tenten drogen en opbergen.');
       await submitForm();
-      expect(element.querySelector('.blocked .error')).toBeTruthy();
+      expect(element.querySelector('.reserved--error')).toBeTruthy();
 
       await setPeriod('18:00', '20:00');
 
-      expect(element.querySelector('.blocked .error')).toBeNull();
+      expect(element.querySelector('.reserved')).toBeNull();
       expect(element.querySelector('.summary')).toBeNull();
     });
 
@@ -681,7 +687,7 @@ describe('LockAccess', () => {
       await submitForm();
 
       expect(submit).not.toHaveBeenCalled();
-      expect(element.querySelector('.blocked .error')).toBeTruthy();
+      expect(element.querySelector('.reserved--error')).toBeTruthy();
     });
 
     it('shows the same error when the API refuses a period the list did not show, and loads the list again', async () => {
@@ -696,17 +702,18 @@ describe('LockAccess', () => {
       await submitForm();
 
       expect(submit).toHaveBeenCalledTimes(1);
-      expect(text('.blocked .error')).toContain('In deze periode is het clubhuis verhuurd');
+      expect(element.querySelector('.reserved--error')).toBeTruthy();
+      expect(text('.summary')).toContain('In deze periode is het clubhuis verhuurd');
       expect(text('.summary__title')).toBe('Nog één ding voor je kunt versturen');
       expect(document.activeElement).toBe(element.querySelector('.summary'));
       expect(element.querySelector('.alert--error')).toBeNull();
       expect(element.querySelector('.sent')).toBeNull();
       expect(listBlocked).toHaveBeenCalled();
-      expect(text('.blocked__list')).toBe('do 4 jun 2099, 17:00 – 23:00');
+      expect(text('.reserved__list')).toBe('do 4 jun 2099, 17:00 – 23:00');
       expect(element.querySelector('form')).toBeTruthy();
 
       await setPeriod('06:00', '08:00');
-      expect(element.querySelector('.blocked .error')).toBeNull();
+      expect(element.querySelector('.reserved')).toBeNull();
     });
 
     it('keeps the error for the refused period while the form holds it, even when the list shows nothing', async () => {
@@ -718,7 +725,8 @@ describe('LockAccess', () => {
       await submitForm();
 
       expect(submit).toHaveBeenCalledTimes(1);
-      expect(element.querySelector('.blocked .error')).toBeTruthy();
+      expect(element.querySelector('.reserved--error')).toBeTruthy();
+      expect(element.querySelector('.reserved__list')).toBeNull();
     });
 
     it('works without the blocked periods and says so quietly when they cannot be loaded', async () => {
@@ -761,39 +769,40 @@ describe('LockAccess', () => {
 
       await submitForm();
 
-      expect(element.querySelector('.blocked .error')).toBeNull();
+      expect(element.querySelector('.reserved')).toBeNull();
       expect(submit).toHaveBeenCalledTimes(1);
       expect(element.querySelector('.sent')).toBeTruthy();
     });
 
     it('forgets the refusal when the period changes, so a period that was released can be sent again', async () => {
       submit.mockRejectedValueOnce(new PeriodReservedError());
-      const { element, fillValidForm, submitForm, setPeriod, text } = await setup();
+      const { element, fillValidForm, submitForm, setPeriod } = await setup();
       await fillValidForm();
       await submitForm();
-      expect(element.querySelector('.blocked .error')).toBeTruthy();
+      expect(element.querySelector('.reserved--error')).toBeTruthy();
 
       await setPeriod('06:00', '08:00');
-      expect(element.querySelector('.blocked .error')).toBeNull();
+      expect(element.querySelector('.reserved')).toBeNull();
 
       // The booking was released in the meantime: back at the refused period, the list shows nothing and nothing refuses it.
       await setPeriod();
-      expect(element.querySelector('.blocked .error')).toBeNull();
-      expect(text('.blocked')).toContain('Er zijn de komende maanden geen verhuurde tijden');
+      expect(element.querySelector('.reserved')).toBeNull();
       await submitForm();
 
       expect(submit).toHaveBeenCalledTimes(2);
       expect(element.querySelector('.sent')).toBeTruthy();
     });
 
-    it('still lists the periods when the visitor is in another time zone', async () => {
+    it('still names the periods in clubhouse time when the visitor is in another time zone', async () => {
       // The list is formatted in Europe/Amsterdam, not in the zone of the machine the tests run on.
       listBlocked.mockResolvedValue([
         { start: new Date('2099-06-04T22:30:00Z'), end: new Date('2099-06-05T04:00:00Z') },
       ]);
-      const { text } = await setup();
+      const { setPeriod, text } = await setup();
 
-      expect(text('.blocked__list')).toBe('vr 5 jun 2099, 00:30 – 06:00');
+      await setPeriod('01:00', '03:00', NEXT_DAY);
+
+      expect(text('.reserved__list')).toBe('vr 5 jun 2099, 00:30 – 06:00');
     });
   });
 });
