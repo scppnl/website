@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The README points to `infra/scripts/Set-GmailOAuthCredential.ps1`, which issues the Gmail token and uploads it.
 - Rebuilt on Scpp.Shared.Gmail 1.0.1, which names Google's error code in the failure category when it refuses the OAuth
   credentials. The API is unchanged.
 

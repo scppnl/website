@@ -328,6 +328,9 @@ No credential value belongs in GitHub Actions, images or Terraform state.
    **De Wildert / P&P APIs** app. Use the
    [booking Gmail-only consent procedure](../../foundation/booking-api/README.md#workspace-and-oauth-setup-administrator-once),
    authorizing `noreply@scpp.nl` with only `https://www.googleapis.com/auth/gmail.send`.
+   With `http://localhost:8765` as a redirect URI of the client,
+   [`infra/scripts/Set-GmailOAuthCredential.ps1 -Api contact`](../../../infra/scripts/Set-GmailOAuthCredential.ps1)
+   issues the token, uploads it and starts a new revision in one run.
    Upload its protected credential JSON directly to Secret Manager with the
    operator's account; mailbox authorization must not use gcloud ADC.
 3. Apply recipient/runtime configuration through the infrastructure workflow,

@@ -175,6 +175,13 @@ settings, so a revision that goes out first fails its startup check and Cloud Ru
 previous one. The first plan shows the import and the access-api environment change, nothing else.
 Details of the mail are in the [access API guide](../src/foundation/access-api/README.md#e-mail).
 
+All three credentials (booking, contact, access) use a **Web application** OAuth client with
+`https://developers.google.com/oauthplayground` and `http://localhost:8765` as authorized redirect URIs. To issue a token
+and upload it, run [`scripts/Set-GmailOAuthCredential.ps1`](scripts/Set-GmailOAuthCredential.ps1) with `-Api booking`,
+`-Api contact` or `-Api access`, instead of the Playground. It signs in as the API's sender mailbox, checks that only
+`gmail.send` was granted, adds the secret version, starts a new Cloud Run revision and prints the old versions to disable
+once a test mail has been accepted. The commands below do the same by hand.
+
 For contact, use a separate OAuth client in the existing Workspace Internal app,
 authorized as `noreply@scpp.nl` with only the `gmail.send` scope, following the
 [contact rollout guide](../src/shared/contact-api/README.md#gmail-configuration-and-rollout).
