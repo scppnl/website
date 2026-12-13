@@ -18,7 +18,7 @@ Reads `status`, `start` and `end` of the access API's `access-requests`, which t
 
 ### Changed
 
-- Rebuilt on Scpp.Shared.Firestore 0.2.0, which adds the field mask.
+- Rebuilt on Scpp.Shared.Firestore 1.0.0, which adds the field mask.
 
 ## [1.1.1] - 2026-12-12
 
