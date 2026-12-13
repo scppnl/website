@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Scpp.Foundation.Access.Api.Authentication;
 using Scpp.Foundation.Access.Api.Decisions;
 using Scpp.Foundation.Access.Api.Google;
+using Scpp.Foundation.Access.Api.Reservations;
 using Scpp.Foundation.Access.Api.Serialization;
 using Scpp.Foundation.Access.Api.Storage;
 using Scpp.Foundation.Access.Contracts;
@@ -16,7 +17,7 @@ namespace Scpp.Foundation.Access.Api.Endpoints;
 /// (including after a withdrawal). It changes nothing about the decision.
 /// </summary>
 internal sealed class AccessRequestLockAccessEndpoint(
-    IAccessRequestStore store, LockAccessSynchronizer synchronizer, ILogger<AccessRequestLockAccessEndpoint> logger)
+    IAccessRequestStore store, LockAccessSynchronizer synchronizer, AccessRequestDtoFactory dtos, ILogger<AccessRequestLockAccessEndpoint> logger)
 {
     /// <summary>
     /// <c>PUT /access/requests/{id}/lock-access</c>: brings the shares in Bold in line with the request's current decision, if the
@@ -39,7 +40,7 @@ internal sealed class AccessRequestLockAccessEndpoint(
         return sync switch
         {
             { Outcome: LockAccessSyncOutcome.InSync, Request: { } synced } =>
-                ApiResults.Ok(synced.ToDto(), AccessJsonContext.Default.ApiResponseAccessRequestDto),
+                ApiResults.Ok(await dtos.CreateAsync(synced, cancellationToken), AccessJsonContext.Default.ApiResponseAccessRequestDto),
             { Outcome: LockAccessSyncOutcome.NotFound } => ApiResults.NotFound(),
             { Outcome: LockAccessSyncOutcome.UserNotFound } => BoldProblems.UserNotFound(),
             { Outcome: LockAccessSyncOutcome.UserAmbiguous } => BoldProblems.UserAmbiguous(),

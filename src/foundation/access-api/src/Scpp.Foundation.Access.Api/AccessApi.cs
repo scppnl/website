@@ -75,9 +75,9 @@ internal static class AccessApi
             endpoint.GetAsync(from, to, cancellationToken));
 
         var managed = requests.MapGroup("").RequireAuthorization(AccessPolicies.Manage);
-        managed.MapGet("/", (string? status, AccessRequestsEndpoint endpoint, CancellationToken cancellationToken) =>
+        managed.MapGet("/", (string? status, AccessRequestReadEndpoint endpoint, CancellationToken cancellationToken) =>
             endpoint.ListAsync(status, cancellationToken));
-        managed.MapGet("/{id}", (string id, AccessRequestsEndpoint endpoint, CancellationToken cancellationToken) =>
+        managed.MapGet("/{id}", (string id, AccessRequestReadEndpoint endpoint, CancellationToken cancellationToken) =>
             endpoint.GetAsync(id, cancellationToken));
         managed.MapPut("/{id}/decision", (string id, AccessRequestDecisionDto decision, [FromHeader(Name = "If-Match")] string? ifMatch, ClaimsPrincipal user, AccessRequestDecisionEndpoint endpoint, CancellationToken cancellationToken) =>
             endpoint.PutAsync(id, decision, ifMatch, user, cancellationToken));
@@ -109,13 +109,21 @@ internal static class AccessApi
         builder.Services.AddTransient<IAccessRequestEmailSender, GmailAccessRequestEmailSender>();
         AddBold(builder);
         builder.Services.AddScoped<AccessDecisionNotifier>();
-        builder.Services.AddSingleton<IBookedSlotReader, FirestoreBookedSlotReader>();
-        builder.Services.AddScoped<BlockedPeriodReader>();
+        AddReservations(builder);
         builder.Services.AddScoped<AccessRequestSubmitter>();
         builder.Services.AddScoped<AccessRequestsEndpoint>();
-        builder.Services.AddScoped<BlockedPeriodsEndpoint>();
+        builder.Services.AddScoped<AccessRequestReadEndpoint>();
         builder.Services.AddScoped<AccessRequestDecisionEndpoint>();
         builder.Services.AddScoped<AccessRequestLockAccessEndpoint>();
+    }
+
+    /// <summary>The reservations: the booking API's slot documents, which this API only reads, and what is worked out from them.</summary>
+    private static void AddReservations(WebApplicationBuilder builder)
+    {
+        builder.Services.AddSingleton<IBookedSlotReader, FirestoreBookedSlotReader>();
+        builder.Services.AddScoped<BlockedPeriodReader>();
+        builder.Services.AddScoped<AccessRequestDtoFactory>();
+        builder.Services.AddScoped<BlockedPeriodsEndpoint>();
     }
 
     /// <summary>

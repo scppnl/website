@@ -5,9 +5,13 @@ namespace Scpp.Foundation.Access.Api.Storage;
 internal static class AccessRequestMapping
 {
     /// <summary>The request with the version it was read or written at, which the manager sends back when changing it.</summary>
-    internal static AccessRequestDto ToDto(this StoredAccessRequest stored) => stored.Request.WithRevision(stored.UpdateTime);
+    internal static AccessRequestDto ToDto(this StoredAccessRequest stored) => stored.WithReservations(ReservationWarning.None);
 
-    private static AccessRequestDto WithRevision(this AccessRequestRecord record, string revision) => new()
+    /// <summary>The request with the warning about the reservations that overlap it: the periods, or that they could not be read.</summary>
+    internal static AccessRequestDto WithReservations(this StoredAccessRequest stored, ReservationWarning warning) =>
+        stored.Request.WithRevision(stored.UpdateTime, warning);
+
+    private static AccessRequestDto WithRevision(this AccessRequestRecord record, string revision, ReservationWarning warning) => new()
     {
         Id = record.Id,
         Requester = record.Requester.ToDto(),
@@ -28,6 +32,8 @@ internal static class AccessRequestMapping
             Notified = entry.Notified,
         })],
         Revision = revision,
+        ReservedPeriods = warning.Periods,
+        ReservedPeriodsUnavailable = warning.Unavailable,
     };
 
     private static AccessLockAccessDto ToDto(this AccessRequestLockAccessRecord access) => new()
