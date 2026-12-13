@@ -1,6 +1,6 @@
 <form class="registration-sheet" [formGroup]="form" (ngSubmit)="submit()" method="post" novalidate
     [attr.aria-busy]="status() === 'pending' ? 'true' : null">
-    <fieldset class="registration-controls" [disabled]="!ready() || (!available && !preview) || status() === 'pending'">
+    <fieldset class="registration-controls" [disabled]="!ready() || status() === 'pending'">
         <legend class="registration-sr">Inschrijfformulier</legend>
 
         <fieldset class="registration-block" id="inschrijving" tabindex="-1">

@@ -9,9 +9,8 @@ import {
 import { requiredText, trimmedMaxLength } from "../contact/contact-validation";
 import { TurnstileWidget } from "../contact/turnstile-widget";
 import { currentDate } from "../current-date";
-import { environment } from "../environments/environment";
 import { RegistrationDetails, Relationship, Speltak } from "./registration-request";
-import { RegistrationService } from "./registration.service";
+import { REGISTRATION_PREVIEW, RegistrationService } from "./registration.service";
 import {
     calendarDate, iban, normalizeIban, normalizePostcode, optionalGuardian, postcode,
     registrationEmail, registrationError, registrationLimits as limits,
@@ -44,7 +43,7 @@ export class RegistrationForm {
     private readonly widget = viewChild(TurnstileWidget);
 
     protected readonly available = this.service.available;
-    protected readonly preview = environment.registrationPreview;
+    protected readonly preview = inject(REGISTRATION_PREVIEW);
     protected readonly ready = signal(false);
     protected readonly token = signal<string | null>(null);
     protected readonly status = signal<"idle" | "pending" | "valid" | "success" | "error">("idle");

@@ -79,16 +79,15 @@ visitor as Reply-To. Success follows Gmail acceptance. Development uses
 then run CI on `main` with `sites_only=true` to rebuild both sites. Empty URL or
 Turnstile configuration disables submission; failures retain input for a fresh-token retry. See the [contact API guide](../../shared/contact-api/README.md) for local startup, validation, configuration and logging behavior.
 
-The `/inschrijven` page links to the current Google Form. The new form is disabled
-in production and can be used to check validation in development with `npm start`.
-The development preview checks values locally. Registration tests mock responses
+The new `/inschrijven` form can be filled in and validated in every build, but its submit button
+stays disabled in production until submission is enabled (see below); the page shows no notice
+about this. In development (`npm start`) the button checks the values locally without sending them. Registration tests mock responses
 from the future `POST /registrations` endpoint at the existing contact API origin.
 
 Once the endpoint is deployed and verified through the gateway, set the
 association build define `__REGISTRATION_SUBMISSIONS_ENABLED__` to `true` in
 `angular.json` and rebuild. Submission also requires `CONTACT_API_BASE_URL` and
-the existing Turnstile site key. The Google Form link is shown whenever
-submission is unavailable.
+the existing Turnstile site key.
 
 Run `npm test -- --watch=false` for form and HTTP service tests. The Nx test target also runs the static-hosting checks.
 

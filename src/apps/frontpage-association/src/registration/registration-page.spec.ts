@@ -4,15 +4,14 @@ import { RouterTestingHarness } from "@angular/router/testing";
 import { appConfig } from "../app";
 
 describe("association registration page", () => {
-    it("renders /inschrijven with the Google Form while delivery is disabled", async () => {
+    it("renders /inschrijven with a fillable form and no notices while delivery is disabled", async () => {
         TestBed.configureTestingModule({ providers: appConfig.providers });
         const harness = await RouterTestingHarness.create("/inschrijven");
         const page = harness.routeNativeElement!;
         expect(page.querySelector("h1")!.textContent).toContain("Inschrijfformulier");
-        expect(page.querySelector<HTMLAnchorElement>(".registration-fallback a")!.href).toBe(
-            "https://docs.google.com/forms/d/e/1FAIpQLScV7EylRfBeqCBamDq-Ydwn9sUEsPExsJdEM1yokd6TAlmDSQ/viewform",
-        );
+        expect(page.querySelector('a[href*="docs.google.com"]')).toBeNull();
         expect(page.querySelector("app-turnstile")).toBeNull();
+        expect(page.querySelector<HTMLFieldSetElement>("fieldset.registration-controls")!.disabled).toBe(false);
         expect(page.querySelector('.registration-index a[href="/inschrijven#contributie"]')).toBeTruthy();
     });
 

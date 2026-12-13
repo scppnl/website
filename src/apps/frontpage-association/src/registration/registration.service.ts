@@ -4,6 +4,7 @@ import { firstValueFrom } from "rxjs";
 import { ApiResponse, apiFieldErrors } from "../api/api-response";
 import { CONTACT_API_BASE_URL } from "../contact/contact-api-config";
 import { TURNSTILE_SITE_KEY } from "../contact/turnstile-loader";
+import { environment } from "../environments/environment";
 import { RegistrationDetails, RegistrationRequest } from "./registration-request";
 
 declare const __REGISTRATION_SUBMISSIONS_ENABLED__: boolean;
@@ -12,6 +13,12 @@ export const REGISTRATION_SUBMISSIONS_ENABLED = new InjectionToken<boolean>("REG
     providedIn: "root",
     factory: () => typeof __REGISTRATION_SUBMISSIONS_ENABLED__ !== "undefined" &&
         __REGISTRATION_SUBMISSIONS_ENABLED__ === true,
+});
+
+// The development server previews validation without delivery; production builds do not.
+export const REGISTRATION_PREVIEW = new InjectionToken<boolean>("REGISTRATION_PREVIEW", {
+    providedIn: "root",
+    factory: () => environment.registrationPreview,
 });
 
 @Injectable({ providedIn: "root" })

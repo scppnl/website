@@ -5,7 +5,7 @@ import { apiBody, apiErrorBody } from "../api/api-response-testing";
 import { CONTACT_API_BASE_URL } from "../contact/contact-api-config";
 import { TURNSTILE_SITE_KEY, TurnstileLoader, WidgetOptions } from "../contact/turnstile-loader";
 import { RegistrationForm } from "./registration-form";
-import { REGISTRATION_SUBMISSIONS_ENABLED } from "./registration.service";
+import { REGISTRATION_PREVIEW, REGISTRATION_SUBMISSIONS_ENABLED } from "./registration.service";
 
 const url = "https://api.blokhutdewildert.nl/registrations";
 
@@ -86,6 +86,39 @@ describe("registration form", () => {
         await fixture.whenStable();
         expect(host.querySelector("app-turnstile")).toBeNull();
         http.expectNone(url);
+    });
+
+    it("lets visitors fill in the form while submission is disabled", async () => {
+        TestBed.overrideProvider(REGISTRATION_SUBMISSIONS_ENABLED, { useValue: false });
+        TestBed.overrideProvider(REGISTRATION_PREVIEW, { useValue: false });
+        const { fixture, host, input, button, set, choose, submit, http } = await setup();
+        expect(host.querySelector<HTMLFieldSetElement>("fieldset.registration-controls")!.disabled).toBe(false);
+
+        set("firstName", "Sam");
+        expect(input("firstName").value).toBe("Sam");
+        input("lastName").dispatchEvent(new Event("blur"));
+        input("lastName").focus();
+        input("lastName").blur();
+        await fixture.whenStable();
+        expect(input("lastName").getAttribute("aria-invalid")).toBe("true");
+
+        choose("directDebit-true");
+        await fixture.whenStable();
+        set("iban", "nl91 abna 0417 1643 00");
+        input("iban").dispatchEvent(new Event("blur"));
+        await fixture.whenStable();
+        expect(input("iban").value).toBe("NL91ABNA0417164300");
+
+        expect(button().disabled).toBe(true);
+        expect(host.querySelector("app-turnstile")).toBeNull();
+        expect(host.querySelector("a")).toBeNull();
+        submit();
+        await fixture.whenStable();
+        http.expectNone(url);
+        // A refused submission must not mark the untouched fields as invalid.
+        expect(input("section-bevers").hasAttribute("aria-invalid")).toBe(false);
+        expect(input("city").hasAttribute("aria-invalid")).toBe(false);
+        expect([...host.querySelectorAll(".registration-error")].map(error => error.id)).toEqual(["lastName-error"]);
     });
 
     it("requires bank details for direct debit and clears them for invoices", async () => {
