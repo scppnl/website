@@ -999,6 +999,22 @@ describe('foundation /beheer/reserveringen page', () => {
       expect(toast()).toContain('toegevoegd als goedgekeurd');
     });
 
+    it('leads back to the list, not to the reservation that was open, when signing in again while adding', async () => {
+      const id = '0f8b2c1e-4d3a-4b6c-9e7f-1a2b3c4d5e6f';
+      await render({
+        items: [reservation(id, 'Anna de Vries', { date: '2027-03-13' })],
+        url: `/beheer/reserveringen/${id}`,
+      });
+      await fill();
+      service.failNext(new SessionExpiredError());
+      await submit();
+
+      expect(alert()).toContain('Je bent niet meer ingelogd');
+      expect($<HTMLAnchorElement>('.alert a')!.getAttribute('href')).toBe(
+        'https://auth.example.nl/auth/google?return=%2Fbeheer%2Freserveringen',
+      );
+    });
+
     it('adds one reservation when the first save was stored but its answer was lost', async () => {
       await render();
       await fill('approved');

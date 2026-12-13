@@ -65,8 +65,9 @@ test('the auth API and the site use the same prefix and id shape for reservation
   assert.ok(apiPrefix, 'the API prefix was not found');
   assert.equal(sitePrefix, apiPrefix, 'ReservationReturnPrefix (auth API) and RESERVATION_RETURN_PREFIX (site) differ: change both');
 
-  // The site matches the id with one regular expression: groups of lowercase hexadecimal digits, separated by hyphens.
-  const siteId = site.match(/RESERVATION_ID = \/\^((?:\[0-9a-f\]\{\d+\}-?)+)\$\//)?.[1];
+  // The site matches the id with one regular expression: one group of lowercase hexadecimal digits, then groups that each follow a
+  // single hyphen. Anything else (a missing or doubled hyphen, a hyphen at the end) is not found, so the hyphen positions below are exact.
+  const siteId = site.match(/RESERVATION_ID = \/\^(\[0-9a-f\]\{\d+\}(?:-\[0-9a-f\]\{\d+\})*)\$\//)?.[1];
   assert.ok(siteId, 'the site id pattern was not found, or is no longer groups of [0-9a-f] separated by hyphens');
   const groups = [...siteId.matchAll(/\[0-9a-f\]\{(\d+)\}/g)].map((match) => Number(match[1]));
   const hyphens = groups.slice(0, -1).map((_, index) => groups.slice(0, index + 1).reduce((sum, size) => sum + size, index));

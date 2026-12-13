@@ -139,8 +139,11 @@ Each reservation has its own address too: `/beheer/reserveringen/{id}`, built li
 empty and a `:reservering` child; opening or closing a reservation changes the address, and the browser's back button works).
 Opening a link switches to the status tab the reservation has; an unknown id shows "Reservering niet gevonden". The host
 answers `/beheer/reserveringen/*` with the prerendered list page (`public/_redirects`, `app.routes.server.ts`, and
-`npm run check:hosting` checks the rule). Signing in does not yet lead back to a reservation (the auth API's list of return
-pages has the list only), so a visitor who had to sign in lands on the default page.
+`npm run check:hosting` checks the rule). Signing in leads back to the reservation: `/inloggen?return=` carries the address when
+it is `/beheer/reserveringen/` and a lowercase UUID, and so does the "log opnieuw in" link of the page while a reservation is open
+(not while one is being added: that leads to the list). The auth API accepts that address from 1.1.2 on (`AuthSettings.ReservationReturnPrefix`;
+`eng/return-pages.test.mjs` checks the prefix and the id shape against the site's `RESERVATION_RETURN_PREFIX`). With an older auth API,
+a visitor who had to sign in lands on `Auth:PostSignInPath` (the home page by default).
 
 Both pages warn when access and a rental overlap, so the board and the rental team see it from either side. Nothing is
 changed by it. On a request, the access API's `reservedPeriods` show as "Clubhuis verhuurd" in the list and in the details,

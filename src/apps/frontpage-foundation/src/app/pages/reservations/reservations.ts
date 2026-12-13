@@ -170,10 +170,12 @@ export class Reservations {
   protected readonly alertText = computed(() => this.textOf(this.alert()));
   /**
    * Where to sign in again, in a new tab, so what was typed stays. Signing in leads back to the open reservation (or to the list, when none
-   * is open or the auth API would not accept the id). `null` while no auth API is configured.
+   * is open or the auth API would not accept the id). While a reservation is being added the previous one is still selected, so that
+   * cancelling can show it again, but it is not what the manager is working on: that leads to the list. `null` while no auth API is
+   * configured.
    */
   protected readonly signInHref = computed(() => {
-    const id = this.selectedId();
+    const id = this.view() === 'add' ? null : this.selectedId();
     return signInUrl(this.authApiBaseUrl, {
       returnTo: (id ? returnQuery(reservationPath(id)).return : undefined) ?? RESERVATIONS_PATH,
     });

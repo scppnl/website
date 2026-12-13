@@ -13,7 +13,9 @@ Works with auth API 1.1.2 and later; with an older one, a signed-out visitor sti
 
 - Signing in leads back to the reservation that was open: a signed-out visitor who opens `/beheer/reserveringen/{id}` comes
   back to that reservation, and so does the "log opnieuw in" link of the reservations page when the session ended while
-  one was open. Until now both led to the list. The auth API accepts a reservation address (a lowercase UUID) as a return page.
+  one was open (not while one is being added: that leads to the list). Until now a signed-out visitor landed on
+  `Auth:PostSignInPath` (the home page by default), because the link was left out of the sign-in address, and "log opnieuw in" led
+  to the list. The auth API accepts a reservation address (a lowercase UUID) as a return page.
 
 ## [1.2.0] - 2026-12-13
 
