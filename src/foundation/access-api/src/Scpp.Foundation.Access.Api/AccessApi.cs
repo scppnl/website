@@ -6,7 +6,7 @@ using Scpp.Foundation.Access.Api.Decisions;
 using Scpp.Foundation.Access.Api.Email;
 using Scpp.Foundation.Access.Api.Configuration;
 using Scpp.Foundation.Access.Api.Endpoints;
-using Scpp.Foundation.Access.Api.Google;
+using Scpp.Foundation.Access.Api.Reservations;
 using Scpp.Foundation.Access.Api.Serialization;
 using Scpp.Foundation.Access.Api.Storage;
 using Scpp.Foundation.Access.Api.Validation;
@@ -15,6 +15,7 @@ using Scpp.Shared.Api.Hosting.Hosting;
 using Scpp.Shared.Api.Hosting.Logging;
 using Scpp.Shared.Api.Hosting.Telemetry;
 using Scpp.Shared.Api.Hosting.Tracing;
+using Scpp.Shared.Firestore;
 using Scpp.Shared.Gmail;
 
 namespace Scpp.Foundation.Access.Api;
@@ -63,6 +64,10 @@ internal static class AccessApi
         requests.MapPost("/", (SubmitAccessRequestDto request, ClaimsPrincipal user, AccessRequestsEndpoint endpoint, CancellationToken cancellationToken) =>
             endpoint.PostAsync(request, user, cancellationToken));
 
+        // Anyone signed in may see when the clubhouse is rented, to pick a period that is free.
+        app.MapGet("/access/blocked-periods", (string? from, string? to, BlockedPeriodsEndpoint endpoint, CancellationToken cancellationToken) =>
+            endpoint.GetAsync(from, to, cancellationToken));
+
         var managed = requests.MapGroup("").RequireAuthorization(AccessPolicies.Manage);
         managed.MapGet("/", (string? status, AccessRequestsEndpoint endpoint, CancellationToken cancellationToken) =>
             endpoint.ListAsync(status, cancellationToken));
@@ -79,7 +84,6 @@ internal static class AccessApi
     private static void AddSettings(WebApplicationBuilder builder)
     {
         builder.Services.AddSingleton(AccessSettings.Load(builder.Configuration, builder.Environment));
-        builder.Services.AddSingleton(FirestoreSettings.Load(builder.Configuration, builder.Environment));
         builder.Services.AddSingleton(AccessEmailSettings.Load(builder.Configuration, builder.Environment));
         builder.Services.AddSingleton(BoldSettings.Load(builder.Configuration));
     }
@@ -91,9 +95,8 @@ internal static class AccessApi
     private static void AddStorage(WebApplicationBuilder builder)
     {
         builder.Services.AddSingleton(TimeProvider.System);
-        builder.Services.AddHttpClient(GoogleEndpoints.CloudClient, client => client.Timeout = TimeSpan.FromSeconds(10))
-            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
-        builder.Services.AddSingleton<MetadataTokenSource>();
+        // Firestore's settings, its named HTTP clients and the service account's token source, from the shared library.
+        builder.Services.AddFirestore("Access:Firestore");
         builder.Services.AddSingleton<IAccessRequestStore, FirestoreAccessRequestStore>();
         builder.Services.AddSingleton<AccessRequestValidator>();
         builder.Services.AddGmail(provider => provider.GetRequiredService<AccessEmailSettings>().Credentials);
@@ -101,7 +104,11 @@ internal static class AccessApi
         builder.Services.AddTransient<IAccessRequestEmailSender, GmailAccessRequestEmailSender>();
         AddBold(builder);
         builder.Services.AddScoped<AccessDecisionNotifier>();
+        builder.Services.AddSingleton<IBookedSlotReader, FirestoreBookedSlotReader>();
+        builder.Services.AddScoped<BlockedPeriodReader>();
+        builder.Services.AddScoped<AccessRequestSubmitter>();
         builder.Services.AddScoped<AccessRequestsEndpoint>();
+        builder.Services.AddScoped<BlockedPeriodsEndpoint>();
         builder.Services.AddScoped<AccessRequestDecisionEndpoint>();
         builder.Services.AddScoped<AccessRequestLockAccessEndpoint>();
     }

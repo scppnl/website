@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1] - 2026-12-12
+
+Works with access API 1.0.14 and later. With an older access API the blocked periods cannot be loaded, which the form says
+quietly, and nothing else changes.
+
+### Added
+
+- `/toegang-aanvragen` shows when the clubhouse is rented. The times in which no access can be requested (the rented
+  hours plus an hour on each side) are listed under the period fields under "Het clubhuis is dan verhuurd", in Dutch time
+  and as times only. They are loaded for the coming three months when the form shows, and again when the chosen period
+  ends later.
+- A period that overlaps one of them gets an inline error and an entry in the summary at the top, and is not sent. When
+  the access API refuses a period anyway (`409` `period-reserved`), the form shows the same error and loads the times
+  again. Where the times cannot be loaded the form still works and says so quietly, because the access API has the last
+  word.
+  A refusal by the access API counts only for the period it was given for, so a period that was released can be sent
+  again after the member has looked at another one, and times that could not be brought up to date are not held against
+  the member.
+
 ## [1.1.0] - 2026-12-12
 
 Needs booking API 1.1.0 and auth API 1.1.0 (the permission `bookings.manage` and the return page `/beheer/reserveringen`).

@@ -104,3 +104,14 @@ export class LockAccessFailedError extends Error {
     this.name = 'LockAccessFailedError';
   }
 }
+
+/**
+ * The clubhouse is rented in the period asked for (`409` `period-reserved`), so the access API refused it. Nothing was saved.
+ * The blocked periods say which times are taken.
+ */
+export class PeriodReservedError extends Error {
+  constructor() {
+    super('The clubhouse is rented in that period');
+    this.name = 'PeriodReservedError';
+  }
+}

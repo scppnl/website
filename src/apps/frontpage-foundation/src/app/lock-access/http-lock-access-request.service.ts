@@ -3,7 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { apiErrorCode } from '../api/api-response';
 import { AccessTokenService } from '../auth/access-token.service';
-import { BoldUserNotFoundError } from '../access-requests/access-request-errors';
+import { BoldUserNotFoundError, PeriodReservedError } from '../access-requests/access-request-errors';
 import { ACCESS_API_BASE_URL } from './access-api-config';
 import { LockAccessRequest } from './lock-access-request';
 import { LockAccessRequestService, SessionExpiredError } from './lock-access-request.service';
@@ -11,7 +11,8 @@ import { LockAccessRequestService, SessionExpiredError } from './lock-access-req
 /**
  * Sends the request to `POST /access/requests` of the access API. The bearer token is added by
  * `accessTokenInterceptor`, and the API takes who asks from it, so the body holds no requester. A requester
- * Bold has no user for (`409` `bold-user-not-found`, nothing was saved) is a `BoldUserNotFoundError`.
+ * Bold has no user for (`409` `bold-user-not-found`, nothing was saved) is a `BoldUserNotFoundError`, and a period in which
+ * the clubhouse is rented (`409` `period-reserved`, nothing was saved) a `PeriodReservedError`.
  */
 @Injectable()
 export class HttpLockAccessRequestService extends LockAccessRequestService {
@@ -36,6 +37,13 @@ export class HttpLockAccessRequestService extends LockAccessRequestService {
       ) {
         // The account the request was made with, which may not be the one this tab was signed in with when it was opened.
         throw new BoldUserNotFoundError(this.tokens.email());
+      }
+      if (
+        error instanceof HttpErrorResponse &&
+        error.status === 409 &&
+        apiErrorCode(error) === 'period-reserved'
+      ) {
+        throw new PeriodReservedError();
       }
       throw error;
     }

@@ -21,7 +21,8 @@ for the contract and the tracing setup. `GET /` is plain text.
 | Method and path | Who | Behaviour |
 | --- | --- | --- |
 | `GET /` | anyone | plain text `Access API` (deployment smoke check) |
-| `POST /access/requests` | any signed-in user | creates a request (`SubmitAccessRequestDto`: `locks`, `start`, `end`, `reason`) and mails the board: `201` with `Location` and an `AccessRequestDto`; `400` for an invalid body; `409` `bold-user-not-found` when Bold has no user with the requester's e-mail address (nothing is stored or mailed), see [Bold](#bold-smart-locks); `503` when it could not be stored |
+| `POST /access/requests` | any signed-in user | creates a request (`SubmitAccessRequestDto`: `locks`, `start`, `end`, `reason`) and mails the board: `201` with `Location` and an `AccessRequestDto`; `400` for an invalid body; `409` `period-reserved` when the period overlaps a time in which the clubhouse is rented and `503` when that could not be checked (nothing is stored, mailed or sent to Bold), see [Reservations](#reservations); `409` `bold-user-not-found` when Bold has no user with the requester's e-mail address (nothing is stored or mailed), see [Bold](#bold-smart-locks); `503` when it could not be stored |
+| `GET /access/blocked-periods?from=&to=` | any signed-in user | the times in which the clubhouse is rented and no access can be requested (`BlockedPeriodsDto`: `periods`, each with `start` and `end` as UTC instants), the ones that start first first, for the days `from` to `to` (`yyyy-MM-dd`, days in Amsterdam, both included); `400` keyed `from` and `to` for a date that is missing or not valid, for `to` before `from`, for more than 731 days from `from` to `to` or for a date before 2000-01-01 or after 2999-12-31; `503` when they could not be read, see [Reservations](#reservations) |
 | `GET /access/requests?status=` | managers | the requests, optionally filtered by `pending`, `approved` or `rejected`, soonest `start` first; `400` for another status; `503` |
 | `GET /access/requests/{id}` | managers | one request; `404` when unknown; `503` |
 | `PUT /access/requests/{id}/decision` | managers | sets or replaces the decision (`AccessRequestDecisionDto`: `outcome`, `comment`, `notify`); idempotent; with `notify` the requester is emailed; needs `If-Match` with the `revision` the manager saw; `200` with the updated request; `400` for an invalid body; `403` for the manager's own request; `404`; `412` when the request changed since; `428` without `If-Match`; `409` if email processing cannot confirm the saved decision; `409` `bold-user-not-found` / `bold-user-ambiguous` / `bold-user-changed` / `period-not-supported` and `502` `bold-unavailable` (nothing saved) or `502` `lock-access-failed` (saved) for the smart locks, see [Bold](#bold-smart-locks); `503` |
@@ -62,6 +63,50 @@ answers `201` with `Location: /access/requests/{id}`:
 `notified`) is left out while the request is pending and holds the latest decision otherwise.
 `revision` is the version of the request the answer shows (Firestore's `updateTime`): opaque, to be
 compared and sent back, never parsed. Every answer that carries a request carries its current `revision`.
+
+### Reservations
+
+While the clubhouse is rented, nobody else is on the premises, so a member cannot ask for access then, **to any lock**,
+whatever the reservation rents. The booking API holds each daypart of an approved or completed reservation as a slot
+document in the collection `booking-slots`, which holds no personal data; this API reads only that collection, never the
+reservations themselves, and never writes to it.
+
+- **What is read.** The slot documents are a contract with the booking API, documented in
+  [its README](../booking-api/README.md#slot-document-booking-slotsyyyy-mm-dd-daypart): the id is `{yyyy-MM-dd}-{daypart}`
+  and the fields are `bookingId`, `date`, `daypart` (`ochtend`, `middag` or `avond`), `start` and `end` (timestamps) and
+  `expiresAt`. Only `start`, `end` and `expiresAt` are used. One `runQuery` with a range on the document id (which starts
+  with the date, needs no index and selects a document whatever fields it has or lacks) reads the days around the period (the
+  period plus an hour on each side, widened by a day each way, so the hour of margin at midnight is caught), and the slots
+  are then cut to the ones that really share time with it. A slot past its `expiresAt` counts as gone before Firestore deletes it. The service account already
+  has `roles/datastore.user` on the database, so this needs no infra change.
+- **A slot of another shape** (an unknown daypart, a date or daypart that disagrees with its id, a missing or mistyped field,
+  a start and end that are not the hours of that daypart on that day in Amsterdam: ochtend 08:00–12:00, middag 12:00–17:00,
+  avond 17:00–22:00) is not skipped, because a skipped slot would let a request through for a rented time:
+  it is a `503` with the failure category `invalid-response`, like a document of access requests.
+
+- **A blocked period** is the time of a held daypart from an hour before it starts to an hour after it ends. Windows that
+  overlap or touch are merged into one period: ochtend and middag of one renter, or two renters back to back, are
+  07:00–18:00 together, and ochtend with avond are 07:00–13:00 and 16:00–23:00. The calculation is in instants, so an hour
+  is an hour of real time on the days the clocks change.
+- **An overlap** is `request.start < period.end && period.start < request.end`: a request that ends exactly where a blocked
+  period starts, or starts where it ends, is allowed.
+- **Refusing.** `POST /access/requests` checks the period after validation and before Bold is asked: `409` `period-reserved`
+  when it overlaps a blocked period. The answer holds no periods (they are at `GET /access/blocked-periods`) and nothing
+  about who rents. Nothing is stored, the board is not mailed and Bold is not called.
+- **Checked again when the request is stored.** A reservation can be approved while Bold is being asked. So the request is
+  created in a Firestore transaction that reads the slots of its period again: a slot held in that time since makes the
+  answer `409` `period-reserved` and nothing is stored or mailed, and Firestore does not apply the commit when a slot appears
+  between that read and the commit. A commit that Firestore aborts is tried again in a new transaction, up to three times,
+  after which the answer is `503`. The transaction is rolled back when it is not committed.
+- **It fails closed.** When the slots cannot be read, or one has an unexpected shape, the answer is `503` and nothing is
+  stored: a request is only stored when it is known to be free.
+- **No override.** A manager cannot let a member through; deciding on a request that is already stored
+  (`PUT` and `DELETE` on `.../decision`, `PUT .../lock-access`) never looks at the reservations.
+- **Listing.** `GET /access/blocked-periods` gives every signed-in member the merged periods that overlap the days asked for,
+  whole (a period that starts before the range or ends after it is not cut), as start and end only: never a booking id,
+  building or renter. The range is at most 731 days (two years and one day, the furthest end a request may have), and its dates lie from
+  2000-01-01 to 2999-12-31.
+- **Logging** holds a failure category and a count, never a period together with a requester.
 
 ### Managing requests
 
@@ -107,7 +152,8 @@ Managers are the holders of the permission `Access:ManagePermission`; see
 
 Each request is a document in the `access-requests` collection of the project's one Firestore
 database (the document id is the request id), written with the Firestore REST API and the Cloud
-Run service account's token from the metadata server (scope `datastore`). The document has the
+Run service account's token from the metadata server (scope `datastore`). The settings, the named HTTP clients and
+the token source are those of the shared [Firestore library](../../shared/firestore/README.md) (`AddFirestore("Access:Firestore")`). The document has the
 fields of the response, with timestamps as Firestore timestamps, and `expiresAt`: three months
 after `end`. A decision changes only `status`, `decision`, `lockAccess` and `history`: the update names those
 fields in its update mask (a pending request has no `decision`, which removes the field) and

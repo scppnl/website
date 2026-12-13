@@ -28,13 +28,13 @@ public sealed class AccessRequestAuthorizationTests
 
     [TestMethod]
     [DynamicData(nameof(Routes))]
-    public async Task SignedInUserMaySubmitButNotManage(string method, string path, bool managersOnly)
+    public async Task SignedInUserMaySubmitAndSeeBlockedPeriodsButNotManage(string method, string path, bool managersOnly)
     {
         await using var host = await AccessTestHost.StartAsync();
 
         using var response = await host.SendWithTokenAsync(new HttpMethod(method), path, TestTokens.Valid());
 
-        Assert.AreEqual(managersOnly ? HttpStatusCode.Forbidden : HttpStatusCode.Created, response.StatusCode);
+        Assert.AreEqual(managersOnly ? HttpStatusCode.Forbidden : AccessRequestRoutes.Open(new HttpMethod(method)), response.StatusCode);
     }
 
     [TestMethod]

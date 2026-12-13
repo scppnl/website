@@ -36,6 +36,7 @@ internal sealed class FirestoreHarness : IDisposable
     internal FakeClock Clock { get; }
     internal StubHandler Rest { get; }
     internal StubHandler Metadata { get; }
+    internal FirestoreSettings Settings => provider.GetRequiredService<FirestoreSettings>();
     internal FirestoreClient Client => provider.GetRequiredService<FirestoreClient>();
 
     public void Dispose() => provider.Dispose();
