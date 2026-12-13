@@ -5,7 +5,7 @@ import path from 'node:path';
 const sites = {
   'scpp-association': {
     directory: 'dist/client',
-    routes: ['', 'speltakken', 'verhuur', 'contact', 'downloads'],
+    routes: ['', 'speltakken', 'verhuur', 'contact', 'downloads', 'inschrijven'],
   },
   'scpp-foundation': {
     directory: 'dist/frontpage-foundation/browser',
@@ -39,6 +39,7 @@ if (process.argv[2] === 'prepare') {
     assert.match(html, /ngh=/, `/${route}: missing hydration markers`);
     assert.doesNotMatch(html, /<app-root[^>]*>\s*<\/app-root>/, `/${route}: empty app shell`);
     if (route === '404') assert.match(html, /Pagina niet gevonden/);
+    if (route === 'inschrijven') assert.match(html, /<h1[^>]*>Inschrijfformulier/, '/inschrijven: missing registration page');
     console.log(`/${route}: prerendered HTML with hydration markers`);
   }
   assert.equal(await readFile(path.join(directory, '404.html'), 'utf8'),

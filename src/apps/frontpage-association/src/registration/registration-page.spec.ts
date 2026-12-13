@@ -1,0 +1,23 @@
+import { TestBed } from "@angular/core/testing";
+import { RouterTestingHarness } from "@angular/router/testing";
+import { appConfig } from "../app";
+
+describe("association registration page", () => {
+    it("renders /inschrijven with the Google Form while delivery is disabled", async () => {
+        TestBed.configureTestingModule({ providers: appConfig.providers });
+        const harness = await RouterTestingHarness.create("/inschrijven");
+        const page = harness.routeNativeElement!;
+        expect(page.querySelector("h1")!.textContent).toContain("Inschrijfformulier");
+        expect(page.querySelector<HTMLAnchorElement>(".registration-fallback a")!.href).toBe(
+            "https://docs.google.com/forms/d/e/1FAIpQLScV7EylRfBeqCBamDq-Ydwn9sUEsPExsJdEM1yokd6TAlmDSQ/viewform",
+        );
+        expect(page.querySelector("app-turnstile")).toBeNull();
+        expect(page.querySelector('.registration-index a[href="/inschrijven#contributie"]')).toBeTruthy();
+    });
+
+    it.each(["/speltakken", "/contact"])("links to /inschrijven from %s", async (route) => {
+        TestBed.configureTestingModule({ providers: appConfig.providers });
+        const harness = await RouterTestingHarness.create(route);
+        expect(harness.routeNativeElement!.querySelector('a[href="/inschrijven"]')).toBeTruthy();
+    });
+});

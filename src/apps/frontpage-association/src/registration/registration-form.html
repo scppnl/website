@@ -1,0 +1,198 @@
+<form class="registration-sheet" [formGroup]="form" (ngSubmit)="submit()" method="post" novalidate
+    [attr.aria-busy]="status() === 'pending' ? 'true' : null">
+    <fieldset class="registration-controls" [disabled]="!ready() || (!available && !preview) || status() === 'pending'">
+        <legend class="registration-sr">Inschrijfformulier</legend>
+
+        <fieldset class="registration-block" id="inschrijving" tabindex="-1">
+            <legend>
+                <span class="registration-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m3 20 9-15 9 15H3ZM10 2l2 3 2-3M8 20l4-7 4 7M1 20h22"/></svg></span>
+                <span>Inschrijving</span>
+                <small class="registration-required-note"><span class="required" aria-hidden="true">*</span> Verplicht veld</small>
+            </legend>
+            <div class="registration-fields">
+                <ng-container [ngTemplateOutlet]="textField" [ngTemplateOutletContext]="{ $implicit: registrationDate }" />
+                <fieldset class="wide registration-options">
+                    <legend>Speltak <span class="required" aria-hidden="true">*</span></legend>
+                    @let error = choiceError(fields.section);
+                    <div class="registration-choices tiles">
+                        @for (option of sections; track option.value) {
+                            <label class="registration-choice" [for]="'section-' + option.value">
+                                <input type="radio" name="section" [formControl]="fields.section"
+                                    [id]="'section-' + option.value" [value]="option.value" required
+                                    [attr.aria-invalid]="error ? 'true' : null"
+                                    [attr.aria-describedby]="error ? 'section-error' : null">
+                                <span><strong>{{ option.name }}</strong> <small>{{ " " + option.age }}</small></span>
+                            </label>
+                        }
+                    </div>
+                    @if (error) { <p class="registration-error" id="section-error">{{ error }}</p> }
+                </fieldset>
+            </div>
+        </fieldset>
+
+        <fieldset class="registration-block" id="lid" tabindex="-1">
+            <legend><span class="registration-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 6-5h4a6 6 0 0 1 6 5v1m-1-12h6m-3-3v6"/></svg></span> <span>Gegevens nieuw lid</span></legend>
+            <div class="registration-fields">
+                @for (field of memberFields; track field.key) {
+                    <ng-container [ngTemplateOutlet]="textField" [ngTemplateOutletContext]="{ $implicit: field }" />
+                }
+            </div>
+        </fieldset>
+
+        <fieldset class="registration-block" id="ouders" tabindex="-1">
+            <legend><span class="registration-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a5 5 0 0 1 5-4h4a5 5 0 0 1 5 4v2m0-17a4 4 0 0 1 0 8m2 3a5 5 0 0 1 4 4v2"/></svg></span> <span>Gegevens ouders / verzorgers</span></legend>
+            @for (guardian of guardians; track guardian.number) {
+                @if (guardian.number === 2) {
+                    <h3>Ouder / verzorger 2 <small>(optioneel)</small></h3>
+                    <p class="registration-hint guardian-hint">Vul voor een tweede ouder of verzorger de naam en
+                        minimaal een telefoonnummer of e-mailadres in.</p>
+                }
+                <div class="registration-fields">
+                    <ng-container [ngTemplateOutlet]="textField" [ngTemplateOutletContext]="{ $implicit: guardian.name }" />
+                    <fieldset class="wide registration-options">
+                        <legend>Relatie ouder / verzorger {{ guardian.number }} tot lid
+                            @if (guardian.required) { <span class="required" aria-hidden="true">*</span> }
+                        </legend>
+                        @let key = 'guardian' + guardian.number + '.relationship';
+                        @let error = choiceError(guardian.relationship);
+                        <div class="registration-choices">
+                            @for (option of relationships; track option.value) {
+                                <label class="registration-choice" [for]="key + '-' + option.value">
+                                    <input type="radio" [name]="key" [formControl]="guardian.relationship"
+                                        [id]="key + '-' + option.value" [value]="option.value"
+                                        [attr.required]="guardian.required ? '' : null"
+                                        [attr.aria-invalid]="error ? 'true' : null"
+                                        [attr.aria-describedby]="error ? key + '-error' : null">
+                                    <span>{{ option.label }}</span>
+                                </label>
+                            }
+                        </div>
+                        @if (error) { <p class="registration-error" [id]="key + '-error'">{{ error }}</p> }
+                    </fieldset>
+                    @for (field of guardian.contact; track field.key) {
+                        <ng-container [ngTemplateOutlet]="textField" [ngTemplateOutletContext]="{ $implicit: field }" />
+                    }
+                </div>
+            }
+        </fieldset>
+
+        <fieldset class="registration-block" id="beelden" tabindex="-1">
+            <legend><span class="registration-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h3l2-3h6l2 3h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/></svg></span> <span>Foto's en video's</span></legend>
+            <fieldset class="registration-options">
+                <legend class="registration-question">Tijdens activiteiten van de vereniging kunnen foto's en
+                    video-opnamen worden gemaakt waarop het lid herkenbaar in beeld is. Deze beelden kunnen worden
+                    gebruikt voor communicatie over en promotie van de activiteiten van de vereniging. Geef hieronder
+                    aan of u hiervoor toestemming geeft. <span class="required" aria-hidden="true">*</span></legend>
+                @let photoError = choiceError(fields.photoConsent);
+                <div class="registration-choices tiles">
+                    @for (choice of [true, false]; track choice) {
+                        <label class="registration-choice" [for]="'photoConsent-' + choice">
+                            <input type="radio" name="photoConsent" [formControl]="fields.photoConsent"
+                                [id]="'photoConsent-' + choice" [value]="choice" required
+                                [attr.aria-invalid]="photoError ? 'true' : null"
+                                [attr.aria-describedby]="photoError ? 'photoConsent-error' : null">
+                            <span>{{ choice ? "Ja" : "Nee" }}</span>
+                        </label>
+                    }
+                </div>
+                @if (photoError) { <p class="registration-error" id="photoConsent-error">{{ photoError }}</p> }
+            </fieldset>
+        </fieldset>
+
+        <fieldset class="registration-block" id="contributie" tabindex="-1">
+            <legend><span class="registration-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg></span> <span>Incasso contributie lidmaatschap</span></legend>
+            <fieldset class="registration-options">
+                <legend>Toestemming om contributie automatisch te incasseren?
+                    <span class="required" aria-hidden="true">*</span></legend>
+                @let debitError = choiceError(fields.directDebit);
+                <div class="registration-choices stacked">
+                    @for (option of directDebitOptions; track option.value) {
+                        <label class="registration-choice" [for]="'directDebit-' + option.value">
+                            <input type="radio" name="directDebit" [formControl]="fields.directDebit"
+                                [id]="'directDebit-' + option.value" [value]="option.value" required
+                                [attr.aria-invalid]="debitError ? 'true' : null"
+                                [attr.aria-describedby]="debitError ? 'directDebit-error' : null">
+                            <span>{{ option.label }}</span>
+                        </label>
+                    }
+                </div>
+                @if (debitError) { <p class="registration-error" id="directDebit-error">{{ debitError }}</p> }
+            </fieldset>
+
+            @if (fields.directDebit.value === true) {
+                <fieldset class="registration-bank">
+                    <legend>Incassogegevens</legend>
+                    <div class="registration-fields">
+                        @for (field of bankFields; track field.key) {
+                            <ng-container [ngTemplateOutlet]="textField" [ngTemplateOutletContext]="{ $implicit: field }" />
+                        }
+                    </div>
+                </fieldset>
+            }
+        </fieldset>
+
+        <fieldset class="registration-block" id="akkoord" tabindex="-1">
+            <legend><span class="registration-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 12v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10M8 11l4 4L22 4"/></svg></span> <span>Akkoordverklaring</span></legend>
+            <div class="registration-fields">
+                @for (field of declarationFields; track field.key) {
+                    <ng-container [ngTemplateOutlet]="textField" [ngTemplateOutletContext]="{ $implicit: field }" />
+                }
+                <div class="wide">
+                    @let agreedError = choiceError(fields.declaration.controls.agreed, 'Ga akkoord met de ingevulde gegevens om verder te gaan.');
+                    <label class="registration-check" for="declaration.agreed">
+                        <input type="checkbox" name="declaration.agreed" id="declaration.agreed" required
+                            [formControl]="fields.declaration.controls.agreed"
+                            [attr.aria-invalid]="agreedError ? 'true' : null"
+                            [attr.aria-describedby]="agreedError ? 'declaration-statement declaration-error' : 'declaration-statement'">
+                        <span>Ik ga akkoord met de ingevulde gegevens <span class="required" aria-hidden="true">*</span></span>
+                    </label>
+                    <p class="registration-statement" id="declaration-statement">Ik verklaar als ouder/verzorger
+                        akkoord te gaan met bovenstaande verklaring en met de aanmelding van het genoemde lid.</p>
+                    @if (agreedError) { <p class="registration-error" id="declaration-error">{{ agreedError }}</p> }
+                </div>
+            </div>
+        </fieldset>
+    </fieldset>
+
+    <div class="registration-actions">
+        @if (available) {
+            <app-turnstile failureMessage="De beveiligingscontrole is niet gelukt. Je gegevens staan nog in het formulier."
+                (tokenChange)="token.set($event)" />
+        }
+        @if (status() === "error" || status() === "success" || status() === "valid") {
+            <p class="registration-feedback" [class.failure]="status() === 'error'" tabindex="-1"
+                [attr.role]="status() === 'error' ? 'alert' : 'status'">{{ feedback() }}</p>
+        }
+        <button type="submit" class="button dark"
+            [disabled]="!ready() || status() === 'pending' || (available ? !token() : !preview)">
+            @if (status() === "pending") { Bezig met versturen… }
+            @else if (preview && !available) { Gegevens controleren }
+            @else if (status() === "error") { Opnieuw proberen }
+            @else { Inschrijving versturen }
+            <span aria-hidden="true">↗</span>
+        </button>
+    </div>
+</form>
+
+<ng-template #textField let-field>
+    @let error = textError(field);
+    @let description = (error ? field.key + '-error ' : '') + (field.hint ? field.key + '-hint' : '');
+    <div [class.wide]="field.wide">
+        <label [for]="field.key">
+            {{ field.label }} @if (field.required) { <span class="required" aria-hidden="true">*</span> }
+        </label>
+        @if (field.type === "textarea") {
+            <textarea [formControl]="field.control" [id]="field.key" [name]="field.key" rows="2"
+                [attr.autocomplete]="field.autocomplete || 'off'" [attr.required]="field.required ? '' : null"
+                [attr.maxlength]="field.max" [attr.aria-invalid]="error ? 'true' : null"
+                [attr.aria-describedby]="description.trim() || null"></textarea>
+        } @else {
+            <input [formControl]="field.control" [id]="field.key" [name]="field.key" [type]="field.type || 'text'"
+                [attr.autocomplete]="field.autocomplete || 'off'" [attr.required]="field.required ? '' : null"
+                [attr.maxlength]="field.max" [attr.max]="maxDate(field)" (blur)="normalize(field)"
+                [attr.aria-invalid]="error ? 'true' : null" [attr.aria-describedby]="description.trim() || null">
+        }
+        @if (field.hint) { <p class="registration-hint" [id]="field.key + '-hint'">{{ field.hint }}</p> }
+        @if (error) { <p class="registration-error" [id]="field.key + '-error'">{{ error }}</p> }
+    </div>
+</ng-template>
