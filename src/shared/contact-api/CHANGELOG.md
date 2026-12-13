@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.8] - 2026-12-13
+
+Needs `ContactEmail__FoundationFrom` and `ContactEmail__AssociationFrom` (Terraform sets them): apply Terraform before this
+image is deployed, or the API does not start. `noreply@blokhutdewildert.nl` must be a verified "Send mail as" alias of the
+mailbox the credential belongs to (`noreply@scpp.nl`).
+
+### Changed
+
+- The sender depends on the site: foundation mails are sent from `noreply@blokhutdewildert.nl`, association mails from
+  `noreply@scpp.nl`. `ContactEmail__From` is replaced by `ContactEmail__FoundationFrom` and `ContactEmail__AssociationFrom`
+  and is no longer read.
+- Rebuilt on Scpp.Shared.Gmail 1.0.1, which names Google's error code in the failure category when it refuses the OAuth
+  credentials.
+
 ## [1.0.7] - 2026-12-13
 
 ### Changed

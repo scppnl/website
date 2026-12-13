@@ -301,7 +301,8 @@ references Domain, Infrastructure and Models and wires their dependencies.
 and emails requests from both sites through
 `https://contact-api-979979719406.europe-west4.run.app/contact`.
 Association messages go to `info@scpp.nl`; foundation messages go to
-`bestuur@blokhutdewildert.nl`, both from `noreply@scpp.nl` with the visitor as Reply-To.
+`bestuur@blokhutdewildert.nl` (from `noreply@blokhutdewildert.nl`) and `info@scpp.nl` (from `noreply@scpp.nl`), with the
+visitor as Reply-To.
 Set repository Actions variable `CONTACT_API_BASE_URL` to
 `https://contact-api-979979719406.europe-west4.run.app` after verifying delivery,
 then run CI with `sites_only=true` to enable both `/contact` pages. See the [contact API guide](src/shared/contact-api/README.md)
@@ -420,7 +421,7 @@ once at Information level with the booking fields, including
 contact details and remarks, and return `201` with the booking's id. A booking is stored in
 Firestore (`booking-requests`) and refused with `409 slot-unavailable` when a chosen daypart is held;
 `GET /bookings/availability` lists the held dayparts. After validation and verification, the API
-emails `bestuur@blokhutdewildert.nl` from the Workspace mailbox `noreply@scpp.nl`, with the
+emails `bestuur@blokhutdewildert.nl` from the Workspace mailbox `noreply@blokhutdewildert.nl`, with the
 applicant in Reply-To. `201` means the booking is stored and Gmail accepted the notification; email failure
 returns `503` and no successful receipt, and the same request can be sent again. A fresh `turnstileToken` and a
 `submissionId` (a lowercase UUID, the same for a retry) are

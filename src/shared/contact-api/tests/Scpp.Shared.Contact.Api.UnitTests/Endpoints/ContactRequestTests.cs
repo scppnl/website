@@ -40,7 +40,8 @@ public sealed class ContactRequestTests
             "--CONTACT_TURNSTILE_SECRET_KEY", "test-secret", "--Turnstile:AllowedHostnames:0", "scpp.nl"],
             builder => {
                 builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> {
-                    ["ContactEmail:From"] = "noreply@scpp.nl",
+                    ["ContactEmail:FoundationFrom"] = "noreply@blokhutdewildert.nl",
+                    ["ContactEmail:AssociationFrom"] = "noreply@scpp.nl",
                     ["ContactEmail:FoundationTo"] = "bestuur@blokhutdewildert.nl",
                     ["ContactEmail:AssociationTo"] = "info@scpp.nl",
                     ["CONTACT_GMAIL_OAUTH_JSON"] = "{\"client_id\":\"test\",\"client_secret\":\"test\",\"refresh_token\":\"test\"}"
@@ -76,7 +77,8 @@ public sealed class ContactRequestTests
         var raw = sent.RootElement.GetProperty("raw").GetString()!.Replace('-', '+').Replace('_', '/');
         var mime = Encoding.UTF8.GetString(Convert.FromBase64String(raw.PadRight((raw.Length + 3) / 4 * 4, '=')));
         var recipient = source == "foundation" ? "bestuur@blokhutdewildert.nl" : "info@scpp.nl";
-        StringAssert.Contains(mime, $"From: noreply@scpp.nl\r\nTo: {recipient}\r\nReply-To: jan@example.nl\r\n");
+        var sender = source == "foundation" ? "noreply@blokhutdewildert.nl" : "noreply@scpp.nl";
+        StringAssert.Contains(mime, $"From: {sender}\r\nTo: {recipient}\r\nReply-To: jan@example.nl\r\n");
         var logEvent = logs.Entries.Single();
         Assert.AreEqual(
             "Contact request received at {Timestamp} ({TraceId}): {Source}, {Name}, {Email}, {Message}, {ChildName}, {Phone}, {Subject}",

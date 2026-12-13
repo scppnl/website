@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1] - 2026-12-13
+
+### Changed
+
+- Rebuilt on Scpp.Shared.Gmail 1.0.1: a mail that fails because Google refuses the OAuth credentials logs
+  `oauth-rejected-invalid-grant`, `oauth-rejected-invalid-client` or `oauth-rejected-unauthorized-client` instead of only
+  `oauth-rejected`. Nothing else changes.
+
 ## [1.1.0] - 2026-12-13
 
 Works with booking API 1.2.0 and later, which reads `status`, `start` and `end` of `access-requests`.

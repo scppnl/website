@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] - 2026-12-13
+
+### Added
+
+- When Google refuses the refresh token, the failure category names Google's error code if it is a known one:
+  `oauth-rejected-invalid-grant` (the refresh token is expired or revoked), `oauth-rejected-invalid-client` (the OAuth client
+  is gone or its secret is wrong) and `oauth-rejected-unauthorized-client`. Any other code, or an unreadable answer, stays
+  `oauth-rejected`. Only the `error` code is read, never `error_description`, so nothing from the provider is logged.
+
 ## [1.0.0] - 2026-12-13
 
 First stable version. The version number is the only change: nothing in the code or the contract differs from 0.0.2.

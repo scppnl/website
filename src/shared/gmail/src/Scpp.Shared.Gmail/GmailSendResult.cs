@@ -13,7 +13,7 @@ public sealed record GmailSendResult
     public string? MessageId { get; init; }
 
     /// <summary>
-    /// Why it was not accepted: an application-defined value such as <c>oauth-rejected</c>, <c>gmail-rejected</c>, <c>timeout</c> or
+    /// Why it was not accepted: an application-defined value such as <c>oauth-rejected</c>, <c>oauth-rejected-invalid-grant</c>, <c>gmail-rejected</c>, <c>timeout</c> or
     /// <c>network</c>, never a provider response or exception message. Null when it was accepted.
     /// </summary>
     public string? FailureCategory { get; init; }

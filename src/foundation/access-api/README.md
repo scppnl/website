@@ -220,7 +220,7 @@ The texts are plain Dutch text, with dates in `Europe/Amsterdam`.
 
 Each mail is one attempt within 15 seconds, with no retry of its own. Logs hold the request id, the
 kind (`decision` or `submitted`) and Gmail's message id or a failure category (`gmail-rejected`,
-`oauth-rejected`, `timeout`, `network`, `invalid-recipient`, …): never addresses, names, reasons or comments.
+`oauth-rejected` (or `oauth-rejected-invalid-grant`, `oauth-rejected-invalid-client`), `timeout`, `network`, `invalid-recipient`, …): never addresses, names, reasons or comments.
 
 ### The mailbox and its credential
 

@@ -33,9 +33,13 @@ if (!result.Accepted) logger.LogWarning("… unavailable ({FailureCategory})", r
   15 seconds. Once sending has started it is finished even when the caller goes away, so a message that
   was sent is never reported as not sent; cancelling before that throws `OperationCanceledException`.
   A `401` from Gmail drops the cached token, so the next message gets a new one.
-- **Failure categories** (`GmailSendResult.FailureCategory`): `oauth-rejected`, `oauth-invalid-response`,
+- **Failure categories** (`GmailSendResult.FailureCategory`): `oauth-rejected`, `oauth-rejected-invalid-grant`,
+  `oauth-rejected-invalid-client`, `oauth-rejected-unauthorized-client`, `oauth-invalid-response`,
   `gmail-unauthorized`, `gmail-rejected`, `gmail-invalid-response`, `invalid-response`, `timeout`,
   `network`. They are fixed values, never a provider body or an exception message, so they are safe to log.
+  When Google's token endpoint refuses the refresh token, only its `error` code is read, and only the codes
+  `invalid_grant` (refresh token expired or revoked: repeat the mailbox consent), `invalid_client` (the OAuth client is
+  gone or its secret is wrong) and `unauthorized_client` become their own category; anything else stays `oauth-rejected`.
 - Gmail accepting a message is not a promise that it reaches an inbox, and there is no queue or
   deduplication: a timeout after Gmail accepted a message reports a failure for a message that was sent.
 

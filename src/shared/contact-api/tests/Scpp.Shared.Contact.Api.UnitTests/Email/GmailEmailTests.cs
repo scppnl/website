@@ -13,7 +13,7 @@ namespace Scpp.Shared.Contact.Api.UnitTests.Email;
 [TestClass]
 public sealed class GmailEmailTests
 {
-    private static ContactEmailSettings Settings() => new("noreply@scpp.nl", "bestuur@blokhutdewildert.nl", "info@scpp.nl",
+    private static ContactEmailSettings Settings() => new("noreply@blokhutdewildert.nl", "noreply@scpp.nl", "bestuur@blokhutdewildert.nl", "info@scpp.nl",
         new() { ClientId = "client+id", ClientSecret = "secret&", RefreshToken = "refresh/" });
 
     private static ContactSubmission Request(string source = "foundation") => new(
@@ -60,7 +60,8 @@ public sealed class GmailEmailTests
         padded = padded.PadRight((padded.Length + 3) / 4 * 4, '=');
         var mime = Encoding.UTF8.GetString(Convert.FromBase64String(padded));
         var parts = mime.Split("\r\n\r\n", 2);
-        StringAssert.Contains(parts[0], $"From: noreply@scpp.nl\r\nTo: {to}\r\nReply-To: renter@example.org");
+        var from = source == "foundation" ? "noreply@blokhutdewildert.nl" : "noreply@scpp.nl";
+        StringAssert.Contains(parts[0], $"From: {from}\r\nTo: {to}\r\nReply-To: renter@example.org");
         StringAssert.Contains(parts[0], "Content-Type: text/plain; charset=utf-8");
         Assert.IsFalse(parts[0].Contains("Bcc:"));
         var subject = parts[0].Split("Subject: =?utf-8?B?")[1].Split("?=")[0];
@@ -116,7 +117,7 @@ public sealed class GmailEmailTests
         foreach (var json in new[] { "{secret-data", "null", "{}", "{\"client_id\":\"secret-data\"}" })
         {
             var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> {
-                ["ContactEmail:From"] = "noreply@scpp.nl", ["ContactEmail:FoundationTo"] = "bestuur@blokhutdewildert.nl", ["ContactEmail:AssociationTo"] = "info@scpp.nl", ["CONTACT_GMAIL_OAUTH_JSON"] = json
+                ["ContactEmail:FoundationFrom"] = "noreply@blokhutdewildert.nl", ["ContactEmail:AssociationFrom"] = "noreply@scpp.nl", ["ContactEmail:FoundationTo"] = "bestuur@blokhutdewildert.nl", ["ContactEmail:AssociationTo"] = "info@scpp.nl", ["CONTACT_GMAIL_OAUTH_JSON"] = json
             }).Build();
             var exception = Assert.Throws<InvalidOperationException>(() => ContactEmailConfiguration.Load(config));
             Assert.IsFalse(exception.ToString().Contains("secret-data"));
@@ -127,7 +128,8 @@ public sealed class GmailEmailTests
     public void SettingsValidateEveryMailboxAndRequireAllCredentialFields()
     {
         var values = new Dictionary<string, string?> {
-            ["ContactEmail:From"] = "noreply@scpp.nl",
+            ["ContactEmail:FoundationFrom"] = "noreply@blokhutdewildert.nl",
+            ["ContactEmail:AssociationFrom"] = "noreply@scpp.nl",
             ["ContactEmail:FoundationTo"] = "bestuur@blokhutdewildert.nl",
             ["ContactEmail:AssociationTo"] = "info@scpp.nl",
             ["CONTACT_GMAIL_OAUTH_JSON"] = "{\"client_id\":\"client\",\"client_secret\":\"secret\",\"refresh_token\":\"refresh\"}"
@@ -135,6 +137,8 @@ public sealed class GmailEmailTests
         var valid = new ConfigurationBuilder().AddInMemoryCollection(values).Build();
         Assert.AreEqual("bestuur@blokhutdewildert.nl", ContactEmailConfiguration.Load(valid).Recipient("foundation"));
         Assert.AreEqual("info@scpp.nl", ContactEmailConfiguration.Load(valid).Recipient("association"));
+        Assert.AreEqual("noreply@blokhutdewildert.nl", ContactEmailConfiguration.Load(valid).Sender("foundation"));
+        Assert.AreEqual("noreply@scpp.nl", ContactEmailConfiguration.Load(valid).Sender("association"));
         foreach (var key in values.Keys)
         {
             var missing = new Dictionary<string, string?>(values) { [key] = null };
@@ -142,6 +146,12 @@ public sealed class GmailEmailTests
                 new ConfigurationBuilder().AddInMemoryCollection(missing).Build()));
         }
         Assert.Throws<ArgumentException>(() => Settings().Recipient("unknown"));
+        Assert.Throws<ArgumentException>(() => Settings().Sender("unknown"));
+
+        // The single ContactEmail:From of earlier versions is no longer read.
+        var legacy = new Dictionary<string, string?>(values) { ["ContactEmail:FoundationFrom"] = null, ["ContactEmail:AssociationFrom"] = null, ["ContactEmail:From"] = "noreply@scpp.nl" };
+        Assert.Throws<InvalidOperationException>(() => ContactEmailConfiguration.Load(
+            new ConfigurationBuilder().AddInMemoryCollection(legacy).Build()));
     }
 
     [TestMethod]
