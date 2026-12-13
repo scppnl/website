@@ -49,7 +49,7 @@ commit the intended custom-domain `routes` configuration after confirming the
 zone and hostname. Use a different domain for each site. Angular does not need a
 hostname allowlist for prerendered static hosting.
 
-The build preserves the Nx output location. Routes `/`, `/speltakken`, `/verhuur`, `/contact`, `/downloads` each have real HTML.
+The build preserves the Nx output location. Routes `/`, `/speltakken`, `/verhuur`, `/contact`, `/downloads`, `/inschrijven` each have real HTML.
 The `404` Angular route is copied to root `404.html` for Workers' `404-page`
 handling, so unknown direct URLs return HTTP 404 with the site's own content.
 Client navigation also renders the not-found component. `drop-trailing-slash`
@@ -79,7 +79,18 @@ visitor as Reply-To. Success follows Gmail acceptance. Development uses
 then run CI on `main` with `sites_only=true` to rebuild both sites. Empty URL or
 Turnstile configuration disables submission; failures retain input for a fresh-token retry. See the [contact API guide](../../shared/contact-api/README.md) for local startup, validation, configuration and logging behavior.
 
-Run `npm test -- --watch=false` for contact form and HTTP service tests. The Nx test target also runs the static-hosting checks.
+The `/inschrijven` page links to the current Google Form. The new form is disabled
+in production and can be used to check validation in development with `npm start`.
+The development preview checks values locally. Registration tests mock responses
+from the future `POST /registrations` endpoint at the existing contact API origin.
+
+Once the endpoint is deployed and verified through the gateway, set the
+association build define `__REGISTRATION_SUBMISSIONS_ENABLED__` to `true` in
+`angular.json` and rebuild. Submission also requires `CONTACT_API_BASE_URL` and
+the existing Turnstile site key. The Google Form link is shown whenever
+submission is unavailable.
+
+Run `npm test -- --watch=false` for form and HTTP service tests. The Nx test target also runs the static-hosting checks.
 
 ## Content provenance
 

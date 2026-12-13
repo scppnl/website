@@ -1,0 +1,45 @@
+<section class="inner-hero registration-hero">
+    <img class="inner-hero-photo" src="/assets/pioneering.webp" alt="Scouts op een zelfgebouwde houten constructie in het bos"
+        fetchpriority="high">
+    <div class="inner-hero-content wrap">
+        <p class="eyebrow">Lid worden bij P&amp;P</p>
+        <h1>Inschrijfformulier<svg class="accent" viewBox="0 0 60 62" fill="none" aria-hidden="true">
+            <path d="M8 32 Q11 22 17 6M22 39 Q33 27 46 20M29 52 Q41 49 55 48"
+                stroke="currentColor" stroke-width="5.6" stroke-linecap="round"/>
+        </svg></h1>
+    </div>
+</section>
+<section class="form-section">
+    <div class="wrap registration-layout">
+        <div class="registration-intro">
+            <h2>Leuk dat je je kind wilt aanmelden als lid van <em>Scouting Petrus en Paulus!</em></h2>
+            <p>Met dit formulier verzamelen we de gegevens die nodig zijn om de inschrijving en het lidmaatschap goed
+                te regelen. We vragen onder andere om contactgegevens van ouder(s)/verzorger(s), gegevens voor de
+                contributie en enkele toestemmingen.</p>
+            <p>Vul het formulier zo volledig mogelijk in. Aan het einde vragen we je als ouder/verzorger akkoord te
+                gaan met de aanmelding en de gemaakte keuzes.</p>
+        </div>
+
+        @if (!available) {
+            <div class="registration-fallback">
+                <p>Voor een aanmelding gebruik je voorlopig het huidige inschrijfformulier.</p>
+                <a class="button dark" [href]="googleForm">Naar het huidige inschrijfformulier <span aria-hidden="true">↗</span></a>
+            </div>
+        }
+
+        <nav class="registration-index" aria-label="Onderdelen van het formulier">
+            <p class="eyebrow">In dit formulier</p>
+            <ol>
+                @for (section of sections; track section.id) {
+                    <li>
+                        <a [attr.href]="'/inschrijven#' + section.id" [attr.aria-current]="active() === section.id ? 'location' : null">
+                            <span aria-hidden="true">{{ $index + 1 }}</span>{{ section.label }}
+                        </a>
+                    </li>
+                }
+            </ol>
+        </nav>
+
+        <registration-form />
+    </div>
+</section>

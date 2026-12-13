@@ -3,6 +3,7 @@ import {
     Component,
     ElementRef,
     inject,
+    input,
     OnDestroy,
     output,
     signal,
@@ -21,7 +22,7 @@ import {
         <div #container></div>
         @if (failed()) {
             <p role="alert">
-                De beveiligingscontrole is niet gelukt. Uw bericht is bewaard.
+                {{ failureMessage() }}
             </p>
             <button type="button" (click)="retry()">
                 Beveiligingscontrole opnieuw proberen
@@ -32,6 +33,7 @@ import {
     `,
 })
 export class TurnstileWidget implements OnDestroy {
+    readonly failureMessage = input("De beveiligingscontrole is niet gelukt. Uw bericht is bewaard.");
     readonly tokenChange = output<string | null>();
     protected readonly failed = signal(false);
     protected readonly verified = signal(false);

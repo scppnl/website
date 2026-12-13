@@ -28,7 +28,8 @@
             "outputMode": "static",
             "define": {
               "__CONTACT_API_BASE_URL__": "\"\"",
-              "__TURNSTILE_SITE_KEY__": "\"\""
+              "__TURNSTILE_SITE_KEY__": "\"\"",
+              "__REGISTRATION_SUBMISSIONS_ENABLED__": "false"
             }
           },
           "defaultConfiguration": "production",
