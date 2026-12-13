@@ -106,6 +106,16 @@ reservations themselves, and never writes to it.
   whole (a period that starts before the range or ends after it is not cut), as start and end only: never a booking id,
   building or renter. The range is at most 731 days (two years and one day, the furthest end a request may have), and its dates lie from
   2000-01-01 to 2999-12-31.
+- **Warnings on a request.** The answers with an `AccessRequestDto` that is pending or approved and has not ended carry
+  `reservedPeriods`: the blocked periods (start and end only, as above) that overlap it, for the managers. Nothing is changed
+  or refused: the request stays as it is and the board decides. The slots are read once per answer, for the periods of all
+  requests in it. It is left out when there is none.
+- **It fails closed.** When the slots cannot be read, the answer is still `200` and each request that would have been
+  checked carries `reservedPeriodsUnavailable: true` instead, so a failed check never looks like "no warnings". The flag is
+  on each request because the list is a bare array in the envelope.
+- **What the booking API reads from here.** The booking API reads the collection `access-requests` with a field mask and uses
+  only `status`, `start` and `end` to warn on reservations that overlap pending or approved access. These three fields are a
+  contract: renaming or retyping them needs the booking API changed too (a test here pins them).
 - **Logging** holds a failure category and a count, never a period together with a requester.
 
 ### Managing requests

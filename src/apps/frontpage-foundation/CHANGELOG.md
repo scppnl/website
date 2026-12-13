@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.2] - 2026-12-13
+
+Works with access API 1.0.15 and booking API 1.1.2 and later; with older ones no warnings are shown.
+
+### Added
+
+- `/beheer/toegangsaanvragen` says when the rented periods of a request could not be checked, next to the existing warning
+  on an overlapping request.
+- `/beheer/reserveringen` marks a reservation in the list, and explains in its panel, when pending or approved access
+  overlaps it. The panel links to the access request only for someone with `access-requests.manage`. When the check could
+  not be done it says so, instead of showing no conflicts.
+
 ## [1.1.1] - 2026-12-12
 
 Works with access API 1.0.14 and later. With an older access API the blocked periods cannot be loaded, which the form says

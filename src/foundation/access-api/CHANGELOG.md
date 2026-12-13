@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.15] - 2026-12-13
+
+Works with booking API 1.1.2 and later, which reads `status`, `start` and `end` of `access-requests`.
+
+### Added
+
+- A pending or approved request that overlaps a rented period carries `reservedPeriods` (start and end only) in every answer
+  that has an `AccessRequestDto`, for the managers. Nothing is refused or changed. When the reservations cannot be read, the
+  request carries `reservedPeriodsUnavailable: true` instead, so a failed check never looks like "no warnings".
+
+### Changed
+
+- Authentication now comes from `Scpp.Shared.Api.Authentication`, like the booking API. The settings are the same
+  (`Access__Auth__*`, `Access__ManagePermission`) and a request is authenticated as before; the local copy of that code
+  is gone.
+
 ## [1.0.14] - 2026-12-12
 
 ### Added

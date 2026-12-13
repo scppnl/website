@@ -322,10 +322,31 @@ end of the day three months after that decision (and its slots are released); un
 to three months after the date, and editing a rejected or cancelled reservation leaves it as it is. A slot takes the
 `expiresAt` of its booking.
 
+### Access conflicts
+
+A reservation that holds its dayparts (requested, approved or completed, as the slots rule says) and has not ended is checked
+against the access requests of members, so the rental team sees that someone is let in during the rental. The API reads the
+collection `access-requests` of the [access API](../access-api/README.md#reservations), which it never writes to, with a
+field mask: only `status`, `start` and `end` of a document are returned, so nothing personal (requester, reason, locks)
+passes through this API. That is a contract with the access API, which has a test for the three fields. It is two equality
+queries (`pending`, `approved`); a request that has ended is dropped here.
+
+The blocked period of a reservation is the same calculation as the access API makes from the slots: each daypart from an hour
+before it starts to an hour after it ends, merged where windows overlap or touch (a touching period does not conflict). Both
+projects run the same cases (`BlockedPeriodCases.cs`, identical in both test projects).
+
+- `accessConflicts` on a reservation: `[{ requestId, status, start, end }]` with `status` `pending` or `approved` and `start`
+  and `end` as UTC instants, soonest first; absent when there is none. It is computed when the reservation is read, listed,
+  edited or its status is changed, and never stored.
+- **It fails closed.** When the access requests cannot be read (or one has an unexpected shape) the answer is still `200`,
+  and every reservation that would have been checked carries `accessConflictsUnavailable: true` instead, so a failed check
+  never looks like "no conflicts". The flag is on each reservation because the list is a bare array in the envelope.
+- Nothing is changed or refused because of a conflict: the manager decides.
+
 ### Logs
 
 The logs hold the booking id, the new status, the kind of mail and Gmail's message id or a failure category: never a name,
-address, comment or request body.
+address, comment or request body. A failed conflict check logs its failure category only.
 
 ## Local development and validation
 

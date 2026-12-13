@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.2] - 2026-12-13
+
+Reads `status`, `start` and `end` of the access API's `access-requests`, which the access API already writes.
+
+### Added
+
+- A reservation that holds its dayparts and has not ended carries `accessConflicts` (`requestId`, `status`, `start`, `end`)
+  for the pending and approved access requests that overlap its blocked period. The API reads `access-requests` with a field
+  mask, so nothing personal passes through it. Nothing is refused or changed. When the access requests cannot be read, the
+  reservation carries `accessConflictsUnavailable: true` instead, so a failed check never looks like "no conflicts".
+
+### Changed
+
+- Rebuilt on Scpp.Shared.Firestore 0.1.2, which adds the field mask.
+
 ## [1.1.1] - 2026-12-12
 
 ### Changed
