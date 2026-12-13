@@ -3,10 +3,11 @@ using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
-using Scpp.Foundation.Access.Api.Authentication;
+using Microsoft.Extensions.Http;
 using Scpp.Foundation.Access.Api.Bold;
 using Scpp.Foundation.Access.Api.Reservations;
 using Scpp.Foundation.Access.Contracts;
+using Scpp.Shared.Api.Authentication;
 using Scpp.Shared.Firestore;
 using Scpp.Shared.Gmail;
 using Serilog.Core;
@@ -101,7 +102,9 @@ internal sealed class AccessTestHost : IAsyncDisposable
             Configure(builder);
             builder.Services.AddSingleton<ILogEventSink>(sink);
             builder.Services.AddSingleton<IBookedSlotReader>(slots);
-            builder.Services.AddHttpClient(AccessAuthentication.JwksClient).ConfigurePrimaryHttpMessageHandler(() => jwks);
+            // Applied after the registration of the authentication library, which happens when the API is built and would otherwise win.
+            builder.Services.PostConfigure<HttpClientFactoryOptions>(ApiAuthentication.JwksClient,
+                options => options.HttpMessageHandlerBuilderActions.Add(handler => handler.PrimaryHandler = jwks));
             builder.Services.AddHttpClient(FirestoreClients.Rest).ConfigurePrimaryHttpMessageHandler(() => cloud);
             builder.Services.AddHttpClient(FirestoreClients.Metadata).ConfigurePrimaryHttpMessageHandler(() => cloud);
             builder.Services.AddHttpClient(GmailClients.OAuth).ConfigurePrimaryHttpMessageHandler(() => gmail);

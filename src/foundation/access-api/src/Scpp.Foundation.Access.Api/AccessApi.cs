@@ -11,6 +11,7 @@ using Scpp.Foundation.Access.Api.Serialization;
 using Scpp.Foundation.Access.Api.Storage;
 using Scpp.Foundation.Access.Api.Validation;
 using Scpp.Foundation.Access.Contracts;
+using Scpp.Shared.Api.Authentication;
 using Scpp.Shared.Api.Hosting.Hosting;
 using Scpp.Shared.Api.Hosting.Logging;
 using Scpp.Shared.Api.Hosting.Telemetry;
@@ -26,9 +27,10 @@ internal static class AccessApi
     {
         var builder = WebApplication.CreateSlimBuilder(args);
         builder.AddApiLogging();
-        AddAuthentication(builder);
+        AddJson(builder);
         AddStorage(builder);
         configure?.Invoke(builder);
+        AddAuthentication(builder);
         builder.AddApiTelemetry("access-api", typeof(AccessApi).Assembly);
         AddSettings(builder);
         AddCors(builder);
@@ -48,11 +50,15 @@ internal static class AccessApi
         app.UseAuthorization();
     }
 
-    private static void AddAuthentication(WebApplicationBuilder builder)
-    {
+    private static void AddJson(WebApplicationBuilder builder) =>
         builder.Services.ConfigureHttpJsonOptions(options =>
             options.SerializerOptions.TypeInfoResolverChain.Insert(0, AccessJsonContext.Default));
-        builder.AddBearerAuthentication();
+
+    /// <summary>Registers what reads the settings, after the configuration is complete: the host does not start without them.</summary>
+    private static void AddAuthentication(WebApplicationBuilder builder)
+    {
+        builder.AddBearerAuthentication(AccessPolicies.AuthSection);
+        builder.AddPermissionPolicy(AccessPolicies.Manage, AccessPolicies.PermissionSetting, AccessPolicies.DefaultPermission);
     }
 
     private static void MapEndpoints(WebApplication app)
@@ -83,7 +89,6 @@ internal static class AccessApi
 
     private static void AddSettings(WebApplicationBuilder builder)
     {
-        builder.Services.AddSingleton(AccessSettings.Load(builder.Configuration, builder.Environment));
         builder.Services.AddSingleton(AccessEmailSettings.Load(builder.Configuration, builder.Environment));
         builder.Services.AddSingleton(BoldSettings.Load(builder.Configuration));
     }

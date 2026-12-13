@@ -296,8 +296,11 @@ stored decision, with Bold's own API and shares.
 
 The session cookie of the auth API is host-only, so this API never sees it. Callers send the
 bearer token that `POST /auth/token` of the [auth API](../auth-api/README.md#tokens-for-other-apis)
-hands out. The API validates it offline with the keys of `GET {Access:Auth:Issuer}/auth/jwks`
-(cached, refreshed at most hourly and, at most once a minute, for an unknown `kid`):
+hands out. The validation is done by the shared library
+[`Scpp.Shared.Api.Authentication`](../../shared/api-authentication/README.md), which the booking API
+uses too; the settings are `Access:Auth:Issuer`, `Access:Auth:Audience` and `Access:ManagePermission`, and
+the host does not start when one is missing or invalid. The API validates the token offline with the keys of
+`GET {Access:Auth:Issuer}/auth/jwks` (cached, refreshed at most hourly and, at most once a minute, for an unknown `kid`):
 
 - algorithm `ES256` only, `typ` `at+jwt`, issuer `Access:Auth:Issuer`, audience
   `Access:Auth:Audience`, signature and lifetime (one minute of clock skew);

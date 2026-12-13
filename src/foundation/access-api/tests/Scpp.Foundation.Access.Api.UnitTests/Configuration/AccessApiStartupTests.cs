@@ -20,6 +20,34 @@ public sealed class AccessApiStartupTests
     }
 
     [TestMethod]
+    [DataRow("Access:Auth:Issuer", "http://auth.example.org")]
+    [DataRow("Access:Auth:Issuer", "https://auth.example.org/")]
+    [DataRow("Access:Auth:Issuer", "https://localhost")]
+    [DataRow("Access:Auth:Audience", "http://api.example.org")]
+    [DataRow("Access:Auth:Audience", "https://api.example.org/path")]
+    [DataRow("Access:ManagePermission", "")]
+    [DataRow("Access:ManagePermission", "Access.Manage")]
+    [DataRow("Access:ManagePermission", "access..manage")]
+    [DataRow("Access:ManagePermission", "access manage")]
+    public async Task InvalidAuthenticationSettingsStopTheHost(string key, string value)
+    {
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
+            AccessTestHost.StartAsync(builder => builder.Configuration[key] = value));
+    }
+
+    [TestMethod]
+    public async Task ConfiguredManagePermissionLetsAManagerIn()
+    {
+        await using var host = await AccessTestHost.StartAsync(builder => builder.Configuration["Access:ManagePermission"] = "toegang.beheer");
+
+        using var manager = await host.SendWithTokenAsync(HttpMethod.Get, "/access/requests", TestTokens.Create(new TokenSpec { Permissions = ["toegang.beheer"] }));
+        using var defaultPermission = await host.SendWithTokenAsync(HttpMethod.Get, "/access/requests", TestTokens.Create(new TokenSpec { Permissions = [AccessTestHost.ManagePermission] }));
+
+        Assert.AreEqual(System.Net.HttpStatusCode.OK, manager.StatusCode);
+        Assert.AreEqual(System.Net.HttpStatusCode.Forbidden, defaultPermission.StatusCode);
+    }
+
+    [TestMethod]
     public async Task MissingFirestoreProjectStopsTheHost()
     {
         await Assert.ThrowsExactlyAsync<InvalidOperationException>(() =>
