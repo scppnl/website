@@ -13,7 +13,9 @@ namespace Scpp.Foundation.Booking.Api.UnitTests;
 [TestClass]
 public sealed class GmailEmailTests
 {
-    private static BookingEmailSettings Settings() => new("noreply@scpp.nl", "verhuur@scpp.nl", new(ManagementHost.ManageUrl),
+    private const string BookingId = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+
+    private static BookingEmailSettings Settings(string manageUrl = ManagementHost.ManageUrl) => new("noreply@scpp.nl", "verhuur@scpp.nl", new(manageUrl),
         new() { ClientId = "client+id", ClientSecret = "secret&", RefreshToken = "refresh/" });
 
     private static BookingRequestDto Request() => new() {
@@ -32,7 +34,7 @@ public sealed class GmailEmailTests
         using var tokens = new GmailTokenProvider(stub, settings.Credentials, new EmailTestClock());
         using var client = stub.CreateClient("");
         var sender = new GmailBookingEmailSender(new GmailSender(client, tokens), settings, new EmailTestClock(), logs);
-        Assert.IsFalse(await sender.SendAsync(Request(), CancellationToken.None));
+        Assert.IsFalse(await sender.SendAsync(Request(), BookingId, CancellationToken.None));
         Assert.IsTrue(logs.Messages.Any(message => message.Contains("network", StringComparison.Ordinal)));
         Assert.IsFalse(logs.Messages.Any(message => message.Contains("secret-token", StringComparison.Ordinal)));
         Assert.IsEmpty(logs.Exceptions);
@@ -46,7 +48,7 @@ public sealed class GmailEmailTests
         using var tokens = new GmailTokenProvider(stub, Settings().Credentials, clock);
         using var http = stub.CreateClient("");
         var sender = new GmailBookingEmailSender(new GmailSender(http, tokens), Settings(), clock, NullLogger<GmailBookingEmailSender>.Instance);
-        Assert.IsTrue(await sender.SendAsync(Request(), CancellationToken.None));
+        Assert.IsTrue(await sender.SendAsync(Request(), BookingId, CancellationToken.None));
         Assert.HasCount(2, stub.Requests);
         var requests = stub.Requests.ToArray();
         Assert.AreEqual("https://oauth2.googleapis.com/token", requests[0].Url);
@@ -75,14 +77,19 @@ public sealed class GmailEmailTests
     }
 
     [TestMethod]
-    public void TheTeamMailLinksToTheManagementPage()
+    [DataRow("https://example.org/beheer/reserveringen")]
+    [DataRow("https://example.org/beheer/reserveringen/")]
+    [DataRow("https://example.org/beheer/reserveringen?x=1")]
+    public void TheTeamMailLinksToTheReservation(string manageUrl)
     {
-        var raw = BookingEmailMessage.Create(Request(), Settings(), DateTimeOffset.UtcNow);
+        var raw = BookingEmailMessage.Create(Request(), BookingId, Settings(manageUrl), DateTimeOffset.UtcNow);
         var encoded = raw.Replace('-', '+').Replace('_', '/');
         var mime = Encoding.UTF8.GetString(Convert.FromBase64String(encoded.PadRight((encoded.Length + 3) / 4 * 4, '=')));
         var body = Encoding.UTF8.GetString(Convert.FromBase64String(mime.Split("\r\n\r\n", 2)[1]));
 
-        StringAssert.Contains(body, "Beheer de reservering: " + ManagementHost.ManageUrl);
+        StringAssert.Contains(body, "Bekijk de aanvraag en keur hem goed of af op https://example.org/beheer/reserveringen/" + BookingId + "\r\n");
+        StringAssert.Contains(body, "Beantwoord deze e-mail om de aanvrager te bereiken.");
+        Assert.IsFalse(body.Contains("Beheer de reservering"));
     }
 
     [TestMethod]
@@ -106,7 +113,7 @@ public sealed class GmailEmailTests
     public void OptionalFieldsAndSingleDaypartAreReadable()
     {
         var raw = BookingEmailMessage.Create(new() { Name = "Test", Email = "a@example.org", Building = "terrein",
-            GroupType = "other", Date = new(2027, 6, 5), Dayparts = ["avond"], Guests = 1 }, Settings(), DateTimeOffset.UtcNow);
+            GroupType = "other", Date = new(2027, 6, 5), Dayparts = ["avond"], Guests = 1 }, BookingId, Settings(), DateTimeOffset.UtcNow);
         var encoded = raw.Replace('-', '+').Replace('_', '/');
         var mime = Encoding.UTF8.GetString(Convert.FromBase64String(encoded.PadRight((encoded.Length + 3) / 4 * 4, '=')));
         var body = Encoding.UTF8.GetString(Convert.FromBase64String(mime.Split("\r\n\r\n", 2)[1]));
@@ -125,13 +132,13 @@ public sealed class GmailEmailTests
         using var http = stub.CreateClient("");
         var logger = new EmailLogRecorder();
         var sender = new GmailBookingEmailSender(new GmailSender(http, tokens), Settings(), clock, logger);
-        Assert.IsFalse(await sender.SendAsync(Request(), CancellationToken.None));
+        Assert.IsFalse(await sender.SendAsync(Request(), BookingId, CancellationToken.None));
         Assert.HasCount(2, stub.Requests);
         CollectionAssert.AreEqual(new[] { "Booking email unavailable (gmail-unauthorized)" }, logger.Messages);
 
         stub.GmailStatus = HttpStatusCode.OK;
         stub.OAuthResponse = "{\"access_token\":\"renewed\",\"expires_in\":3600,\"token_type\":\"Bearer\"}";
-        Assert.IsTrue(await sender.SendAsync(Request(), CancellationToken.None));
+        Assert.IsTrue(await sender.SendAsync(Request(), BookingId, CancellationToken.None));
         var requests = stub.Requests.ToArray();
         Assert.HasCount(4, requests);
         Assert.AreEqual("https://oauth2.googleapis.com/token", requests[2].Url);
@@ -160,7 +167,7 @@ public sealed class GmailEmailTests
         using var http = stub.CreateClient("");
         var logger = new EmailLogRecorder();
         var sender = new GmailBookingEmailSender(new GmailSender(http, tokens), Settings(), clock, logger);
-        Assert.IsFalse(await sender.SendAsync(Request(), CancellationToken.None));
+        Assert.IsFalse(await sender.SendAsync(Request(), BookingId, CancellationToken.None));
         CollectionAssert.AreEqual(new[] { "Booking email unavailable (gmail-rejected)" }, logger.Messages);
     }
 }
