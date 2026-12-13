@@ -386,7 +386,8 @@ a separate check requiring a configured frontend URL and real widget tokens.
 Sending goes through the shared [Gmail library](../../shared/gmail/README.md), which holds the OAuth token
 cache, the send call and the message encoding; this API builds the Dutch text and logs the outcome.
 
-Notifications use `From: noreply@blokhutdewildert.nl`, `To: bestuur@blokhutdewildert.nl`, and the applicant's
+Notifications use `From: "Blokhut De Wildert" <noreply@blokhutdewildert.nl>` (the name is fixed in the code, and so is
+it on the status mails to renters), `To: bestuur@blokhutdewildert.nl`, and the applicant's
 validated address as `Reply-To`. The Dutch plain-text message includes every booking
 field and says the request still needs confirmation. No applicant confirmation is sent.
 Gmail acceptance is not a guarantee of inbox delivery. There is no durable queue,

@@ -25,7 +25,7 @@ public sealed class SubmitAccessRequestEmailTests
 
         Assert.AreEqual(HttpStatusCode.Created, response.StatusCode);
         var mail = host.Gmail.Mail.Single();
-        Assert.AreEqual(AccessTestHost.From, mail.From);
+        Assert.AreEqual(AccessTestHost.FromHeader, mail.From);
         Assert.AreEqual(AccessTestHost.BoardTo, mail.To);
         Assert.AreEqual("mila@scpp.nl", mail.ReplyTo);
         Assert.AreEqual("Nieuwe toegangsaanvraag van Mila Koster", mail.Subject);

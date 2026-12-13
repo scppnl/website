@@ -61,7 +61,7 @@ public sealed class GmailEmailTests
         padded = padded.PadRight((padded.Length + 3) / 4 * 4, '=');
         var mime = Encoding.UTF8.GetString(Convert.FromBase64String(padded));
         var parts = mime.Split("\r\n\r\n", 2);
-        StringAssert.Contains(parts[0], "From: noreply@scpp.nl\r\nTo: verhuur@scpp.nl\r\nReply-To: renter@example.org");
+        StringAssert.Contains(parts[0], "From: \"Blokhut De Wildert\" <noreply@scpp.nl>\r\nTo: verhuur@scpp.nl\r\nReply-To: renter@example.org");
         StringAssert.Contains(parts[0], "Content-Type: text/plain; charset=utf-8");
         Assert.IsFalse(parts[0].Contains("Bcc:"));
         var subject = parts[0].Split("Subject: =?utf-8?B?")[1].Split("?=")[0];

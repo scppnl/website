@@ -22,19 +22,21 @@ public static class GmailRawMessage
     /// <summary>
     /// Only validated single addresses enter a header; the subject and the text are encoded, so nothing in them can add a header.
     /// A subject that does not fit one encoded word continues on folded lines. The Message-ID takes the domain of
-    /// <see cref="GmailMessage.From"/>, so it matches the sender.
+    /// <see cref="GmailMessage.From"/>, so it matches the sender. A sender name is written as <c>"Name" &lt;address&gt;</c>.
     /// </summary>
-    /// <exception cref="ArgumentException">An address is not a single plain mailbox.</exception>
+    /// <exception cref="ArgumentException">An address is not a single plain mailbox, or the sender name is not a plain name.</exception>
     public static string Create(GmailMessage message, DateTimeOffset now)
     {
         if (!MailboxAddress.IsValid(message.From) || !MailboxAddress.IsValid(message.To) ||
-            message.ReplyTo is not null && !MailboxAddress.IsValid(message.ReplyTo)) {
+            message.ReplyTo is not null && !MailboxAddress.IsValid(message.ReplyTo) ||
+            message.FromName is not null && !MailboxName.IsValid(message.FromName)) {
             throw new ArgumentException("Invalid mailbox.", nameof(message));
         }
 
+        var from = message.FromName is null ? message.From : $"\"{message.FromName}\" <{message.From}>";
         var replyHeader = message.ReplyTo is null ? "" : $"Reply-To: {message.ReplyTo}\r\n";
         var body = Convert.ToBase64String(Encoding.UTF8.GetBytes(message.Text.ReplaceLineEndings("\r\n")), Base64FormattingOptions.InsertLineBreaks);
-        var mime = $"From: {message.From}\r\nTo: {message.To}\r\n{replyHeader}" +
+        var mime = $"From: {from}\r\nTo: {message.To}\r\n{replyHeader}" +
             $"Subject: {EncodeSubject(message.Subject)}\r\nDate: {now.UtcDateTime.ToString("r", CultureInfo.InvariantCulture)}\r\n" +
             $"Message-ID: <{Guid.NewGuid():N}@{message.From[(message.From.LastIndexOf('@') + 1)..]}>\r\nMIME-Version: 1.0\r\n" +
             $"Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n{body}\r\n";

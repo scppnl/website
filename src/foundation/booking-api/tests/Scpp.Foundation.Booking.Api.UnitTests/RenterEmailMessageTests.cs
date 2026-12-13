@@ -75,7 +75,7 @@ public sealed class RenterEmailMessageTests
     }
 
     [TestMethod]
-    public void TheMailGoesToTheRenterFromTheNoReplyAddressAndRepliesGoToTheRentalTeam()
+    public void TheMailGoesToTheRenterFromTheNoReplyAddressUnderTheSenderNameAndRepliesGoToTheRentalTeam()
     {
         var settings = new BookingEmailSettings("noreply@scpp.nl", "verhuur@scpp.nl", new(ManagementHost.ManageUrl),
             new() { ClientId = "c", ClientSecret = "s", RefreshToken = "r" });
@@ -84,7 +84,7 @@ public sealed class RenterEmailMessageTests
 
         var encoded = raw.Replace('-', '+').Replace('_', '/');
         var mime = Encoding.UTF8.GetString(Convert.FromBase64String(encoded.PadRight((encoded.Length + 3) / 4 * 4, '=')));
-        StringAssert.Contains(mime, "From: noreply@scpp.nl");
+        StringAssert.Contains(mime, "From: \"Blokhut De Wildert\" <noreply@scpp.nl>");
         StringAssert.Contains(mime, "To: anne@example.org");
         StringAssert.Contains(mime, "Reply-To: verhuur@scpp.nl");
     }

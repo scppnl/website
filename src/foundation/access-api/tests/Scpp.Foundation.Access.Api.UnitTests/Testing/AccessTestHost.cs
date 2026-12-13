@@ -29,6 +29,10 @@ internal sealed class AccessTestHost : IAsyncDisposable
     internal const string NoIfMatch = "<none>";
 
     internal const string From = "noreply@blokhutdewildert.nl";
+
+    /// <summary>The From header of every mail the API sends: the sender name in front of <see cref="From"/>.</summary>
+    internal const string FromHeader = "\"Blokhut De Wildert\" <noreply@blokhutdewildert.nl>";
+
     internal const string ReplyTo = "bestuur@blokhutdewildert.nl";
     internal const string BoardTo = "bestuur@blokhutdewildert.nl";
     internal const string ManageUrl = "https://blokhutdewildert.nl/beheer/toegangsaanvragen";

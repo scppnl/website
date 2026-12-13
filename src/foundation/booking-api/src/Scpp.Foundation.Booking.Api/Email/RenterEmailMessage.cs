@@ -8,7 +8,7 @@ namespace Scpp.Foundation.Booking.Api.Email;
 /// <summary>
 /// The mail to a renter about a change of status: plain Dutch text that addresses the renter as <i>u</i>, one text per status.
 /// An undo uses the text of the status the reservation returns to, under a subject that says it was changed. It is sent from
-/// <c>BookingEmail:From</c>; a reply goes to the rental team (<c>BookingEmail:To</c>).
+/// <c>BookingEmail:From</c> under the name <i>Blokhut De Wildert</i>; a reply goes to the rental team (<c>BookingEmail:To</c>).
 /// </summary>
 internal static class RenterEmailMessage
 {
@@ -25,7 +25,7 @@ internal static class RenterEmailMessage
         var date = booking.Date.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture);
         return GmailRawMessage.Create(new()
         {
-            From = settings.From, To = booking.Renter.Email, ReplyTo = settings.To, Subject = Subject(email, date), Text = Text(email, date),
+            From = settings.From, FromName = BookingEmailSettings.FromName, To = booking.Renter.Email, ReplyTo = settings.To, Subject = Subject(email, date), Text = Text(email, date),
         }, now);
     }
 

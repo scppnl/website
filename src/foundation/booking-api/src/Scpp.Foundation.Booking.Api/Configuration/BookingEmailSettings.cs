@@ -4,6 +4,9 @@ namespace Scpp.Foundation.Booking.Api.Configuration;
 
 internal sealed class BookingEmailSettings(string from, string to, Uri manageUrl, GmailCredentials credentials)
 {
+    /// <summary>The name mail programs show for the sender, so a mail from the noreply address does not show as "noreply".</summary>
+    internal const string FromName = "Blokhut De Wildert";
+
     internal string From { get; } = from;
     internal string To { get; } = to;
 

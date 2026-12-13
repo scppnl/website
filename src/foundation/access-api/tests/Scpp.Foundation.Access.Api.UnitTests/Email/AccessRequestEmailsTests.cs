@@ -29,6 +29,7 @@ public sealed class AccessRequestEmailsTests
         var message = AccessRequestEmails.Decision(Decided(AccessDecisionOutcome.Approved, "Akkoord. Wil je na afloop de verwarming terugzetten?"), Settings);
 
         Assert.AreEqual(AccessTestHost.From, message.From);
+        Assert.AreEqual("Blokhut De Wildert", message.FromName);
         Assert.AreEqual("mila@scpp.nl", message.To);
         Assert.AreEqual(AccessTestHost.ReplyTo, message.ReplyTo);
         Assert.AreEqual("Je toegangsaanvraag is goedgekeurd", message.Subject);
@@ -110,6 +111,7 @@ public sealed class AccessRequestEmailsTests
         var message = AccessRequestEmails.Submitted(AccessRequests.Pending(start: Start), Settings);
 
         Assert.AreEqual(AccessTestHost.From, message.From);
+        Assert.AreEqual("Blokhut De Wildert", message.FromName);
         Assert.AreEqual(AccessTestHost.BoardTo, message.To);
         Assert.AreEqual("mila@scpp.nl", message.ReplyTo);
         Assert.AreEqual("Nieuwe toegangsaanvraag van Mila Koster", message.Subject);

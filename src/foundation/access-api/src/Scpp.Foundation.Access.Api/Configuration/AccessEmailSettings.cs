@@ -13,6 +13,9 @@ internal sealed class AccessEmailSettings(string from, string replyTo, string bo
         "Configure AccessEmail:From, AccessEmail:ReplyTo and AccessEmail:BoardTo as mailbox addresses, AccessEmail:ManageUrl as an HTTPS URL " +
         "(loopback over HTTP is allowed in Development only) and ACCESS_GMAIL_OAUTH_JSON (client_id, client_secret, refresh_token).";
 
+    /// <summary>The name mail programs show for the sender, so a mail from the noreply address does not show as "noreply".</summary>
+    internal const string FromName = "Blokhut De Wildert";
+
     /// <summary>The mailbox the API sends as: the one the credentials belong to.</summary>
     internal string From { get; } = from;
 
