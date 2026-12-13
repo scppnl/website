@@ -324,12 +324,14 @@ to three months after the date, and editing a rejected or cancelled reservation 
 
 ### Access conflicts
 
-A reservation that holds its dayparts (requested, approved or completed, as the slots rule says) and has not ended is checked
+A reservation that holds its dayparts (approved or completed, as the slots rule says; a requested one holds nothing, so the check
+first runs when it is approved) and has not ended is checked
 against the access requests of members, so the rental team sees that someone is let in during the rental. The API reads the
 collection `access-requests` of the [access API](../access-api/README.md#reservations), which it never writes to, with a
 field mask: only `status`, `start` and `end` of a document are returned, so nothing personal (requester, reason, locks)
-passes through this API. That is a contract with the access API, which has a test for the three fields. It is two equality
-queries (`pending`, `approved`); a request that has ended is dropped here.
+passes through this API. That is a contract with the access API, which has a test for the three fields. It is one query,
+`status IN (pending, approved)`, so the answer is one snapshot: a decision that changes while the check runs cannot hide a request
+from it. A request that has ended is dropped here.
 
 The blocked period of a reservation is the same calculation as the access API makes from the slots: each daypart from an hour
 before it starts to an hour after it ends, merged where windows overlap or touch (a touching period does not conflict). Both

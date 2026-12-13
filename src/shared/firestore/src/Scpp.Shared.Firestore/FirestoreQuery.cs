@@ -46,20 +46,27 @@ public static class FirestoreQuery
         });
 
     /// <summary>
-    /// The documents of a collection whose string field equals a value, with only the fields named in <paramref name="select"/> (a
-    /// field mask): Firestore leaves every other field out of the answer, so a caller that needs three fields never receives the rest.
-    /// The document id always comes with a result. Field names are paths of top-level fields.
+    /// The documents of a collection whose string field equals one of the values, with only the fields named in <paramref name="select"/>
+    /// (a field mask): Firestore leaves every other field out of the answer, so a caller that needs three fields never receives the rest.
+    /// It is one query, so the answer is one snapshot: a document whose field changes from one value to another between two
+    /// separate reads would be missed by both. The document id always comes with a result. Field names are paths of top-level fields.
+    /// An <c>IN</c> on one field needs only the single-field index Firestore creates itself.
     /// </summary>
-    public static HttpContent StringEqualsSelecting(string collection, string field, string value, IReadOnlyList<string> select)
+    public static HttpContent StringInSelecting(string collection, string field, IReadOnlyList<string> values, IReadOnlyList<string> select)
     {
+        ArgumentNullException.ThrowIfNull(values);
         ArgumentNullException.ThrowIfNull(select);
+        if (values.Count == 0) {
+            throw new ArgumentException("Name at least one value.", nameof(values));
+        }
+
         if (select.Count == 0) {
-            throw new ArgumentException("Name at least one field to select; use the overload without a mask for whole documents.", nameof(select));
+            throw new ArgumentException("Name at least one field to select; use another query for whole documents.", nameof(select));
         }
 
         return Build(collection, writer => {
             writer.WritePropertyName("where");
-            Filter(writer, field, "EQUAL", value);
+            InFilter(writer, field, values);
         }, select);
     }
 
@@ -131,6 +138,35 @@ public static class FirestoreQuery
         writer.WriteString("referenceValue", name);
         writer.WriteEndObject();
         writer.WriteEndObject();
+        writer.WriteEndObject();
+    }
+
+    private static void InFilter(Utf8JsonWriter writer, string field, IReadOnlyList<string> values)
+    {
+        writer.WriteStartObject();
+        writer.WriteStartObject("fieldFilter");
+        writer.WriteStartObject("field");
+        writer.WriteString("fieldPath", field);
+        writer.WriteEndObject();
+        writer.WriteString("op", "IN");
+        writer.WriteStartObject("value");
+        StringArray(writer, values);
+        writer.WriteEndObject();
+        writer.WriteEndObject();
+        writer.WriteEndObject();
+    }
+
+    private static void StringArray(Utf8JsonWriter writer, IReadOnlyList<string> values)
+    {
+        writer.WriteStartObject("arrayValue");
+        writer.WriteStartArray("values");
+        foreach (var value in values) {
+            writer.WriteStartObject();
+            writer.WriteString("stringValue", value);
+            writer.WriteEndObject();
+        }
+
+        writer.WriteEndArray();
         writer.WriteEndObject();
     }
 

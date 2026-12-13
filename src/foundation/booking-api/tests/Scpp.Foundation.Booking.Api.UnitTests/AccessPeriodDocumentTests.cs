@@ -24,7 +24,7 @@ public sealed class AccessPeriodDocumentTests
              "end":{"timestampValue":"2099-06-04T09:30:00.5Z"}}
             """);
 
-        var period = AccessPeriodDocumentReader.Read(document, AccessConflictStatus.Approved);
+        var period = AccessPeriodDocumentReader.Read(document);
 
         Assert.AreEqual(new AccessPeriod("kd8wj2m5q1x0abcdefgh", AccessConflictStatus.Approved,
             DateTimeOffset.Parse("2099-06-04T07:00:00Z"), DateTimeOffset.Parse("2099-06-04T09:30:00.5Z")), period);
@@ -38,7 +38,7 @@ public sealed class AccessPeriodDocumentTests
     }
 
     [TestMethod]
-    [DataRow("""{"status":{"stringValue":"pending"},"start":{"timestampValue":"2099-06-04T07:00:00Z"},"end":{"timestampValue":"2099-06-04T09:00:00Z"}}""", DisplayName = "another status than asked for")]
+    [DataRow("""{"status":{"stringValue":"rejected"},"start":{"timestampValue":"2099-06-04T07:00:00Z"},"end":{"timestampValue":"2099-06-04T09:00:00Z"}}""", DisplayName = "another status than asked for")]
     [DataRow("""{"status":{"stringValue":"approved"},"end":{"timestampValue":"2099-06-04T09:00:00Z"}}""", DisplayName = "no start")]
     [DataRow("""{"status":{"stringValue":"approved"},"start":{"timestampValue":"2099-06-04T07:00:00Z"}}""", DisplayName = "no end")]
     [DataRow("""{"start":{"timestampValue":"2099-06-04T07:00:00Z"},"end":{"timestampValue":"2099-06-04T09:00:00Z"}}""", DisplayName = "no status")]
@@ -46,7 +46,7 @@ public sealed class AccessPeriodDocumentTests
     [DataRow("""{"status":{"stringValue":"approved"},"start":{"timestampValue":"2099-06-04T09:00:00Z"},"end":{"timestampValue":"2099-06-04T07:00:00Z"}}""", DisplayName = "a period that ends before it starts")]
     public void AnAccessRequestOfAnotherShapeIsAnUnusableAnswer(string fields)
     {
-        var exception = Assert.ThrowsExactly<FirestoreException>(() => AccessPeriodDocumentReader.Read(Document(fields), AccessConflictStatus.Approved));
+        var exception = Assert.ThrowsExactly<FirestoreException>(() => AccessPeriodDocumentReader.Read(Document(fields)));
 
         Assert.AreEqual("invalid-response", exception.Category);
     }

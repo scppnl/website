@@ -149,7 +149,7 @@ public sealed class AccessConflictTests
         CollectionAssert.AreEqual(new[] { "on-the-first" }, Ids(items[Id].GetProperty("accessConflicts")));
         CollectionAssert.AreEqual(new[] { "on-the-second" }, Ids(items[Other].GetProperty("accessConflicts")));
         Assert.IsFalse(items[ManagementApi.ThirdId].TryGetProperty("accessConflicts", out _), "A reservation that only asks holds nothing yet.");
-        Assert.AreEqual(2, api.Firestore.Queries.Count(query => query["from"]![0]!["collectionId"]!.GetValue<string>() == "access-requests"), "One query per status, whatever the number of reservations.");
+        Assert.AreEqual(1, api.Firestore.Queries.Count(query => query["from"]![0]!["collectionId"]!.GetValue<string>() == "access-requests"), "One query, whatever the number of reservations or statuses.");
     }
 
     [TestMethod]
@@ -272,14 +272,13 @@ public sealed class AccessConflictTests
         using var response = await api.SendAsync(HttpMethod.Get, $"/bookings/{Id}", token: TestTokens.Karin());
 
         var queries = api.Firestore.Queries.Where(query => query["from"]![0]!["collectionId"]!.GetValue<string>() == "access-requests").ToList();
-        Assert.HasCount(2, queries);
-        foreach (var query in queries) {
-            CollectionAssert.AreEquivalent(new[] { "status", "start", "end" },
-                query["select"]!["fields"]!.AsArray().Select(field => field!["fieldPath"]!.GetValue<string>()).ToArray(), "the field mask");
-        }
-
+        Assert.HasCount(1, queries, "One query, so one snapshot: a decision that changes meanwhile cannot hide a request from two reads.");
+        CollectionAssert.AreEquivalent(new[] { "status", "start", "end" },
+            queries[0]["select"]!["fields"]!.AsArray().Select(field => field!["fieldPath"]!.GetValue<string>()).ToArray(), "the field mask");
+        var filter = queries[0]["where"]!["fieldFilter"]!;
+        Assert.AreEqual("IN", filter["op"]!.GetValue<string>());
         CollectionAssert.AreEquivalent(new[] { "pending", "approved" },
-            queries.Select(query => query["where"]!["fieldFilter"]!["value"]!["stringValue"]!.GetValue<string>()).ToArray());
+            filter["value"]!["arrayValue"]!["values"]!.AsArray().Select(value => value!["stringValue"]!.GetValue<string>()).ToArray());
         var body = await response.Content.ReadAsStringAsync();
         foreach (var secret in new[] { "Geheime", "geheim.example", "voordeur" }) {
             Assert.DoesNotContain(secret, body, StringComparison.OrdinalIgnoreCase);

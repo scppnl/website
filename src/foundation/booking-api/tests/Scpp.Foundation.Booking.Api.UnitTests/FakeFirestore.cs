@@ -252,6 +252,10 @@ internal sealed class FakeFirestore : HttpMessageHandler
     private static bool Matches(JsonObject fields, JsonNode filter)
     {
         var actual = fields[filter["field"]!["fieldPath"]!.GetValue<string>()]?["stringValue"]?.GetValue<string>();
+        if (filter["op"]!.GetValue<string>() == "IN") {
+            return actual is not null && filter["value"]!["arrayValue"]!["values"]!.AsArray().Any(value => value!["stringValue"]!.GetValue<string>() == actual);
+        }
+
         var wanted = filter["value"]!["stringValue"]!.GetValue<string>();
         var order = string.CompareOrdinal(actual, wanted);
         return filter["op"]!.GetValue<string>() switch

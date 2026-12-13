@@ -9,8 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `FirestoreQuery.StringEqualsSelecting`: `StringEquals` with a field mask, so a query answers with only the fields it names
-  (and the document id).
+- `FirestoreQuery.StringInSelecting`: the documents whose string field equals one of several values, in one query, with a field
+  mask, so a query answers with only the fields it names (and the document id).
 
 ## [0.1.1] - 2026-12-12
 

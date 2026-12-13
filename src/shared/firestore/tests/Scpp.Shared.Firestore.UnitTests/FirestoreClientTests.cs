@@ -172,18 +172,19 @@ public sealed class FirestoreClientTests
     {
         using var harness = new FirestoreHarness(_ => StubHandler.Json(HttpStatusCode.OK, """[{"readTime":"2026-12-12T12:00:02Z"}]"""));
 
-        await harness.Client.QueryAsync(FirestoreQuery.StringEqualsSelecting("things", "status", "approved", ["start", "end"]), CancellationToken.None);
+        await harness.Client.QueryAsync(FirestoreQuery.StringInSelecting("things", "status", ["pending", "approved"], ["start", "end"]), CancellationToken.None);
 
         Assert.AreEqual(
             """{"structuredQuery":{"select":{"fields":[{"fieldPath":"start"},{"fieldPath":"end"}]},"from":[{"collectionId":"things"}],""" +
-            "\"where\":{\"fieldFilter\":{\"field\":{\"fieldPath\":\"status\"},\"op\":\"EQUAL\",\"value\":{\"stringValue\":\"approved\"}}}}}",
+            "\"where\":{\"fieldFilter\":{\"field\":{\"fieldPath\":\"status\"},\"op\":\"IN\",\"value\":{\"arrayValue\":{\"values\":[{\"stringValue\":\"pending\"},{\"stringValue\":\"approved\"}]}}}}}}",
             harness.Rest.Requests.Single().Body);
     }
 
     [TestMethod]
-    public void AFieldMaskNeedsAtLeastOneField()
+    public void AFieldMaskAndValuesNeedAtLeastOneEach()
     {
-        Assert.ThrowsExactly<ArgumentException>(() => FirestoreQuery.StringEqualsSelecting("things", "status", "approved", []));
+        Assert.ThrowsExactly<ArgumentException>(() => FirestoreQuery.StringInSelecting("things", "status", ["approved"], []));
+        Assert.ThrowsExactly<ArgumentException>(() => FirestoreQuery.StringInSelecting("things", "status", [], ["start"]));
     }
 
     [TestMethod]
