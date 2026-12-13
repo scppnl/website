@@ -257,6 +257,32 @@ describe('foundation /beheer/reserveringen page', () => {
       expect($('app-reservation-panel')).toBeNull();
     });
 
+    it('follows the status tab when the address changes to a reservation outside the open one', async () => {
+      await render({ url: '/beheer/reserveringen/r-anna' });
+      expect(rows().map((row) => text(row.querySelector('.row__name')))).toEqual([
+        'Anna de Vries',
+        'Bram Smit',
+      ]);
+
+      await harness.navigateByUrl('/beheer/reserveringen/r-carla');
+      await settle(harness);
+
+      expect(text($('app-reservation-panel h2'))).toBe('Carla Wolters');
+      expect(rows().map((row) => text(row.querySelector('.row__name')))).toEqual(['Carla Wolters']);
+      expect(rows()[0].querySelector('button')!.getAttribute('aria-current')).toBe('true');
+    });
+
+    it('stays on the tab Alle when the address changes', async () => {
+      await render({ url: '/beheer/reserveringen/r-anna' });
+      await click(button('Alle'));
+
+      await harness.navigateByUrl('/beheer/reserveringen/r-carla');
+      await settle(harness);
+
+      expect(rows()).toHaveLength(4);
+      expect(text($('app-reservation-panel h2'))).toBe('Carla Wolters');
+    });
+
     it('says so when it names a reservation that is not there', async () => {
       await render({ url: '/beheer/reserveringen/onbekend' });
 

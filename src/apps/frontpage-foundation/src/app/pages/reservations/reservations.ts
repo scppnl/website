@@ -179,6 +179,11 @@ export class Reservations {
         if (id === this.selectedId()) return;
         this.view.set('detail');
         this.selectedId.set(id);
+        // A link or the back button can name a reservation outside the status tab that is open: show the tab it is in, so its row
+        // is in the list next to it. (The first load does this too, for an address that is opened before the list is there.)
+        const linked = this.all().find((item) => item.id === id);
+        if (linked && this.tab() !== 'all' && this.tab() !== linked.status)
+          this.tab.set(linked.status);
       });
     });
 
