@@ -7,7 +7,7 @@ namespace Scpp.Foundation.Booking.Api.Email;
 
 internal static class BookingEmailMessage
 {
-    internal static string Create(BookingRequestDto request, BookingEmailSettings settings, DateTimeOffset now)
+    internal static string Create(BookingRequestDto request, string bookingId, BookingEmailSettings settings, DateTimeOffset now)
     {
         // Only validated mailbox addresses enter headers. Free text stays in the encoded body.
         if (!MailboxAddress.IsValid(request.Email)) {
@@ -40,7 +40,9 @@ internal static class BookingEmailMessage
             Opmerkingen:
             {Optional(request.Remarks)}
 
-            Beheer de reservering: {settings.ManageUrl.AbsoluteUri}
+            Bekijk de aanvraag en keur hem goed of af op {settings.ReservationUrl(bookingId).AbsoluteUri}
+
+            Beantwoord deze e-mail om de aanvrager te bereiken.
             """;
         return GmailRawMessage.Create(new()
         {

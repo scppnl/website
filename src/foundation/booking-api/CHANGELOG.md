@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.3] - 2026-12-13
+
+### Changed
+
+- The mail to the rental team about a new request links to the reservation itself, `{BookingEmail:ManageUrl}/{id}` (for
+  example `https://blokhutdewildert.nl/beheer/reserveringen/{id}`), instead of to the list, like the access API's mail does for
+  a request. The text is the same too: "Bekijk de aanvraag en keur hem goed of af op …", and a reply goes to the renter. A
+  retry of a request whose mail failed links to the same reservation. `BookingEmail__ManageUrl` stays the address of the
+  list. Signing in leads back to the reservation with auth API 1.1.2 and foundation site 1.2.1 or later.
+
 ## [1.2.2] - 2026-12-13
 
 ### Changed

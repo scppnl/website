@@ -7,9 +7,9 @@ namespace Scpp.Foundation.Booking.Api.Email;
 internal sealed class GmailBookingEmailSender(GmailSender sender, BookingEmailSettings settings, TimeProvider clock,
     ILogger<GmailBookingEmailSender> logger) : IBookingEmailSender
 {
-    public async Task<bool> SendAsync(BookingRequestDto request, CancellationToken cancellationToken)
+    public async Task<bool> SendAsync(BookingRequestDto request, string bookingId, CancellationToken cancellationToken)
     {
-        var raw = BookingEmailMessage.Create(request, settings, clock.GetUtcNow());
+        var raw = BookingEmailMessage.Create(request, bookingId, settings, clock.GetUtcNow());
         var result = await sender.SendAsync(raw, cancellationToken);
         if (result.Accepted) {
             logger.LogInformation("Booking email accepted by Gmail ({ProviderMessageId})", result.MessageId);

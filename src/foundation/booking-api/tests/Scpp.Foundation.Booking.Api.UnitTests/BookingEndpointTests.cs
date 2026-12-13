@@ -265,12 +265,15 @@ public sealed class BookingEndpointTests
         var failed = await Run(Request(), logger, email, bookings);
         Assert.AreEqual(503, ((ApiErrorResult)failed.Result).StatusCode);
         Assert.IsNull(bookings.Bookings[SubmissionId].Booking.NotificationClaimedAt);
+        Assert.AreEqual(SubmissionId, email.LastBookingId, "The mail links to the stored reservation.");
 
         email.Accepted = true;
         var retried = await Run(Request(), logger, email, bookings);
 
         Assert.IsInstanceOfType<ApiResult<BookingCreatedDto>>(retried.Result);
         Assert.AreEqual(2, email.Calls);
+        Assert.AreEqual(SubmissionId, ((ApiResult<BookingCreatedDto>)retried.Result).Data.Id);
+        Assert.AreEqual(SubmissionId, email.LastBookingId, "The retry links to the same reservation.");
         Assert.HasCount(1, logger.Entries);
         Assert.IsTrue(bookings.Bookings[SubmissionId].Booking.TeamNotified);
     }

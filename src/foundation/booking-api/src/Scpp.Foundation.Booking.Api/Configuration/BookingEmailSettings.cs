@@ -7,8 +7,12 @@ internal sealed class BookingEmailSettings(string from, string to, Uri manageUrl
     internal string From { get; } = from;
     internal string To { get; } = to;
 
-    /// <summary>The page where the rental team manages reservations: mails to the team link to it.</summary>
+    /// <summary>The page where the rental team manages reservations: mails to the team link to one reservation below it.</summary>
     internal Uri ManageUrl { get; } = manageUrl;
+
+    /// <summary>The page of one reservation on the manager page: <see cref="ManageUrl"/> and the id as one more path segment.</summary>
+    internal Uri ReservationUrl(string id) =>
+        new UriBuilder(ManageUrl) { Path = $"{ManageUrl.AbsolutePath.TrimEnd('/')}/{Uri.EscapeDataString(id)}", Query = string.Empty }.Uri;
 
     internal GmailCredentials Credentials { get; } = credentials;
 
