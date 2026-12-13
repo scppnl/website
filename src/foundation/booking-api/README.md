@@ -385,7 +385,7 @@ a separate check requiring a configured frontend URL and real widget tokens.
 Sending goes through the shared [Gmail library](../../shared/gmail/README.md), which holds the OAuth token
 cache, the send call and the message encoding; this API builds the Dutch text and logs the outcome.
 
-Notifications use `From: noreply@scpp.nl`, `To: verhuur@scpp.nl`, and the applicant's
+Notifications use `From: noreply@scpp.nl`, `To: bestuur@blokhutdewildert.nl`, and the applicant's
 validated address as `Reply-To`. The Dutch plain-text message includes every booking
 field and says the request still needs confirmation. No applicant confirmation is sent.
 Gmail acceptance is not a guarantee of inbox delivery. There is no durable queue,
@@ -396,7 +396,7 @@ sending share a 15-second deadline, after Turnstile's ten-second deadline.
 ### Workspace and OAuth setup (administrator, once)
 
 1. Create **noreply@scpp.nl as a Gmail-enabled Workspace mailbox**, not a group or
-   forwarding alias. Confirm `verhuur@scpp.nl` can receive its messages, including
+   forwarding alias. Confirm `bestuur@blokhutdewildert.nl` can receive its messages, including
    any group posting restrictions. Verify the domain's existing Google SPF, DKIM,
    and DMARC setup; no additional email provider is introduced.
 2. In an organization-owned Google Cloud project, enable **Gmail API** and configure
@@ -471,7 +471,7 @@ token does not reduce the scope of a previously issued refresh token.
 
 Use a development frontend targeting the deployed API, from a configured CORS and
 Turnstile hostname, to make one controlled request with a fresh real token. Confirm
-`200`, one notification in `verhuur@scpp.nl`, all fields and accents, and that Reply
+`200`, one notification in `bestuur@blokhutdewildert.nl`, all fields and accents, and that Reply
 targets the applicant. Inspect the `Booking email accepted by Gmail` event and one
 booking receipt. Simulate provider failure in automated tests, never by breaking
 production credentials. Then set **repository Actions variable**

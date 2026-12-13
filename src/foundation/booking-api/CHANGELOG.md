@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.1] - 2026-12-13
+
+### Changed
+
+- Notifications about new reservation requests go to `bestuur@blokhutdewildert.nl` instead of `verhuur@scpp.nl`
+  (`BookingEmail__To` in the production infrastructure). Renter mails use it as Reply-To.
+
 ## [1.2.0] - 2026-12-13
 
 Reads `status`, `start` and `end` of the access API's `access-requests`, which the access API already writes.
