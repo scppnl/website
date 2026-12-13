@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Meta } from '@angular/platform-browser';
-import { provideRouter, Routes, TitleStrategy } from '@angular/router';
+import { provideRouter, Router, Routes, TitleStrategy } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../../app.routes';
 import { AUTH_API_BASE_URL } from '../../auth/auth-api-config';
@@ -104,6 +104,8 @@ describe('foundation /beheer/reserveringen page', () => {
     /** Runs before the page asks for the reservations: make something fail. */
     readonly configure?: (service: FakeReservationService) => void;
     readonly session?: AuthSession;
+    /** The address the page is opened at; a reservation's own address opens that reservation. */
+    readonly url?: string;
   }
 
   async function render(options: RenderOptions = {}) {
@@ -117,7 +119,7 @@ describe('foundation /beheer/reserveringen page', () => {
         provideSessionStatus('signed-in', options.session ?? bookingManagerSession),
       ],
     });
-    harness = await RouterTestingHarness.create('/beheer/reserveringen');
+    harness = await RouterTestingHarness.create(options.url ?? '/beheer/reserveringen');
     await settle(harness);
     page = harness.routeNativeElement as HTMLElement;
   }
@@ -219,6 +221,138 @@ describe('foundation /beheer/reserveringen page', () => {
     expect(rows()).toHaveLength(4);
   });
 
+  describe('the address of a reservation', () => {
+    const address = () => TestBed.inject(Router).url;
+
+    it('is where opening a reservation goes, and the list is where closing it goes back to', async () => {
+      await render();
+      expect(address()).toBe('/beheer/reserveringen');
+
+      await open('Anna');
+      expect(address()).toBe('/beheer/reserveringen/r-anna');
+
+      await click(button('Terug'));
+      expect(address()).toBe('/beheer/reserveringen');
+      expect($('.detail__empty')).toBeTruthy();
+    });
+
+    it('opens the reservation it names, in the tab that holds it', async () => {
+      await render({ url: '/beheer/reserveringen/r-carla' });
+
+      expect(text($('app-reservation-panel h2'))).toBe('Carla Wolters');
+      expect(rows().map((row) => text(row.querySelector('.row__name')))).toEqual(['Carla Wolters']);
+      expect(rows()[0].querySelector('button')!.getAttribute('aria-current')).toBe('true');
+    });
+
+    it('opens another reservation when the address changes, and none when it goes back to the list', async () => {
+      await render({ url: '/beheer/reserveringen/r-anna' });
+      expect(text($('app-reservation-panel h2'))).toBe('Anna de Vries');
+
+      await harness.navigateByUrl('/beheer/reserveringen/r-bram');
+      await settle(harness);
+      expect(text($('app-reservation-panel h2'))).toBe('Bram Smit');
+
+      await harness.navigateByUrl('/beheer/reserveringen');
+      await settle(harness);
+      expect($('app-reservation-panel')).toBeNull();
+    });
+
+    it('follows the status tab when the address changes to a reservation outside the open one', async () => {
+      await render({ url: '/beheer/reserveringen/r-anna' });
+      expect(rows().map((row) => text(row.querySelector('.row__name')))).toEqual([
+        'Anna de Vries',
+        'Bram Smit',
+      ]);
+
+      await harness.navigateByUrl('/beheer/reserveringen/r-carla');
+      await settle(harness);
+
+      expect(text($('app-reservation-panel h2'))).toBe('Carla Wolters');
+      expect(rows().map((row) => text(row.querySelector('.row__name')))).toEqual(['Carla Wolters']);
+      expect(rows()[0].querySelector('button')!.getAttribute('aria-current')).toBe('true');
+    });
+
+    it('stays on the tab Alle when the address changes', async () => {
+      await render({ url: '/beheer/reserveringen/r-anna' });
+      await click(button('Alle'));
+
+      await harness.navigateByUrl('/beheer/reserveringen/r-carla');
+      await settle(harness);
+
+      expect(rows()).toHaveLength(4);
+      expect(text($('app-reservation-panel h2'))).toBe('Carla Wolters');
+    });
+
+    it('says so when it names a reservation that is not there', async () => {
+      await render({ url: '/beheer/reserveringen/onbekend' });
+
+      expect(text($('#reservation-not-found'))).toBeTruthy();
+      expect($('app-reservation-panel')).toBeNull();
+    });
+  });
+
+  describe('access that overlaps a reservation', () => {
+    const conflict = {
+      requestId: 'req-1',
+      status: 'approved' as const,
+      start: '2031-05-01T06:00:00.000Z',
+      end: '2031-05-01T17:00:00.000Z',
+    };
+    const withConflict = () => [
+      reservation('r-anna', 'Anna de Vries', { date: '2031-05-01', accessConflicts: [conflict] }),
+      reservation('r-bram', 'Bram Smit', { date: '2031-05-02' }),
+    ];
+
+    it('is marked in the list, on that reservation only', async () => {
+      await render({ items: withConflict() });
+
+      const marked = rows().filter((row) => row.querySelector('.row__conflict'));
+      expect(marked).toHaveLength(1);
+      expect(text(marked[0])).toContain('Anna de Vries');
+      expect(text(marked[0])).toContain('Toegang aangevraagd');
+    });
+
+    it('is explained in the panel, with a link for someone who manages access requests', async () => {
+      await render({
+        items: withConflict(),
+        session: { ...managerSession, permissions: ['bookings.manage', 'access-requests.manage'] },
+      });
+      await open('Anna');
+
+      const panel = text($('app-reservation-panel .conflicts'));
+      expect(panel).toContain('goedgekeurd');
+      const link = $<HTMLAnchorElement>('app-reservation-panel .conflicts a')!;
+      expect(link.getAttribute('href')).toBe('/beheer/toegangsaanvragen/req-1');
+    });
+
+    it('names the access without a link for someone who may not open access requests', async () => {
+      await render({ items: withConflict() });
+      await open('Anna');
+
+      expect(text($('app-reservation-panel .conflicts'))).toContain('goedgekeurd');
+      expect($('app-reservation-panel .conflicts a')).toBeNull();
+    });
+
+    it('shows nothing on a reservation without conflicts', async () => {
+      await render({ items: withConflict() });
+      await open('Bram');
+
+      expect($('app-reservation-panel .conflicts')).toBeNull();
+      expect($('app-reservation-panel .conflicts-unavailable')).toBeNull();
+    });
+
+    it('says when the check could not be done, instead of showing no conflicts', async () => {
+      await render({
+        items: [reservation('r-anna', 'Anna de Vries', { accessConflictsUnavailable: true })],
+      });
+      await open('Anna');
+
+      expect(text($('app-reservation-panel .conflicts-unavailable'))).toContain('niet');
+      expect($('app-reservation-panel .conflicts')).toBeNull();
+      expect($('app-reservation-row .row__conflict')).toBeNull();
+    });
+  });
+
   describe('a reservation', () => {
     it('shows the renter, the rental and the history of the reservation that was opened', async () => {
       await render();
@@ -264,7 +398,9 @@ describe('foundation /beheer/reserveringen page', () => {
       await click(button('Afgewezen'));
       await open('Daan');
 
-      expect(Array.from(page.querySelectorAll('.actions button')).map((el) => text(el))).toEqual([]);
+      expect(Array.from(page.querySelectorAll('.actions button')).map((el) => text(el))).toEqual(
+        [],
+      );
       expect(text($('app-reservation-panel'))).toContain('geen volgende stap');
     });
 
@@ -377,7 +513,9 @@ describe('foundation /beheer/reserveringen page', () => {
         change: { status: 'requested', comment: '', notify: false },
         revision: 'r1',
       });
-      expect(service.items.find((item) => item.id === 'r-carla')!.history.at(-1)!.event).toBe('undone');
+      expect(service.items.find((item) => item.id === 'r-carla')!.history.at(-1)!.event).toBe(
+        'undone',
+      );
     });
 
     it('tries a mail that was not accepted again, with the same change', async () => {
@@ -418,7 +556,9 @@ describe('foundation /beheer/reserveringen page', () => {
         const updated = await original(id, change, revision);
         const history = [...updated.history];
         history[history.length - 1] = { ...history[history.length - 1], notified: false };
-        service.items = service.items.map((item) => (item.id === id ? { ...updated, history } : item));
+        service.items = service.items.map((item) =>
+          item.id === id ? { ...updated, history } : item,
+        );
         return { ...updated, history };
       };
       await open('Anna');
@@ -460,7 +600,9 @@ describe('foundation /beheer/reserveringen page', () => {
     it('says which dayparts are held when another reservation has them, and saves nothing', async () => {
       await approveAnna(new ReservationSlotTakenError(['ochtend', 'middag']));
 
-      expect(alert()).toContain('Een andere reservering houdt al een van deze dagdelen vast: ochtend en middag.');
+      expect(alert()).toContain(
+        'Een andere reservering houdt al een van deze dagdelen vast: ochtend en middag.',
+      );
       expect(service.items.find((item) => item.id === 'r-anna')!.status).toBe('requested');
       // The form stays, so the choice can be made again.
       expect($('.status')).toBeTruthy();
@@ -556,7 +698,9 @@ describe('foundation /beheer/reserveringen page', () => {
       expect($<HTMLInputElement>('#res-date')!.value).toBe('2027-03-13');
       expect($<HTMLInputElement>('#res-guests')!.value).toBe('30');
       expect(
-        Array.from(page.querySelectorAll<HTMLInputElement>('.dayparts input')).map((el) => el.checked),
+        Array.from(page.querySelectorAll<HTMLInputElement>('.dayparts input')).map(
+          (el) => el.checked,
+        ),
       ).toEqual([true, true, false]);
       expect($('#res-status')).toBeNull();
     });
@@ -629,13 +773,17 @@ describe('foundation /beheer/reserveringen page', () => {
       await type('#res-date', '2020-07-07');
       await submit();
       expect(service.editCalls).toHaveLength(1);
-      expect(text($('app-reservation-form'))).toContain('Kies vandaag of een datum in de toekomst.');
+      expect(text($('app-reservation-form'))).toContain(
+        'Kies vandaag of een datum in de toekomst.',
+      );
     });
 
     it('shows what the API refused next to the field', async () => {
       await render();
       await startEdit();
-      service.failNext(new ReservationValidationError({ email: ['A valid email address is required.'] }));
+      service.failNext(
+        new ReservationValidationError({ email: ['A valid email address is required.'] }),
+      );
       await submit();
 
       expect(alert()).toContain('De gegevens zijn niet aangenomen.');
@@ -751,9 +899,9 @@ describe('foundation /beheer/reserveringen page', () => {
 
       expect(text($('app-reservation-form h2'))).toBe('Reservering toevoegen');
       expect($<HTMLInputElement>('#res-name')!.value).toBe('');
-      expect(
-        Array.from(page.querySelectorAll('#res-status option')).map((el) => text(el)),
-      ).toEqual(['Aangevraagd', 'Goedgekeurd (houdt de dagdelen vast)']);
+      expect(Array.from(page.querySelectorAll('#res-status option')).map((el) => text(el))).toEqual(
+        ['Aangevraagd', 'Goedgekeurd (houdt de dagdelen vast)'],
+      );
       expect($<HTMLSelectElement>('#res-status')!.value).toBe('requested');
     });
 
@@ -802,7 +950,9 @@ describe('foundation /beheer/reserveringen page', () => {
       await submit();
 
       expect(service.addCalls).toEqual([]);
-      expect(text($('app-reservation-form'))).toContain('Kies vandaag of een datum in de toekomst.');
+      expect(text($('app-reservation-form'))).toContain(
+        'Kies vandaag of een datum in de toekomst.',
+      );
     });
 
     it('says which dayparts are held when it is added as approved', async () => {
@@ -827,7 +977,9 @@ describe('foundation /beheer/reserveringen page', () => {
 
       expect(service.addCalls).toHaveLength(2);
       expect(service.addCalls[1].submissionId).toBe(service.addCalls[0].submissionId);
-      expect(service.addCalls[0].submissionId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+      expect(service.addCalls[0].submissionId).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+      );
       expect(toast()).toContain('toegevoegd als goedgekeurd');
     });
 

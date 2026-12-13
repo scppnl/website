@@ -168,6 +168,26 @@ public sealed class FirestoreClientTests
     }
 
     [TestMethod]
+    public async Task AQueryWithAFieldMaskAsksForOnlyThoseFields()
+    {
+        using var harness = new FirestoreHarness(_ => StubHandler.Json(HttpStatusCode.OK, """[{"readTime":"2026-12-12T12:00:02Z"}]"""));
+
+        await harness.Client.QueryAsync(FirestoreQuery.StringInSelecting("things", "status", ["pending", "approved"], ["start", "end"]), CancellationToken.None);
+
+        Assert.AreEqual(
+            """{"structuredQuery":{"select":{"fields":[{"fieldPath":"start"},{"fieldPath":"end"}]},"from":[{"collectionId":"things"}],""" +
+            "\"where\":{\"fieldFilter\":{\"field\":{\"fieldPath\":\"status\"},\"op\":\"IN\",\"value\":{\"arrayValue\":{\"values\":[{\"stringValue\":\"pending\"},{\"stringValue\":\"approved\"}]}}}}}}",
+            harness.Rest.Requests.Single().Body);
+    }
+
+    [TestMethod]
+    public void AFieldMaskAndValuesNeedAtLeastOneEach()
+    {
+        Assert.ThrowsExactly<ArgumentException>(() => FirestoreQuery.StringInSelecting("things", "status", ["approved"], []));
+        Assert.ThrowsExactly<ArgumentException>(() => FirestoreQuery.StringInSelecting("things", "status", [], ["start"]));
+    }
+
+    [TestMethod]
     public async Task AQueryWithOnlyTheReadTimeFoundNothing()
     {
         using var harness = new FirestoreHarness(_ => StubHandler.Json(HttpStatusCode.OK, """[{"readTime":"2026-12-12T12:00:02Z"}]"""));

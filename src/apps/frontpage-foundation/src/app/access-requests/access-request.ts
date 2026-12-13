@@ -38,6 +38,14 @@ export interface LockAccess {
 /** The longest explanation the access API accepts, after trimming. */
 export const MAX_COMMENT_LENGTH = 1000;
 
+/** A time the clubhouse is rented, with the hour before and after. ISO 8601 instants. */
+export interface ReservedPeriod {
+  readonly start: string;
+  readonly end: string;
+  /** The ids of the reservations that make up the period, to open them at `/beheer/reserveringen/{id}`. */
+  readonly bookingIds: readonly string[];
+}
+
 export interface AccessRequest {
   readonly id: string;
   /**
@@ -64,6 +72,13 @@ export interface AccessRequest {
   /** What is set up in Bold, per lock; missing until the request was approved at least once. */
   readonly lockAccess?: readonly LockAccess[];
   readonly history: readonly AccessRequestHistoryEntry[];
+  /**
+   * The periods the clubhouse is rented that overlap this request, which was made or approved before the reservation.
+   * Missing when there are none. It is only a warning: nothing was changed.
+   */
+  readonly reservedPeriods?: readonly ReservedPeriod[];
+  /** The reservations could not be read, so the lack of a warning says nothing: shown as a quiet notice. */
+  readonly reservedPeriodsUnavailable?: true;
 }
 
 /** One decision on one request, with whether the requester is e-mailed it. */

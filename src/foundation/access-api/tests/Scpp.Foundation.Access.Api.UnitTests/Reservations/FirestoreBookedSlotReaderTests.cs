@@ -45,7 +45,7 @@ public sealed class FirestoreBookedSlotReaderTests
         var slot = SlotDocumentReader.Read(new FirestoreDocument("2027-03-13-ochtend", "2026-12-12T12:00:00.000001Z", fields.RootElement.Clone()));
 
         Assert.AreEqual(new BookingSlotDocument(
-            DateTimeOffset.Parse("2027-03-13T07:00:00Z"), DateTimeOffset.Parse("2027-03-13T11:00:00Z"), DateTimeOffset.Parse("2027-06-13T22:00:00Z")), slot);
+            DateTimeOffset.Parse("2027-03-13T07:00:00Z"), DateTimeOffset.Parse("2027-03-13T11:00:00Z"), DateTimeOffset.Parse("2027-06-13T22:00:00Z"), "3f2b8c1e-5a4d-4e6f-9b7a-0c1d2e3f4a5b"), slot);
     }
 
     [TestMethod]

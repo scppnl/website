@@ -51,7 +51,7 @@ import {
 } from '../../access-requests/access-request-queries';
 import { AccessRequestService } from '../../access-requests/access-request.service';
 import { AuthSessionService } from '../../auth/auth-session.service';
-import { canManageAccessRequests } from '../../auth/permissions';
+import { canManageAccessRequests, canManageBookings } from '../../auth/permissions';
 import { accessRequestsPage } from '../../content/site-content';
 import { SessionExpiredError } from '../../lock-access/lock-access-request.service';
 import { Icon } from '../../shared/icon/icon';
@@ -236,6 +236,9 @@ export class AccessRequests {
   /** The address names a request that is not in the list: mistyped, or it is gone. */
   protected readonly notFound = computed(
     () => this.loadState() === 'ready' && !!this.aanvraag() && !this.selected(),
+  );
+  protected readonly canOpenReservations = computed(() =>
+    canManageBookings(this.authSession.session()),
   );
   protected readonly selectedIsOwn = computed(() => {
     const request = this.selected();

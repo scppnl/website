@@ -11,7 +11,7 @@ using Scpp.Shared.Firestore;
 namespace Scpp.Foundation.Booking.Api.Management;
 
 /// <summary>The details of one reservation. Managers only.</summary>
-internal sealed class BookingEditEndpoint(BookingLoader loader, BookingChanger changer, BookingRequestValidator validator, TimeProvider clock,
+internal sealed class BookingEditEndpoint(BookingLoader loader, BookingChanger changer, BookingRequestValidator validator, BookingDtoFactory dtos, TimeProvider clock,
     ILogger<BookingEditEndpoint> logger)
 {
     /// <summary>
@@ -43,7 +43,7 @@ internal sealed class BookingEditEndpoint(BookingLoader loader, BookingChanger c
         var booking = stored.Booking;
         var edited = BookingRecords.Edited(booking, edit);
         if (booking.IsSameSubmissionAs(edited)) {
-            return ApiResults.Ok(BookingMapper.ToDto(stored), BookingJsonContext.Default.ApiResponseBookingDto);
+            return ApiResults.Ok(await dtos.CreateAsync(stored, cancellationToken), BookingJsonContext.Default.ApiResponseBookingDto);
         }
 
         var now = DateTimeOffset.FromUnixTimeSeconds(clock.GetUtcNow().ToUnixTimeSeconds());
@@ -59,6 +59,6 @@ internal sealed class BookingEditEndpoint(BookingLoader loader, BookingChanger c
         }
 
         logger.LogInformation("Booking {BookingId} was edited", booking.Id);
-        return ApiResults.Ok(BookingMapper.ToDto(result.Stored!), BookingJsonContext.Default.ApiResponseBookingDto);
+        return ApiResults.Ok(await dtos.CreateAsync(result.Stored!, cancellationToken), BookingJsonContext.Default.ApiResponseBookingDto);
     }
 }

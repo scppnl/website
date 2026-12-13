@@ -45,6 +45,21 @@ export interface ReservationHistoryEntry {
   readonly notified?: boolean;
 }
 
+/** Where an access request that overlaps a reservation stands. */
+export type AccessConflictStatus = 'pending' | 'approved';
+
+/**
+ * An access request for a time in which a reservation keeps members out: only when and what stands, never who asked or why.
+ * Opening the request is for the managers of access requests.
+ */
+export interface AccessConflict {
+  readonly requestId: string;
+  readonly status: AccessConflictStatus;
+  /** ISO 8601 instants: the period of the access. */
+  readonly start: string;
+  readonly end: string;
+}
+
 /** A reservation as the booking API answers it (`BookingDto`). */
 export interface Reservation {
   readonly id: string;
@@ -64,6 +79,13 @@ export interface Reservation {
   readonly history: readonly ReservationHistoryEntry[];
   /** The version this answer shows. Every change names it, so the API can refuse a change made on an older view. */
   readonly revision: string;
+  /**
+   * The pending and approved access requests for a time this reservation keeps members out of; only for an approved or
+   * completed reservation, and missing when there are none. A warning only: nothing was changed.
+   */
+  readonly accessConflicts?: readonly AccessConflict[];
+  /** The access requests could not be read, so the lack of a warning says nothing. */
+  readonly accessConflictsUnavailable?: true;
 }
 
 /** All details of a reservation that an edit replaces: the renter and the rental, never the status. */

@@ -11,6 +11,7 @@ using Scpp.Foundation.Access.Api.Serialization;
 using Scpp.Foundation.Access.Api.Storage;
 using Scpp.Foundation.Access.Api.Validation;
 using Scpp.Foundation.Access.Contracts;
+using Scpp.Shared.Api.Authentication;
 using Scpp.Shared.Api.Hosting.Hosting;
 using Scpp.Shared.Api.Hosting.Logging;
 using Scpp.Shared.Api.Hosting.Telemetry;
@@ -26,9 +27,10 @@ internal static class AccessApi
     {
         var builder = WebApplication.CreateSlimBuilder(args);
         builder.AddApiLogging();
-        AddAuthentication(builder);
+        AddJson(builder);
         AddStorage(builder);
         configure?.Invoke(builder);
+        AddAuthentication(builder);
         builder.AddApiTelemetry("access-api", typeof(AccessApi).Assembly);
         AddSettings(builder);
         AddCors(builder);
@@ -48,11 +50,15 @@ internal static class AccessApi
         app.UseAuthorization();
     }
 
-    private static void AddAuthentication(WebApplicationBuilder builder)
-    {
+    private static void AddJson(WebApplicationBuilder builder) =>
         builder.Services.ConfigureHttpJsonOptions(options =>
             options.SerializerOptions.TypeInfoResolverChain.Insert(0, AccessJsonContext.Default));
-        builder.AddBearerAuthentication();
+
+    /// <summary>Registers what reads the settings, after the configuration is complete: the host does not start without them.</summary>
+    private static void AddAuthentication(WebApplicationBuilder builder)
+    {
+        builder.AddBearerAuthentication(AccessPolicies.AuthSection);
+        builder.AddPermissionPolicy(AccessPolicies.Manage, AccessPolicies.PermissionSetting, AccessPolicies.DefaultPermission);
     }
 
     private static void MapEndpoints(WebApplication app)
@@ -69,9 +75,9 @@ internal static class AccessApi
             endpoint.GetAsync(from, to, cancellationToken));
 
         var managed = requests.MapGroup("").RequireAuthorization(AccessPolicies.Manage);
-        managed.MapGet("/", (string? status, AccessRequestsEndpoint endpoint, CancellationToken cancellationToken) =>
+        managed.MapGet("/", (string? status, AccessRequestReadEndpoint endpoint, CancellationToken cancellationToken) =>
             endpoint.ListAsync(status, cancellationToken));
-        managed.MapGet("/{id}", (string id, AccessRequestsEndpoint endpoint, CancellationToken cancellationToken) =>
+        managed.MapGet("/{id}", (string id, AccessRequestReadEndpoint endpoint, CancellationToken cancellationToken) =>
             endpoint.GetAsync(id, cancellationToken));
         managed.MapPut("/{id}/decision", (string id, AccessRequestDecisionDto decision, [FromHeader(Name = "If-Match")] string? ifMatch, ClaimsPrincipal user, AccessRequestDecisionEndpoint endpoint, CancellationToken cancellationToken) =>
             endpoint.PutAsync(id, decision, ifMatch, user, cancellationToken));
@@ -83,7 +89,6 @@ internal static class AccessApi
 
     private static void AddSettings(WebApplicationBuilder builder)
     {
-        builder.Services.AddSingleton(AccessSettings.Load(builder.Configuration, builder.Environment));
         builder.Services.AddSingleton(AccessEmailSettings.Load(builder.Configuration, builder.Environment));
         builder.Services.AddSingleton(BoldSettings.Load(builder.Configuration));
     }
@@ -104,13 +109,21 @@ internal static class AccessApi
         builder.Services.AddTransient<IAccessRequestEmailSender, GmailAccessRequestEmailSender>();
         AddBold(builder);
         builder.Services.AddScoped<AccessDecisionNotifier>();
-        builder.Services.AddSingleton<IBookedSlotReader, FirestoreBookedSlotReader>();
-        builder.Services.AddScoped<BlockedPeriodReader>();
+        AddReservations(builder);
         builder.Services.AddScoped<AccessRequestSubmitter>();
         builder.Services.AddScoped<AccessRequestsEndpoint>();
-        builder.Services.AddScoped<BlockedPeriodsEndpoint>();
+        builder.Services.AddScoped<AccessRequestReadEndpoint>();
         builder.Services.AddScoped<AccessRequestDecisionEndpoint>();
         builder.Services.AddScoped<AccessRequestLockAccessEndpoint>();
+    }
+
+    /// <summary>The reservations: the booking API's slot documents, which this API only reads, and what is worked out from them.</summary>
+    private static void AddReservations(WebApplicationBuilder builder)
+    {
+        builder.Services.AddSingleton<IBookedSlotReader, FirestoreBookedSlotReader>();
+        builder.Services.AddScoped<BlockedPeriodReader>();
+        builder.Services.AddScoped<AccessRequestDtoFactory>();
+        builder.Services.AddScoped<BlockedPeriodsEndpoint>();
     }
 
     /// <summary>

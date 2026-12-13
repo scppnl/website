@@ -40,6 +40,21 @@ public sealed class BookingDto
     public required IReadOnlyList<BookingHistoryEntryDto> History { get; init; }
 
     /// <summary>
+    /// The pending and approved access requests whose period overlaps a time in which the reservation keeps members out (its
+    /// dayparts plus an hour on each side). Only an approved or completed reservation has any, and the property is missing when there
+    /// are none. It is a warning only: nothing was changed, and a manager decides what to do.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<AccessConflictDto>? AccessConflicts { get; init; }
+
+    /// <summary>
+    /// True when the access requests could not be read, so <see cref="AccessConflicts"/> says nothing: a failed check is never an
+    /// answer of "no conflicts". Missing otherwise, and only for an approved or completed reservation.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AccessConflictsUnavailable { get; init; }
+
+    /// <summary>
     /// The version of the booking this answer shows. Every change must send it back in <c>If-Match</c> (quoted), and is refused
     /// with 412 when the booking has changed since. Opaque: compare, never parse.
     /// </summary>

@@ -59,5 +59,15 @@ export function toAccessRequest(dto: AccessRequestDto): AccessRequest {
         }
       : {}),
     history: dto.history.map(toHistoryEntry),
+    ...(dto.reservedPeriods?.length
+      ? {
+          reservedPeriods: dto.reservedPeriods.map(({ start, end, bookingIds }) => ({
+            start,
+            end,
+            bookingIds: [...(bookingIds ?? [])],
+          })),
+        }
+      : {}),
+    ...(dto.reservedPeriodsUnavailable ? { reservedPeriodsUnavailable: true as const } : {}),
   };
 }

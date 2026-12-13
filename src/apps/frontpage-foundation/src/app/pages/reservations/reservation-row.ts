@@ -1,5 +1,6 @@
 import { Component, computed, input, output } from '@angular/core';
 import { Icon } from '../../shared/icon/icon';
+import { reservationsPage } from '../../content/site-content';
 import { Reservation } from '../../reservations/reservation';
 import {
   buildingLabel,
@@ -34,7 +35,15 @@ import { ReservationStatusBadge } from './reservation-status-badge';
         <span class="row__meta">{{ meta() }}</span>
       </span>
       <app-reservation-status-badge [status]="reservation().status" />
-      <span class="row__foot">{{ foot() }}</span>
+      <span class="row__foot">
+        {{ foot() }}
+        @if (conflicted()) {
+          <span class="row__conflict">
+            <app-icon name="alert-circle" [size]="16" [strokeWidth]="2.2" />
+            {{ conflictText }}
+          </span>
+        }
+      </span>
     </button>
   `,
 })
@@ -43,6 +52,10 @@ export class ReservationRow {
   readonly selected = input(false);
   readonly opened = output<void>();
 
+  protected readonly conflictText = reservationsPage.conflicts.short;
+  protected readonly conflicted = computed(
+    () => (this.reservation().accessConflicts?.length ?? 0) > 0,
+  );
   protected readonly name = computed(() => renterName(this.reservation()));
   protected readonly sub = computed(() => {
     const { organisation, email } = this.reservation().renter;
@@ -50,7 +63,8 @@ export class ReservationRow {
   });
   protected readonly date = computed(() => dateLabel(this.reservation().date));
   protected readonly meta = computed(
-    () => `${daypartNames(this.reservation().dayparts)} · ${timeLabel(this.reservation().dayparts)}`,
+    () =>
+      `${daypartNames(this.reservation().dayparts)} · ${timeLabel(this.reservation().dayparts)}`,
   );
   protected readonly foot = computed(
     () => `${buildingLabel(this.reservation().building)} · ${this.reservation().guests} personen`,

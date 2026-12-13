@@ -1,19 +1,17 @@
-using Microsoft.AspNetCore.Authorization;
-
 namespace Scpp.Foundation.Access.Api.Authentication;
 
+/// <summary>The names of the access rules of the access API, and the settings that configure them.</summary>
 internal static class AccessPolicies
 {
     /// <summary>Signed-in users holding the configured manage permission.</summary>
     internal const string Manage = "manage-access-requests";
 
-    /// <summary>The claim of the access token that lists the user's permissions, one claim per permission.</summary>
-    internal const string PermissionsClaim = "permissions";
+    /// <summary>The configuration section of the issuer and the audience of the tokens the API accepts.</summary>
+    internal const string AuthSection = "Access:Auth";
 
-    /// <summary>The claim with the user's e-mail address, which is also the identity's name.</summary>
-    internal const string EmailClaim = "email";
+    /// <summary>The configuration key of the permission that lets a user manage requests.</summary>
+    internal const string PermissionSetting = "Access:ManagePermission";
 
-    /// <summary>True when the token names an e-mail address. An empty claim does not count.</summary>
-    internal static bool HasEmail(AuthorizationHandlerContext context) =>
-        context.User.FindFirst(EmailClaim) is { Value.Length: > 0 };
+    /// <summary>The permission when the setting is absent.</summary>
+    internal const string DefaultPermission = "access-requests.manage";
 }

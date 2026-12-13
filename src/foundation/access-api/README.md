@@ -74,7 +74,7 @@ reservations themselves, and never writes to it.
 - **What is read.** The slot documents are a contract with the booking API, documented in
   [its README](../booking-api/README.md#slot-document-booking-slotsyyyy-mm-dd-daypart): the id is `{yyyy-MM-dd}-{daypart}`
   and the fields are `bookingId`, `date`, `daypart` (`ochtend`, `middag` or `avond`), `start` and `end` (timestamps) and
-  `expiresAt`. Only `start`, `end` and `expiresAt` are used. One `runQuery` with a range on the document id (which starts
+  `expiresAt`. Only `start`, `end`, `expiresAt` and `bookingId` are used; `bookingId` goes only to managers (see "Warnings on a request"). One `runQuery` with a range on the document id (which starts
   with the date, needs no index and selects a document whatever fields it has or lacks) reads the days around the period (the
   period plus an hour on each side, widened by a day each way, so the hour of margin at midnight is caught), and the slots
   are then cut to the ones that really share time with it. A slot past its `expiresAt` counts as gone before Firestore deletes it. The service account already
@@ -106,6 +106,21 @@ reservations themselves, and never writes to it.
   whole (a period that starts before the range or ends after it is not cut), as start and end only: never a booking id,
   building or renter. The range is at most 731 days (two years and one day, the furthest end a request may have), and its dates lie from
   2000-01-01 to 2999-12-31.
+- **Warnings on a request.** The answers with an `AccessRequestDto` that is pending or approved and has not ended carry
+  `reservedPeriods`: the blocked periods that overlap it, for the managers: `start`, `end` and `bookingIds`, the booking API's ids
+  of the reservations whose dayparts make up the period (each once, in the order of the dayparts), so the rental team can open
+  them at `/beheer/reserveringen`. Nothing else about the reservations: never the renter, building or what is rented. The ids
+  stay out of `GET /access/blocked-periods`, which every member can read (a test pins its fields). Nothing is changed
+  or refused: the request stays as it is and the board decides. The slots are read once per answer, for all requests in it,
+  and each request then works out its own periods from the dayparts that reach into it, so a request shows the same periods in
+  a list as on its own. A period whose last hour of margin has passed is no warning any more (a running request is not warned
+  about a rental that is over). It is left out when there is none.
+- **It fails closed.** When the slots cannot be read, the answer is still `200` and each request that would have been
+  checked carries `reservedPeriodsUnavailable: true` instead, so a failed check never looks like "no warnings". The flag is
+  on each request because the list is a bare array in the envelope.
+- **What the booking API reads from here.** The booking API reads the collection `access-requests` with a field mask and uses
+  only `status`, `start` and `end` to warn on reservations that overlap pending or approved access. These three fields are a
+  contract: renaming or retyping them needs the booking API changed too (a test here pins them).
 - **Logging** holds a failure category and a count, never a period together with a requester.
 
 ### Managing requests
@@ -296,8 +311,11 @@ stored decision, with Bold's own API and shares.
 
 The session cookie of the auth API is host-only, so this API never sees it. Callers send the
 bearer token that `POST /auth/token` of the [auth API](../auth-api/README.md#tokens-for-other-apis)
-hands out. The API validates it offline with the keys of `GET {Access:Auth:Issuer}/auth/jwks`
-(cached, refreshed at most hourly and, at most once a minute, for an unknown `kid`):
+hands out. The validation is done by the shared library
+[`Scpp.Shared.Api.Authentication`](../../shared/api-authentication/README.md), which the booking API
+uses too; the settings are `Access:Auth:Issuer`, `Access:Auth:Audience` and `Access:ManagePermission`, and
+the host does not start when one is missing or invalid. The API validates the token offline with the keys of
+`GET {Access:Auth:Issuer}/auth/jwks` (cached, refreshed at most hourly and, at most once a minute, for an unknown `kid`):
 
 - algorithm `ES256` only, `typ` `at+jwt`, issuer `Access:Auth:Issuer`, audience
   `Access:Auth:Audience`, signature and lifetime (one minute of clock skew);

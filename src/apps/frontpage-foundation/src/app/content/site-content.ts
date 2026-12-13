@@ -782,6 +782,15 @@ export const accessRequestsPage = {
       'maar dit account hoort niet bij de groep die aanvragen beoordeelt. Vraag het bestuur om je toe te voegen en log daarna opnieuw in.',
     home: 'Naar de website',
   },
+  reserved: {
+    title: 'Let op: het clubhuis is in deze periode verhuurd',
+    short: 'Clubhuis verhuurd',
+    text: 'Deze aanvraag is gedaan of goedgekeurd vóór de reservering. Er is niets gewijzigd; jij beslist of de toegang blijft staan.',
+    periods: 'Verhuurd, met een uur ervoor en erna',
+    open: 'Reservering bekijken',
+    unavailable:
+      'Er kon niet worden gecontroleerd of het clubhuis in deze periode is verhuurd. Dat betekent niet dat het vrij is: kijk bij de reserveringen.',
+  },
   own: {
     title: 'Dit is je eigen aanvraag.',
     text: 'Een ander bestuurslid moet hierover beslissen.',
@@ -905,6 +914,15 @@ export const reservationsPage = {
     requested: 'Terug naar aangevraagd',
   } as const,
   sources: { form: 'Via het formulier', manager: 'Door beheer toegevoegd' } as const,
+  conflicts: {
+    short: 'Toegang aangevraagd',
+    title: 'Let op: er is toegang aangevraagd in deze periode',
+    text: 'Deze reservering houdt leden uit het clubhuis, maar voor onderstaande periodes is toegang aangevraagd of goedgekeurd. Er is niets aangepast; het bestuur beslist wat er met die toegang gebeurt.',
+    status: { pending: 'aangevraagd', approved: 'goedgekeurd' } as const,
+    open: 'Toegangsaanvraag bekijken',
+    unavailable:
+      'Er kon niet worden gecontroleerd of er toegang is aangevraagd in deze periode. Dat betekent niet dat er niets is: kijk bij de toegangsaanvragen.',
+  },
   groupTypes: {
     family: 'Gezin of familie',
     school: 'School',
@@ -979,7 +997,8 @@ export const reservationsPage = {
     count: '{count} van maximaal {max} tekens',
     max: 1000,
     notify: 'Stuur de huurder een e-mail over deze wijziging',
-    notifyHint: 'De e-mail is in het Nederlands en spreekt de huurder aan met u. Een verstuurde e-mail haal je niet terug.',
+    notifyHint:
+      'De e-mail is in het Nederlands en spreekt de huurder aan met u. Een verstuurde e-mail haal je niet terug.',
     notifyNone: 'Er gaat geen e-mail naar de huurder.',
     save: 'Opslaan',
     saving: 'Opslaan…',

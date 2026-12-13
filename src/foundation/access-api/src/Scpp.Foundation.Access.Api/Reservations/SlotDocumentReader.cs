@@ -37,7 +37,7 @@ internal static class SlotDocumentReader
             throw new FormatException("The slot does not have the documented shape.");
         }
 
-        return new BookingSlotDocument(start, end, expiresAt);
+        return new BookingSlotDocument(start, end, expiresAt, bookingId);
     });
 
     /// <summary>Whether the instants are the hours of the daypart on that day in Amsterdam, which is what the booking API writes.</summary>

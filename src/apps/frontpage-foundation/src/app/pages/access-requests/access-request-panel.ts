@@ -35,6 +35,7 @@ import {
   SeriesMember,
 } from '../../access-requests/access-request-queries';
 import { accessRequestsPage } from '../../content/site-content';
+import { reservationLink } from '../../reservations/reservation-links';
 import { Icon } from '../../shared/icon/icon';
 import { AccessDecisionForm, DecisionError, ReversalPrefill } from './access-decision-form';
 import { AccessStatusBadge } from './access-status-badge';
@@ -114,6 +115,40 @@ const MAX_TIMER_MS = 2 ** 31 - 1;
           <dd class="facts__plain">{{ request().reason }}</dd>
         </div>
       </dl>
+
+      @if (request().reservedPeriods; as reserved) {
+        <div class="reserved" role="note">
+          <p class="reserved__title">
+            <app-icon name="alert-circle" [size]="18" [strokeWidth]="2.2" />
+            {{ reservedContent.title }}
+          </p>
+          <p>{{ reservedContent.text }}</p>
+          <p class="reserved__label">{{ reservedContent.periods }}</p>
+          <ul class="reserved__list">
+            @for (item of reserved; track item.start + item.end) {
+              <li>
+                {{ formatPeriod(item.start, item.end) }}
+                @if (canOpenReservations()) {
+                  @for (id of item.bookingIds; track id; let index = $index) {
+                    ·
+                    <a [routerLink]="reservationLink(id)">{{
+                      item.bookingIds.length > 1
+                        ? reservedContent.open + ' ' + (index + 1)
+                        : reservedContent.open
+                    }}</a>
+                  }
+                }
+              </li>
+            }
+          </ul>
+        </div>
+      }
+
+      @if (request().reservedPeriodsUnavailable) {
+        <p class="panel__note reserved-unavailable" role="note">
+          {{ reservedContent.unavailable }}
+        </p>
+      }
 
       @if (overlaps().length > 0) {
         <div class="overlaps">
@@ -276,6 +311,9 @@ export class AccessRequestPanel {
   readonly error = input<DecisionError | null>(null);
   /** The list may be out of date: nothing is saved until it was read again. */
   readonly blocked = input(false);
+  /** The manager may also manage reservations, so a reserved period links to them. */
+  readonly canOpenReservations = input(false);
+  protected readonly reservationLink = reservationLink;
 
   readonly decided = output<AccessDecisionDraft>();
   readonly reopen = output<void>();
@@ -285,6 +323,8 @@ export class AccessRequestPanel {
 
   protected readonly lockAccessContent = accessRequestsPage.lockAccess;
   protected readonly ownText = accessRequestsPage.own;
+  protected readonly reservedContent = accessRequestsPage.reserved;
+  protected readonly formatPeriod = formatPeriod;
   protected readonly displayName = displayName;
   protected readonly historyLabel = historyLabel;
   protected readonly moment = formatMoment;

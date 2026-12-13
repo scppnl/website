@@ -17,17 +17,19 @@ internal sealed class ManagementApi : IAsyncDisposable
     internal const string Karin = "karin@scpp.nl";
     internal const string FirstId = "11111111-1111-4111-8111-111111111111";
     internal const string SecondId = "22222222-2222-4222-8222-222222222222";
+    internal const string ThirdId = "33333333-3333-4333-8333-333333333333";
 
     private readonly WebApplication app;
     private readonly HttpClient client;
 
-    private ManagementApi(WebApplication app, HttpClient client, FakeFirestore firestore, RenterEmailStub renter, BookingEmailStub team)
+    private ManagementApi(WebApplication app, HttpClient client, FakeFirestore firestore, RenterEmailStub renter, BookingEmailStub team, LogCollector log)
     {
         this.app = app;
         this.client = client;
         Firestore = firestore;
         Renter = renter;
         Team = team;
+        Log = log;
     }
 
     internal IServiceProvider Services => app.Services;
@@ -38,13 +40,17 @@ internal sealed class ManagementApi : IAsyncDisposable
 
     internal BookingEmailStub Team { get; }
 
+    internal LogCollector Log { get; }
+
     internal static async Task<ManagementApi> StartAsync()
     {
         var firestore = new FakeFirestore();
         var renter = new RenterEmailStub();
         var team = new BookingEmailStub();
+        var log = new LogCollector();
         var app = BookingApi.Build(["--urls", "http://127.0.0.1:0", "--environment", "Testing"], builder => {
             ManagementHost.Configure(builder);
+            builder.Services.AddSingleton<Serilog.Core.ILogEventSink>(log);
             builder.Services.AddSingleton<IBookingEmailSender>(team);
             builder.Services.AddSingleton<IRenterEmailSender>(renter);
             builder.Services.AddHttpClient(FirestoreClients.Rest).ConfigurePrimaryHttpMessageHandler(() => firestore);
@@ -52,7 +58,7 @@ internal sealed class ManagementApi : IAsyncDisposable
             builder.Services.AddHttpClient<Verification.TurnstileVerifier>().ConfigurePrimaryHttpMessageHandler(() => new SiteverifyStub());
         });
         await app.StartAsync();
-        return new(app, new HttpClient { BaseAddress = new Uri(app.Urls.Single()) }, firestore, renter, team);
+        return new(app, new HttpClient { BaseAddress = new Uri(app.Urls.Single()) }, firestore, renter, team, log);
     }
 
     public async ValueTask DisposeAsync()

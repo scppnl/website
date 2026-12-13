@@ -22,6 +22,12 @@ internal sealed class FakeFirestore : HttpMessageHandler
     /// <summary>When set, a request for which it returns true answers with a 500.</summary>
     internal Func<HttpMethod, Uri, bool>? FailWhen { get; set; }
 
+    /// <summary>When set, a query of a collection for which it returns true answers with a 500.</summary>
+    internal Func<string, bool>? FailQueryWhen { get; set; }
+
+    /// <summary>The structured queries that were sent, as Firestore's REST API receives them.</summary>
+    internal List<JsonNode> Queries { get; } = [];
+
     /// <summary>Runs once, just before the next commit is looked at: another request getting there first.</summary>
     internal Action? BeforeNextCommit { get; set; }
 
@@ -40,6 +46,38 @@ internal sealed class FakeFirestore : HttpMessageHandler
     internal void Seed(string collection, string id, JsonObject fields) => documents[$"{collection}/{id}"] = (fields, NextVersion());
 
     internal void Remove(string collection, string id) => documents.Remove($"{collection}/{id}");
+
+    /// <summary>
+    /// An access request as the access API stores it, whole: the requester and the reason are in it too, so a test can show that the
+    /// booking API never receives them.
+    /// </summary>
+    internal void SeedAccessRequest(string id, string status, string start, string end, bool withPeriod = true)
+    {
+        var fields = new JsonObject
+        {
+            ["status"] = new JsonObject { ["stringValue"] = status },
+            ["reason"] = new JsonObject { ["stringValue"] = "Geheime reden van de aanvrager" },
+            ["requester"] = new JsonObject
+            {
+                ["mapValue"] = new JsonObject
+                {
+                    ["fields"] = new JsonObject
+                    {
+                        ["email"] = new JsonObject { ["stringValue"] = "lid@geheim.example" },
+                        ["name"] = new JsonObject { ["stringValue"] = "Geheime Naam" },
+                    },
+                },
+            },
+            ["locks"] = new JsonObject { ["arrayValue"] = new JsonObject { ["values"] = new JsonArray(new JsonObject { ["stringValue"] = "voordeur-grote-gebouw" }) } },
+            ["start"] = new JsonObject { ["timestampValue"] = start },
+            ["end"] = new JsonObject { ["timestampValue"] = end },
+        };
+        if (!withPeriod) {
+            fields.Remove("end");
+        }
+
+        Seed("access-requests", id, fields);
+    }
 
     /// <summary>Holds a daypart the way pull request 2 will: a slot document with the shape of the README.</summary>
     internal void SeedSlot(string date, string daypart, string expiresAt = "2099-01-01T00:00:00Z") =>
@@ -175,6 +213,12 @@ internal sealed class FakeFirestore : HttpMessageHandler
     private HttpResponseMessage Query(JsonNode structuredQuery)
     {
         var collection = structuredQuery["from"]![0]!["collectionId"]!.GetValue<string>();
+        Queries.Add(structuredQuery.DeepClone());
+        if (FailQueryWhen?.Invoke(collection) == true) {
+            return Json(HttpStatusCode.InternalServerError, """{"error":{"status":"INTERNAL","message":"secret detail"}}""");
+        }
+
+        var mask = structuredQuery["select"]?["fields"]?.AsArray().Select(field => field!["fieldPath"]!.GetValue<string>()).ToHashSet();
         var where = structuredQuery["where"];
         var filters = where is null ? []
             : where["compositeFilter"] is { } composite
@@ -183,7 +227,18 @@ internal sealed class FakeFirestore : HttpMessageHandler
         var results = new JsonArray();
         foreach (var (key, document) in documents.Where(pair => pair.Key.StartsWith(collection + "/", StringComparison.Ordinal))) {
             if (filters.All(filter => Matches(document.Fields, filter))) {
-                results.Add(new JsonObject { ["document"] = Document(key, document), ["readTime"] = "2026-12-12T12:00:00Z" });
+                // A field mask keeps every other field out of the answer, as Firestore does.
+                var answered = Document(key, document);
+                if (mask is not null) {
+                    var kept = new JsonObject();
+                    foreach (var (name, value) in document.Fields.Where(field => mask.Contains(field.Key))) {
+                        kept[name] = value!.DeepClone();
+                    }
+
+                    answered["fields"] = kept;
+                }
+
+                results.Add(new JsonObject { ["document"] = answered, ["readTime"] = "2026-12-12T12:00:00Z" });
             }
         }
 
@@ -197,6 +252,10 @@ internal sealed class FakeFirestore : HttpMessageHandler
     private static bool Matches(JsonObject fields, JsonNode filter)
     {
         var actual = fields[filter["field"]!["fieldPath"]!.GetValue<string>()]?["stringValue"]?.GetValue<string>();
+        if (filter["op"]!.GetValue<string>() == "IN") {
+            return actual is not null && filter["value"]!["arrayValue"]!["values"]!.AsArray().Any(value => value!["stringValue"]!.GetValue<string>() == actual);
+        }
+
         var wanted = filter["value"]!["stringValue"]!.GetValue<string>();
         var order = string.CompareOrdinal(actual, wanted);
         return filter["op"]!.GetValue<string>() switch

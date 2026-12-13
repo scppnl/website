@@ -4,8 +4,7 @@ The library the APIs use to accept the bearer tokens of the auth API. It validat
 against the keys the auth API publishes, adds the rule that every caller names an e-mail address, and
 adds policies for the permissions in the token. It is AOT-compatible and has no endpoints of its own.
 
-The access API still has its own copy of this code (`AccessAuthentication`); it moves onto the library
-in a later change. The booking API uses the library.
+The access API and the booking API use the library.
 
 ## Using it
 
@@ -34,7 +33,7 @@ app.MapGet("/bookings", () => "…").RequireAuthorization("manage-bookings");
 
 ## Validation
 
-As in the [access API's README](../../foundation/access-api/README.md#authentication-and-authorization):
+As in the [access API's README](../../foundation/access-api/README.md#authentication-and-authorization) and the booking API's:
 
 - algorithm `ES256` only, `typ` `at+jwt`, the configured issuer and audience, signature and lifetime (one
   minute of clock skew);

@@ -4,6 +4,7 @@ using Scpp.Foundation.Access.Api.Authentication;
 using Scpp.Foundation.Access.Api.Bold;
 using Scpp.Foundation.Access.Api.Decisions;
 using Scpp.Foundation.Access.Api.Google;
+using Scpp.Foundation.Access.Api.Reservations;
 using Scpp.Foundation.Access.Api.Storage;
 using Scpp.Foundation.Access.Api.Serialization;
 using Scpp.Foundation.Access.Contracts;
@@ -18,7 +19,7 @@ namespace Scpp.Foundation.Access.Api.Endpoints;
 /// a decision (or an undo) is only ever applied to the request the manager looked at.
 /// </summary>
 internal sealed class AccessRequestDecisionEndpoint(
-    IAccessRequestStore store, AccessDecisionNotifier notifier, LockAccessSynchronizer synchronizer, BoldClient bold, TimeProvider clock,
+    IAccessRequestStore store, AccessDecisionNotifier notifier, LockAccessSynchronizer synchronizer, BoldClient bold, AccessRequestDtoFactory dtos, TimeProvider clock,
     ILogger<AccessRequestDecisionEndpoint> logger)
 {
     /// <summary>
@@ -56,7 +57,7 @@ internal sealed class AccessRequestDecisionEndpoint(
         }, cancellationToken);
         if (result is { Kind: AccessRequestDecisionResultKind.Applied, Stored: { } decided }) {
             logger.LogInformation("Access request {AccessRequestId} is {Status}", decided.Request.Id, decided.Request.Status);
-            return await FinishAsync(decided, decision.Notify, approving);
+            return await FinishAsync(decided, decision.Notify, approving, cancellationToken);
         }
 
         if (result.Kind == AccessRequestDecisionResultKind.NotFound) {
@@ -93,7 +94,7 @@ internal sealed class AccessRequestDecisionEndpoint(
             }
 
             return sync.Outcome == LockAccessSyncOutcome.InSync
-                ? ApiResults.Ok((sync.Request ?? withdrawnRequest).ToDto(), AccessJsonContext.Default.ApiResponseAccessRequestDto)
+                ? ApiResults.Ok(await dtos.CreateAsync(sync.Request ?? withdrawnRequest, cancellationToken), AccessJsonContext.Default.ApiResponseAccessRequestDto)
                 : BoldProblems.LockAccessFailed();
         }
 
@@ -109,7 +110,7 @@ internal sealed class AccessRequestDecisionEndpoint(
     /// goes away. Nobody is told they have access that is not in place yet, so an approval that is not in line in Bold is not mailed:
     /// the manager repeats the decision once Bold is in line.
     /// </summary>
-    private async Task<Results<ApiResult<AccessRequestDto>, ApiErrorResult>> FinishAsync(StoredAccessRequest decided, bool notify, bool approving)
+    private async Task<Results<ApiResult<AccessRequestDto>, ApiErrorResult>> FinishAsync(StoredAccessRequest decided, bool notify, bool approving, CancellationToken cancellationToken)
     {
         var sync = await synchronizer.SyncAsync(decided.Request.Id, CancellationToken.None);
         if (Superseded(decided, sync)) {
@@ -124,7 +125,7 @@ internal sealed class AccessRequestDecisionEndpoint(
         }
 
         return inLine
-            ? ApiResults.Ok(saved.ToDto(), AccessJsonContext.Default.ApiResponseAccessRequestDto)
+            ? ApiResults.Ok(await dtos.CreateAsync(saved, cancellationToken), AccessJsonContext.Default.ApiResponseAccessRequestDto)
             : BoldProblems.LockAccessFailed();
     }
 

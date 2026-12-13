@@ -11,7 +11,7 @@ using Scpp.Shared.Firestore;
 namespace Scpp.Foundation.Booking.Api.Management;
 
 /// <summary>A reservation a manager adds by hand: a phone call or an e-mail that did not come through the form.</summary>
-internal sealed class ManagerBookingEndpoint(BookingChanger changer, IBookingStore store, BookingRequestValidator validator, TimeProvider clock,
+internal sealed class ManagerBookingEndpoint(BookingChanger changer, IBookingStore store, BookingRequestValidator validator, BookingDtoFactory dtos, TimeProvider clock,
     ILogger<ManagerBookingEndpoint> logger)
 {
     /// <summary>
@@ -34,19 +34,20 @@ internal sealed class ManagerBookingEndpoint(BookingChanger changer, IBookingSto
         try {
             var existing = request.SubmissionId is null ? null : await store.GetAsync(id, cancellationToken);
             var result = existing is not null ? BookingChangeResult.AlreadyExists(existing) : await changer.ChangeAsync(null, booking, cancellationToken);
-            return Answer(result, booking);
+            return await AnswerAsync(result, booking, cancellationToken);
         } catch (FirestoreException exception) {
             logger.LogError(exception, "A booking could not be added: {FailureCategory}", exception.Category);
             return ApiResults.Unavailable(ManagementResults.StoreFailedMessage);
         }
     }
 
-    private Results<ApiResult<BookingDto>, ApiErrorResult> Answer(BookingChangeResult result, BookingRecord booking)
+    private async Task<Results<ApiResult<BookingDto>, ApiErrorResult>> AnswerAsync(
+        BookingChangeResult result, BookingRecord booking, CancellationToken cancellationToken)
     {
         if (result.Outcome == BookingChangeOutcome.AlreadyExists) {
             // The same request again stores nothing: the reservation that is there is the answer. Anything else with this id is another one.
             return IsRetryOf(result.Stored!.Booking, booking)
-                ? ApiResults.Created($"/bookings/{booking.Id}", BookingMapper.ToDto(result.Stored), BookingJsonContext.Default.ApiResponseBookingDto)
+                ? ApiResults.Created($"/bookings/{booking.Id}", await dtos.CreateAsync(result.Stored, cancellationToken), BookingJsonContext.Default.ApiResponseBookingDto)
                 : ManagementResults.SubmissionConflict();
         }
 
@@ -55,7 +56,7 @@ internal sealed class ManagerBookingEndpoint(BookingChanger changer, IBookingSto
         }
 
         logger.LogInformation("Booking {BookingId} was added as {Status}", booking.Id, booking.Status);
-        return ApiResults.Created($"/bookings/{booking.Id}", BookingMapper.ToDto(result.Stored!), BookingJsonContext.Default.ApiResponseBookingDto);
+        return ApiResults.Created($"/bookings/{booking.Id}", await dtos.CreateAsync(result.Stored!, cancellationToken), BookingJsonContext.Default.ApiResponseBookingDto);
     }
 
     /// <summary>

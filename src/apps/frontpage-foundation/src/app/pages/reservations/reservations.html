@@ -34,13 +34,7 @@
   </div>
 
   @if (toast(); as message) {
-    <div
-      #toastElement
-      class="toast"
-      role="status"
-      tabindex="-1"
-      (keydown.escape)="closeToast()"
-    >
+    <div #toastElement class="toast" role="status" tabindex="-1" (keydown.escape)="closeToast()">
       <span class="toast__text">
         <app-icon name="check" [size]="22" [strokeWidth]="2.4" />
         <span>
@@ -170,6 +164,7 @@
               [reservation]="reservation"
               [saving]="saving()"
               [blocked]="listStale()"
+              [canOpenAccessRequests]="canOpenAccessRequests()"
               (changed)="changeStatus(reservation, $event)"
               (retryMail)="retryMail(reservation)"
               (edit)="startEdit()"

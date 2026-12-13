@@ -9,7 +9,7 @@ using Scpp.Shared.Firestore;
 namespace Scpp.Foundation.Booking.Api.Management;
 
 /// <summary>The reads of the management page: the list of reservations and one reservation. Managers only.</summary>
-internal sealed class BookingReadEndpoint(IBookingStore store, ILogger<BookingReadEndpoint> logger)
+internal sealed class BookingReadEndpoint(IBookingStore store, BookingDtoFactory dtos, ILogger<BookingReadEndpoint> logger)
 {
     /// <summary>
     /// <c>GET /bookings</c>: the reservations, optionally of one <c>status</c>, by date, then first daypart, then submission time and
@@ -28,8 +28,8 @@ internal sealed class BookingReadEndpoint(IBookingStore store, ILogger<BookingRe
 
         try {
             var bookings = await store.ListAsync(wanted, cancellationToken);
-            return ApiResults.Ok([.. bookings.OrderBy(Order).ThenBy(stored => stored.Booking.SubmittedAt).ThenBy(stored => stored.Booking.Id, StringComparer.Ordinal)
-                .Select(BookingMapper.ToDto)], BookingJsonContext.Default.ApiResponseBookingDtoArray);
+            var ordered = bookings.OrderBy(Order).ThenBy(stored => stored.Booking.SubmittedAt).ThenBy(stored => stored.Booking.Id, StringComparer.Ordinal).ToList();
+            return ApiResults.Ok(await dtos.CreateAllAsync(ordered, cancellationToken), BookingJsonContext.Default.ApiResponseBookingDtoArray);
         } catch (FirestoreException exception) {
             logger.LogError(exception, "Bookings could not be listed: {FailureCategory}", exception.Category);
             return ApiResults.Unavailable(ManagementResults.StoreFailedMessage);
@@ -43,7 +43,7 @@ internal sealed class BookingReadEndpoint(IBookingStore store, ILogger<BookingRe
             var stored = BookingIds.IsValid(id) ? await store.GetAsync(id, cancellationToken) : null;
             return stored is null
                 ? ApiResults.NotFound("Reservation not found.")
-                : ApiResults.Ok(BookingMapper.ToDto(stored), BookingJsonContext.Default.ApiResponseBookingDto);
+                : ApiResults.Ok(await dtos.CreateAsync(stored, cancellationToken), BookingJsonContext.Default.ApiResponseBookingDto);
         } catch (FirestoreException exception) {
             logger.LogError(exception, "Booking {BookingId} could not be read: {FailureCategory}", id, exception.Category);
             return ApiResults.Unavailable(ManagementResults.StoreFailedMessage);

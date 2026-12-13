@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Scpp.Foundation.Access.Api.Storage;
+using Scpp.Shared.Api.Authentication;
 
 namespace Scpp.Foundation.Access.Api.Authentication;
 
@@ -11,11 +12,11 @@ internal static class AccessUserExtensions
     /// </summary>
     internal static AccessRequestPerson? ToPerson(this ClaimsPrincipal user)
     {
-        if (user.FindFirstValue(AccessPolicies.EmailClaim) is not { Length: > 0 } email) {
+        if (user.EmailAddress() is not { } email) {
             return null;
         }
 
         var name = user.FindFirstValue("name");
-        return new(email.ToLowerInvariant(), string.IsNullOrEmpty(name) ? null : name);
+        return new(email, string.IsNullOrEmpty(name) ? null : name);
     }
 }

@@ -133,6 +133,23 @@ prerendered list page (status 200, no redirect), the route is not prerendered (`
 accepts `/beheer/toegangsaanvragen/` and an id (exactly 20 letters and digits), which the auth API has to accept as
 well (auth API 1.0.6 and later; before that the visitor lands on the default page).
 
+### A link to one reservation, and the conflict warnings
+
+Each reservation has its own address too: `/beheer/reserveringen/{id}`, built like the one for requests (`Reservations` with an
+empty and a `:reservering` child; opening or closing a reservation changes the address, and the browser's back button works).
+Opening a link switches to the status tab the reservation has; an unknown id shows "Reservering niet gevonden". The host
+answers `/beheer/reserveringen/*` with the prerendered list page (`public/_redirects`, `app.routes.server.ts`, and
+`npm run check:hosting` checks the rule). Signing in does not yet lead back to a reservation (the auth API's list of return
+pages has the list only), so a visitor who had to sign in lands on the default page.
+
+Both pages warn when access and a rental overlap, so the board and the rental team see it from either side. Nothing is
+changed by it. On a request, the access API's `reservedPeriods` show as "Clubhuis verhuurd" in the list and in the details,
+each period with a link to its reservation(s) for someone with `bookings.manage` (`bookingIds`). On a reservation, the
+booking API's `accessConflicts` show as "Toegang aangevraagd" in the list and in the details, each with its status and, for
+someone with `access-requests.manage`, a link to the request. When the API says it could not check
+(`reservedPeriodsUnavailable`, `accessConflictsUnavailable`) the details say so quietly: a failed check is never shown as
+"no conflicts". Works with access API 1.1.0 and booking API 1.2.0 and later.
+
 ### Reservations
 
 `/beheer/reserveringen` is for the rental team (the permission `bookings.manage`, see the

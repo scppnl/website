@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
+using Scpp.Foundation.Booking.Api.AccessConflicts;
 using Scpp.Foundation.Booking.Api.Management;
 using Scpp.Foundation.Booking.Contracts;
 using Scpp.Shared.Api.Authentication;
@@ -98,6 +99,9 @@ internal static class BookingApi
     private static void AddManagementServices(WebApplicationBuilder builder)
     {
         builder.Services.AddScoped<BookingPostEndpoint>();
+        builder.Services.AddSingleton<IAccessPeriodReader, FirestoreAccessPeriodReader>();
+        builder.Services.AddSingleton<AccessConflictFinder>();
+        builder.Services.AddSingleton<BookingDtoFactory>();
         builder.Services.AddSingleton<SlotPlanner>();
         builder.Services.AddSingleton<BookingChanger>();
         builder.Services.AddSingleton<BookingLoader>();

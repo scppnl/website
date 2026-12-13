@@ -43,6 +43,27 @@ describe('access request mapping', () => {
     });
   });
 
+  it('keeps only the start, end and reservation ids of the reserved periods, and leaves them out when there are none', () => {
+    const period = {
+      start: '2026-12-28T06:00:00.000Z',
+      end: '2026-12-28T17:00:00.000Z',
+      bookingIds: ['b-1', 'b-2'],
+    };
+    expect(
+      toAccessRequest({ ...pending, reservedPeriods: [{ ...period, renter: 'x' } as never] })
+        .reservedPeriods,
+    ).toEqual([period]);
+    expect('reservedPeriods' in toAccessRequest({ ...pending, reservedPeriods: [] })).toBe(false);
+    expect('reservedPeriods' in toAccessRequest(pending)).toBe(false);
+  });
+
+  it('keeps the flag that the reserved periods could not be checked', () => {
+    expect(toAccessRequest({ ...pending, reservedPeriodsUnavailable: true })).toMatchObject({
+      reservedPeriodsUnavailable: true,
+    });
+    expect('reservedPeriodsUnavailable' in toAccessRequest(pending)).toBe(false);
+  });
+
   it('flattens the decision, and names who decided', () => {
     const request = toAccessRequest({
       ...pending,

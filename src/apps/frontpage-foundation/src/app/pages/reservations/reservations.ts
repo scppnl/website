@@ -10,13 +10,16 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, NavigationEnd, Router, RouterLink } from '@angular/router';
+import { filter, map } from 'rxjs';
 import { AUTH_API_BASE_URL } from '../../auth/auth-api-config';
 import { AuthSessionService } from '../../auth/auth-session.service';
-import { canManageBookings } from '../../auth/permissions';
+import { canManageAccessRequests, canManageBookings } from '../../auth/permissions';
 import { signInUrl } from '../../auth/sign-in-url';
 import { newSubmissionId } from '../../booking/submission-id';
 import { reservationsPage } from '../../content/site-content';
+import { reservationLink } from '../../reservations/reservation-links';
 import { SessionExpiredError } from '../../lock-access/lock-access-request.service';
 import {
   NewReservation,
@@ -34,11 +37,7 @@ import {
   ReservationUnavailableError,
   ReservationValidationError,
 } from '../../reservations/reservation-errors';
-import {
-  daypartNames,
-  renterName,
-  statusLabel,
-} from '../../reservations/reservation-format';
+import { daypartNames, renterName, statusLabel } from '../../reservations/reservation-format';
 import {
   countByStatus,
   filterReservations,
@@ -98,6 +97,17 @@ export class Reservations {
   private readonly service = inject(ReservationService);
   private readonly authSession = inject(AuthSessionService);
   private readonly authApiBaseUrl = inject(AUTH_API_BASE_URL);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+
+  /** The id of the reservation the address names (`/beheer/reserveringen/{id}`), if any. */
+  private readonly reservering = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map(() => this.openId()),
+    ),
+    { initialValue: this.openId() },
+  );
 
   protected readonly loadState = signal<LoadState>('loading');
   protected readonly traceId = signal<string | null>(null);
@@ -123,6 +133,9 @@ export class Reservations {
   private readonly staleElement = viewChild<ElementRef<HTMLElement>>('staleElement');
 
   protected readonly email = computed(() => this.authSession.session()?.email ?? '');
+  protected readonly canOpenAccessRequests = computed(() =>
+    canManageAccessRequests(this.authSession.session()),
+  );
   protected readonly counts = computed(() => countByStatus(this.all()));
   protected readonly rows = computed(() => filterReservations(this.all(), this.tab()));
   protected readonly selected = computed(
@@ -130,9 +143,7 @@ export class Reservations {
   );
   /** A reservation was open that is no longer there. */
   protected readonly missing = computed(() => !!this.selectedId() && !this.selected());
-  protected readonly showDetail = computed(
-    () => this.view() !== 'detail' || !!this.selectedId(),
-  );
+  protected readonly showDetail = computed(() => this.view() !== 'detail' || !!this.selectedId());
   protected readonly editable = computed(() => {
     const reservation = this.selected();
     return reservation ? detailsOf(reservation) : null;
@@ -160,6 +171,21 @@ export class Reservations {
 
   constructor() {
     afterNextRender(() => void this.load());
+
+    // The address decides which reservation is open: a link, or the browser's back button, opens or closes one.
+    effect(() => {
+      const id = this.reservering() ?? null;
+      untracked(() => {
+        if (id === this.selectedId()) return;
+        this.view.set('detail');
+        this.selectedId.set(id);
+        // A link or the back button can name a reservation outside the status tab that is open: show the tab it is in, so its row
+        // is in the list next to it. (The first load does this too, for an address that is opened before the list is there.)
+        const linked = this.all().find((item) => item.id === id);
+        if (linked && this.tab() !== 'all' && this.tab() !== linked.status)
+          this.tab.set(linked.status);
+      });
+    });
 
     // Opening another reservation leaves the messages about the earlier one behind.
     effect(() => {
@@ -193,7 +219,11 @@ export class Reservations {
     this.loadState.set('loading');
     this.traceId.set(null);
     try {
-      this.all.set(await this.service.list());
+      const reservations = await this.service.list();
+      this.all.set(reservations);
+      // Followed a link to a reservation: show the tab it is in, so its row is in the list next to it.
+      const linked = reservations.find((item) => item.id === this.reservering());
+      if (linked) this.tab.set(linked.status);
       this.now.set(new Date());
       this.listStale.set(false);
       this.loadState.set('ready');
@@ -214,13 +244,23 @@ export class Reservations {
   }
 
   protected open(reservation: Reservation): void {
-    this.view.set('detail');
-    this.selectedId.set(reservation.id);
+    this.select(reservation.id);
   }
 
   protected closeDetail(): void {
+    this.select(null);
+  }
+
+  /** Opens a reservation, or none, and puts it in the address so it can be linked to and found with the back button. */
+  private select(id: string | null): void {
     this.view.set('detail');
-    this.selectedId.set(null);
+    this.selectedId.set(id);
+    void this.router.navigate(reservationLink(id));
+  }
+
+  /** The reservation the address names, if any. */
+  private openId(): string | undefined {
+    return this.route.snapshot.firstChild?.paramMap.get('reservering') ?? undefined;
   }
 
   protected startAdd(): void {
@@ -262,7 +302,11 @@ export class Reservations {
   protected async retryMail(shown: Reservation): Promise<void> {
     const comment = latestEntry(shown)?.comment ?? '';
     const updated = await this.save(() =>
-      this.service.setStatus(shown.id, { status: shown.status, comment, notify: true }, shown.revision),
+      this.service.setStatus(
+        shown.id,
+        { status: shown.status, comment, notify: true },
+        shown.revision,
+      ),
     );
     if (!updated) return;
     this.toast.set({
@@ -303,7 +347,10 @@ export class Reservations {
     const adding = 'status' in details;
     const updated = await this.save(() =>
       adding || !shown
-        ? this.service.add({ ...(details as Omit<NewReservation, 'submissionId'>), submissionId: this.submissionId })
+        ? this.service.add({
+            ...(details as Omit<NewReservation, 'submissionId'>),
+            submissionId: this.submissionId,
+          })
         : this.service.edit(shown.id, details, this.editRevision),
     );
     if (!updated) return;
@@ -311,8 +358,7 @@ export class Reservations {
       this.submissionId = newSubmissionId();
       this.tab.set(updated.status);
     }
-    this.selectedId.set(updated.id);
-    this.view.set('detail');
+    this.select(updated.id);
     this.toast.set({
       about: updated.id,
       text: (adding ? this.content.toast.added : this.content.toast.edited)
@@ -391,7 +437,8 @@ export class Reservations {
     if (error instanceof ReservationStaleError) this.alert.set('stale');
     else if (error instanceof ReservationNotFoundError) this.alert.set('not-found');
     else if (error instanceof ReservationTransitionError) this.alert.set('transition');
-    else if (error instanceof ReservationSubmissionConflictError) this.alert.set('submission-conflict');
+    else if (error instanceof ReservationSubmissionConflictError)
+      this.alert.set('submission-conflict');
     else this.alert.set('unavailable');
     // What was typed belongs to an older version of the reservation: look at the new one first.
     if (this.view() === 'edit' && this.alert() !== 'unavailable') this.view.set('detail');
