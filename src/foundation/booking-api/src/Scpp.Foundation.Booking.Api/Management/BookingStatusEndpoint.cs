@@ -15,7 +15,7 @@ namespace Scpp.Foundation.Booking.Api.Management;
 /// body. Every change names, in <c>If-Match</c>, the version of the reservation the manager saw.
 /// </summary>
 internal sealed class BookingStatusEndpoint(BookingLoader loader, BookingChanger changer, IRenterEmailSender mail, IBookingStore store,
-    TimeProvider clock, ILogger<BookingStatusEndpoint> logger)
+    BookingDtoFactory dtos, TimeProvider clock, ILogger<BookingStatusEndpoint> logger)
 {
     internal const int MaxCommentLength = 1000;
 
@@ -69,7 +69,7 @@ internal sealed class BookingStatusEndpoint(BookingLoader loader, BookingChanger
         var target = update.Status!.Value;
         var comment = update.Comment?.Trim() ?? "";
         if (target == booking.Status) {
-            return await RepeatAsync(stored, target, comment, update.Notify);
+            return await RepeatAsync(stored, target, comment, update.Notify, cancellationToken);
         }
 
         var undo = BookingTransitions.IsUndo(booking, target);
@@ -83,11 +83,12 @@ internal sealed class BookingStatusEndpoint(BookingLoader loader, BookingChanger
         }
 
         logger.LogInformation("Booking {BookingId} is {Status}", booking.Id, target);
-        return await FinishAsync(result.Stored!, update.Notify);
+        return await FinishAsync(result.Stored!, update.Notify, cancellationToken);
     }
 
     /// <summary>The same status again: nothing changes when it is the change that was just made, and anything else is not a move.</summary>
-    private async Task<Results<ApiResult<BookingDto>, ApiErrorResult>> RepeatAsync(StoredBooking stored, BookingStatus target, string comment, bool notify)
+    private async Task<Results<ApiResult<BookingDto>, ApiErrorResult>> RepeatAsync(
+        StoredBooking stored, BookingStatus target, string comment, bool notify, CancellationToken cancellationToken)
     {
         // Only the change that is the last thing that happened to the reservation: after an edit (which can have given it another
         // renter) the comment and the mail of that change are no longer to be sent, and a repeat of it is not a move.
@@ -96,7 +97,7 @@ internal sealed class BookingStatusEndpoint(BookingLoader loader, BookingChanger
             return ManagementResults.TransitionNotAllowed(stored.Booking.Status, target);
         }
 
-        return await FinishAsync(stored, notify && latest.Notified != true);
+        return await FinishAsync(stored, notify && latest.Notified != true, cancellationToken);
     }
 
     private BookingRecord Next(BookingRecord booking, StatusChange change)
@@ -124,10 +125,10 @@ internal sealed class BookingStatusEndpoint(BookingLoader loader, BookingChanger
     }
 
     /// <summary>The mail to the renter, when it is asked for, then the answer: the reservation as stored.</summary>
-    private async Task<Results<ApiResult<BookingDto>, ApiErrorResult>> FinishAsync(StoredBooking stored, bool notify)
+    private async Task<Results<ApiResult<BookingDto>, ApiErrorResult>> FinishAsync(StoredBooking stored, bool notify, CancellationToken cancellationToken)
     {
         var current = notify ? await NotifyAsync(stored) : stored;
-        return ApiResults.Ok(BookingMapper.ToDto(current), BookingJsonContext.Default.ApiResponseBookingDto);
+        return ApiResults.Ok(await dtos.CreateAsync(current, cancellationToken), BookingJsonContext.Default.ApiResponseBookingDto);
     }
 
     /// <summary>
