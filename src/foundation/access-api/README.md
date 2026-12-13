@@ -111,8 +111,10 @@ reservations themselves, and never writes to it.
   of the reservations whose dayparts make up the period (each once, in the order of the dayparts), so the rental team can open
   them at `/beheer/reserveringen`. Nothing else about the reservations: never the renter, building or what is rented. The ids
   stay out of `GET /access/blocked-periods`, which every member can read (a test pins its fields). Nothing is changed
-  or refused: the request stays as it is and the board decides. The slots are read once per answer, for the periods of all
-  requests in it. It is left out when there is none.
+  or refused: the request stays as it is and the board decides. The slots are read once per answer, for all requests in it,
+  and each request then works out its own periods from the dayparts that reach into it, so a request shows the same periods in
+  a list as on its own. A period whose last hour of margin has passed is no warning any more (a running request is not warned
+  about a rental that is over). It is left out when there is none.
 - **It fails closed.** When the slots cannot be read, the answer is still `200` and each request that would have been
   checked carries `reservedPeriodsUnavailable: true` instead, so a failed check never looks like "no warnings". The flag is
   on each request because the list is a bare array in the envelope.

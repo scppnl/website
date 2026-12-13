@@ -25,26 +25,28 @@ internal sealed class AccessRequestDtoFactory(BlockedPeriodReader reader, TimePr
             return [.. requests.Select(stored => stored.ToDto())];
         }
 
-        IReadOnlyList<BlockedPeriod> periods;
+        IReadOnlyList<BookedSlot> held;
         try {
-            // One read over the days that all the requests cover; each request then takes the periods that overlap it.
-            periods = await reader.ReadAsync(open.Min(stored => stored.Request.Start), open.Max(stored => stored.Request.End), null, cancellationToken);
+            // One read over the days that all the requests cover; each request then works out its own blocked periods from the dayparts
+            // that reach into it, so its answer is the same in a list as on its own.
+            held = await reader.ReadSlotsAsync(open.Min(stored => stored.Request.Start), open.Max(stored => stored.Request.End), null, cancellationToken);
         } catch (GoogleUnavailableException exception) {
             logger.LogWarning(exception, "Reservations could not be read to look for conflicts: {FailureCategory}", exception.Category);
             return [.. requests.Select(stored => stored.WithReservations(open.Contains(stored) ? ReservationWarning.NotChecked : ReservationWarning.None))];
         }
 
-        return [.. requests.Select(stored => stored.WithReservations(ReservedFor(stored, open, periods)))];
+        return [.. requests.Select(stored => stored.WithReservations(ReservedFor(stored, open, held, now)))];
     }
 
-    private static ReservationWarning ReservedFor(StoredAccessRequest stored, List<StoredAccessRequest> open, IReadOnlyList<BlockedPeriod> periods)
+    private static ReservationWarning ReservedFor(StoredAccessRequest stored, List<StoredAccessRequest> open, IReadOnlyList<BookedSlot> held, DateTimeOffset now)
     {
         if (!open.Contains(stored)) {
             return ReservationWarning.None;
         }
 
-        var overlapping = periods
-            .Where(period => period.Overlaps(stored.Request.Start, stored.Request.End))
+        // A period that has ended, margin included, is no conflict any more, as on the booking side: the slot stays in Firestore for months.
+        var overlapping = BlockedPeriodReader.PeriodsFor(held, stored.Request.Start, stored.Request.End)
+            .Where(period => period.End > now)
             .Select(period => new ReservedPeriodDto { Start = period.Start, End = period.End, BookingIds = period.BookingIds })
             .ToList();
         return overlapping.Count > 0 ? new ReservationWarning { Periods = overlapping } : ReservationWarning.None;

@@ -122,6 +122,57 @@ public sealed class ReservedPeriodsTests
     }
 
     [TestMethod]
+    public async Task ARequestHasTheSameWarningInTheListAsOnItsOwn()
+    {
+        await using var host = await AccessTestHost.StartAsync();
+        // Two rentals by different renters that join up into one blocked period (their margins touch), each next to a different request.
+        host.Cloud.Seed(AccessRequests.Pending(Id, start: Soon));
+        host.Cloud.Seed(AccessRequests.Pending(Other, start: Soon.AddHours(8)));
+        host.Slots.Hold(Soon.AddHours(4), Soon.AddHours(5), "booking-a");
+        host.Slots.Hold(Soon.AddHours(7), Soon.AddHours(8), "booking-b");
+
+        var list = await ListAsync(host);
+        var first = await GetAsync(host, Id);
+        var second = await GetAsync(host, Other);
+
+        Assert.AreEqual(first.GetProperty("reservedPeriods").GetRawText(), list[Id].GetProperty("reservedPeriods").GetRawText());
+        Assert.AreEqual(second.GetProperty("reservedPeriods").GetRawText(), list[Other].GetProperty("reservedPeriods").GetRawText());
+        Assert.AreEqual("booking-a", Single(list[Id]), "The rental next to the other request does not join in.");
+        Assert.AreEqual("booking-b", Single(list[Other]));
+    }
+
+    private static string Single(JsonElement request) =>
+        request.GetProperty("reservedPeriods").EnumerateArray().Single().GetProperty("bookingIds").EnumerateArray().Single().GetString()!;
+
+    [TestMethod]
+    public async Task ARentalThatIsOverIsNoWarningOnARequestThatIsStillRunning()
+    {
+        await using var host = await AccessTestHost.StartAsync();
+        var now = AccessRequests.Seconds(DateTimeOffset.UtcNow);
+        // The request runs from three hours ago to three hours from now. The morning rental, margin included, ended an hour ago.
+        host.Cloud.Seed(AccessRequests.Pending(start: now.AddHours(-3)));
+        host.Slots.Hold(now.AddHours(-6), now.AddHours(-2), "over");
+
+        var data = await GetAsync(host);
+
+        Assert.IsFalse(data.TryGetProperty("reservedPeriods", out _));
+        Assert.IsFalse(data.TryGetProperty("reservedPeriodsUnavailable", out _));
+    }
+
+    [TestMethod]
+    public async Task ARentalThatIsOverButStillInItsLastHourOfMarginIsStillAWarning()
+    {
+        await using var host = await AccessTestHost.StartAsync();
+        var now = AccessRequests.Seconds(DateTimeOffset.UtcNow);
+        host.Cloud.Seed(AccessRequests.Pending(start: now.AddHours(-3)));
+        host.Slots.Hold(now.AddHours(-4), now.AddMinutes(-30), "just-over");
+
+        var data = await GetAsync(host);
+
+        Assert.AreEqual(1, data.GetProperty("reservedPeriods").GetArrayLength(), "The renter may still be leaving.");
+    }
+
+    [TestMethod]
     public async Task TheListReadsTheReservationsOnceForAllTheRequests()
     {
         await using var host = await AccessTestHost.StartAsync();
