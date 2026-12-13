@@ -148,7 +148,7 @@ each period with a link to its reservation(s) for someone with `bookings.manage`
 booking API's `accessConflicts` show as "Toegang aangevraagd" in the list and in the details, each with its status and, for
 someone with `access-requests.manage`, a link to the request. When the API says it could not check
 (`reservedPeriodsUnavailable`, `accessConflictsUnavailable`) the details say so quietly: a failed check is never shown as
-"no conflicts". Works with access API 1.0.15 and booking API 1.1.2 and later.
+"no conflicts". Works with access API 1.1.0 and booking API 1.2.0 and later.
 
 ### Reservations
 

@@ -5,9 +5,9 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.1.2] - 2026-12-13
+## [1.2.0] - 2026-12-13
 
-Works with access API 1.0.15 and booking API 1.1.2 and later; with older ones no warnings are shown.
+Works with access API 1.1.0 and booking API 1.2.0 and later; with older ones no warnings are shown.
 
 ### Added
 
