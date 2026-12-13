@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.2.1] - 2026-12-13
 
-Works with auth API 1.1.2 and later; with an older one, signing in still leads to the list of reservations.
+Works with auth API 1.1.2 and later; with an older one, a signed-out visitor still lands on the default page after signing in.
 
 ### Fixed
 
