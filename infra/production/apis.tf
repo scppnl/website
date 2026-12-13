@@ -114,7 +114,7 @@ locals {
         # groups in Auth__Permissions__1__Groups__n.
         Booking__ManagePermission = "bookings.manage"
         BookingEmail__From        = "noreply@scpp.nl"
-        BookingEmail__To          = "verhuur@scpp.nl"
+        BookingEmail__To          = "bestuur@blokhutdewildert.nl"
         # Where the mail to the rental team links to: the reservation page of the foundation site.
         BookingEmail__ManageUrl = "https://blokhutdewildert.nl/beheer/reserveringen"
         # The project whose Firestore database holds the bookings (`booking-requests`) and the
