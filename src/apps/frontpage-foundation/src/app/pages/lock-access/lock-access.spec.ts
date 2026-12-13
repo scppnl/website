@@ -580,7 +580,49 @@ describe('LockAccess', () => {
       // Nothing was submitted yet, so it is a warning and not yet the reason a send was refused.
       expect(element.querySelector('.reserved--error')).toBeNull();
       expect(element.querySelector('.summary')).toBeNull();
-      expect(element.querySelector('.blocked [role="status"] .reserved')).toBeTruthy();
+    });
+
+    it('announces only the title and how many rentals overlap, not the list of times', async () => {
+      listBlocked.mockResolvedValue([
+        rented,
+        { start: new Date('2099-06-11T05:00:00Z'), end: new Date('2099-06-11T11:00:00Z') },
+        { start: new Date('2099-06-18T05:00:00Z'), end: new Date('2099-06-18T11:00:00Z') },
+      ]);
+      const { element, setPeriod, text } = await setup();
+      const announced = () =>
+        Array.from(element.querySelectorAll('.blocked__region p')).map((p) => p.textContent?.trim());
+
+      await setPeriod('17:00', '19:00');
+      expect(announced()).toEqual([
+        'Het clubhuis is in deze periode verhuurd',
+        'Je periode overlapt met 1 verhuurde tijd.',
+      ]);
+
+      await setPeriod('17:00', '19:00', DAY, '2099-06-30');
+      expect(announced()).toEqual([
+        'Het clubhuis is in deze periode verhuurd',
+        'Je periode overlapt met 3 verhuurde tijden.',
+      ]);
+      // The times are in the same visible box, outside the live region.
+      expect(element.querySelectorAll('.reserved .reserved__list li').length).toBe(3);
+      expect(element.querySelector('.blocked__region .reserved__list')).toBeNull();
+      expect(text('.blocked__region')).not.toContain('07:00');
+    });
+
+    it('keeps the live region on the page while nothing overlaps, so the warning is announced', async () => {
+      listBlocked.mockResolvedValue([rented]);
+      const { element, setPeriod } = await setup();
+      const region = element.querySelector('.blocked__region');
+      expect(region?.getAttribute('role')).toBe('status');
+      expect(region?.textContent?.trim()).toBe('');
+
+      await setPeriod('17:00', '19:00');
+      expect(element.querySelector('.blocked__region')).toBe(region);
+      expect(region?.textContent).toContain('verhuurd');
+
+      await setPeriod('19:00', '21:30');
+      expect(element.querySelector('.blocked__region')).toBe(region);
+      expect(region?.textContent?.trim()).toBe('');
     });
 
     it('refuses a period that overlaps one, shows the error and does not submit', async () => {
@@ -714,6 +756,25 @@ describe('LockAccess', () => {
 
       await setPeriod('06:00', '08:00');
       expect(element.querySelector('.reserved')).toBeNull();
+    });
+
+    it('does not say the request can be sent while the period is refused, only while it is free', async () => {
+      submit.mockRejectedValue(new PeriodReservedError());
+      const { element, fillValidForm, submitForm, setPeriod, text } = await setup();
+      await fillValidForm();
+      // The list cannot be loaded again after the refusal.
+      listBlocked.mockRejectedValue(new Error('down'));
+
+      await submitForm();
+
+      expect(element.querySelector('.reserved--error')).toBeTruthy();
+      expect(element.querySelector('.blocked__failed')).toBeNull();
+      expect(text('.blocked')).not.toContain('Je kunt je aanvraag wel versturen');
+
+      await setPeriod('06:00', '08:00');
+
+      expect(element.querySelector('.reserved')).toBeNull();
+      expect(text('.blocked__failed')).toContain('De verhuurde tijden konden niet worden geladen.');
     });
 
     it('keeps the error for the refused period while the form holds it, even when the list shows nothing', async () => {

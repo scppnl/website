@@ -14,6 +14,8 @@ Works with access API 1.0.14 and later, like 1.1.1.
 - `/toegang-aanvragen` no longer lists every rented time. A warning box shows only when the chosen period overlaps a
   rented time, names just the times it overlaps, and turns into an error when the request is not sent because of it. A
   period that does not overlap a rental shows nothing about rentals.
+  Screen readers announce the title and how many rented times overlap; the times themselves are in the same box, outside the
+  announcement. The "could not be loaded" hint is hidden while the period is refused, because that request is not sent.
 
 ## [1.2.1] - 2026-12-13
 

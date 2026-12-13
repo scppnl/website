@@ -138,6 +138,12 @@ export class LockAccess {
       ? { lines }
       : null;
   });
+  /** The short sentence that is announced with the warning: how many rented times the period overlaps. `''` when none is known. */
+  protected readonly overlapCount = computed(() => {
+    const count = this.reservedWarning()?.lines.length ?? 0;
+    const { overlapsOne, overlapsMany } = this.content.blocked;
+    return count === 0 ? '' : count === 1 ? overlapsOne : overlapsMany.replace('{count}', String(count));
+  });
   /** The last clubhouse day the blocked periods cover, or the one being loaded; `''` before the first load. */
   private loadedTo = '';
   /** Counts the loads, so only the latest one counts when they overtake each other. */

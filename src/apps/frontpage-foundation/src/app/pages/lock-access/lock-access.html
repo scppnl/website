@@ -193,26 +193,42 @@
                 tabindex="-1"
                 [attr.aria-labelledby]="reservedWarning() ? 'blocked-title' : null"
               >
-                <!-- The live region stays on the page and only its content comes and goes, so screen readers announce the warning. -->
-                <div class="blocked__region" role="status">
-                  @if (reservedWarning(); as warning) {
-                    <div class="reserved" [class.reserved--error]="errors().period">
-                      <app-icon name="alert-circle" [size]="22" [strokeWidth]="2.2" />
-                      <div>
-                        <p id="blocked-title" class="reserved__title">{{ content.blocked.title }}</p>
-                        <p>{{ content.blocked.hint }}</p>
-                        @if (warning.lines.length > 0) {
-                          <ul class="reserved__list">
-                            @for (line of warning.lines; track line.key) {
-                              <li>{{ line.text }}</li>
-                            }
-                          </ul>
-                        }
-                      </div>
-                    </div>
+                @let warning = reservedWarning();
+                <!--
+                  The box is one visible block, but only the status region inside it is announced: the title and how many rentals
+                  overlap. The times themselves sit beside it, so a long period does not read out a long list on every change.
+                -->
+                <div
+                  class="blocked__box"
+                  [class.reserved]="warning"
+                  [class.reserved--error]="warning && errors().period"
+                >
+                  @if (warning) {
+                    <app-icon name="alert-circle" [size]="22" [strokeWidth]="2.2" />
                   }
+                  <div>
+                    <div class="blocked__region" role="status">
+                      @if (warning) {
+                        <p id="blocked-title" class="reserved__title">{{ content.blocked.title }}</p>
+                        @if (overlapCount(); as count) {
+                          <p>{{ count }}</p>
+                        }
+                      }
+                    </div>
+                    @if (warning) {
+                      <p>{{ content.blocked.hint }}</p>
+                      @if (warning.lines.length > 0) {
+                        <ul class="reserved__list">
+                          @for (line of warning.lines; track line.key) {
+                            <li>{{ line.text }}</li>
+                          }
+                        </ul>
+                      }
+                    }
+                  </div>
                 </div>
-                @if (blockedState() === 'failed') {
+                <!-- Only while the period is free to send: a refused period is not sent, whatever the list could not tell. -->
+                @if (blockedState() === 'failed' && !warning) {
                   <p class="hint blocked__failed" role="status">{{ content.blocked.failed }}</p>
                 }
               </section>

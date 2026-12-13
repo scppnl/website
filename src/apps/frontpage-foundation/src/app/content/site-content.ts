@@ -662,6 +662,8 @@ export const lockAccessPage = {
   blocked: {
     title: 'Het clubhuis is in deze periode verhuurd',
     hint: 'Voor deze tijden kun je geen toegang aanvragen. Het uur voor en na de verhuur is meegerekend. Kies een andere periode.',
+    overlapsOne: 'Je periode overlapt met 1 verhuurde tijd.',
+    overlapsMany: 'Je periode overlapt met {count} verhuurde tijden.',
     failed:
       'De verhuurde tijden konden niet worden geladen. Je kunt je aanvraag wel versturen: we controleren hem bij het versturen.',
   },
