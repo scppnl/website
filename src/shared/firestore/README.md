@@ -66,6 +66,8 @@ var result = await firestore.UpdateAsync("things", id, update, cancellationToken
   field on a value (the same index), and `All` takes every document of a collection. `IdRange` takes the
   documents whose id lies from one value up to, but not including, another (it needs no index and finds a
   document whatever fields it has or lacks, so use it where a document that is damaged must not be skipped).
+  `StringEqualsSelecting` is `StringEquals` with a field mask: Firestore answers with only the named top-level
+  fields (and the document id), so a caller that needs a few fields of a collection never receives the rest.
 - **Writing and reading by hand.** Reflection-based serialization is not available in a Native AOT
   build, so `FirestoreFieldWriter` and `FirestoreFieldReader` wrap and unwrap Firestore's typed values
   (`stringValue`, `timestampValue`, `mapValue`, ...). Never use reflection-based `{@Object}` logging or

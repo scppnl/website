@@ -45,12 +45,36 @@ public static class FirestoreQuery
             Filter(writer, field, "EQUAL", value);
         });
 
-    private static HttpContent Build(string collection, Action<Utf8JsonWriter>? where)
+    /// <summary>
+    /// The documents of a collection whose string field equals a value, with only the fields named in <paramref name="select"/> (a
+    /// field mask): Firestore leaves every other field out of the answer, so a caller that needs three fields never receives the rest.
+    /// The document id always comes with a result. Field names are paths of top-level fields.
+    /// </summary>
+    public static HttpContent StringEqualsSelecting(string collection, string field, string value, IReadOnlyList<string> select)
+    {
+        ArgumentNullException.ThrowIfNull(select);
+        if (select.Count == 0) {
+            throw new ArgumentException("Name at least one field to select; use the overload without a mask for whole documents.", nameof(select));
+        }
+
+        return Build(collection, writer => {
+            writer.WritePropertyName("where");
+            Filter(writer, field, "EQUAL", value);
+        }, select);
+    }
+
+    private static HttpContent Build(string collection, Action<Utf8JsonWriter>? where) => Build(collection, where, null);
+
+    private static HttpContent Build(string collection, Action<Utf8JsonWriter>? where, IReadOnlyList<string>? select)
     {
         var buffer = new ArrayBufferWriter<byte>();
         using (var writer = new Utf8JsonWriter(buffer)) {
             writer.WriteStartObject();
             writer.WriteStartObject("structuredQuery");
+            if (select is not null) {
+                Select(writer, select);
+            }
+
             From(writer, collection);
             where?.Invoke(writer);
             writer.WriteEndObject();
@@ -70,6 +94,20 @@ public static class FirestoreQuery
         Filter(writer, field, "LESS_THAN_OR_EQUAL", to);
         writer.WriteEndArray();
         writer.WriteEndObject();
+        writer.WriteEndObject();
+    }
+
+    private static void Select(Utf8JsonWriter writer, IReadOnlyList<string> fields)
+    {
+        writer.WriteStartObject("select");
+        writer.WriteStartArray("fields");
+        foreach (var field in fields) {
+            writer.WriteStartObject();
+            writer.WriteString("fieldPath", field);
+            writer.WriteEndObject();
+        }
+
+        writer.WriteEndArray();
         writer.WriteEndObject();
     }
 
