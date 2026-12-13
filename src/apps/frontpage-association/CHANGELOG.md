@@ -9,9 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Enable the registration form's fields and validation in production. Submitting stays disabled
-  and notices above the form and beside the button refer to the current Google Form, which does not
-  receive what was entered here.
+- Enable the registration form's fields and validation in production. Submitting stays disabled.
+  The page no longer shows a notice or the Google Form link while submission is unavailable.
 
 ## [1.0.1] - 2026-12-13
 

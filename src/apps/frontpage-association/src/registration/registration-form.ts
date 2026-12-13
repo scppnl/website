@@ -10,7 +10,6 @@ import { requiredText, trimmedMaxLength } from "../contact/contact-validation";
 import { TurnstileWidget } from "../contact/turnstile-widget";
 import { currentDate } from "../current-date";
 import { RegistrationDetails, Relationship, Speltak } from "./registration-request";
-import { googleFormUrl } from "./google-form";
 import { REGISTRATION_PREVIEW, RegistrationService } from "./registration.service";
 import {
     calendarDate, iban, normalizeIban, normalizePostcode, optionalGuardian, postcode,
@@ -45,7 +44,6 @@ export class RegistrationForm {
 
     protected readonly available = this.service.available;
     protected readonly preview = inject(REGISTRATION_PREVIEW);
-    protected readonly googleForm = googleFormUrl;
     protected readonly ready = signal(false);
     protected readonly token = signal<string | null>(null);
     protected readonly status = signal<"idle" | "pending" | "valid" | "success" | "error">("idle");

@@ -56,14 +56,13 @@
     width: min(1180px, 88%);
     display: grid;
     grid-template-columns: minmax(0, 34%) minmax(0, 1fr);
-    grid-template-areas: "intro form" "fallback form" "index form";
-    grid-template-rows: auto auto 1fr;
+    grid-template-areas: "intro form" "index form";
+    grid-template-rows: auto 1fr;
     column-gap: 7%;
     align-items: start;
 }
 
 .registration-intro { grid-area: intro; }
-.registration-fallback { grid-area: fallback; }
 .registration-index { grid-area: index; }
 registration-form { grid-area: form; }
 
@@ -75,23 +74,10 @@ registration-form { grid-area: form; }
 
 .registration-intro h2 em { font-size: 1.08em; }
 
-.registration-intro p,
-.registration-fallback p {
+.registration-intro p {
     color: #47594d;
     margin: 0 0 15px;
     line-height: 1.65;
-}
-
-.registration-fallback {
-    margin-top: 12px;
-    padding: 18px;
-    border-radius: 6px;
-    background: #e4e9cf;
-}
-
-.registration-fallback .button {
-    gap: 12px;
-    text-align: left;
 }
 
 .registration-index {
@@ -171,11 +157,10 @@ registration-form { grid-area: form; }
     .registration-hero h1 { font-size: 6.7vw; }
     .registration-layout {
         grid-template-columns: minmax(0, 1fr);
-        grid-template-areas: "intro" "fallback" "form";
+        grid-template-areas: "intro" "form";
         width: min(700px, 89%);
     }
     .registration-index { display: none; }
-    .registration-fallback { margin-bottom: 20px; }
 }
 
 @media (max-width: 760px) {

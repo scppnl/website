@@ -110,12 +110,8 @@ describe("registration form", () => {
         expect(input("iban").value).toBe("NL91ABNA0417164300");
 
         expect(button().disabled).toBe(true);
-        expect(button().getAttribute("aria-describedby")).toBe("registration-unavailable");
-        expect(host.querySelector<HTMLAnchorElement>("#registration-unavailable a")!.href).toContain("docs.google.com/forms");
         expect(host.querySelector("app-turnstile")).toBeNull();
-        const notice = host.querySelector(".registration-notice")!;
-        expect(notice.querySelector("a")!.href).toContain("docs.google.com/forms");
-        expect(notice.compareDocumentPosition(input("registrationDate")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(host.querySelector("a")).toBeNull();
         submit();
         await fixture.whenStable();
         http.expectNone(url);

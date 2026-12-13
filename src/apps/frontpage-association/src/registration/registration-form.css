@@ -218,18 +218,6 @@ input[aria-invalid="true"], textarea[aria-invalid="true"],
     padding: 26px 0 32px;
 }
 
-.registration-notice {
-    margin: 0 0 24px;
-    border-radius: 6px;
-    background: #e7ecd2;
-    padding: 16px 18px;
-    color: var(--green);
-}
-
-.registration-notice a, .registration-unavailable a { color: var(--green); text-decoration: underline; text-underline-offset: 2px; }
-
-.registration-unavailable { margin: 14px 0 0; }
-
 button[type="submit"] { font-size: 16px; }
 button[type="submit"]:disabled { opacity: .62; cursor: default; transform: none; }
 
