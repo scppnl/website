@@ -5,6 +5,7 @@ import {
   formatDuration,
   formatPeriod,
   isAmbiguousClubhouseTime,
+  runsPastLateHour,
   toLocalIso,
 } from './period';
 
@@ -79,5 +80,27 @@ describe('period helpers', () => {
     expect(duration('09:00', '2099-01-13 09:15')).toBe('1 dag en 15 minuten');
     expect(duration('09:00', '2099-01-14 08:45')).toBe('1 dag, 23 uur en 45 minuten');
     expect(duration('09:00', '2099-01-15 12:00')).toBe('3 dagen en 3 uur');
+  });
+
+  it('knows which periods have access after 22:00', () => {
+    const late = (start: string, end: string, endDate = '2099-06-04') =>
+      runsPastLateHour('2099-06-04', start, endDate, end);
+    expect(late('19:00', '21:30')).toBe(false);
+    expect(late('19:00', '22:00')).toBe(false);
+    expect(late('19:00', '22:15')).toBe(true);
+    expect(late('22:00', '22:15')).toBe(true);
+    expect(late('22:30', '23:30')).toBe(true);
+    // The small hours belong to the night too: before 08:00.
+    expect(late('00:30', '03:00')).toBe(true);
+    expect(late('05:30', '07:00')).toBe(true);
+    expect(late('07:59', '09:00')).toBe(true);
+    expect(late('08:00', '10:00')).toBe(false);
+    // Weekend camp: the nights in between count, whatever the clock times are.
+    expect(late('18:00', '14:00', '2099-06-06')).toBe(true);
+    expect(late('09:00', '09:00', '2099-06-05')).toBe(true);
+    // Not a period yet: nothing to warn about.
+    expect(late('23:00', '22:30')).toBe(false);
+    expect(runsPastLateHour('', '23:00', '2099-06-04', '23:30')).toBe(false);
+    expect(runsPastLateHour('2099-06-04', '23:00', '2099-06-04', '')).toBe(false);
   });
 });

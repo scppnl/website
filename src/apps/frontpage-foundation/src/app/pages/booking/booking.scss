@@ -152,6 +152,21 @@ fieldset > .error {
   min-height: 4rem;
 }
 
+.daypart-card--taken {
+  border-style: dashed;
+  background: var(--color-bg);
+  color: var(--color-muted);
+  cursor: not-allowed;
+
+  input {
+    cursor: not-allowed;
+  }
+}
+
+.daypart-card__taken {
+  font-weight: 600;
+}
+
 .when__date {
   max-width: 22rem;
   margin-bottom: 1.5rem;

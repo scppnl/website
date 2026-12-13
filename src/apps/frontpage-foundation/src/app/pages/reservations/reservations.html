@@ -1,0 +1,196 @@
+<div class="page" [class.page--detail]="showDetail()">
+  <div class="browse">
+    <header class="intro">
+      <div class="intro__text">
+        <p class="eyebrow">{{ content.eyebrow }}</p>
+        <h1>{{ content.title }}</h1>
+        <p class="lead">{{ content.lead }}</p>
+      </div>
+      @if (loadState() === 'ready') {
+        <button type="button" class="btn intro__add" [disabled]="saving()" (click)="startAdd()">
+          <app-icon name="plus" [size]="20" [strokeWidth]="2.4" />
+          {{ content.add }}
+        </button>
+      }
+    </header>
+
+    @if (loadState() === 'ready') {
+      <div class="filters">
+        <div class="tabs" role="group" aria-label="Filter op status">
+          @for (item of content.tabs; track item.id) {
+            <button
+              type="button"
+              class="tab"
+              [attr.aria-pressed]="tab() === item.id"
+              (click)="setTab(item.id)"
+            >
+              {{ item.label }}
+              <span class="tab__count">{{ counts()[item.id] }}</span>
+            </button>
+          }
+        </div>
+      </div>
+    }
+  </div>
+
+  @if (toast(); as message) {
+    <div
+      #toastElement
+      class="toast"
+      role="status"
+      tabindex="-1"
+      (keydown.escape)="closeToast()"
+    >
+      <span class="toast__text">
+        <app-icon name="check" [size]="22" [strokeWidth]="2.4" />
+        <span>
+          <strong>{{ message.text }}</strong>
+          {{ message.detail }}
+        </span>
+      </span>
+      @if (message.undo; as entry) {
+        <button
+          type="button"
+          class="btn btn--on-dark toast__undo"
+          [disabled]="saving()"
+          (click)="undo(entry)"
+        >
+          {{ content.banner.undo }}
+        </button>
+      }
+      <button
+        type="button"
+        class="toast__close"
+        [attr.aria-label]="content.banner.close"
+        (click)="closeToast()"
+      >
+        <app-icon name="close" [size]="22" [strokeWidth]="2.4" />
+      </button>
+    </div>
+  }
+
+  @if (alert()) {
+    <p #alertElement class="alert alert--error" role="alert" tabindex="-1">
+      {{ alertText() }}
+      @if (alert() === 'session-expired' && signInHref(); as href) {
+        <a [href]="href" target="_blank" rel="noopener">{{ content.errors.signInAgain }}</a>
+      }
+    </p>
+  }
+
+  @if (listStale()) {
+    <div #staleElement class="alert alert--error page-alert" role="alert" tabindex="-1">
+      <span>{{ content.errors.refreshFailed }}</span>
+      <button type="button" class="btn btn--outline" [disabled]="saving()" (click)="refreshList()">
+        {{ content.errors.refreshRetry }}
+      </button>
+    </div>
+  }
+
+  @switch (loadState()) {
+    @case ('loading') {
+      <p class="loading" role="status">{{ content.loading }}</p>
+    }
+    @case ('failed') {
+      <div class="state" role="alert">
+        <span class="state__icon state__icon--error">
+          <app-icon name="alert-circle" [size]="24" [strokeWidth]="2.2" />
+        </span>
+        <div class="state__body">
+          <h2>{{ content.loadFailed.title }}</h2>
+          <p>
+            {{ content.loadFailed.text }}
+            @if (traceId()) {
+              {{ content.loadFailed.codeHint }}
+            }
+          </p>
+          @if (traceId(); as code) {
+            <p class="state__code">{{ content.loadFailed.code }}: {{ code }}</p>
+          }
+          <button type="button" class="btn" (click)="load()">{{ content.loadFailed.retry }}</button>
+        </div>
+      </div>
+    }
+    @case ('forbidden') {
+      <div class="state">
+        <span class="state__icon state__icon--warning">
+          <app-icon name="lock" [size]="24" [strokeWidth]="2.2" />
+        </span>
+        <div class="state__body">
+          <h2>{{ content.forbidden.title }}</h2>
+          <p>
+            {{ content.forbidden.textBefore }} <strong>{{ email() }}</strong
+            >,
+            {{ content.forbidden.textAfter }}
+          </p>
+          <a class="btn btn--outline" routerLink="/">{{ content.forbidden.home }}</a>
+        </div>
+      </div>
+    }
+    @case ('ready') {
+      <div class="layout">
+        <section class="list" aria-label="Reserveringen">
+          <p class="list__caption">{{ caption() }}</p>
+          @for (reservation of rows(); track reservation.id) {
+            <app-reservation-row
+              [reservation]="reservation"
+              [selected]="reservation.id === selectedId()"
+              (opened)="open(reservation)"
+            />
+          } @empty {
+            <div class="empty">
+              <p class="empty__title">{{ empty().title }}</p>
+              <p>{{ empty().text }}</p>
+            </div>
+          }
+        </section>
+
+        <div class="detail">
+          @if (view() === 'add') {
+            <app-reservation-form
+              mode="add"
+              [saving]="saving()"
+              [fieldErrors]="fieldErrors()"
+              [now]="now()"
+              (saved)="saveForm(null, $event)"
+              (cancelled)="cancelForm()"
+            />
+          } @else if (view() === 'edit' && selected(); as reservation) {
+            <app-reservation-form
+              mode="edit"
+              [initial]="editable()"
+              [saving]="saving()"
+              [fieldErrors]="fieldErrors()"
+              [now]="now()"
+              (saved)="saveForm(reservation, $event)"
+              (cancelled)="cancelForm()"
+            />
+          } @else if (selected(); as reservation) {
+            <app-reservation-panel
+              [reservation]="reservation"
+              [saving]="saving()"
+              [blocked]="listStale()"
+              (changed)="changeStatus(reservation, $event)"
+              (retryMail)="retryMail(reservation)"
+              (edit)="startEdit()"
+              (back)="closeDetail()"
+            />
+          } @else if (missing()) {
+            <aside class="detail__empty" aria-labelledby="reservation-not-found" role="alert">
+              <h2 id="reservation-not-found">{{ content.notFound.title }}</h2>
+              <p>{{ content.notFound.text }}</p>
+              <button type="button" class="btn btn--outline" (click)="closeDetail()">
+                {{ content.back }}
+              </button>
+            </aside>
+          } @else {
+            <aside class="detail__empty" aria-labelledby="no-selection">
+              <h2 id="no-selection">{{ content.noSelection.title }}</h2>
+              <p>{{ content.noSelection.text }}</p>
+            </aside>
+          }
+        </div>
+      </div>
+    }
+  }
+</div>

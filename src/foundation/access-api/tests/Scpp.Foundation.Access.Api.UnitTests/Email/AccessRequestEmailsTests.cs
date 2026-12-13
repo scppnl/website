@@ -120,10 +120,25 @@ public sealed class AccessRequestEmailsTests
             Periode: maandag 28 december 2026 van 17:00 tot 23:00
             Reden: Winterkamp welpen: opbouw.
 
-            Keur de aanvraag goed of af op https://blokhutdewildert.nl/beheer/toegangsaanvragen
+            Bekijk de aanvraag en keur hem goed of af op https://blokhutdewildert.nl/beheer/toegangsaanvragen/BBVjr4TU7Jtyj5c47tWd
 
             Beantwoord deze e-mail om de aanvrager te bereiken.
             """.ReplaceLineEndings(), message.Text.ReplaceLineEndings());
+    }
+
+    [TestMethod]
+    [DataRow("https://blokhutdewildert.nl/beheer/toegangsaanvragen")]
+    [DataRow("https://blokhutdewildert.nl/beheer/toegangsaanvragen/")]
+    [DataRow("https://blokhutdewildert.nl/beheer/toegangsaanvragen?x=1")]
+    public void TheLinkNamesTheRequestWhateverTheEndOfTheConfiguredAddressIs(string manageUrl)
+    {
+        var settings = new AccessEmailSettings(AccessTestHost.From, AccessTestHost.ReplyTo, AccessTestHost.BoardTo, new(manageUrl),
+            new() { ClientId = "id", ClientSecret = "secret", RefreshToken = "refresh" });
+
+        var message = AccessRequestEmails.Submitted(AccessRequests.Pending(start: Start), settings);
+
+        StringAssert.Contains(message.Text, "op https://blokhutdewildert.nl/beheer/toegangsaanvragen/BBVjr4TU7Jtyj5c47tWd");
+        Assert.IsFalse(message.Text.Contains("x=1", StringComparison.Ordinal));
     }
 
     [TestMethod]

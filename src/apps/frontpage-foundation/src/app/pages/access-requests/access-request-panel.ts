@@ -3,15 +3,22 @@ import {
   afterRenderEffect,
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
   input,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AccessDecisionDraft, AccessRequest } from '../../access-requests/access-request';
+import {
+  ACCESS_REQUESTS_PATH,
+  accessRequestLink,
+  accessRequestPath,
+} from '../../access-requests/access-request-links';
 import {
   formatDateTime,
   formatLength,
@@ -62,6 +69,19 @@ const MAX_TIMER_MS = 2 ** 31 - 1;
         <p class="panel__note">Bij dit e-mailadres is geen naam gevonden.</p>
       }
       <p class="panel__note">Ingediend {{ submitted() }} via het formulier</p>
+      <div class="panel__share">
+        <button type="button" class="panel__copy" (click)="copyLink()">
+          <app-icon [name]="copied() ? 'check' : 'copy'" [size]="16" [strokeWidth]="2.2" />
+          {{ copyContent.label }}
+        </button>
+        <span class="panel__copied" role="status">
+          @if (copyState() === 'copied') {
+            {{ copyContent.done }}
+          } @else if (copyState() === 'failed') {
+            {{ copyContent.failed }}
+          }
+        </span>
+      </div>
 
       <dl class="facts">
         <div>
@@ -237,9 +257,7 @@ const MAX_TIMER_MS = 2 ** 31 - 1;
               @if (nextId(); as next) {
                 <a
                   class="btn btn--accent"
-                  routerLink="."
-                  [queryParams]="{ aanvraag: next }"
-                  queryParamsHandling="merge"
+                  [routerLink]="link(next)"
                   replaceUrl
                   [state]="{ fromList: fromList() }"
                 >
@@ -295,7 +313,12 @@ export class AccessRequestPanel {
   private readonly location = inject(Location);
 
   /** The list without a request open; also the back link's address for a new tab. */
-  protected readonly listUrl = '/beheer/toegangsaanvragen';
+  protected readonly listUrl = ACCESS_REQUESTS_PATH;
+  protected readonly link = accessRequestLink;
+  protected readonly copyContent = accessRequestsPage.copyLink;
+  /** What copying the link to this request led to. Forgotten as soon as another request is opened. */
+  protected readonly copyState = signal<'idle' | 'copied' | 'failed'>('idle');
+  protected readonly copied = computed(() => this.copyState() === 'copied');
   protected readonly fromList = () => openedFromList(this.location);
 
   protected readonly name = computed(() => displayName(this.request()));
@@ -353,6 +376,10 @@ export class AccessRequestPanel {
   constructor() {
     // Opening another request moves focus to its name, so keyboard and screen reader users land on it.
     const requestId = computed(() => this.request().id);
+    effect(() => {
+      requestId();
+      untracked(() => this.copyState.set('idle'));
+    });
     afterRenderEffect(() => {
       requestId();
       this.title()?.nativeElement.focus();
@@ -368,6 +395,19 @@ export class AccessRequestPanel {
     });
   }
 
+  /** Puts the address of this request on the clipboard, to send to another manager. */
+  protected async copyLink(): Promise<void> {
+    const id = this.request().id;
+    try {
+      const address = new URL(accessRequestPath(id), document.baseURI).href;
+      await navigator.clipboard.writeText(address);
+      // The answer comes late: when another request is open, it is not about that one.
+      if (this.request().id === id) this.copyState.set('copied');
+    } catch {
+      if (this.request().id === id) this.copyState.set('failed');
+    }
+  }
+
   /**
    * Back to the list. Opened from the list, this goes back in history, so the browser's own Back
    * button does not return to these details afterwards. A direct link replaces itself with the list.
@@ -381,10 +421,6 @@ export class AccessRequestPanel {
       this.location.back();
       return;
     }
-    void this.router.navigate([], {
-      queryParams: { aanvraag: null },
-      queryParamsHandling: 'merge',
-      replaceUrl: true,
-    });
+    void this.router.navigate(accessRequestLink(), { replaceUrl: true });
   }
 }

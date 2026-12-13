@@ -22,9 +22,9 @@ async function settle(harness: RouterTestingHarness) {
   harness.detectChanges();
 }
 
-function answer(http: HttpTestingController, kind: Answer) {
+function answer(http: HttpTestingController, kind: Answer, permissions: string[] = []) {
   const request = http.expectOne(sessionUrl);
-  if (kind === 'signed-in') request.flush(apiBody(signedIn));
+  if (kind === 'signed-in') request.flush(apiBody({ ...signedIn, permissions }));
   else if (kind === 'signed-out') request.flush(null, { status: 401, statusText: 'Unauthorized' });
   else request.flush('later', { status: 503, statusText: 'Service Unavailable' });
 }
@@ -66,10 +66,10 @@ describe('foundation /beheer protection', () => {
     await settle(harness);
   });
 
-  it('sends a visitor who is not signed in to the sign-in page', async () => {
+  it('sends a visitor who is not signed in to the sign-in page, which leads back to the page they wanted', async () => {
     const { harness } = await open('signed-out');
 
-    expect(TestBed.inject(Router).url).toBe('/inloggen');
+    expect(TestBed.inject(Router).url).toBe('/inloggen?return=%2Fbeheer%2Ftoegangsaanvragen');
     expect((harness.routeNativeElement as HTMLElement).querySelector('h1')?.textContent).toContain(
       'Welkom terug',
     );
@@ -131,6 +131,162 @@ describe('foundation /beheer protection', () => {
     await navigation;
     await settle(harness);
 
+    expect(TestBed.inject(Router).url).toBe('/inloggen?return=%2Fbeheer%2Ftoegangsaanvragen');
+  });
+
+  it('keeps the request a link names when it sends a visitor to the sign-in page', async () => {
+    const harness = await RouterTestingHarness.create('/');
+    await harness.fixture.whenStable();
+    const http = TestBed.inject(HttpTestingController);
+
+    const navigation = TestBed.inject(Router).navigateByUrl(
+      '/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr09?x=1#top',
+    );
+    await new Promise((resolve) => setTimeout(resolve));
+    answer(http, 'signed-out');
+    await navigation;
+    await settle(harness);
+
+    expect(TestBed.inject(Router).url).toBe(
+      '/inloggen?return=%2Fbeheer%2Ftoegangsaanvragen%2FAbCdEfGhIjKlMnOpQr09',
+    );
+  });
+
+  it('keeps the request of an older link, made while the app is running, through signing in', async () => {
+    const harness = await RouterTestingHarness.create('/');
+    await harness.fixture.whenStable();
+    const http = TestBed.inject(HttpTestingController);
+
+    const navigation = TestBed.inject(Router).navigateByUrl(
+      '/beheer/toegangsaanvragen?aanvraag=AbCdEfGhIjKlMnOpQr09',
+    );
+    await new Promise((resolve) => setTimeout(resolve));
+    answer(http, 'signed-out');
+    await navigation;
+    await settle(harness);
+
+    expect(TestBed.inject(Router).url).toBe(
+      '/inloggen?return=%2Fbeheer%2Ftoegangsaanvragen%2FAbCdEfGhIjKlMnOpQr09',
+    );
+  });
+
+  it('does not keep a link that is not a page the visitor can return to', async () => {
+    const harness = await RouterTestingHarness.create('/');
+    await harness.fixture.whenStable();
+    const http = TestBed.inject(HttpTestingController);
+
+    const navigation = TestBed.inject(Router).navigateByUrl('/beheer/toegangsaanvragen/kort');
+    await new Promise((resolve) => setTimeout(resolve));
+    answer(http, 'signed-out');
+    await navigation;
+    await settle(harness);
+
     expect(TestBed.inject(Router).url).toBe('/inloggen');
   });
 });
+
+describe('foundation /beheer navigation and landing', () => {
+  const access = 'access-requests.manage';
+  const bookings = 'bookings.manage';
+
+  beforeEach(() =>
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter(routes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: AUTH_API_BASE_URL, useValue: 'https://auth.example.nl' },
+      ],
+    }),
+  );
+  afterEach(() => {
+    const http = TestBed.inject(HttpTestingController);
+    // The pages load their own data once they are open; what they ask for is not what these tests are about.
+    for (const request of http.match(() => true)) request.flush(apiBody([]));
+    http.verify();
+  });
+
+  /** Follows a link to `/beheer` or one of its pages as the first navigation, with the session answered as given. */
+  async function visit(url: string, kind: Answer, permissions: string[] = []) {
+    const http = TestBed.inject(HttpTestingController);
+    const creation = RouterTestingHarness.create(url);
+    // `/beheer` waits for the session to know where to go; a page asks for it once it is shown (it is loaded lazily).
+    let asked = http.match(sessionUrl);
+    for (let tries = 0; asked.length === 0 && tries < 50; tries++) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      asked = http.match(sessionUrl);
+    }
+    expect(asked.length).toBe(1);
+    if (kind === 'signed-in') asked[0].flush(apiBody({ ...signedIn, permissions }));
+    else asked[0].flush(null, { status: 401, statusText: 'Unauthorized' });
+    const harness = await creation;
+    await settle(harness);
+    return { harness, element: harness.routeNativeElement as HTMLElement };
+  }
+
+  function links(element: HTMLElement): string[] {
+    return [...element.querySelectorAll('#admin-nav a')].map((a) => a.textContent?.trim() ?? '');
+  }
+
+  it('links the access requests for the people who manage them', async () => {
+    const { element } = await visit('/beheer/toegangsaanvragen', 'signed-in', [access]);
+
+    expect(links(element)).toEqual(['Toegangsaanvragen', 'Naar de website']);
+  });
+
+  it('links the reservations for the rental team, and not the access requests', async () => {
+    const { element } = await visit('/beheer/reserveringen', 'signed-in', [bookings]);
+
+    expect(links(element)).toEqual(['Reserveringen', 'Naar de website']);
+    expect(element.querySelector('app-reservations')).toBeTruthy();
+  });
+
+  it('links both pages for someone who manages both', async () => {
+    const { element } = await visit('/beheer/toegangsaanvragen', 'signed-in', [access, bookings]);
+
+    expect(links(element)).toEqual(['Toegangsaanvragen', 'Reserveringen', 'Naar de website']);
+  });
+
+  it('links neither page for someone who manages nothing', async () => {
+    const { element } = await visit('/beheer/toegangsaanvragen', 'signed-in', []);
+
+    expect(links(element)).toEqual(['Naar de website']);
+  });
+
+  it('sends /beheer to the access requests for someone who manages them', async () => {
+    await visit('/beheer', 'signed-in', [access]);
+
+    expect(TestBed.inject(Router).url).toBe('/beheer/toegangsaanvragen');
+  });
+
+  it('sends /beheer to the reservations for someone who only manages those', async () => {
+    await visit('/beheer', 'signed-in', [bookings]);
+
+    expect(TestBed.inject(Router).url).toBe('/beheer/reserveringen');
+  });
+
+  it('sends /beheer to the access requests first for someone who manages both', async () => {
+    await visit('/beheer', 'signed-in', [bookings, access]);
+
+    expect(TestBed.inject(Router).url).toBe('/beheer/toegangsaanvragen');
+  });
+
+  it('sends /beheer to the access requests, which explain the missing access, for someone who manages nothing', async () => {
+    await visit('/beheer', 'signed-in', []);
+
+    expect(TestBed.inject(Router).url).toBe('/beheer/toegangsaanvragen');
+  });
+
+  it('sends /beheer to the sign-in page when nobody is signed in', async () => {
+    await visit('/beheer', 'signed-out');
+
+    expect(TestBed.inject(Router).url).toBe('/inloggen?return=%2Fbeheer%2Ftoegangsaanvragen');
+  });
+
+  it('keeps the brand link on /beheer, so it leads to the first page the visitor may use', async () => {
+    const { element } = await visit('/beheer/reserveringen', 'signed-in', [bookings]);
+
+    expect(element.querySelector('a.brand')?.getAttribute('href')).toBe('/beheer');
+  });
+});
+

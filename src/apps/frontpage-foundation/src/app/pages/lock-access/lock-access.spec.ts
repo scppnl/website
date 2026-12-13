@@ -1,12 +1,18 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
-import { BoldUserNotFoundError } from '../../access-requests/access-request-errors';
+import {
+  BoldUserNotFoundError,
+  PeriodReservedError,
+} from '../../access-requests/access-request-errors';
 import { AUTH_API_BASE_URL } from '../../auth/auth-api-config';
+import { addDays, addMonths } from '../../lock-access/blocked-period';
+import { BlockedPeriodsService } from '../../lock-access/blocked-periods.service';
 import {
   LockAccessRequestService,
   SessionExpiredError,
 } from '../../lock-access/lock-access-request.service';
+import { clubhouseNow } from '../../lock-access/period';
 import { LockAccess } from './lock-access';
 
 /** Far enough ahead that the "not in the past" rule never trips these tests. */
@@ -15,17 +21,20 @@ const NEXT_DAY = '2099-06-05';
 
 describe('LockAccess', () => {
   const submit = vi.fn();
+  const listBlocked = vi.fn();
 
   afterEach(() => vi.useRealTimers());
 
   beforeEach(async () => {
     vi.clearAllMocks();
     submit.mockResolvedValue(undefined);
+    listBlocked.mockResolvedValue([]);
     await TestBed.configureTestingModule({
       imports: [LockAccess],
       providers: [
         provideRouter([]),
         { provide: LockAccessRequestService, useValue: { submit } },
+        { provide: BlockedPeriodsService, useValue: { list: listBlocked } },
         { provide: AUTH_API_BASE_URL, useValue: 'https://auth.example.org' },
       ],
     }).compileComponents();
@@ -222,6 +231,75 @@ describe('LockAccess', () => {
 
     await setPeriod();
     expect(text('.period__summary')).toBe('donderdag 4 juni, 19:00 – 21:30 · 2 uur en 30 minuten');
+  });
+
+  describe('late access warning', () => {
+    it('stays away while the period ends at 22:00 or earlier', async () => {
+      const { setPeriod, element } = await setup();
+      await setPeriod('19:00', '21:30');
+      expect(element.querySelector('.late')).toBeNull();
+
+      await setPeriod('19:00', '22:00');
+      expect(element.querySelector('.late')).toBeNull();
+    });
+
+    it('warns that requests after 22:00 are denied unless the comment explains them', async () => {
+      const { setPeriod, text, element } = await setup();
+      await setPeriod('19:00', '23:00');
+
+      expect(text('.late__title')).toBe('Toegang na 22.00 uur wordt standaard geweigerd');
+      expect(text('.late')).toContain('worden afgewezen');
+      expect(text('.late')).toContain('waarom het niet vóór 22.00 uur kan');
+      expect(text('.late')).toContain('weekendkamp');
+      expect(text('.late-region')).toContain('Toegang na 22.00 uur');
+    });
+
+    it('keeps its live region on the page, so screen readers announce the warning', async () => {
+      const { setPeriod, element } = await setup();
+      const region = () => element.querySelector('.late-region');
+      expect(region()?.getAttribute('role')).toBe('status');
+      expect(region()?.querySelector('.late')).toBeNull();
+
+      await setPeriod('19:00', '23:00');
+      expect(region()?.querySelector('.late')).toBeTruthy();
+    });
+
+    it('links the warning to the reason field while it shows', async () => {
+      const { setPeriod, field } = await setup();
+      expect(field('#reason').getAttribute('aria-describedby')).toBe('reason-hint');
+
+      await setPeriod('19:00', '23:00');
+      expect(field('#reason').getAttribute('aria-describedby')).toBe('reason-hint late-hint');
+    });
+
+    it('warns for access in the small hours, before 08:00', async () => {
+      const { setPeriod, element } = await setup();
+      await setPeriod('00:30', '03:00');
+      expect(element.querySelector('.late')).toBeTruthy();
+
+      await setPeriod('08:00', '10:00');
+      expect(element.querySelector('.late')).toBeNull();
+    });
+
+    it('warns for a period of several days, whose nights are after 22:00', async () => {
+      const { setPeriod, element } = await setup();
+      await setPeriod('18:00', '14:00', DAY, '2099-06-06');
+      expect(element.querySelector('.late')).toBeTruthy();
+    });
+
+    it('goes away again when the period is moved before 22:00, and does not block sending', async () => {
+      const { fillValidForm, setPeriod, setValue, submitForm, element } = await setup();
+      await fillValidForm();
+      await setPeriod('20:00', '23:00');
+      expect(element.querySelector('.late')).toBeTruthy();
+
+      await setValue('[formControlName="endTime"]', '21:45');
+      expect(element.querySelector('.late')).toBeNull();
+
+      await setValue('[formControlName="endTime"]', '23:00');
+      await submitForm();
+      expect(submit).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('submits the request, then shows what was sent', async () => {
@@ -455,5 +533,267 @@ describe('LockAccess', () => {
 
     expect(text('#field-start .error')).toBe('De starttijd ligt in het verleden.');
     expect(submit).not.toHaveBeenCalled();
+  });
+  describe('blocked periods', () => {
+    /** 07:00 – 18:00 on 4 June 2099 at the clubhouse (summer time, UTC+2). */
+    const rented = { start: new Date('2099-06-04T05:00:00Z'), end: new Date('2099-06-04T16:00:00Z') };
+
+    it('loads the blocked periods of the coming three months when the form shows', async () => {
+      await setup();
+
+      const today = clubhouseNow().date;
+      expect(listBlocked).toHaveBeenCalledTimes(1);
+      expect(listBlocked).toHaveBeenCalledWith(today, addMonths(today, 3));
+    });
+
+    it('lists them, in clubhouse time and as times only, before a period is picked', async () => {
+      listBlocked.mockResolvedValue([
+        rented,
+        { start: new Date('2099-06-11T05:00:00Z'), end: new Date('2099-06-11T11:00:00Z') },
+      ]);
+      const { element, text } = await setup();
+
+      expect(text('.blocked h3')).toBe('Het clubhuis is dan verhuurd');
+      const items = Array.from(element.querySelectorAll('.blocked__list li')).map((item) =>
+        (item.textContent ?? '').trim(),
+      );
+      expect(items).toEqual(['do 4 jun 2099, 07:00 – 18:00', 'do 11 jun 2099, 07:00 – 13:00']);
+      expect(element.querySelector('.blocked .error')).toBeNull();
+    });
+
+    it('says so when nothing is rented', async () => {
+      const { element, text } = await setup();
+
+      expect(text('.blocked')).toBe('Er zijn de komende maanden geen verhuurde tijden.');
+      expect(element.querySelector('.blocked__list')).toBeNull();
+    });
+
+    it('leaves out a period that is over', async () => {
+      listBlocked.mockResolvedValue([
+        { start: new Date('2020-06-04T05:00:00Z'), end: new Date('2020-06-04T16:00:00Z') },
+        rented,
+      ]);
+      const { element } = await setup();
+
+      expect(element.querySelectorAll('.blocked__list li').length).toBe(1);
+    });
+
+    it('refuses a period that overlaps one, shows the error and does not submit', async () => {
+      listBlocked.mockResolvedValue([rented]);
+      const { element, toggleLock, setPeriod, setValue, submitForm, text } = await setup();
+      await toggleLock(0);
+      await setPeriod('17:00', '19:00');
+      await setValue('#reason', 'Tenten drogen en opbergen.');
+      expect(element.querySelector('.blocked .error')).toBeNull();
+
+      await submitForm();
+
+      expect(submit).not.toHaveBeenCalled();
+      expect(text('.blocked .error')).toContain('In deze periode is het clubhuis verhuurd');
+      expect(text('.summary__title')).toBe('Nog één ding voor je kunt versturen');
+      expect(document.activeElement).toBe(element.querySelector('.summary'));
+      expect(element.querySelector('.alert--error')).toBeNull();
+    });
+
+    it('links the error in the summary to the blocked periods', async () => {
+      listBlocked.mockResolvedValue([rented]);
+      const { element, toggleLock, setPeriod, setValue, submitForm } = await setup();
+      await toggleLock(0);
+      await setPeriod('17:00', '19:00');
+      await setValue('#reason', 'Tenten drogen en opbergen.');
+      await submitForm();
+
+      (element.querySelector('.summary a') as HTMLAnchorElement).click();
+
+      expect(document.activeElement).toBe(element.querySelector('#field-period'));
+    });
+
+    it('lets a period through that starts when a blocked period ends', async () => {
+      listBlocked.mockResolvedValue([rented]);
+      const { toggleLock, setPeriod, setValue, submitForm } = await setup();
+      await toggleLock(0);
+      await setValue('#reason', 'Tenten drogen en opbergen.');
+
+      await setPeriod('18:00', '20:00');
+      await submitForm();
+      expect(submit).toHaveBeenCalledTimes(1);
+    });
+
+    it('lets a period through that ends where a blocked period starts', async () => {
+      listBlocked.mockResolvedValue([rented]);
+      const { toggleLock, setPeriod, setValue, submitForm } = await setup();
+      await toggleLock(0);
+      await setValue('#reason', 'Tenten drogen en opbergen.');
+
+      await setPeriod('05:00', '07:00');
+      await submitForm();
+
+      expect(submit).toHaveBeenCalledTimes(1);
+    });
+
+    it('takes the error away when the period changes to a free one', async () => {
+      listBlocked.mockResolvedValue([rented]);
+      const { element, toggleLock, setPeriod, setValue, submitForm } = await setup();
+      await toggleLock(0);
+      await setPeriod('17:00', '19:00');
+      await setValue('#reason', 'Tenten drogen en opbergen.');
+      await submitForm();
+      expect(element.querySelector('.blocked .error')).toBeTruthy();
+
+      await setPeriod('18:00', '20:00');
+
+      expect(element.querySelector('.blocked .error')).toBeNull();
+      expect(element.querySelector('.summary')).toBeNull();
+    });
+
+    it('loads the periods the chosen period covers when it reaches past the loaded ones', async () => {
+      const { setPeriod } = await setup();
+      const today = clubhouseNow().date;
+      listBlocked.mockClear();
+
+      await setPeriod('19:00', '21:30', addDays(today, 5));
+      expect(listBlocked).not.toHaveBeenCalled();
+
+      await setPeriod('19:00', '21:30', addDays(today, 5), addDays(today, 200));
+      expect(listBlocked).toHaveBeenCalledTimes(1);
+      expect(listBlocked).toHaveBeenLastCalledWith(today, addDays(today, 200));
+    });
+
+    it('asks for no more than the access API gives, and not again for a period further away', async () => {
+      const { setPeriod } = await setup();
+      const today = clubhouseNow().date;
+      listBlocked.mockClear();
+
+      await setPeriod('19:00', '21:30', DAY, NEXT_DAY);
+      await setPeriod('20:00', '22:30', DAY, NEXT_DAY);
+
+      expect(listBlocked).toHaveBeenCalledTimes(1);
+      expect(listBlocked).toHaveBeenCalledWith(today, addDays(today, 731));
+    });
+
+    it('refuses a period that overlaps one that its own load brought in', async () => {
+      const { element, toggleLock, setPeriod, setValue, submitForm } = await setup();
+      listBlocked.mockResolvedValue([rented]);
+      await toggleLock(0);
+      await setPeriod('17:00', '19:00');
+      await setValue('#reason', 'Tenten drogen en opbergen.');
+
+      await submitForm();
+
+      expect(submit).not.toHaveBeenCalled();
+      expect(element.querySelector('.blocked .error')).toBeTruthy();
+    });
+
+    it('shows the same error when the API refuses a period the list did not show, and loads the list again', async () => {
+      submit.mockRejectedValue(new PeriodReservedError());
+      const { element, fillValidForm, submitForm, text, setPeriod } = await setup();
+      await fillValidForm();
+      listBlocked.mockClear();
+      listBlocked.mockResolvedValue([
+        { start: new Date('2099-06-04T15:00:00Z'), end: new Date('2099-06-04T21:00:00Z') },
+      ]);
+
+      await submitForm();
+
+      expect(submit).toHaveBeenCalledTimes(1);
+      expect(text('.blocked .error')).toContain('In deze periode is het clubhuis verhuurd');
+      expect(text('.summary__title')).toBe('Nog één ding voor je kunt versturen');
+      expect(document.activeElement).toBe(element.querySelector('.summary'));
+      expect(element.querySelector('.alert--error')).toBeNull();
+      expect(element.querySelector('.sent')).toBeNull();
+      expect(listBlocked).toHaveBeenCalled();
+      expect(text('.blocked__list')).toBe('do 4 jun 2099, 17:00 – 23:00');
+      expect(element.querySelector('form')).toBeTruthy();
+
+      await setPeriod('06:00', '08:00');
+      expect(element.querySelector('.blocked .error')).toBeNull();
+    });
+
+    it('keeps the error for the refused period while the form holds it, even when the list shows nothing', async () => {
+      submit.mockRejectedValue(new PeriodReservedError());
+      const { element, fillValidForm, submitForm } = await setup();
+      await fillValidForm();
+
+      await submitForm();
+      await submitForm();
+
+      expect(submit).toHaveBeenCalledTimes(1);
+      expect(element.querySelector('.blocked .error')).toBeTruthy();
+    });
+
+    it('works without the blocked periods and says so quietly when they cannot be loaded', async () => {
+      listBlocked.mockRejectedValue(new Error('down'));
+      const { element, fillValidForm, submitForm, text } = await setup();
+
+      expect(text('.blocked')).toContain('De verhuurde tijden konden niet worden geladen.');
+      expect(element.querySelector('.blocked [role="status"]')).toBeTruthy();
+      expect(element.querySelector('.alert')).toBeNull();
+      expect(element.querySelector('.summary')).toBeNull();
+
+      await fillValidForm();
+      await submitForm();
+
+      expect(submit).toHaveBeenCalledTimes(1);
+      expect(element.querySelector('.sent')).toBeTruthy();
+    });
+
+    it('does not ask again for every change after a failed load', async () => {
+      listBlocked.mockRejectedValue(new Error('down'));
+      const { setPeriod } = await setup();
+      listBlocked.mockClear();
+
+      await setPeriod('19:00', '21:30', DAY, NEXT_DAY);
+
+      expect(listBlocked).not.toHaveBeenCalled();
+    });
+
+    it('does not hold a list that could not be refreshed against the member', async () => {
+      listBlocked.mockResolvedValue([rented]);
+      const { element, toggleLock, setPeriod, setValue, submitForm, text } = await setup();
+      listBlocked.mockRejectedValue(new Error('down'));
+      // This end lies past the three months that were loaded, so the list is asked for again, and that fails.
+      await setPeriod('06:00', '08:00', DAY, NEXT_DAY);
+      expect(text('.blocked')).toContain('De verhuurde tijden konden niet worden geladen.');
+      // Back to the hours the old list had as rented: the page says the access API will check, and it must.
+      await setPeriod('17:00', '19:00');
+      await toggleLock(0);
+      await setValue('#reason', 'Tenten drogen en opbergen.');
+
+      await submitForm();
+
+      expect(element.querySelector('.blocked .error')).toBeNull();
+      expect(submit).toHaveBeenCalledTimes(1);
+      expect(element.querySelector('.sent')).toBeTruthy();
+    });
+
+    it('forgets the refusal when the period changes, so a period that was released can be sent again', async () => {
+      submit.mockRejectedValueOnce(new PeriodReservedError());
+      const { element, fillValidForm, submitForm, setPeriod, text } = await setup();
+      await fillValidForm();
+      await submitForm();
+      expect(element.querySelector('.blocked .error')).toBeTruthy();
+
+      await setPeriod('06:00', '08:00');
+      expect(element.querySelector('.blocked .error')).toBeNull();
+
+      // The booking was released in the meantime: back at the refused period, the list shows nothing and nothing refuses it.
+      await setPeriod();
+      expect(element.querySelector('.blocked .error')).toBeNull();
+      expect(text('.blocked')).toContain('Er zijn de komende maanden geen verhuurde tijden');
+      await submitForm();
+
+      expect(submit).toHaveBeenCalledTimes(2);
+      expect(element.querySelector('.sent')).toBeTruthy();
+    });
+
+    it('still lists the periods when the visitor is in another time zone', async () => {
+      // The list is formatted in Europe/Amsterdam, not in the zone of the machine the tests run on.
+      listBlocked.mockResolvedValue([
+        { start: new Date('2099-06-04T22:30:00Z'), end: new Date('2099-06-05T04:00:00Z') },
+      ]);
+      const { text } = await setup();
+
+      expect(text('.blocked__list')).toBe('vr 5 jun 2099, 00:30 – 06:00');
+    });
   });
 });

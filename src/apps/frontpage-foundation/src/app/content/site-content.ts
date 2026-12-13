@@ -595,6 +595,11 @@ export const bookingPage = {
   daypartsHint:
     'Kies één of meer dagdelen. U betaalt per dagdeel; een hele dag (ochtend + middag) telt als twee.',
   daypartsError: 'Kies minstens één dagdeel.',
+  daypartTaken: 'Niet beschikbaar',
+  daypartsTakenNotice:
+    'Een of meer dagdelen zijn al verhuurd op deze datum. Kies een ander dagdeel of een andere datum.',
+  slotTakenError:
+    'Een van de gekozen dagdelen is net verhuurd. Kies een ander dagdeel of een andere datum en verstuur uw aanvraag opnieuw.',
   remarksHint:
     'Wat voor activiteit plant u? Andere aankomst- of vertrektijden binnen uw dagdelen kunt u hier ook kwijt.',
   price: {
@@ -654,9 +659,20 @@ export const lockAccessPage = {
   selectNone: 'Alles deselecteren',
   periodTitle: 'Periode',
   periodHint: 'Alle tijden zijn Nederlandse tijd.',
+  blocked: {
+    title: 'Het clubhuis is dan verhuurd',
+    hint: 'Voor deze tijden kun je geen toegang aanvragen. Het uur voor en na de verhuur is meegerekend. Alle tijden zijn Nederlandse tijd.',
+    none: 'Er zijn de komende maanden geen verhuurde tijden.',
+    failed:
+      'De verhuurde tijden konden niet worden geladen. Je kunt je aanvraag wel versturen: we controleren hem bij het versturen.',
+  },
   reasonLabel: 'Waarvoor heb je toegang nodig?',
   reasonHint:
     'Bijvoorbeeld de opkomst, de klus of het materiaal dat je ophaalt. Het bestuur leest dit bij het beoordelen.',
+  late: {
+    title: 'Toegang na 22.00 uur wordt standaard geweigerd',
+    text: 'Aanvragen voor toegang na 22.00 uur (ook in de nacht, tot 08.00 uur) worden afgewezen, tenzij uit de toelichting duidelijk blijkt waarom de toegang na dat uur nodig is en waarom het niet vóór 22.00 uur kan. Een weekendkamp is daar een voorbeeld van. Leg het hieronder uit.',
+  },
   reasonMinLength: 10,
   reasonMaxLength: 500,
   errors: {
@@ -678,6 +694,8 @@ export const lockAccessPage = {
       'Je aanvraag is niet verstuurd, want Bold kent geen account met het e-mailadres waarmee je bent ingelogd.',
     boldUserNotFoundFor:
       'Je aanvraag is niet verstuurd, want Bold kent geen account met het e-mailadres waarmee je bent ingelogd ({email}).',
+    periodReserved:
+      'In deze periode is het clubhuis verhuurd, dus je kunt er geen toegang voor aanvragen. Kies een andere periode; de verhuurde tijden staan hieronder.',
     boldUserNotFoundFix: 'Gebruik in Bold hetzelfde e-mailadres, of laat het ons weten via het',
     contactLink: 'contactformulier',
     contactLinkNote: '(opent in een nieuw tabblad)',
@@ -824,6 +842,18 @@ export const accessRequestsPage = {
     syncedNotMailed:
       'De aanvrager is nog niet gemaild: laat {name} het besluit zelf weten, of keur de aanvraag opnieuw goed met e-mail.',
   },
+  /** A link to a request that is not in the list: mistyped, or the request is gone. */
+  requestNotFound: {
+    title: 'Aanvraag niet gevonden',
+    text: 'Deze aanvraag bestaat niet (meer). Controleer de link, of kies een aanvraag in de lijst.',
+    back: 'Naar alle aanvragen',
+  },
+  /** Sharing the address of the open request with another manager. */
+  copyLink: {
+    label: 'Link kopiëren',
+    done: 'Link gekopieerd',
+    failed: 'Kopiëren lukte niet. Kopieer de link uit de adresbalk.',
+  },
   /** The banner after a decision. */
   banner: {
     close: 'Melding sluiten',
@@ -848,5 +878,196 @@ export const accessRequestsPage = {
     tellThem: 'laat {name} het besluit zelf weten',
     tellThemRemaining: 'Laat {name} de overige besluiten zelf weten.',
     cannotRecall: 'Een verstuurde e-mail haal je met ongedaan maken niet terug.',
+  },
+};
+
+/** The management page for reservations (`/beheer/reserveringen`). */
+export const reservationsPage = {
+  eyebrow: 'Beheer',
+  title: 'Reserveringen',
+  lead: 'Aanvragen voor het clubhuis komen binnen via het reserveringsformulier. Keur een aanvraag goed of wijs hem af, rond een reservering af of annuleer hem, en voeg een reservering toe die telefonisch of per e-mail binnenkwam.',
+  add: 'Reservering toevoegen',
+  tabs: [
+    { id: 'requested', label: 'Aangevraagd', adjective: 'aangevraagde' },
+    { id: 'approved', label: 'Goedgekeurd', adjective: 'goedgekeurde' },
+    { id: 'completed', label: 'Afgerond', adjective: 'afgeronde' },
+    { id: 'rejected', label: 'Afgewezen', adjective: 'afgewezen' },
+    { id: 'cancelled', label: 'Geannuleerd', adjective: 'geannuleerde' },
+    { id: 'all', label: 'Alle', adjective: '' },
+  ] as const,
+  statusLabels: {
+    requested: 'Aangevraagd',
+    approved: 'Goedgekeurd',
+    completed: 'Afgerond',
+    rejected: 'Afgewezen',
+    cancelled: 'Geannuleerd',
+  } as const,
+  /** The buttons per status: what a reservation can become. */
+  actions: {
+    approved: 'Goedkeuren',
+    rejected: 'Afwijzen',
+    completed: 'Afronden',
+    cancelled: 'Annuleren',
+    requested: 'Terug naar aangevraagd',
+  } as const,
+  sources: { form: 'Via het formulier', manager: 'Door beheer toegevoegd' } as const,
+  groupTypes: {
+    family: 'Gezin of familie',
+    school: 'School',
+    business: 'Bedrijf',
+    other: 'Anders',
+  } as const,
+  loading: 'Reserveringen laden…',
+  loadFailed: {
+    title: 'De reserveringen konden niet worden geladen',
+    text: 'Er is niets gewijzigd. Probeer het opnieuw.',
+    codeHint: 'Blijft het misgaan, geef dan deze code door aan de beheerder van de site:',
+    code: 'Code',
+    retry: 'Opnieuw proberen',
+  },
+  forbidden: {
+    title: 'Je mag geen reserveringen beheren',
+    textBefore: 'Je bent ingelogd als',
+    textAfter:
+      'maar dit account hoort niet bij de groep die reserveringen beheert. Vraag het bestuur om je toe te voegen en log daarna opnieuw in.',
+    home: 'Naar de website',
+  },
+  empty: {
+    title: 'Geen reserveringen',
+    text: 'Er is hier niets te zien.',
+    adjectiveTitle: 'Geen {adjective} reserveringen',
+  },
+  noSelection: {
+    title: 'Geen reservering geselecteerd',
+    text: 'Kies een reservering in de lijst om de details te zien en de status te wijzigen.',
+  },
+  notFound: {
+    title: 'Deze reservering bestaat niet meer',
+    text: 'De lijst is bijgewerkt.',
+  },
+  back: 'Terug naar de lijst',
+  panel: {
+    renter: 'Huurder',
+    rental: 'Reservering',
+    history: 'Verloop',
+    remarks: 'Opmerkingen',
+    noRemarks: 'Geen opmerkingen',
+    edit: 'Gegevens wijzigen',
+    guests: 'personen',
+    building: 'Gebouw',
+    group: 'Soort groep',
+    organisation: 'Organisatie',
+    email: 'E-mailadres',
+    phone: 'Telefoonnummer',
+    submitted: 'Binnengekomen op',
+    source: 'Hoe',
+    holds: 'Deze reservering houdt de dagdelen vast.',
+    holdsNothing: 'Deze reservering houdt geen dagdelen vast.',
+    lastChange: 'Laatste wijziging',
+    noActions: 'Een afgewezen of geannuleerde reservering heeft geen volgende stap.',
+  },
+  history: {
+    submitted: 'Aangevraagd via het formulier',
+    added: 'Toegevoegd door {by} als {to}',
+    'status-changed': '{by}: {from} → {to}',
+    undone: '{by} maakte ongedaan: {from} → {to}',
+    edited: '{by} wijzigde de gegevens',
+    mailSent: 'Huurder gemaild',
+    mailFailed: 'Mail aan huurder niet verstuurd',
+    unknownBy: 'Beheer',
+  },
+  status: {
+    legend: 'Nieuwe status',
+    comment: 'Toelichting',
+    optional: '(niet verplicht)',
+    commentHint:
+      'Wordt bij de reservering bewaard en staat in de e-mail aan de huurder, als je die verstuurt.',
+    count: '{count} van maximaal {max} tekens',
+    max: 1000,
+    notify: 'Stuur de huurder een e-mail over deze wijziging',
+    notifyHint: 'De e-mail is in het Nederlands en spreekt de huurder aan met u. Een verstuurde e-mail haal je niet terug.',
+    notifyNone: 'Er gaat geen e-mail naar de huurder.',
+    save: 'Opslaan',
+    saving: 'Opslaan…',
+    cancel: 'Annuleren',
+    holdNote:
+      'Goedgekeurd en afgerond houden de dagdelen vast: een andere reservering kan die dag dan niet meer.',
+    undoLabel: 'Laatste wijziging ongedaan maken',
+    undoNote: 'Zet de reservering terug naar {status}.',
+    retryMail: 'E-mail opnieuw proberen',
+    retryMailNote: 'De e-mail over de laatste wijziging kon niet worden verstuurd.',
+  },
+  banner: {
+    close: 'Melding sluiten',
+    undo: 'Ongedaan maken',
+  },
+  toast: {
+    changed: 'Reservering van {name} is nu {status}.',
+    undone: 'De wijziging is ongedaan gemaakt: de reservering van {name} is weer {status}.',
+    added: 'De reservering van {name} is toegevoegd als {status}.',
+    edited: 'De gegevens van {name} zijn gewijzigd.',
+    mailSent: 'De huurder is per e-mail op de hoogte gebracht.',
+    mailFailed:
+      'De e-mail aan de huurder kon niet worden verstuurd. Open de reservering om het opnieuw te proberen.',
+    mailGone: 'Een verstuurde e-mail haal je met ongedaan maken niet terug.',
+  },
+  form: {
+    addTitle: 'Reservering toevoegen',
+    editTitle: 'Gegevens wijzigen',
+    addLead:
+      'Voor een reservering die telefonisch of per e-mail binnenkwam. Er wordt geen e-mail verstuurd.',
+    editLead: 'Alle gegevens worden vervangen door wat je hier invult. De status verandert niet.',
+    startStatus: 'Begint als',
+    startStatuses: { requested: 'Aangevraagd', approved: 'Goedgekeurd (houdt de dagdelen vast)' },
+    name: 'Naam',
+    organisation: 'Organisatie',
+    email: 'E-mailadres',
+    phone: 'Telefoonnummer',
+    building: 'Gebouw',
+    groupType: 'Soort groep',
+    date: 'Datum',
+    dayparts: 'Dagdelen',
+    guests: 'Aantal personen',
+    remarks: 'Opmerkingen',
+    optional: '(niet verplicht)',
+    choose: 'Kies…',
+    save: 'Opslaan',
+    saving: 'Opslaan…',
+    cancel: 'Annuleren',
+    problems: 'Controleer de gegevens.',
+    maxGuests: 45,
+    errors: {
+      name: 'Vul een naam in.',
+      email: 'Vul een geldig e-mailadres in.',
+      building: 'Kies een gebouw.',
+      groupType: 'Kies een soort groep.',
+      date: 'Kies een datum.',
+      pastDate: 'Kies vandaag of een datum in de toekomst.',
+      dayparts: 'Kies minstens één dagdeel.',
+      guests: 'Vul een aantal tussen 1 en 45 in.',
+    },
+  },
+  errors: {
+    unavailable:
+      'Het opslaan kon niet worden bevestigd. De lijst is bijgewerkt: controleer de reservering en probeer het daarna nog eens.',
+    sessionExpired:
+      'Je bent niet meer ingelogd, dus er is niets opgeslagen. Log opnieuw in en probeer het daarna nog een keer.',
+    signInAgain: 'Opnieuw inloggen (opent in een nieuw tabblad)',
+    forbidden: 'Je mag reserveringen niet meer wijzigen. Er is niets opgeslagen.',
+    stale:
+      'Deze reservering is net door iemand anders gewijzigd. De lijst is bijgewerkt: bekijk de reservering opnieuw en probeer het dan nog eens. Er is niets opgeslagen.',
+    notFound: 'Deze reservering bestaat niet meer. De lijst is bijgewerkt.',
+    transition:
+      'De reservering kan niet naar die status: ze is in de tussentijd gewijzigd. De lijst is bijgewerkt: bekijk de reservering opnieuw. Er is niets opgeslagen.',
+    slotTaken:
+      'Een andere reservering houdt al een van deze dagdelen vast: {dayparts}. Er is niets opgeslagen. Kies een ander dagdeel of een andere datum, of annuleer eerst de andere reservering.',
+    submissionConflict:
+      'Er bestaat al een reservering die bij dit formulier hoort, maar met andere gegevens. De lijst is bijgewerkt: controleer die reservering. Er is niets opgeslagen.',
+    slotTakenUnknown: 'dagdelen die al zijn vergeven',
+    validation: 'De gegevens zijn niet aangenomen. Controleer ze en probeer het opnieuw.',
+    refreshFailed:
+      'De lijst kon niet worden bijgewerkt, dus wat je ziet is misschien niet meer actueel. Werk de lijst bij voordat je verder gaat.',
+    refreshRetry: 'Lijst bijwerken',
+    blocked: 'Werk eerst de lijst bij: die kon niet worden vernieuwd.',
   },
 };

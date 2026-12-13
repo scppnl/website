@@ -20,7 +20,7 @@ public sealed class EndpointAuthorizationTests
         var mapped = host.Routes.SelectMany(Describe).Order().ToArray();
 
         var tested = AccessRequestRoutes.All
-            .Select(route => $"{route.Method.Method} {Template(route.Path)}")
+            .Select(route => $"{route.Method.Method} {Template(route.Path.Split('?')[0])}")
             .Append("GET /")
             .Order()
             .ToArray();
@@ -28,7 +28,7 @@ public sealed class EndpointAuthorizationTests
     }
 
     [TestMethod]
-    public async Task EveryRouteButTheSmokeCheckAndSubmittingRequiresTheManagePermission()
+    public async Task EveryRouteButTheSmokeCheckSubmittingAndTheBlockedPeriodsRequiresTheManagePermission()
     {
         await using var host = await AccessTestHost.StartAsync();
 
@@ -43,6 +43,10 @@ public sealed class EndpointAuthorizationTests
                 case "POST /access/requests":
                     Assert.IsFalse(anonymous, description);
                     Assert.IsEmpty(policies, "signed in is enough, and it comes from the fallback policy");
+                    break;
+                case "GET /access/blocked-periods":
+                    Assert.IsFalse(anonymous, description);
+                    Assert.IsEmpty(policies, "every signed-in member needs the blocked periods, and it comes from the fallback policy");
                     break;
                 default:
                     Assert.IsFalse(anonymous, description);

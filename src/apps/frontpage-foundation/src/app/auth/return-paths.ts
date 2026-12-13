@@ -15,13 +15,47 @@ export const RETURN_PATHS = [
   '/toegang-aanvragen',
   '/beheer',
   '/beheer/toegangsaanvragen',
+  '/beheer/reserveringen',
 ] as const;
 
-export type ReturnPath = (typeof RETURN_PATHS)[number];
+/**
+ * One access request of the manager page is a landing page too: this prefix and the id of the request. The auth API accepts the
+ * same shape (`AuthSettings.AccessRequestReturnPrefix`; `eng/return-pages.test.mjs` checks that the prefix is the same).
+ */
+export const ACCESS_REQUEST_RETURN_PREFIX = '/beheer/toegangsaanvragen/';
+
+/** An access request id: exactly 20 ASCII letters and digits, like the ids the access API makes. */
+const ACCESS_REQUEST_ID = /^[A-Za-z0-9]{20}$/;
+
+export type ReturnPath =
+  (typeof RETURN_PATHS)[number] | `${typeof ACCESS_REQUEST_RETURN_PREFIX}${string}`;
 
 /** The page the lock access form lives on, which `/inloggen` words its sign-in prompt for. */
 export const LOCK_ACCESS_PATH: ReturnPath = '/toegang-aanvragen';
 
 export function isReturnPath(value: unknown): value is ReturnPath {
-  return RETURN_PATHS.some((path) => path === value);
+  if (typeof value !== 'string') return false;
+  return (
+    RETURN_PATHS.some((path) => path === value) ||
+    (value.startsWith(ACCESS_REQUEST_RETURN_PREFIX) &&
+      ACCESS_REQUEST_ID.test(value.slice(ACCESS_REQUEST_RETURN_PREFIX.length)))
+  );
+}
+
+/**
+ * The query for `/inloggen` that brings a visitor back to the page they were on, or none when it is not a page they can return
+ * to. The query string and fragment of the address are left out: only the page itself is ever sent to the auth API. The one
+ * exception is an older link to the list with a request in the query (`/beheer/toegangsaanvragen?aanvraag={id}`): it is
+ * turned into the address of that request first, because that is where the site would send the visitor, and the
+ * result still has to be a page the auth API accepts.
+ */
+export function returnQuery(url: string): { return?: ReturnPath } {
+  const [address] = url.split('#');
+  const [path, query = ''] = address.split('?');
+  const legacyId =
+    path === '/beheer/toegangsaanvragen' ? new URLSearchParams(query).get('aanvraag') : null;
+  const request = `${ACCESS_REQUEST_RETURN_PREFIX}${legacyId}`;
+  // An id the auth API would not accept leaves the list itself.
+  const page = legacyId && isReturnPath(request) ? request : path;
+  return isReturnPath(page) ? { return: page } : {};
 }

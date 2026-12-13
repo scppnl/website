@@ -1,13 +1,20 @@
 import { Routes } from '@angular/router';
 import { routes } from '../app.routes';
-import { isReturnPath, RETURN_PATHS } from './return-paths';
+import { managementLanding } from './management-landing.guard';
+import { isReturnPath, RETURN_PATHS, returnQuery } from './return-paths';
 
-/** Every page the router can show, as a path: a route with a component or a redirect, not wildcards. */
+/**
+ * Every page the router can show, as a path: a route with a component, a redirect or the landing guard of `/beheer` (which
+ * sends the visitor on to a page), not wildcards.
+ */
 function pagePaths(list: Routes, parent = ''): string[] {
   return list.flatMap((route) => {
     if (route.path === '**') return [];
     const path = [parent, route.path ?? ''].filter(Boolean).join('/');
-    const isPage = route.loadComponent !== undefined || route.redirectTo !== undefined;
+    const isPage =
+      route.loadComponent !== undefined ||
+      route.redirectTo !== undefined ||
+      route.canActivate?.includes(managementLanding) === true;
     return [...(isPage ? [`/${path}`] : []), ...pagePaths(route.children ?? [], path)];
   });
 }
@@ -34,6 +41,32 @@ describe('isReturnPath', () => {
   });
 
   it.each([
+    '/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr09',
+    '/beheer/toegangsaanvragen/00000000000000000000',
+  ])('accepts the access request page %s', (value) => {
+    expect(isReturnPath(value)).toBe(true);
+  });
+
+  it.each([
+    '/beheer/toegangsaanvragen/',
+    '/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr0',
+    '/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr012',
+    '/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr0-',
+    '/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr0_',
+    '/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr0%',
+    '/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr0/',
+    '/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQ?x',
+    '/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQ#x',
+    '/beheer/toegangsaanvragen/..%2F..%2Fgebouw',
+    '/beheer/toegangsaanvragen//evil.example.org',
+    '/Beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr09',
+    '//beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr09',
+    '/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr09\n',
+  ])('rejects the access request page %j', (value) => {
+    expect(isReturnPath(value)).toBe(false);
+  });
+
+  it.each([
     '',
     'tarieven',
     'https://evil.example/',
@@ -57,5 +90,42 @@ describe('isReturnPath', () => {
     ['/tarieven'],
   ])('rejects %j', (value) => {
     expect(isReturnPath(value)).toBe(false);
+  });
+});
+
+describe('returnQuery', () => {
+  it('names the page without its query string or fragment', () => {
+    expect(returnQuery('/beheer/toegangsaanvragen?aanvraag=x#top')).toEqual({
+      return: '/beheer/toegangsaanvragen',
+    });
+    expect(returnQuery('/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr09?x=1')).toEqual({
+      return: '/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr09',
+    });
+  });
+
+  it('turns an older link to the list with a request in the query into that request', () => {
+    expect(returnQuery('/beheer/toegangsaanvragen?aanvraag=AbCdEfGhIjKlMnOpQr09')).toEqual({
+      return: '/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr09',
+    });
+    expect(returnQuery('/beheer/toegangsaanvragen?x=1&aanvraag=AbCdEfGhIjKlMnOpQr09#top')).toEqual({
+      return: '/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr09',
+    });
+  });
+
+  it('keeps the request in the path over one in the query, and only accepts ids the auth API accepts', () => {
+    expect(
+      returnQuery('/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr09?aanvraag=ZyXwVuTsRqPoNmLkJi12'),
+    ).toEqual({ return: '/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr09' });
+    expect(returnQuery('/beheer/toegangsaanvragen?aanvraag=../../gebouw')).toEqual({
+      return: '/beheer/toegangsaanvragen',
+    });
+    expect(returnQuery('/beheer/toegangsaanvragen?aanvraag=kort')).toEqual({
+      return: '/beheer/toegangsaanvragen',
+    });
+  });
+
+  it('names nothing for a page that cannot be returned to', () => {
+    expect(returnQuery('/inloggen')).toEqual({});
+    expect(returnQuery('/beheer/toegangsaanvragen/kort')).toEqual({});
   });
 });

@@ -88,6 +88,7 @@ public sealed class GoogleCallbackSuccessTests
     [DataRow("/toegang-aanvragen")]
     [DataRow("/beheer")]
     [DataRow("/beheer/toegangsaanvragen")]
+    [DataRow("/beheer/reserveringen")]
     public async Task EveryWhitelistedPageIsAnAcceptedLandingPage(string page)
     {
         await using var host = await AuthTestHost.StartAsync();
@@ -105,10 +106,40 @@ public sealed class GoogleCallbackSuccessTests
         string[] pages =
         [
             "/", "/gebouw", "/ligging", "/tarieven", "/reserveren", "/contact", "/toegang-aanvragen", "/beheer",
-            "/beheer/toegangsaanvragen",
+            "/beheer/toegangsaanvragen", "/beheer/reserveringen",
         ];
 
         CollectionAssert.AreEquivalent(pages, AuthSettings.ReturnPages.ToArray());
+    }
+
+    [TestMethod]
+    public async Task AnAccessRequestPageIsAnAcceptedLandingPage()
+    {
+        const string page = "/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr09";
+        await using var host = await AuthTestHost.StartAsync();
+
+        using var response = await host.CompleteAsync(await host.StartSignInAsync($"?return={page}"));
+
+        Assert.AreEqual(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.AreEqual("https://frontend.example.org" + page, response.Headers.Location!.AbsoluteUri);
+    }
+
+    [TestMethod]
+    [DataRow("/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr0")]
+    [DataRow("/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr012")]
+    [DataRow("/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr0-")]
+    [DataRow("/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr0_")]
+    [DataRow("/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr0%")]
+    [DataRow("/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr0/")]
+    [DataRow("/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQ?x")]
+    [DataRow("/beheer/toegangsaanvragen/..%2F..%2Fgebouw")]
+    [DataRow("/beheer/toegangsaanvragen//evil.example.org")]
+    [DataRow("/Beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr09")]
+    [DataRow("/beheer/toegangsaanvragen/ÀbCdEfGhIjKlMnOpQr09")]
+    [DataRow("//beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr09")]
+    public void AnythingThatIsNotAnAccessRequestPageIsNotAnAcceptedReturnPath(string value)
+    {
+        Assert.IsNull(AuthSettings.AllowedReturnPath(value));
     }
 
     [TestMethod]

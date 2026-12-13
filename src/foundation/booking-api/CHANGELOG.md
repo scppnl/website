@@ -5,6 +5,79 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1] - 2026-12-12
+
+### Changed
+
+- Rebuilt on Scpp.Shared.Firestore 0.1.1, which adds transactions and a query by document id that the API does not use. The API is unchanged.
+
+## [1.1.0] - 2026-12-12
+
+Needs `Booking__Auth__Issuer`, `Booking__Auth__Audience`, `Booking__ManagePermission` and `BookingEmail__ManageUrl`
+(Terraform sets them, and grants `bookings.manage` in the auth API): apply Terraform before this image is deployed, or the
+API does not start. The page `/beheer/reserveringen` comes with foundation site 1.1.0.
+
+### Added
+
+- Managers (token with `bookings.manage`) can list and read reservations (`GET /bookings`, `GET /bookings/{id}`), change their
+  status with undo and an optional mail to the renter (`PUT /bookings/{id}/status`), replace their details
+  (`PUT /bookings/{id}`) and add one by hand (`POST /bookings` with a token). Changes need `If-Match` (`428`, `412`).
+- A manager's `POST /bookings` takes an optional `submissionId` (a lowercase UUID, which becomes the id). The same id with
+  the same details is the same addition: a retry answers `201` with the reservation as it is, without storing another one;
+  the same id with other details is `409` `submission-conflict`.
+- Approving, completing, undoing, cancelling, rejecting and editing take and release the slots in one Firestore commit with
+  preconditions: two approvals for one daypart cannot both succeed (`409` `slot-taken`).
+- A rejected or cancelled reservation is kept three months after the decision.
+- The mail to the rental team links to `BookingEmail:ManageUrl`.
+- CORS allows `PUT` and the headers `Authorization` and `If-Match`.
+
+### Changed
+
+- A status change can be sent again (same status and comment) only while it is the latest entry of the history; after an
+  edit or another change it is `409` `transition-not-allowed`, so an old comment is never mailed to a new address.
+- When the mail was accepted but the history could not record it, the answer still says `notified: true` (the history
+  update is tried once more); a reload may then show the mail as unsent if storage still says so.
+- A history entry that has no `from`, `to` or `notified` is read back without them instead of as the first status.
+- Every route that is not `GET /`, `GET /bookings/availability` or `POST /bookings` needs a signed-in user; a request with
+  an unknown route or content type without a token is `401` instead of `404` or `415`.
+
+## [1.0.5] - 2026-12-12
+
+Needs `Booking__Firestore__ProjectId` (Terraform sets it): apply Terraform before this image is deployed, or the API does
+not start. The website sends `submissionId` from foundation site 1.0.12. `submissionId` stays required: a form of the
+previous site gets `400` from this API until the new site is live, and from tabs that were open before it until they are
+reloaded. A booking that fails that way is not stored; the renter can send it again after a reload.
+
+### Added
+
+- Bookings are stored in the `booking-requests` collection of Firestore, as `requested`, under the `submissionId` of the
+  form. The booking and slot documents are documented in the README.
+- `GET /bookings/availability?from=yyyy-MM-dd&to=yyyy-MM-dd` lists the dayparts (`ochtend`, `middag`, `avond`) that are
+  held, for anyone, up to 92 days at a time. It names no booking and no renter and is never cached.
+- `POST /bookings` refuses a daypart that is held with `409` `slot-unavailable` and `error.fields.dayparts`, and a
+  `submissionId` that was used for another booking with `409` `submission-conflict`.
+- The booking receipt log has the `bookingId`.
+- The mail to the rental team is claimed in the booking (`notificationClaimedAt`, with a two-minute lease) before Gmail
+  is called, so two overlapping requests for one booking send one mail and log one receipt. The request that does not
+  get the claim answers `503` and can be sent again; a failed mail releases the claim at once.
+
+### Fixed
+
+- A date after `9999-09-30` is a `400` with `error.fields.date`, not an unhandled error after verification.
+- A slot document with a daypart that does not exist is an unusable answer (`503`) instead of a public availability
+  answer that names it.
+- An error entry in a Firestore `runQuery` answer (also after valid rows) is a provider error, so a partial answer never
+  counts as free dayparts (the fix is in `Scpp.Shared.Firestore`).
+
+### Changed
+
+- `POST /bookings` requires `submissionId`, a lowercase UUID (`400` otherwise).
+- `POST /bookings` answers `201` with `Location: /bookings/{id}` and `data { id, status }`, not `200` with an empty
+  envelope. A retry with the same `submissionId` stores nothing twice and mails the rental team only when the first mail
+  was not accepted.
+- CORS allows `GET` as well as `POST`.
+- Built on api-hosting 0.0.3 and the new Firestore library 0.0.1.
+
 ## [1.0.4] - 2026-12-06
 
 ### Fixed

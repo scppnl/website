@@ -53,7 +53,12 @@ are all the current pages of the foundation site except the sign-in pages (retur
 only loop) and the 404 page:
 
 `/`, `/gebouw`, `/ligging`, `/tarieven`, `/reserveren`, `/contact`, `/toegang-aanvragen`,
-`/beheer` and `/beheer/toegangsaanvragen`.
+`/beheer`, `/beheer/toegangsaanvragen` and `/beheer/reserveringen`.
+
+One access request of the manager page is also accepted, so a link to it survives signing in:
+`/beheer/toegangsaanvragen/` directly followed by exactly 20 ASCII letters and digits (the shape of
+an access request id). The id is matched character by character, so a query, fragment, extra
+slash, dot, percent escape or other character is not accepted.
 
 Anything else, such as an absolute or protocol-relative URL, another path, a different case or a
 trailing slash, a repeated parameter or an empty value, is ignored without an error and the

@@ -52,6 +52,36 @@ h2 {
   color: var(--color-muted);
 }
 
+.panel__share {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.panel__copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  margin-left: -0.5rem;
+  padding: 0 0.5rem;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--color-primary);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.panel__copied {
+  font-size: 0.875rem;
+  color: var(--color-muted);
+}
+
 .facts {
   display: flex;
   flex-direction: column;

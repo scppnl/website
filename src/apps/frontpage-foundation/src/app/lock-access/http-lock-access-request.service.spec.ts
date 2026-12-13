@@ -6,7 +6,7 @@ import { ACCESS_API_BASE_URL } from './access-api-config';
 import { HttpLockAccessRequestService } from './http-lock-access-request.service';
 import { LockAccessRequest } from './lock-access-request';
 import { SessionExpiredError } from './lock-access-request.service';
-import { BoldUserNotFoundError } from '../access-requests/access-request-errors';
+import { BoldUserNotFoundError, PeriodReservedError } from '../access-requests/access-request-errors';
 import { apiBody, apiErrorBody } from '../api/api-response-testing';
 
 describe('HttpLockAccessRequestService', () => {
@@ -118,6 +118,17 @@ describe('HttpLockAccessRequestService', () => {
       .flush(apiErrorBody(409, 'bold-user-not-found'), { status: 409, statusText: 'Conflict' });
 
     await expect(result).rejects.toMatchObject({ email: null });
+  });
+
+  it('reports a period in which the clubhouse is rented', async () => {
+    const { service, http } = setup();
+
+    const result = service.submit(request);
+    http
+      .expectOne('https://api.example.org/access/requests')
+      .flush(apiErrorBody(409, 'period-reserved'), { status: 409, statusText: 'Conflict' });
+
+    await expect(result).rejects.toBeInstanceOf(PeriodReservedError);
   });
 
   it('leaves any other 409 to the caller', async () => {

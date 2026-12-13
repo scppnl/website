@@ -5,8 +5,9 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Scpp.Foundation.Access.Api.Authentication;
 using Scpp.Foundation.Access.Api.Bold;
-using Scpp.Foundation.Access.Api.Google;
+using Scpp.Foundation.Access.Api.Reservations;
 using Scpp.Foundation.Access.Contracts;
+using Scpp.Shared.Firestore;
 using Scpp.Shared.Gmail;
 using Serilog.Core;
 
@@ -37,7 +38,7 @@ internal sealed class AccessTestHost : IAsyncDisposable
     private readonly WebApplication app;
     private readonly HttpClient client;
 
-    private AccessTestHost(WebApplication app, HttpClient client, (JwksStub Jwks, GoogleCloudStub Cloud, GmailStub Gmail, BoldStub Bold, CollectingSink Sink) stubs)
+    private AccessTestHost(WebApplication app, HttpClient client, (JwksStub Jwks, GoogleCloudStub Cloud, GmailStub Gmail, BoldStub Bold, CollectingSink Sink, FakeBookedSlots Slots) stubs)
     {
         this.app = app;
         this.client = client;
@@ -46,6 +47,7 @@ internal sealed class AccessTestHost : IAsyncDisposable
         Gmail = stubs.Gmail;
         Bold = stubs.Bold;
         Sink = stubs.Sink;
+        Slots = stubs.Slots;
     }
 
     /// <summary>A valid submission: one lock, starting a week from now and lasting two hours.</summary>
@@ -67,6 +69,9 @@ internal sealed class AccessTestHost : IAsyncDisposable
     /// <summary>Bold's side: its users and shares, and everything the API asked of it.</summary>
     internal BoldStub Bold { get; }
 
+    /// <summary>The dayparts the booking API holds for reservations: none unless a test holds some.</summary>
+    internal FakeBookedSlots Slots { get; }
+
     internal CollectingSink Sink { get; }
 
     /// <summary>Everything that was logged, as one text: messages, properties and exceptions.</summary>
@@ -77,6 +82,13 @@ internal sealed class AccessTestHost : IAsyncDisposable
     internal IReadOnlyList<RouteEndpoint> Routes =>
         [.. app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()];
 
+    /// <summary>
+    /// The host with the real reader of the booking API's slot documents, which reads <see cref="GoogleCloudStub.Slots"/> through the
+    /// stub Firestore, instead of the in-memory <see cref="Slots"/>.
+    /// </summary>
+    internal static Task<AccessTestHost> StartWithFirestoreSlotsAsync() =>
+        StartAsync(builder => builder.Services.AddSingleton<IBookedSlotReader, FirestoreBookedSlotReader>());
+
     internal static async Task<AccessTestHost> StartAsync(Action<WebApplicationBuilder>? configure = null)
     {
         var jwks = new JwksStub();
@@ -84,11 +96,14 @@ internal sealed class AccessTestHost : IAsyncDisposable
         var gmail = new GmailStub();
         var bold = new BoldStub();
         var sink = new CollectingSink();
+        var slots = new FakeBookedSlots();
         var app = AccessApi.Build(["--urls", "http://127.0.0.1:0", "--environment", "Testing"], builder => {
             Configure(builder);
             builder.Services.AddSingleton<ILogEventSink>(sink);
+            builder.Services.AddSingleton<IBookedSlotReader>(slots);
             builder.Services.AddHttpClient(AccessAuthentication.JwksClient).ConfigurePrimaryHttpMessageHandler(() => jwks);
-            builder.Services.AddHttpClient(GoogleEndpoints.CloudClient).ConfigurePrimaryHttpMessageHandler(() => cloud);
+            builder.Services.AddHttpClient(FirestoreClients.Rest).ConfigurePrimaryHttpMessageHandler(() => cloud);
+            builder.Services.AddHttpClient(FirestoreClients.Metadata).ConfigurePrimaryHttpMessageHandler(() => cloud);
             builder.Services.AddHttpClient(GmailClients.OAuth).ConfigurePrimaryHttpMessageHandler(() => gmail);
             builder.Services.AddHttpClient(GmailClients.Send).ConfigurePrimaryHttpMessageHandler(() => gmail);
             builder.Services.AddHttpClient(BoldEndpoints.Client).ConfigurePrimaryHttpMessageHandler(() => bold);
@@ -99,7 +114,7 @@ internal sealed class AccessTestHost : IAsyncDisposable
         {
             BaseAddress = new Uri(app.Urls.Single()),
         };
-        return new(app, client, (jwks, cloud, gmail, bold, sink));
+        return new(app, client, (jwks, cloud, gmail, bold, sink, slots));
     }
 
     public async ValueTask DisposeAsync()

@@ -9,11 +9,6 @@ namespace Scpp.Foundation.Access.Api.Storage;
 /// </summary>
 internal interface IAccessRequestStore
 {
-    /// <summary>
-    /// Stores a new request and returns it as stored, which can carry another id than the one given when that one was taken.
-    /// </summary>
-    Task<StoredAccessRequest> CreateAsync(AccessRequestRecord request, CancellationToken cancellationToken);
-
     /// <summary>Reserves the board e-mail for this requester and UTC hour, if it has not already been reserved.</summary>
     Task<bool> TryClaimBoardNotificationAsync(string memberId, DateTimeOffset submittedAt, CancellationToken cancellationToken);
 

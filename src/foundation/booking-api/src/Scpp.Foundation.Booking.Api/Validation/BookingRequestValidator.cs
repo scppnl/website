@@ -1,16 +1,19 @@
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
+using System.Text.RegularExpressions;
+using Scpp.Foundation.Booking.Api.Storage;
 using Scpp.Foundation.Booking.Contracts;
 using Scpp.Shared.Gmail;
 
 namespace Scpp.Foundation.Booking.Api.Validation;
 
-internal sealed class BookingRequestValidator(TimeProvider clock)
+internal sealed partial class BookingRequestValidator(TimeProvider clock)
 {
-    private static readonly TimeZoneInfo VenueTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Amsterdam");
     private static readonly HashSet<string> Buildings = ["groot", "klein", "beide", "terrein"];
     private static readonly HashSet<string> GroupTypes = ["family", "school", "business", "other"];
     private static readonly HashSet<string> Dayparts = ["ochtend", "middag", "avond"];
 
+    /// <summary>A form submission from the public: a security token and a submission id on top of the booking itself.</summary>
     internal IReadOnlyDictionary<string, string[]> Validate(BookingRequestDto request)
     {
         var errors = new Dictionary<string, string[]>();
@@ -18,41 +21,91 @@ internal sealed class BookingRequestValidator(TimeProvider clock)
             errors["turnstileToken"] = ["A current security verification token is required (at most 2,048 characters)."];
         }
 
-        if (string.IsNullOrWhiteSpace(request.Name)) {
-            errors["name"] = ["Name is required."];
+        if (request.SubmissionId is null || !SubmissionIdPattern().IsMatch(request.SubmissionId)) {
+            errors["submissionId"] = ["A submission id (a lowercase UUID) is required."];
         }
 
-        if (!MailboxAddress.IsValid(request.Email) || !new EmailAddressAttribute().IsValid(request.Email)) {
-            errors["email"] = ["A valid email address is required."];
+        if (request.Status is not null) {
+            errors["status"] = ["Only a manager can choose the status."];
         }
 
-        if (request.Building is null || !Buildings.Contains(request.Building)) {
-            errors["building"] = ["Choose a supported building."];
-        }
-
-        if (request.GroupType is null || !GroupTypes.Contains(request.GroupType)) {
-            errors["groupType"] = ["Choose a supported group type."];
-        }
-
-        ValidateBooking(request, errors);
+        Details(new(request.Name, request.Email, request.Building, request.GroupType, request.Date, request.Dayparts, request.Guests), null, errors);
         return new System.Collections.ObjectModel.ReadOnlyDictionary<string, string[]>(errors);
     }
 
-    private void ValidateBooking(BookingRequestDto request, Dictionary<string, string[]> errors)
+    /// <summary>
+    /// A reservation a manager adds by hand: the same details, a status that is <c>requested</c> or <c>approved</c>, and no token. A
+    /// submission id is optional; when there is one it makes a retry of the same request safe, like the form's.
+    /// </summary>
+    internal IReadOnlyDictionary<string, string[]> ValidateAdded(BookingRequestDto request)
     {
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), VenueTimeZone).DateTime);
-        if (request.Date < today) {
+        var errors = new Dictionary<string, string[]>();
+        if (request.Status is not (null or BookingStatus.Requested or BookingStatus.Approved)) {
+            errors["status"] = ["A reservation is added as requested or approved."];
+        }
+
+        if (request.SubmissionId is not null && !SubmissionIdPattern().IsMatch(request.SubmissionId)) {
+            errors["submissionId"] = ["A submission id must be a lowercase UUID."];
+        }
+
+        Details(new(request.Name, request.Email, request.Building, request.GroupType, request.Date, request.Dayparts, request.Guests), null, errors);
+        return new System.Collections.ObjectModel.ReadOnlyDictionary<string, string[]>(errors);
+    }
+
+    /// <summary>
+    /// The new details of a reservation: validated like a new one, except that its own date stays valid when it is unchanged, so a
+    /// reservation in the past can still be corrected.
+    /// </summary>
+    internal IReadOnlyDictionary<string, string[]> ValidateEdit(BookingEditDto edit, DateOnly currentDate)
+    {
+        var errors = new Dictionary<string, string[]>();
+        Details(new(edit.Name, edit.Email, edit.Building, edit.GroupType, edit.Date, edit.Dayparts, edit.Guests), currentDate, errors);
+        return new System.Collections.ObjectModel.ReadOnlyDictionary<string, string[]>(errors);
+    }
+
+    private void Details(BookingDetails details, DateOnly? keptDate, Dictionary<string, string[]> errors)
+    {
+        if (string.IsNullOrWhiteSpace(details.Name)) {
+            errors["name"] = ["Name is required."];
+        }
+
+        if (!MailboxAddress.IsValid(details.Email) || !new EmailAddressAttribute().IsValid(details.Email)) {
+            errors["email"] = ["A valid email address is required."];
+        }
+
+        if (details.Building is null || !Buildings.Contains(details.Building)) {
+            errors["building"] = ["Choose a supported building."];
+        }
+
+        if (details.GroupType is null || !GroupTypes.Contains(details.GroupType)) {
+            errors["groupType"] = ["Choose a supported group type."];
+        }
+
+        ValidateBooking(details, keptDate, errors);
+    }
+
+    private void ValidateBooking(BookingDetails details, DateOnly? keptDate, Dictionary<string, string[]> errors)
+    {
+        var today = VenueTime.DayOf(clock.GetUtcNow());
+        if (details.Date < today && details.Date != keptDate) {
             errors["date"] = ["Choose today or a future date."];
         }
 
-        if (request.Dayparts is not { Length: > 0 } ||
-            request.Dayparts.Any(part => part is null || !Dayparts.Contains(part)) ||
-            request.Dayparts.Distinct(StringComparer.Ordinal).Count() != request.Dayparts.Length) {
+        if (details.Date > BookingRetention.LastSupportedDay) {
+            errors["date"] = [$"Choose a date up to {BookingRetention.LastSupportedDay.ToString(BookingDocumentWriter.DateFormat, CultureInfo.InvariantCulture)}."];
+        }
+
+        if (details.Dayparts is not { Length: > 0 } ||
+            details.Dayparts.Any(part => part is null || !Dayparts.Contains(part)) ||
+            details.Dayparts.Distinct(StringComparer.Ordinal).Count() != details.Dayparts.Length) {
             errors["dayparts"] = ["Choose at least one supported daypart without duplicates."];
         }
 
-        if (request.Guests is < 1 or > 45) {
+        if (details.Guests is < 1 or > 45) {
             errors["guests"] = ["Guests must be between 1 and 45."];
         }
     }
+
+    [GeneratedRegex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")]
+    private static partial Regex SubmissionIdPattern();
 }

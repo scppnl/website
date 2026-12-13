@@ -79,6 +79,21 @@ Its location can never be changed.
   `local.firestore_ttl_collections` once its `expiresAt` timestamp has passed, usually within
   a day. The API that writes the document sets `expiresAt`. Indexing is off for that field.
 
+The collections in use, and who writes them:
+
+| Collection | Written by | Holds | Expires |
+| --- | --- | --- | --- |
+| `access-requests`, `access-request-board-notifications` | `access-api` | Lock access requests and their board notifications | `expiresAt` |
+| `booking-requests` | `booking-api` | One document per booking request, with its history | `expiresAt`: end of the rental day plus three months |
+| `booking-slots` | `booking-api` | One document per daypart that an approved or completed booking holds, `{yyyy-MM-dd}-{daypart}` | `expiresAt`: the same as its booking |
+
+`booking-slots` is the lock that makes a daypart bookable once: the document is created with
+"must not exist", so a second booking of the same daypart fails. `booking-api` 1.0.5 and later
+need `Booking__Firestore__ProjectId` (set in `apis.tf`) and do not start without it, so
+**apply Terraform before the new image is deployed**: first the `booking-slots` TTL field and
+the setting, then merge. Merging first fails the deploy only, because the running revision
+keeps serving until a revision with the setting is healthy.
+
 Firestore access is set in `firestore.tf`, not in `modules/cloud-run-api`. To let another API
 use the database, add its key to `local.firestore_users`; to have a new collection expire, add
 it to `local.firestore_ttl_collections`.
@@ -400,6 +415,35 @@ Rollout, in this order (the auth API 0.0.5 does not start without the key ring):
    in neither group. Confirm sign-in and token issuance succeed and `GET /access/requests`
    returns `403`. Confirm that a `bestuur`-only member and a `stichting`-only member can each
    sign in and load the request list.
+
+## Booking API management
+
+Managing reservations (`/beheer/reserveringen`) uses the same bearer tokens as the access API, and
+a permission of its own, `bookings.manage`.
+
+- **Booking API settings** (`apis.tf`): `Booking__Auth__Issuer` (the auth API origin),
+  `Booking__Auth__Audience` (the gateway origin, which must equal the auth API's
+  `Auth__Tokens__Audience`), `Booking__ManagePermission` (`bookings.manage`) and
+  `BookingEmail__ManageUrl` (the page the mail to the rental team links to). The API does not start
+  without the issuer and the audience.
+- **Auth API:** `Auth__Permissions__1__*` gives `bookings.manage` to the same two Workspace groups
+  as `access-requests.manage`, `stichting@scpp.nl` and `bestuur@blokhutdewildert.nl`. A rental team
+  can take over later: replace `Auth__Permissions__1__Groups__n` with its group and nothing else
+  changes. The groups follow the rules of [the access API](#access-api-and-token-signing-keys): each
+  must exist and carry the Security label, and a failed group lookup fails sign-in closed with `503`.
+  Every extra group adds a lookup to each sign-in and refresh.
+
+Rollout, in this order:
+
+1. **Terraform.** Apply the `apis.tf` change before the images are deployed. The booking API
+   revision gets the new settings, which the running image ignores, and the auth API revision gets
+   the permission, which the running image already understands (it only lists permissions).
+2. **Application.** Merge the code. CI publishes and deploys the booking API, the auth API and the
+   foundation site. Merging first fails the new booking API at startup (`Booking:Auth:Issuer` is
+   missing) and the deploy of it fails; the running revision stays.
+3. **Check.** Sign in as a member of either group: `GET /auth/session` lists `bookings.manage`, and
+   `/beheer` links *Reserveringen*. Sign in as someone in neither group: the booking management
+   routes answer `403`.
 
 ## Auth domain mapping
 

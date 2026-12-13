@@ -5,6 +5,113 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1] - 2026-12-12
+
+Works with access API 1.0.14 and later. With an older access API the blocked periods cannot be loaded, which the form says
+quietly, and nothing else changes.
+
+### Added
+
+- `/toegang-aanvragen` shows when the clubhouse is rented. The times in which no access can be requested (the rented
+  hours plus an hour on each side) are listed under the period fields under "Het clubhuis is dan verhuurd", in Dutch time
+  and as times only. They are loaded for the coming three months when the form shows, and again when the chosen period
+  ends later.
+- A period that overlaps one of them gets an inline error and an entry in the summary at the top, and is not sent. When
+  the access API refuses a period anyway (`409` `period-reserved`), the form shows the same error and loads the times
+  again. Where the times cannot be loaded the form still works and says so quietly, because the access API has the last
+  word.
+  A refusal by the access API counts only for the period it was given for, so a period that was released can be sent
+  again after the member has looked at another one, and times that could not be brought up to date are not held against
+  the member.
+
+## [1.1.0] - 2026-12-12
+
+Needs booking API 1.1.0 and auth API 1.1.0 (the permission `bookings.manage` and the return page `/beheer/reserveringen`).
+
+### Added
+
+- `/beheer/reserveringen`, where the rental team manages reservations: a list with a tab and a count per status, the
+  details and history of a reservation, moving it to another status with a comment and an optional e-mail to the
+  renter, *Ongedaan maken*, changing all details, and adding a reservation by hand. It says what the API answers: a
+  daypart another reservation holds, a reservation somebody else changed, a session that ended, and an API that did
+  not answer. An edit is a change to the version it was opened on, so a save after somebody else's change is refused
+  (`412`) instead of overwriting it. Adding a reservation sends one `submissionId` per filled-in form, also on a retry, so
+  a save whose answer was lost cannot add a second reservation. The list keeps its order (date, first daypart) after a
+  save.
+- The admin menu links *Reserveringen* for people with the permission `bookings.manage` and *Toegangsaanvragen* for the
+  permission `access-requests.manage`.
+- `accessTokenInterceptor` adds the bearer token to a request to the booking API when the request opts in
+  (`MANAGEMENT_REQUEST`). The booking form's calls do not, and no other host gets a token.
+
+### Changed
+
+- `/beheer` sends a visitor to the first management page they may use instead of always to the access requests. The
+  brand link of the admin menu points to `/beheer`.
+- The "Naar beheer" links appear for anyone with either management permission.
+- `/beheer/reserveringen` is a landing page after signing in (`RETURN_PATHS`).
+
+## [1.0.14] - 2026-12-12
+
+Works with access API 1.0.10 and later. The API is unchanged.
+
+### Changed
+
+- The warning in the form "Toegang aanvragen" about access at night now counts the small hours until 08.00 instead of
+  06.00. A period that starts before 08.00 gets the warning, which says "tot 08.00 uur".
+
+## [1.0.13] - 2026-12-12
+
+Works with access API 1.0.10 and later; the mail with a link to one request needs access API 1.0.12, and signing in
+leads back to the request with auth API 1.0.6 (an older auth API lands the visitor on the default page).
+
+### Added
+
+- Every access request has its own address, `/beheer/toegangsaanvragen/{id}`, so a manager can send a request to another
+  manager and a notification can open the right one. The details have a "Link kopiëren" button. Older
+  `/beheer/toegangsaanvragen?aanvraag={id}` links are sent on to the new address.
+- Opening a link shows the status tab the request is in. An address that names a request that does not exist says
+  "Aanvraag niet gevonden" and offers the list.
+- Signing in leads back to the request that was open (and to the list, which it did not do before), also when the session
+  ended while the decision form was open.
+- The host answers a request address with the list page (`public/_redirects`), and `check:hosting` checks the rule.
+
+## [1.0.12] - 2026-12-12
+
+Works with booking API 1.0.5 and later: deploy the API first, because it requires the `submissionId` this version sends.
+
+### Added
+
+- `/reserveren` shows which dagdelen are taken on the chosen date. A taken dagdeel reads "Niet beschikbaar" and cannot be
+  ticked; one that was ticked is unticked, with a short notice. The form works as before when availability cannot be read.
+- Every filled-in form sends a `submissionId`. A retry of the same request keeps it, so nothing is booked twice.
+
+### Fixed
+
+- A dagdeel the API refused (`409`) stays unavailable when asking for the availability again fails, until another date
+  is chosen or a lookup says otherwise.
+
+### Changed
+
+- A booking that was stored and mailed is answered with `201`; the page treats `200` and `201` as sent.
+- When the API answers that a dagdeel is taken (`409`), the page marks it and asks to choose again; a conflicting
+  submission id shows the general message and uses a new id on the next try.
+- Booking requests no longer need a session when the booking API is reached through the gateway: they are marked
+  anonymous, so no bearer token is asked for.
+
+## [1.0.11] - 2026-12-12
+
+Works with access API 1.0.8 and later. The API is unchanged.
+
+### Added
+
+- The form "Toegang aanvragen" shows a warning as soon as the chosen period has access at night (Dutch time): after 22.00 or
+  before 06.00. That is the case when it ends after 22.00 on the first day, starts before 06.00, or covers several days,
+  whose evenings count too. The warning says that such requests are denied by default, unless the comment makes clear why
+  the access is needed after 22.00 and why that cannot be done before that hour, and names a weekend camp as an example.
+  It sits above the comment field, goes away when the period is moved out of the night and does not stop the request from
+  being sent.
+- Screen readers announce the warning when it appears, and the comment field is linked to it while it shows.
+
 ## [1.0.10] - 2026-12-09
 
 Works with access API 1.0.8 and later. The API is unchanged.

@@ -5,8 +5,14 @@ import { AdminLayout } from './layout/admin-layout/admin-layout';
 import { SiteLayout } from './layout/site-layout/site-layout';
 import { AccessRequestService } from './access-requests/access-request.service';
 import { HttpAccessRequestService } from './access-requests/http-access-request.service';
+import { legacyRequestLink } from './access-requests/legacy-request-link.guard';
 import { HttpLockAccessRequestService } from './lock-access/http-lock-access-request.service';
+import { BlockedPeriodsService } from './lock-access/blocked-periods.service';
+import { HttpBlockedPeriodsService } from './lock-access/http-blocked-periods.service';
 import { LockAccessRequestService } from './lock-access/lock-access-request.service';
+import { managementLanding } from './auth/management-landing.guard';
+import { HttpReservationService } from './reservations/http-reservation.service';
+import { ReservationService } from './reservations/reservation.service';
 
 export const routes: Routes = [
   {
@@ -34,7 +40,10 @@ export const routes: Routes = [
     },
     // Members only: signed-out visitors go to /inloggen and come back here afterwards.
     canActivate: [requireSession],
-    providers: [{ provide: LockAccessRequestService, useClass: HttpLockAccessRequestService }],
+    providers: [
+      { provide: LockAccessRequestService, useClass: HttpLockAccessRequestService },
+      { provide: BlockedPeriodsService, useClass: HttpBlockedPeriodsService },
+    ],
     loadComponent: () => import('./pages/lock-access/lock-access').then((m) => m.LockAccess),
   },
   {
@@ -42,14 +51,31 @@ export const routes: Routes = [
     component: AdminLayout,
     canActivateChild: [authGuard],
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'toegangsaanvragen' },
+      // The first page the visitor may manage, so someone who only manages reservations is not sent to a page that refuses them.
+      { path: '', pathMatch: 'full', canActivate: [managementLanding], children: [] },
       {
         path: 'toegangsaanvragen',
         title: 'Toegangsaanvragen',
         data: { robots: 'noindex' },
+        // Older links name the request in the query: they are sent on to the address of the request.
+        canActivate: [legacyRequestLink],
+        runGuardsAndResolvers: 'always',
         providers: [{ provide: AccessRequestService, useClass: HttpAccessRequestService }],
         loadComponent: () =>
           import('./pages/access-requests/access-requests').then((m) => m.AccessRequests),
+        // One component for the list and for every request: opening another request does not rebuild the page. The
+        // children render nothing; the page reads which request is open from the child route's `aanvraag`.
+        children: [
+          { path: '', children: [], data: { robots: 'noindex' } },
+          { path: ':aanvraag', children: [], data: { robots: 'noindex' } },
+        ],
+      },
+      {
+        path: 'reserveringen',
+        title: 'Reserveringen',
+        data: { robots: 'noindex' },
+        providers: [{ provide: ReservationService, useClass: HttpReservationService }],
+        loadComponent: () => import('./pages/reservations/reservations').then((m) => m.Reservations),
       },
     ],
   },
