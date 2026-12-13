@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.2] - 2026-12-13
+
+### Added
+
+- Signing in can return to one reservation of the manager page: `return` also accepts `/beheer/reserveringen/` followed by
+  a lowercase UUID (`8-4-4-4-12` hexadecimal digits, the shape of a reservation id). Nothing else is accepted, so there is
+  still no open redirect.
+
 ## [1.1.1] - 2026-12-13
 
 ### Changed

@@ -143,6 +143,56 @@ public sealed class GoogleCallbackSuccessTests
     }
 
     [TestMethod]
+    public async Task AReservationPageIsAnAcceptedLandingPage()
+    {
+        const string page = "/beheer/reserveringen/0f8b2c1e-4d3a-4b6c-9e7f-1a2b3c4d5e6f";
+        await using var host = await AuthTestHost.StartAsync();
+
+        using var response = await host.CompleteAsync(await host.StartSignInAsync($"?return={page}"));
+
+        Assert.AreEqual(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.AreEqual("https://frontend.example.org" + page, response.Headers.Location!.AbsoluteUri);
+        Assert.IsNotNull(ResponseCookies.Value(response, AuthCookies.Session));
+    }
+
+    [TestMethod]
+    [DataRow("/beheer/reserveringen/0f8b2c1e-4d3a-4b6c-9e7f-1a2b3c4d5e6f")]
+    [DataRow("/beheer/reserveringen/00000000-0000-0000-0000-000000000000")]
+    [DataRow("/beheer/reserveringen/ffffffff-ffff-ffff-ffff-ffffffffffff")]
+    public void AReservationPageIsAnAcceptedReturnPath(string value)
+    {
+        Assert.AreEqual(value, AuthSettings.AllowedReturnPath(value));
+    }
+
+    [TestMethod]
+    [DataRow("/beheer/reserveringen/")]
+    [DataRow("/beheer/reserveringen/0f8b2c1e-4d3a-4b6c-9e7f-1a2b3c4d5e6")]
+    [DataRow("/beheer/reserveringen/0f8b2c1e-4d3a-4b6c-9e7f-1a2b3c4d5e6f0")]
+    [DataRow("/beheer/reserveringen/0F8B2C1E-4D3A-4B6C-9E7F-1A2B3C4D5E6F")]
+    [DataRow("/beheer/reserveringen/0f8b2c1e-4d3a-4b6c-9e7f-1a2b3c4d5e6F")]
+    [DataRow("/beheer/reserveringen/0f8b2c1e4d3a4b6c9e7f1a2b3c4d5e6f")]
+    [DataRow("/beheer/reserveringen/0f8b2c1e-4d3a-4b6c-9e7f-1a2b3c4d5e6g")]
+    [DataRow("/beheer/reserveringen/0f8b2c1-e4d3a-4b6c-9e7f-1a2b3c4d5e6f")]
+    [DataRow("/beheer/reserveringen/0f8b2c1e-4d3a-4b6c-9e7f1-a2b3c4d5e6f")]
+    [DataRow("/beheer/reserveringen/0f8b2c1e_4d3a_4b6c_9e7f_1a2b3c4d5e6f")]
+    [DataRow("/beheer/reserveringen/{0f8b2c1e-4d3a-4b6c-9e7f-1a2b3c4d5e6}")]
+    [DataRow("/beheer/reserveringen/0f8b2c1e-4d3a-4b6c-9e7f-1a2b3c4d5e6f/")]
+    [DataRow("/beheer/reserveringen/0f8b2c1e-4d3a-4b6c-9e7f-1a2b3c4d5e6f?x")]
+    [DataRow("/beheer/reserveringen/0f8b2c1e-4d3a-4b6c-9e7f-1a2b3c4d5e6f#x")]
+    [DataRow("/beheer/reserveringen/0f8b2c1e-4d3a-4b6c-9e7f-1a2b3c4d5e%6f")]
+    [DataRow("/beheer/reserveringen/..%2F..%2Fgebouw")]
+    [DataRow("/beheer/reserveringen//evil.example.org")]
+    [DataRow("/beheer/reserveringen/0f8b2c1e-4d3a-4b6c-9e7f-1a2b3c4d5e6\u0663")]
+    [DataRow("/Beheer/reserveringen/0f8b2c1e-4d3a-4b6c-9e7f-1a2b3c4d5e6f")]
+    [DataRow("//beheer/reserveringen/0f8b2c1e-4d3a-4b6c-9e7f-1a2b3c4d5e6f")]
+    [DataRow("/beheer/reserveringen/0f8b2c1e-4d3a-4b6c-9e7f-1a2b3c4d5e6f\n")]
+    [DataRow(" /beheer/reserveringen/0f8b2c1e-4d3a-4b6c-9e7f-1a2b3c4d5e6f")]
+    public void AnythingThatIsNotAReservationPageIsNotAnAcceptedReturnPath(string value)
+    {
+        Assert.IsNull(AuthSettings.AllowedReturnPath(value));
+    }
+
+    [TestMethod]
     public async Task ReturnPageCanBeCombinedWithTheAccountPicker()
     {
         await using var host = await AuthTestHost.StartAsync();

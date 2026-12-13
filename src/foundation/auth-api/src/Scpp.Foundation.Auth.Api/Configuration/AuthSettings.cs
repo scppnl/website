@@ -46,6 +46,15 @@ internal sealed record AuthSettings(
 
     private const int AccessRequestIdLength = 20;
 
+    /// <summary>
+    /// A single reservation of the manager page is also a valid landing page: this prefix, directly followed by the id of a reservation, a
+    /// lowercase UUID (<c>8-4-4-4-12</c> hexadecimal digits, the form the booking API accepts). A frontend test and
+    /// <c>eng/return-pages.test.mjs</c> check that the frontend uses the same prefix and id shape.
+    /// </summary>
+    internal const string ReservationReturnPrefix = "/beheer/reserveringen/";
+
+    private const int ReservationIdLength = 36;
+
     private const string ConfigurationError =
         "Configure AUTH_GOOGLE_CLIENT_SECRET, Auth:Google:ClientId, Auth:ApiOrigin, Auth:FrontendOrigin, Auth:PostSignInPath and Auth:AllowedDomains. " +
         "Each Auth:Permissions entry needs a lowercase dotted Name and Groups that are addresses on an allowed domain. " +
@@ -56,20 +65,44 @@ internal sealed record AuthSettings(
     internal Uri FrontendUri(string path) => new(FrontendOrigin, path);
 
     /// <summary>
-    /// The value when it is one of <see cref="ReturnPages"/> or one access request page (<see cref="AccessRequestReturnPrefix"/> and an id),
-    /// otherwise <c>null</c>. Nothing else is ever echoed or followed: the id is matched character by character, so no query, fragment, slash,
-    /// dot or escape sequence can pass.
+    /// The value when it is one of <see cref="ReturnPages"/>, one access request page (<see cref="AccessRequestReturnPrefix"/> and an id) or one
+    /// reservation page (<see cref="ReservationReturnPrefix"/> and an id), otherwise <c>null</c>. Nothing else is ever echoed or followed: an id is
+    /// matched character by character, so no query, fragment, slash, dot or escape sequence can pass.
     /// </summary>
     internal static string? AllowedReturnPath(string? value) =>
-        value is not null && (ReturnPages.Contains(value) || IsAccessRequestPage(value)) ? value : null;
+        value is not null && (ReturnPages.Contains(value) || IsAccessRequestPage(value) || IsReservationPage(value)) ? value : null;
 
     private static bool IsAccessRequestPage(string value) =>
         value.Length == AccessRequestReturnPrefix.Length + AccessRequestIdLength &&
         value.StartsWith(AccessRequestReturnPrefix, StringComparison.Ordinal) &&
         value.AsSpan(AccessRequestReturnPrefix.Length).IndexOfAnyExcept(IdCharacters) < 0;
 
+    private static bool IsReservationPage(string value)
+    {
+        if (value.Length != ReservationReturnPrefix.Length + ReservationIdLength ||
+            !value.StartsWith(ReservationReturnPrefix, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var id = value.AsSpan(ReservationReturnPrefix.Length);
+        for (var index = 0; index < id.Length; index++)
+        {
+            var isHyphen = index is 8 or 13 or 18 or 23;
+            if (isHyphen ? id[index] != '-' : !LowercaseHexCharacters.Contains(id[index]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private static readonly System.Buffers.SearchValues<char> IdCharacters =
         System.Buffers.SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789");
+
+    private static readonly System.Buffers.SearchValues<char> LowercaseHexCharacters =
+        System.Buffers.SearchValues.Create("0123456789abcdef");
 
     internal static AuthSettings Load(IConfiguration configuration, IHostEnvironment environment)
     {
