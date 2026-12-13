@@ -146,7 +146,8 @@ secret versions. Mailbox creation and OAuth consent are also operator tasks.
 
 Populate a new secret with an enabled credential version before attaching it to
 Cloud Run. An empty container cannot satisfy a runtime reference to `latest`.
-Each API uses its own credential secret, even when both authorize `noreply@scpp.nl`.
+Each API uses its own credential secret, even when two of them authorize the same mailbox (access and booking both send as
+`noreply@blokhutdewildert.nl`).
 
 The contact Cloud Run service uses `ContactEmail__From=noreply@scpp.nl`,
 `ContactEmail__FoundationTo=bestuur@blokhutdewildert.nl`,
@@ -370,7 +371,7 @@ closed with `503`. This can block sign-in even for users outside the affected gr
 The access API sends new-request notifications to `bestuur@blokhutdewildert.nl`
 (`AccessEmail__BoardTo`) and uses the same address for replies to decision emails
 (`AccessEmail__ReplyTo`). Check that the group accepts posts from
-`noreply@blokhutdewildert.nl` (access requests), `noreply@scpp.nl` (foundation contact
+`noreply@blokhutdewildert.nl` (access requests and reservations), `noreply@scpp.nl` (foundation contact
 submissions), and requesters replying to decisions.
 
 Rollout, in this order (the auth API 0.0.5 does not start without the key ring):

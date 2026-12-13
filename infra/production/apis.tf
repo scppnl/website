@@ -113,7 +113,7 @@ locals {
         # The permission that lets a user manage reservations. The auth API maps it to Workspace
         # groups in Auth__Permissions__1__Groups__n.
         Booking__ManagePermission = "bookings.manage"
-        BookingEmail__From        = "noreply@scpp.nl"
+        BookingEmail__From        = "noreply@blokhutdewildert.nl"
         BookingEmail__To          = "bestuur@blokhutdewildert.nl"
         # Where the mail to the rental team links to: the reservation page of the foundation site.
         BookingEmail__ManageUrl = "https://blokhutdewildert.nl/beheer/reserveringen"

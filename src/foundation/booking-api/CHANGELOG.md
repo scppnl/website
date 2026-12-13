@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Reservation mails are sent from `noreply@blokhutdewildert.nl` (`BookingEmail__From` in the production infrastructure), the
+  mailbox the access API sends from. The credential in `booking-gmail-oauth` must be authorized as that mailbox.
 - Rebuilt on Scpp.Shared.Gmail 1.0.1: when a reservation mail fails because Google refuses the OAuth credentials, the
   warning says why (`oauth-rejected-invalid-grant`, `oauth-rejected-invalid-client` or `oauth-rejected-unauthorized-client`)
   instead of only `oauth-rejected`. The answer is still `503` and the reservation is still stored.

@@ -385,7 +385,7 @@ a separate check requiring a configured frontend URL and real widget tokens.
 Sending goes through the shared [Gmail library](../../shared/gmail/README.md), which holds the OAuth token
 cache, the send call and the message encoding; this API builds the Dutch text and logs the outcome.
 
-Notifications use `From: noreply@scpp.nl`, `To: bestuur@blokhutdewildert.nl`, and the applicant's
+Notifications use `From: noreply@blokhutdewildert.nl`, `To: bestuur@blokhutdewildert.nl`, and the applicant's
 validated address as `Reply-To`. The Dutch plain-text message includes every booking
 field and says the request still needs confirmation. No applicant confirmation is sent.
 Gmail acceptance is not a guarantee of inbox delivery. There is no durable queue,
@@ -395,7 +395,7 @@ sending share a 15-second deadline, after Turnstile's ten-second deadline.
 
 ### Workspace and OAuth setup (administrator, once)
 
-1. Create **noreply@scpp.nl as a Gmail-enabled Workspace mailbox**, not a group or
+1. Use **noreply@blokhutdewildert.nl as a Gmail-enabled Workspace mailbox** (the access API sends from it too), not a group or
    forwarding alias. Confirm `bestuur@blokhutdewildert.nl` can receive its messages, including
    any group posting restrictions. Verify the domain's existing Google SPF, DKIM,
    and DMARC setup; no additional email provider is introduced.
@@ -412,7 +412,7 @@ sending share a 15-second deadline, after Turnstile's ten-second deadline.
 4. In [OAuth Playground](https://developers.google.com/oauthplayground), select
    **Use your own OAuth credentials** and enter that client's ID and secret. Use
    server-side flow, offline access, and consent prompting. Request **only**
-   `https://www.googleapis.com/auth/gmail.send`, authorize as **noreply@scpp.nl**,
+   `https://www.googleapis.com/auth/gmail.send`, authorize as **noreply@blokhutdewildert.nl**,
    then exchange the code. Confirm the granted scope is Gmail send only.
 5. Save these fields in a protected JSON file outside the checkout, using the same
    Web client's credentials and its refresh token:

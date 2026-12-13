@@ -420,7 +420,7 @@ once at Information level with the booking fields, including
 contact details and remarks, and return `201` with the booking's id. A booking is stored in
 Firestore (`booking-requests`) and refused with `409 slot-unavailable` when a chosen daypart is held;
 `GET /bookings/availability` lists the held dayparts. After validation and verification, the API
-emails `bestuur@blokhutdewildert.nl` from the Workspace mailbox `noreply@scpp.nl`, with the
+emails `bestuur@blokhutdewildert.nl` from the Workspace mailbox `noreply@blokhutdewildert.nl`, with the
 applicant in Reply-To. `201` means the booking is stored and Gmail accepted the notification; email failure
 returns `503` and no successful receipt, and the same request can be sent again. A fresh `turnstileToken` and a
 `submissionId` (a lowercase UUID, the same for a retry) are
