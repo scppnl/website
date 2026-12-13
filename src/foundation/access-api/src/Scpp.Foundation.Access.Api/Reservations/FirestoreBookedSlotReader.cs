@@ -24,7 +24,7 @@ internal sealed class FirestoreBookedSlotReader(FirestoreClient firestore, Fires
             return [.. documents
                 .Select(SlotDocumentReader.Read)
                 .Where(slot => slot.ExpiresAt > now && slot.Start < to && from < slot.End)
-                .Select(slot => new BookedSlot(slot.Start, slot.End))];
+                .Select(slot => new BookedSlot(slot.Start, slot.End, slot.BookingId))];
         } catch (FirestoreException exception) {
             throw new GoogleUnavailableException(exception.Category, exception);
         }

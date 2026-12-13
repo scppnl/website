@@ -42,10 +42,10 @@ public sealed class AccessRequestDto
     /// <summary>
     /// The times in which the clubhouse is rented that overlap this request (the rented hours plus an hour on each side, merged), as
     /// a warning for the managers: the request was made or approved before the reservation, and nothing was changed. Only a pending or
-    /// approved request that has not ended has any, and the property is missing when there are none. It says nothing about who rents.
+    /// approved request that has not ended has any, and the property is missing when there are none. It says nothing about who rents, only which reservations make up each period (their ids, to open them).
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public IReadOnlyList<BlockedPeriodDto>? ReservedPeriods { get; init; }
+    public IReadOnlyList<ReservedPeriodDto>? ReservedPeriods { get; init; }
 
     /// <summary>
     /// True when the reservations could not be read, so <see cref="ReservedPeriods"/> says nothing: a failed check is never an answer

@@ -12,7 +12,7 @@ internal sealed record ReservationWarning
     internal static readonly ReservationWarning NotChecked = new() { Unavailable = true };
 
     /// <summary>The blocked periods that overlap the request; null when there are none, or when they could not be read.</summary>
-    internal IReadOnlyList<BlockedPeriodDto>? Periods { get; init; }
+    internal IReadOnlyList<ReservedPeriodDto>? Periods { get; init; }
 
     /// <summary>True when the reservations could not be read, so nothing is known.</summary>
     internal bool Unavailable { get; init; }

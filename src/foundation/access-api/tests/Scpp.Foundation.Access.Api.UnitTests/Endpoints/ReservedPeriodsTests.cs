@@ -49,8 +49,25 @@ public sealed class ReservedPeriodsTests
         Assert.HasCount(1, periods);
         Assert.AreEqual(AccessTestHost.Instant(Soon.AddHours(1)), periods[0].GetProperty("start").GetString(), "an hour before the rented hours");
         Assert.AreEqual(AccessTestHost.Instant(Soon.AddHours(5)), periods[0].GetProperty("end").GetString(), "an hour after them");
-        CollectionAssert.AreEquivalent(new[] { "start", "end" }, periods[0].EnumerateObject().Select(property => property.Name).ToArray());
+        CollectionAssert.AreEquivalent(new[] { "start", "end", "bookingIds" }, periods[0].EnumerateObject().Select(property => property.Name).ToArray(), "times and the reservation ids, nothing about who rents");
+        CollectionAssert.AreEqual(new[] { "booking-1" }, periods[0].GetProperty("bookingIds").EnumerateArray().Select(id => id.GetString()).ToArray());
         Assert.IsFalse(data.TryGetProperty("reservedPeriodsUnavailable", out _));
+    }
+
+    [TestMethod]
+    public async Task APeriodNamesEveryReservationThatMakesItUpOnce()
+    {
+        await using var host = await AccessTestHost.StartAsync();
+        host.Cloud.Seed(AccessRequests.Pending(start: Soon));
+        // Two dayparts of one reservation and, back to back, one of another: one blocked period, two reservations.
+        host.Slots.Hold(Soon.AddHours(1), Soon.AddHours(2), "booking-a");
+        host.Slots.Hold(Soon.AddHours(2), Soon.AddHours(3), "booking-a");
+        host.Slots.Hold(Soon.AddHours(3), Soon.AddHours(4), "booking-b");
+
+        var periods = (await GetAsync(host)).GetProperty("reservedPeriods").EnumerateArray().ToArray();
+
+        Assert.HasCount(1, periods);
+        CollectionAssert.AreEqual(new[] { "booking-a", "booking-b" }, periods[0].GetProperty("bookingIds").EnumerateArray().Select(id => id.GetString()).ToArray());
     }
 
     [TestMethod]

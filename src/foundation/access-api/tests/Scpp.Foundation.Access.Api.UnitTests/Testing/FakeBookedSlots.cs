@@ -34,11 +34,11 @@ internal sealed class FakeBookedSlots : IBookedSlotReader
         new(TimeZoneInfo.ConvertTimeToUtc(new DateTime(year, month, day, hour, minute, 0, DateTimeKind.Unspecified), Amsterdam), TimeSpan.Zero);
 
     /// <summary>Holds the time from <paramref name="startHour"/> to <paramref name="endHour"/> on <paramref name="day"/> in Amsterdam.</summary>
-    internal void Hold(DateOnly day, int startHour, int endHour) =>
-        slots.Add(new BookedSlot(At(day.Year, day.Month, day.Day, startHour), At(day.Year, day.Month, day.Day, endHour)));
+    internal void Hold(DateOnly day, int startHour, int endHour, string bookingId = "booking-1") =>
+        slots.Add(new BookedSlot(At(day.Year, day.Month, day.Day, startHour), At(day.Year, day.Month, day.Day, endHour), bookingId));
 
     /// <summary>Holds a daypart by its instants.</summary>
-    internal void Hold(DateTimeOffset start, DateTimeOffset end) => slots.Add(new BookedSlot(start, end));
+    internal void Hold(DateTimeOffset start, DateTimeOffset end, string bookingId = "booking-1") => slots.Add(new BookedSlot(start, end, bookingId));
 
     public Task<IReadOnlyList<BookedSlot>> ReadAsync(DateTimeOffset from, DateTimeOffset to, Scpp.Shared.Firestore.FirestoreTransaction? transaction, CancellationToken cancellationToken)
     {

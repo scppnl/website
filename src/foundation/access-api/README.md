@@ -74,7 +74,7 @@ reservations themselves, and never writes to it.
 - **What is read.** The slot documents are a contract with the booking API, documented in
   [its README](../booking-api/README.md#slot-document-booking-slotsyyyy-mm-dd-daypart): the id is `{yyyy-MM-dd}-{daypart}`
   and the fields are `bookingId`, `date`, `daypart` (`ochtend`, `middag` or `avond`), `start` and `end` (timestamps) and
-  `expiresAt`. Only `start`, `end` and `expiresAt` are used. One `runQuery` with a range on the document id (which starts
+  `expiresAt`. Only `start`, `end`, `expiresAt` and `bookingId` are used; `bookingId` goes only to managers (see "Warnings on a request"). One `runQuery` with a range on the document id (which starts
   with the date, needs no index and selects a document whatever fields it has or lacks) reads the days around the period (the
   period plus an hour on each side, widened by a day each way, so the hour of margin at midnight is caught), and the slots
   are then cut to the ones that really share time with it. A slot past its `expiresAt` counts as gone before Firestore deletes it. The service account already
@@ -107,7 +107,10 @@ reservations themselves, and never writes to it.
   building or renter. The range is at most 731 days (two years and one day, the furthest end a request may have), and its dates lie from
   2000-01-01 to 2999-12-31.
 - **Warnings on a request.** The answers with an `AccessRequestDto` that is pending or approved and has not ended carry
-  `reservedPeriods`: the blocked periods (start and end only, as above) that overlap it, for the managers. Nothing is changed
+  `reservedPeriods`: the blocked periods that overlap it, for the managers: `start`, `end` and `bookingIds`, the booking API's ids
+  of the reservations whose dayparts make up the period (each once, in the order of the dayparts), so the rental team can open
+  them at `/beheer/reserveringen`. Nothing else about the reservations: never the renter, building or what is rented. The ids
+  stay out of `GET /access/blocked-periods`, which every member can read (a test pins its fields). Nothing is changed
   or refused: the request stays as it is and the board decides. The slots are read once per answer, for the periods of all
   requests in it. It is left out when there is none.
 - **It fails closed.** When the slots cannot be read, the answer is still `200` and each request that would have been

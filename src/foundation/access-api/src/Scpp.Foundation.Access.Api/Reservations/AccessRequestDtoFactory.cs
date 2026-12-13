@@ -45,7 +45,7 @@ internal sealed class AccessRequestDtoFactory(BlockedPeriodReader reader, TimePr
 
         var overlapping = periods
             .Where(period => period.Overlaps(stored.Request.Start, stored.Request.End))
-            .Select(period => new BlockedPeriodDto { Start = period.Start, End = period.End })
+            .Select(period => new ReservedPeriodDto { Start = period.Start, End = period.End, BookingIds = period.BookingIds })
             .ToList();
         return overlapping.Count > 0 ? new ReservationWarning { Periods = overlapping } : ReservationWarning.None;
     }

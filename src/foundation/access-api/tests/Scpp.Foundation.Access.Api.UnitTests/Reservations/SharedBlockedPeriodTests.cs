@@ -15,15 +15,15 @@ public sealed class SharedBlockedPeriodTests
 
     private static IReadOnlyList<BlockedPeriod> Blocked(string date, string[] dayparts) =>
         BlockedPeriods.From([.. dayparts.Select(daypart => new BookedSlot(
-            BlockedPeriodCases.Instant($"{date}T{Hours[daypart].Start}"), BlockedPeriodCases.Instant($"{date}T{Hours[daypart].End}")))]);
+            BlockedPeriodCases.Instant($"{date}T{Hours[daypart].Start}"), BlockedPeriodCases.Instant($"{date}T{Hours[daypart].End}"), "booking-1"))]);
 
     [TestMethod]
     public void TheDaypartsOfADayBlockTheSamePeriodsInBothApis()
     {
         foreach (var item in BlockedPeriodCases.Periods) {
-            var expected = item.Expected.Select(period => new BlockedPeriod(BlockedPeriodCases.Instant(period.Start), BlockedPeriodCases.Instant(period.End)));
+            var expected = item.Expected.Select(period => (BlockedPeriodCases.Instant(period.Start), BlockedPeriodCases.Instant(period.End)));
 
-            CollectionAssert.AreEqual(expected.ToArray(), Blocked(item.Date, item.Dayparts).ToArray(), item.Name);
+            CollectionAssert.AreEqual(expected.ToArray(), Blocked(item.Date, item.Dayparts).Select(period => (period.Start, period.End)).ToArray(), item.Name);
         }
     }
 

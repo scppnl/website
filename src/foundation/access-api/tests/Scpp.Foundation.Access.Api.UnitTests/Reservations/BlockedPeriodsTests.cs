@@ -10,10 +10,10 @@ public sealed class BlockedPeriodsTests
     private static readonly DateOnly Saturday = new(2027, 3, 13);
 
     private static BookedSlot Daypart(DateOnly day, int startHour, int endHour) =>
-        new(FakeBookedSlots.At(day.Year, day.Month, day.Day, startHour), FakeBookedSlots.At(day.Year, day.Month, day.Day, endHour));
+        new(FakeBookedSlots.At(day.Year, day.Month, day.Day, startHour), FakeBookedSlots.At(day.Year, day.Month, day.Day, endHour), "booking-1");
 
     private static BlockedPeriod Period(DateOnly day, int startHour, int endHour) =>
-        new(FakeBookedSlots.At(day.Year, day.Month, day.Day, startHour), FakeBookedSlots.At(day.Year, day.Month, day.Day, endHour));
+        new(FakeBookedSlots.At(day.Year, day.Month, day.Day, startHour), FakeBookedSlots.At(day.Year, day.Month, day.Day, endHour), ["booking-1"]);
 
     [TestMethod]
     public void NothingHeldBlocksNothing()
@@ -38,6 +38,18 @@ public sealed class BlockedPeriodsTests
         var periods = BlockedPeriods.From([Daypart(Saturday, 8, 12), Daypart(Saturday, 12, 17)]);
 
         CollectionAssert.AreEqual(new[] { Period(Saturday, 7, 18) }, periods.ToArray());
+    }
+
+    [TestMethod]
+    public void AJoinedPeriodNamesEachReservationOnceInTheOrderOfTheirDayparts()
+    {
+        BookedSlot Held(int startHour, int endHour, string id) =>
+            new(FakeBookedSlots.At(2027, 3, 13, startHour), FakeBookedSlots.At(2027, 3, 13, endHour), id);
+
+        var periods = BlockedPeriods.From([Held(17, 22, "c"), Held(8, 12, "a"), Held(12, 17, "a"), Held(20, 22, "c")]);
+
+        Assert.HasCount(1, periods);
+        CollectionAssert.AreEqual(new[] { "a", "c" }, periods[0].BookingIds.ToArray());
     }
 
     [TestMethod]
@@ -92,7 +104,7 @@ public sealed class BlockedPeriodsTests
         var start = FakeBookedSlots.At(2027, 3, 28, 0);
         var end = FakeBookedSlots.At(2027, 3, 28, 8);
 
-        var period = BlockedPeriods.From([new BookedSlot(start, end)]).Single();
+        var period = BlockedPeriods.From([new BookedSlot(start, end, "booking-1")]).Single();
 
         Assert.AreEqual(TimeSpan.FromHours(7), end - start);
         Assert.AreEqual(start - TimeSpan.FromHours(1), period.Start);
@@ -107,7 +119,7 @@ public sealed class BlockedPeriodsTests
         var start = FakeBookedSlots.At(2027, 10, 31, 0);
         var end = FakeBookedSlots.At(2027, 10, 31, 8);
 
-        var period = BlockedPeriods.From([new BookedSlot(start, end)]).Single();
+        var period = BlockedPeriods.From([new BookedSlot(start, end, "booking-1")]).Single();
 
         Assert.AreEqual(TimeSpan.FromHours(9), end - start);
         Assert.AreEqual(TimeSpan.FromHours(11), period.End - period.Start);
