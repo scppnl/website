@@ -146,15 +146,21 @@ secret versions. Mailbox creation and OAuth consent are also operator tasks.
 
 Populate a new secret with an enabled credential version before attaching it to
 Cloud Run. An empty container cannot satisfy a runtime reference to `latest`.
-Each API uses its own credential secret, even when both authorize `noreply@scpp.nl`.
+Each API uses its own credential secret, even when two of them authorize the same mailbox (access and booking both send as
+`noreply@blokhutdewildert.nl`).
 
-The contact Cloud Run service uses `ContactEmail__From=noreply@scpp.nl`,
+The contact Cloud Run service uses `ContactEmail__FoundationFrom=noreply@blokhutdewildert.nl`,
+`ContactEmail__AssociationFrom=noreply@scpp.nl`,
 `ContactEmail__FoundationTo=bestuur@blokhutdewildert.nl`,
 `ContactEmail__AssociationTo=info@scpp.nl`, and
 `CONTACT_GMAIL_OAUTH_JSON`, a secret environment reference to
 `contact-gmail-oauth:latest`. The shared module grants secret-specific
 `roles/secretmanager.secretAccessor` access to
 `contact-api-runtime@websites-514515.iam.gserviceaccount.com`.
+The credential belongs to `noreply@scpp.nl`; `noreply@blokhutdewildert.nl` must be a verified "Send mail as" alias of it,
+otherwise Gmail sends foundation mails from `noreply@scpp.nl` without an error. Contact API 1.0.8 needs the two `*From`
+settings and no longer reads `ContactEmail__From`: **apply Terraform before deploying 1.0.8**. `ContactEmail__From` stays in
+`production/apis.tf` for the running image and is removed in a follow-up once 1.0.8 is live.
 The contact application uses these settings to send verified submissions through
 Gmail before returning HTTP 204 and logging its normalized receipt.
 
@@ -370,8 +376,8 @@ closed with `503`. This can block sign-in even for users outside the affected gr
 The access API sends new-request notifications to `bestuur@blokhutdewildert.nl`
 (`AccessEmail__BoardTo`) and uses the same address for replies to decision emails
 (`AccessEmail__ReplyTo`). Check that the group accepts posts from
-`noreply@blokhutdewildert.nl` (access requests), `noreply@scpp.nl` (foundation contact
-submissions), and requesters replying to decisions.
+`noreply@blokhutdewildert.nl` (access requests, reservations and foundation contact submissions), `noreply@scpp.nl`
+(association contact submissions), and requesters replying to decisions.
 
 Rollout, in this order (the auth API 0.0.5 does not start without the key ring):
 

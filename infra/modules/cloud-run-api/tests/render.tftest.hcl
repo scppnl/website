@@ -128,9 +128,10 @@ run "contact_email_configuration" {
 
   variables {
     additional_env = {
-      ContactEmail__From          = "noreply@scpp.nl"
-      ContactEmail__FoundationTo  = "bestuur@blokhutdewildert.nl"
-      ContactEmail__AssociationTo = "info@scpp.nl"
+      ContactEmail__FoundationFrom  = "noreply@blokhutdewildert.nl"
+      ContactEmail__AssociationFrom = "noreply@scpp.nl"
+      ContactEmail__FoundationTo    = "bestuur@blokhutdewildert.nl"
+      ContactEmail__AssociationTo   = "info@scpp.nl"
     }
     additional_secrets = {
       CONTACT_GMAIL_OAUTH_JSON = "contact-gmail-oauth"
@@ -146,11 +147,11 @@ run "contact_email_configuration" {
   }
 
   assert {
-    condition = one([
-      for e in google_cloud_run_v2_service.this.template[0].containers[0].env : e.value
-      if e.name == "ContactEmail__From"
-    ]) == "noreply@scpp.nl"
-    error_message = "Contact email must use the configured sender mailbox."
+    condition = alltrue([
+      for name, address in { ContactEmail__FoundationFrom = "noreply@blokhutdewildert.nl", ContactEmail__AssociationFrom = "noreply@scpp.nl" } :
+      one([for e in google_cloud_run_v2_service.this.template[0].containers[0].env : e.value if e.name == name]) == address
+    ])
+    error_message = "Contact email must use the sender mailbox of each site."
   }
 
   assert {

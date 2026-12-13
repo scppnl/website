@@ -10,9 +10,14 @@ locals {
   apis = {
     "contact-api" = {
       additional_env = {
-        ContactEmail__From          = "noreply@scpp.nl"
-        ContactEmail__FoundationTo  = "bestuur@blokhutdewildert.nl"
-        ContactEmail__AssociationTo = "info@scpp.nl"
+        # The sender depends on the site. The credential belongs to noreply@scpp.nl, so the foundation sender must be a
+        # verified "Send mail as" alias of it. ContactEmail__From is read by contact API 1.0.7 and earlier only: remove it once
+        # contact API 1.0.8 is deployed.
+        ContactEmail__FoundationFrom  = "noreply@blokhutdewildert.nl"
+        ContactEmail__AssociationFrom = "noreply@scpp.nl"
+        ContactEmail__From            = "noreply@scpp.nl"
+        ContactEmail__FoundationTo    = "bestuur@blokhutdewildert.nl"
+        ContactEmail__AssociationTo   = "info@scpp.nl"
       }
       additional_secrets = {
         CONTACT_GMAIL_OAUTH_JSON = google_secret_manager_secret.contact_gmail_oauth.secret_id
@@ -113,7 +118,7 @@ locals {
         # The permission that lets a user manage reservations. The auth API maps it to Workspace
         # groups in Auth__Permissions__1__Groups__n.
         Booking__ManagePermission = "bookings.manage"
-        BookingEmail__From        = "noreply@scpp.nl"
+        BookingEmail__From        = "noreply@blokhutdewildert.nl"
         BookingEmail__To          = "bestuur@blokhutdewildert.nl"
         # Where the mail to the rental team links to: the reservation page of the foundation site.
         BookingEmail__ManageUrl = "https://blokhutdewildert.nl/beheer/reserveringen"
