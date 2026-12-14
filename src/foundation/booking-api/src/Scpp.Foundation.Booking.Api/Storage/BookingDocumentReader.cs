@@ -20,6 +20,7 @@ internal static class BookingDocumentReader
         var booking = new BookingRecord
         {
             Id = FirestoreFieldReader.Text(fields, "id"),
+            WebKey = ReadWebKey(fields),
             Status = Enum(FirestoreFieldReader.Text(fields, "status"), BookingJsonContext.Default.BookingStatus),
             Source = Enum(FirestoreFieldReader.Text(fields, "source"), BookingJsonContext.Default.BookingSource),
             Renter = Renter(FirestoreFieldReader.Map(fields, "renter")),
@@ -36,6 +37,20 @@ internal static class BookingDocumentReader
             ExpiresAt = FirestoreFieldReader.Instant(fields, "expiresAt"),
         };
         return new(booking, document.UpdateTime);
+    }
+
+    private static WebKeys.WebKeyRecord? ReadWebKey(JsonElement fields)
+    {
+        if (OptionalText(fields, "webKey") is not { } value) {
+            return null;
+        }
+
+        try {
+            return JsonSerializer.Deserialize(value, BookingJsonContext.Default.WebKeyRecord)
+                ?? throw new FormatException("Invalid WebKey state.");
+        } catch (JsonException) {
+            throw new FormatException("Invalid WebKey state.");
+        }
     }
 
     private static BookingRenter Renter(JsonElement fields) => new(

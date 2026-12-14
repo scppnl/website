@@ -7,6 +7,8 @@ using Scpp.Foundation.Booking.Contracts;
 namespace Scpp.Foundation.Booking.Api.Serialization;
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSerializable(typeof(WebKeys.WebKeyRecord))]
+[JsonSerializable(typeof(WebKeys.WebKeyCryptogram))]
 [JsonSerializable(typeof(BookingRequestDto))]
 [JsonSerializable(typeof(TurnstileResponse))]
 [JsonSerializable(typeof(BookingReceipt))]

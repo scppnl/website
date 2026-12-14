@@ -41,7 +41,16 @@ internal static class RenterEmailMessage
             lines.AddRange(["Wij hebben een eerdere wijziging van uw reservering teruggedraaid. Het vorige bericht over uw reservering is daarmee niet meer van toepassing.", ""]);
         }
 
-        lines.AddRange([Body(booking.Status), "", $"Datum: {date}", $"Dagdelen: {string.Join(", ", booking.Dayparts)}", $"Gebouw: {Building(booking.Building)}"]);
+        var introduction = booking.Status == BookingStatus.Completed && email.WebKeyUrl is not null
+            ? "Uw reservering is afgerond. Wij hebben uw betaling en de ondertekende overeenkomst ontvangen. Bedankt voor uw reservering!"
+            : Body(booking.Status);
+        lines.AddRange([introduction, "", $"Datum: {date}", $"Dagdelen: {string.Join(", ", booking.Dayparts)}", $"Gebouw: {Building(booking.Building)}"]);
+        if (booking.Status == BookingStatus.Completed && email.WebKeyUrl is { } url) {
+            lines.AddRange(["", "Uw digitale sleutel", $"Met deze link opent u {Doors(booking.Building)} tijdens de huur:", "", url, "", "Geldig op de volgende tijden (Nederlandse tijd):"]);
+            lines.AddRange(email.WebKeyPeriods.Select(period => $"{Local(period.Start, "dd-MM-yyyy HH.mm")}–{Local(period.End, "HH.mm")} uur"));
+            lines.AddRange(["", "Bewaar de link zorgvuldig. Iedereen met deze link kan tijdens de reservering de genoemde deuren openen."]);
+        }
+
         if (!string.IsNullOrWhiteSpace(email.Comment)) {
             lines.AddRange(["", "Toelichting:", email.Comment]);
         }
@@ -66,6 +75,17 @@ internal static class RenterEmailMessage
         BookingStatus.Cancelled => "Uw reservering is geannuleerd.",
         BookingStatus.Completed => "Uw reservering is afgerond. Alles is geregeld en u hoeft niets meer te doen. Bedankt voor uw reservering.",
         _ => "Uw reservering is weer in behandeling. U hoort van ons zodra er meer bekend is.",
+    };
+
+    private static string Local(DateTimeOffset instant, string format) =>
+        TimeZoneInfo.ConvertTime(instant, VenueTime.Zone).ToString(format, CultureInfo.InvariantCulture);
+
+    private static string Doors(string building) => building switch
+    {
+        "groot" => "de voordeur van het grote gebouw",
+        "klein" => "de voordeur van het kleine gebouw",
+        "beide" => "de voordeuren van het grote en kleine gebouw",
+        _ => "de gehuurde deuren",
     };
 
     private static string Building(string building) => building switch

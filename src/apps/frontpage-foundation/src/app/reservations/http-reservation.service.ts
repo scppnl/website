@@ -64,6 +64,8 @@ function conflictError(error: HttpErrorResponse): Error {
   switch (apiErrorCode(error)) {
     case 'slot-taken':
       return new ReservationSlotTakenError(apiDayparts(error));
+    case 'web-key-busy':
+      return new ReservationStaleError();
     case 'transition-not-allowed':
       return new ReservationTransitionError();
     case 'submission-conflict':
@@ -105,6 +107,24 @@ export class HttpReservationService extends ReservationService {
       }),
     );
     return reservations ?? [];
+  }
+
+  get(id: string): Promise<Reservation> {
+    return this.reservation(
+      this.http.get<ApiResponse<Reservation>>(this.url(id), {
+        context: management,
+        transferCache: false,
+      }),
+    );
+  }
+
+  synchronizeWebKey(id: string, revision: string, emailOnly: boolean): Promise<Reservation> {
+    return this.reservation(
+      this.http.put<ApiResponse<Reservation>>(this.url(id, emailOnly ? 'web-key/email' : 'web-key'), null, {
+        context: management,
+        headers: ifMatch(revision),
+      }),
+    );
   }
 
   setStatus(id: string, change: StatusChange, revision: string): Promise<Reservation> {

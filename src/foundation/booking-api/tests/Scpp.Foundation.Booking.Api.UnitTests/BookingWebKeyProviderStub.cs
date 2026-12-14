@@ -1,0 +1,32 @@
+using Scpp.Foundation.Booking.Api.WebKeys;
+
+namespace Scpp.Foundation.Booking.Api.UnitTests;
+
+internal sealed class BookingWebKeyProviderStub : IBookingWebKeyProvider
+{
+    internal List<WebKeyRequest> Issues { get; } = [];
+    internal List<string> Revocations { get; } = [];
+    internal bool Review { get; set; }
+    internal bool FailRevocation { get; set; }
+    internal Func<Task>? WaitBeforeIssuing { get; set; }
+
+    public async Task<WebKeyIssueResult> IssueAsync(WebKeyRequest request, CancellationToken cancellationToken)
+    {
+        Issues.Add(request);
+        if (WaitBeforeIssuing is { } wait) {
+            await wait().WaitAsync(cancellationToken);
+        }
+
+        return Review
+            ? new(Url: null) { RequiresReview = true }
+            : new($"https://keys.example.org/{request.Reference.Split(':')[^1]}");
+    }
+
+    public Task<bool> RevokeAsync(string reference, CancellationToken cancellationToken)
+    {
+        Revocations.Add(reference);
+        return Task.FromResult(!FailRevocation);
+    }
+
+    public bool IsWebKeyUrl(Uri url) => url.Host == "keys.example.org";
+}

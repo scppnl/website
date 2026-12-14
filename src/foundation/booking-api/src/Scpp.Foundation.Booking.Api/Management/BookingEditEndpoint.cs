@@ -4,6 +4,7 @@ using Scpp.Foundation.Booking.Api.Serialization;
 using Scpp.Foundation.Booking.Api.Storage;
 using Scpp.Foundation.Booking.Api.Validation;
 using Scpp.Foundation.Booking.Contracts;
+using Scpp.Foundation.Booking.Api.WebKeys;
 using Scpp.Shared.Api.Authentication;
 using Scpp.Shared.Api.Hosting.Results;
 using Scpp.Shared.Firestore;
@@ -11,7 +12,7 @@ using Scpp.Shared.Firestore;
 namespace Scpp.Foundation.Booking.Api.Management;
 
 /// <summary>The details of one reservation. Managers only.</summary>
-internal sealed class BookingEditEndpoint(BookingLoader loader, BookingChanger changer, BookingRequestValidator validator, BookingDtoFactory dtos, TimeProvider clock,
+internal sealed class BookingEditEndpoint(BookingLoader loader, BookingChanger changer, BookingRequestValidator validator, BookingDtoFactory dtos, TimeProvider clock, WebKeyWorkflow webKeys,
     ILogger<BookingEditEndpoint> logger)
 {
     /// <summary>
@@ -53,12 +54,13 @@ internal sealed class BookingEditEndpoint(BookingLoader loader, BookingChanger c
             // A rejected or cancelled reservation is kept until three months after the decision, whatever its date says.
             ExpiresAt = BookingTransitions.IsFinalDecision(booking.Status) ? booking.ExpiresAt : BookingRetention.ExpiresAt(edited.Date),
         };
-        var result = await changer.ChangeAsync(stored, after, cancellationToken);
+        var result = await changer.ChangeAsync(stored, webKeys.PrepareChange(booking, after), cancellationToken);
         if (ManagementResults.Problem(result) is { } failed) {
             return failed;
         }
 
         logger.LogInformation("Booking {BookingId} was edited", booking.Id);
-        return ApiResults.Ok(await dtos.CreateAsync(result.Stored!, cancellationToken), BookingJsonContext.Default.ApiResponseBookingDto);
+        var current = await webKeys.TryProcessAsync(result.Stored!);
+        return ApiResults.Ok(await dtos.CreateAsync(current, cancellationToken), BookingJsonContext.Default.ApiResponseBookingDto);
     }
 }

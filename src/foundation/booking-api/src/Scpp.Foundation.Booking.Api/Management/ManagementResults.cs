@@ -46,5 +46,8 @@ internal static class ManagementResults
         _ => null,
     };
 
+    internal static ApiErrorResult WebKeyBusy() =>
+        ApiResults.Error(StatusCodes.Status409Conflict, "web-key-busy", "The WebKey is being processed. Try again shortly.");
+
     private static string Name(BookingStatus status) => status.ToString().ToLowerInvariant();
 }

@@ -94,6 +94,16 @@ export class FakeReservationService extends ReservationService {
     return this.items.filter((item) => !status || item.status === status);
   }
 
+  async get(id: string): Promise<Reservation> {
+    const reservation = this.items.find((item) => item.id === id);
+    if (!reservation) throw new ReservationNotFoundError();
+    return reservation;
+  }
+
+  async synchronizeWebKey(id: string, revision: string, _emailOnly: boolean): Promise<Reservation> {
+    return this.checked(id, revision);
+  }
+
   async setStatus(id: string, change: StatusChange, revision: string): Promise<Reservation> {
     this.statusCalls.push({ id, change, revision });
     const current = this.checked(id, revision);

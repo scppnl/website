@@ -43,7 +43,7 @@ internal sealed class BookingReadEndpoint(IBookingStore store, BookingDtoFactory
             var stored = BookingIds.IsValid(id) ? await store.GetAsync(id, cancellationToken) : null;
             return stored is null
                 ? ApiResults.NotFound("Reservation not found.")
-                : ApiResults.Ok(await dtos.CreateAsync(stored, cancellationToken), BookingJsonContext.Default.ApiResponseBookingDto);
+                : ApiResults.Ok(await dtos.CreateDetailAsync(stored, cancellationToken), BookingJsonContext.Default.ApiResponseBookingDto);
         } catch (FirestoreException exception) {
             logger.LogError(exception, "Booking {BookingId} could not be read: {FailureCategory}", id, exception.Category);
             return ApiResults.Unavailable(ManagementResults.StoreFailedMessage);

@@ -8,6 +8,8 @@ internal sealed record BookingRecord
     /// <summary>The document id: the <c>submissionId</c> of the form.</summary>
     public required string Id { get; init; }
 
+    internal WebKeys.WebKeyRecord? WebKey { get; init; }
+
     public BookingStatus Status { get; init; } = BookingStatus.Requested;
 
     public BookingSource Source { get; init; } = BookingSource.Form;

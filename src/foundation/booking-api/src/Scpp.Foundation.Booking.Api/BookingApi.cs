@@ -17,6 +17,7 @@ using Scpp.Foundation.Booking.Api.Storage;
 using Scpp.Foundation.Booking.Api.Validation;
 using Scpp.Foundation.Booking.Api.Verification;
 using Scpp.Shared.Firestore;
+using Scpp.Foundation.Booking.Api.WebKeys;
 using Scpp.Shared.Gmail;
 
 namespace Scpp.Foundation.Booking.Api;
@@ -61,8 +62,15 @@ internal static class BookingApi
         var managed = app.MapGroup("/bookings").RequireAuthorization(BookingPolicies.Manage);
         managed.MapGet("/", (string? status, BookingReadEndpoint endpoint, CancellationToken cancellationToken) =>
             endpoint.ListAsync(status, cancellationToken));
-        managed.MapGet("/{id}", (string id, BookingReadEndpoint endpoint, CancellationToken cancellationToken) =>
-            endpoint.GetAsync(id, cancellationToken));
+        managed.MapGet("/{id}", (string id, HttpContext context, BookingReadEndpoint endpoint, CancellationToken cancellationToken) =>
+        {
+            context.Response.Headers.CacheControl = "private, no-store";
+            return endpoint.GetAsync(id, cancellationToken);
+        });
+        managed.MapPut("/{id}/web-key", (string id, [FromHeader(Name = "If-Match")] string? ifMatch, BookingWebKeyEndpoint endpoint, CancellationToken cancellationToken) =>
+            endpoint.PutAsync(id, ifMatch, WebKeyAction.Synchronize, cancellationToken));
+        managed.MapPut("/{id}/web-key/email", (string id, [FromHeader(Name = "If-Match")] string? ifMatch, BookingWebKeyEndpoint endpoint, CancellationToken cancellationToken) =>
+            endpoint.PutAsync(id, ifMatch, WebKeyAction.Email, cancellationToken));
         managed.MapPut("/{id}", (string id, BookingEditDto edit, [FromHeader(Name = "If-Match")] string? ifMatch, ClaimsPrincipal user, BookingEditEndpoint endpoint, CancellationToken cancellationToken) =>
             endpoint.PutAsync(id, edit, ifMatch, user, cancellationToken));
         managed.MapPut("/{id}/status", (string id, BookingStatusUpdateDto update, [FromHeader(Name = "If-Match")] string? ifMatch, ClaimsPrincipal user, BookingStatusEndpoint endpoint, CancellationToken cancellationToken) =>
@@ -94,6 +102,7 @@ internal static class BookingApi
         builder.Services.AddScoped<BookingEndpoint>();
         builder.Services.AddScoped<AvailabilityEndpoint>();
         AddManagementServices(builder);
+        AddWebKeyServices(builder.Services);
     }
 
     private static void AddManagementServices(WebApplicationBuilder builder)
@@ -101,7 +110,7 @@ internal static class BookingApi
         builder.Services.AddScoped<BookingPostEndpoint>();
         builder.Services.AddSingleton<IAccessPeriodReader, FirestoreAccessPeriodReader>();
         builder.Services.AddSingleton<AccessConflictFinder>();
-        builder.Services.AddSingleton<BookingDtoFactory>();
+        builder.Services.AddScoped<BookingDtoFactory>();
         builder.Services.AddSingleton<SlotPlanner>();
         builder.Services.AddSingleton<BookingChanger>();
         builder.Services.AddSingleton<BookingLoader>();
@@ -110,6 +119,18 @@ internal static class BookingApi
         builder.Services.AddScoped<BookingStatusEndpoint>();
         builder.Services.AddScoped<BookingEditEndpoint>();
         builder.Services.AddTransient<IRenterEmailSender, GmailRenterEmailSender>();
+    }
+
+    private static void AddWebKeyServices(IServiceCollection services)
+    {
+        services.AddScoped<WebKeyWorkflow>();
+        services.AddScoped<BookingWebKeyEndpoint>();
+        services.AddScoped<WebKeyBatch>();
+        services.AddSingleton<IWebKeyProtection, CloudKmsWebKeyProtection>();
+        services.AddHttpClient(CloudKmsWebKeyProtection.MetadataClient, client => client.Timeout = TimeSpan.FromSeconds(5))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddHttpClient(CloudKmsWebKeyProtection.RestClient, client => client.Timeout = TimeSpan.FromSeconds(10))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
     }
 
     private static void AddCors(WebApplicationBuilder builder)

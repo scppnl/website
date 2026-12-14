@@ -19,6 +19,9 @@ export abstract class ReservationService {
   /** The reservations, of one status or all of them. */
   abstract list(status?: ReservationStatus): Promise<Reservation[]>;
 
+  abstract get(id: string): Promise<Reservation>;
+  abstract synchronizeWebKey(id: string, revision: string, emailOnly: boolean): Promise<Reservation>;
+
   /** Moves a reservation to a status; also how a change is taken back. Resolves to the reservation as it is now. */
   abstract setStatus(id: string, change: StatusChange, revision: string): Promise<Reservation>;
 
