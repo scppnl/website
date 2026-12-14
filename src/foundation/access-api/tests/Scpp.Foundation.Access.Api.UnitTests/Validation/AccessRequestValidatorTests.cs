@@ -116,11 +116,36 @@ public sealed class AccessRequestValidatorTests
         Assert.IsEmpty(Validator.Validate(Request(start: DateTimeOffset.Parse("2027-10-30T20:00:00Z"), end: DateTimeOffset.Parse("2027-10-31T08:00:00Z"))));
     }
 
+    [TestMethod]
+    public void TheCategoryControlsWhichVenueCalendarDatesAreAllowed()
+    {
+        // 9 January is a Saturday at the clubhouse, including after midnight while UTC is still Friday.
+        var saturday = DateTimeOffset.Parse("2027-01-08T23:30:00Z");
+        foreach (var category in Enum.GetValues<AccessRequestCategory>()) {
+            for (var day = 0; day < 7; day++) {
+                var start = saturday.AddDays(day).ToOffset(TimeSpan.FromHours(-5));
+                var errors = Validator.Validate(Request(start: start, end: start.AddHours(1), category: category));
+                Assert.AreEqual(category == AccessRequestCategory.RegularMeeting && day != 0, errors.ContainsKey("start"), $"{category}, day {day}");
+                Assert.AreEqual(errors.ContainsKey("start") ? 1 : 0, errors.Count);
+            }
+
+            var overnight = Validator.Validate(Request(start: saturday, end: saturday.AddDays(1), category: category));
+            Assert.AreEqual(category != AccessRequestCategory.Camp, overnight.ContainsKey("end"), category.ToString());
+        }
+    }
+
+    [TestMethod]
+    [DataRow(null)]
+    [DataRow((AccessRequestCategory)99)]
+    public void ACategoryMustBeKnown(AccessRequestCategory? category) =>
+        Assert.AreEqual("category", Validator.Validate(Request(category: category)).Keys.Single());
+
     private static SubmitAccessRequestDto Request(
-        IReadOnlyList<AccessLockId>? locks = null, DateTimeOffset? start = null, DateTimeOffset? end = null, string reason = "Winterkamp welpen: opbouw.")
+        IReadOnlyList<AccessLockId>? locks = null, DateTimeOffset? start = null, DateTimeOffset? end = null, string reason = "Winterkamp welpen: opbouw.",
+        AccessRequestCategory? category = AccessRequestCategory.Camp)
     {
         var from = start ?? Now.AddDays(3);
-        return new() { Locks = locks ?? [AccessLockId.FrontDoorLargeBuilding], Start = from, End = end ?? from.AddHours(6), Reason = reason };
+        return new() { Category = category, Locks = locks ?? [AccessLockId.FrontDoorLargeBuilding], Start = from, End = end ?? from.AddHours(6), Reason = reason };
     }
 
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider

@@ -20,6 +20,10 @@ public sealed class AccessRequestDto
     public required DateTimeOffset End { get; init; }
 
     public required string Reason { get; init; }
+
+    /// <summary>The selected category, absent for requests submitted before categories were introduced.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public AccessRequestCategory? Category { get; init; }
     public required AccessRequestStatus Status { get; init; }
 
     /// <summary>Set by the API when the request is received.</summary>

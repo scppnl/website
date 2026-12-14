@@ -642,7 +642,7 @@ export const bookingPage = {
 export const lockAccessPage = {
   eyebrow: 'Sloten',
   title: 'Toegang aanvragen',
-  lead: 'Kies de sloten en de periode waarin je erin moet, en vertel kort waarvoor. Het bestuur van de stichting beoordeelt je aanvraag en laat je het besluit per e-mail weten.',
+  lead: 'Kies een categorie en geef aan welke sloten je wanneer nodig hebt.',
   locks: [
     { id: 'voordeur-grote-gebouw', name: 'Voordeur grote gebouw', place: 'Grote gebouw' },
     { id: 'voordeur-kleine-gebouw', name: 'Voordeur kleine gebouw', place: 'Kleine gebouw' },
@@ -657,8 +657,6 @@ export const lockAccessPage = {
   locksHint: 'Kies alle sloten die je nodig hebt. Je kunt er meerdere kiezen.',
   selectAll: 'Alle sloten kiezen',
   selectNone: 'Alles deselecteren',
-  periodTitle: 'Periode',
-  periodHint: 'Alle tijden zijn Nederlandse tijd.',
   blocked: {
     title: 'Het clubhuis is in deze periode verhuurd',
     hint: 'Voor deze tijden kun je geen toegang aanvragen. Het uur voor en na de verhuur is meegerekend. Kies een andere periode.',
@@ -667,7 +665,7 @@ export const lockAccessPage = {
     failed:
       'De verhuurde tijden konden niet worden geladen. Je kunt je aanvraag wel versturen: we controleren hem bij het versturen.',
   },
-  reasonLabel: 'Waarvoor heb je toegang nodig?',
+  reasonLabel: 'Toelichting',
   reasonHint:
     'Bijvoorbeeld de opkomst, de klus of het materiaal dat je ophaalt. Het bestuur leest dit bij het beoordelen.',
   late: {
@@ -678,12 +676,15 @@ export const lockAccessPage = {
   reasonMaxLength: 500,
   errors: {
     locks: 'Kies minstens één slot.',
+    category: 'Kies een categorie.',
+    saturday: 'Kies een zaterdag voor je draaidag.',
     startMissing: 'Vul een startdatum en starttijd in.',
     startPast: 'De starttijd ligt in het verleden.',
     startAmbiguous:
       'Deze starttijd komt die dag twee keer voor, omdat de klok dan een uur teruggaat. Kies een ander tijdstip.',
     endMissing: 'Vul een einddatum en eindtijd in.',
     endBeforeStart: 'De eindtijd moet na de starttijd liggen.',
+    endTooFar: 'Kies een eindmoment binnen twee jaar.',
     endAmbiguous:
       'Deze eindtijd komt die dag twee keer voor, omdat de klok dan een uur teruggaat. Kies een ander tijdstip.',
     reason: 'Vertel kort waarvoor je toegang nodig hebt.',
@@ -713,7 +714,7 @@ export const lockAccessPage = {
     steps: [
       {
         title: 'Je dient de aanvraag in',
-        text: 'Eén aanvraag per periode. Meerdere dagen? Dien gerust een paar aanvragen achter elkaar in.',
+        text: 'Kies één dag per aanvraag. Voor een kamp kun je meerdere dagen kiezen.',
       },
       {
         title: 'Het bestuur beoordeelt hem',

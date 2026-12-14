@@ -1,0 +1,128 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+}
+
+.date {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--color-field-border);
+  border-radius: 0.625rem;
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-align: left;
+}
+
+.date[aria-invalid='true'] {
+  border-color: var(--color-error);
+}
+.date app-icon {
+  color: var(--color-primary);
+}
+
+dialog {
+  width: min(24.5rem, calc(100% - 1.5rem));
+  padding: clamp(0.875rem, 4vw, 1.5rem);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: 0 1.25rem 4rem #162b2033;
+}
+
+dialog::backdrop {
+  background: #162b2066;
+}
+
+.top,
+.month {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.top h3 {
+  margin: 0;
+}
+.month {
+  margin: 0 0 0.5rem;
+  color: var(--color-primary-dark);
+}
+.month strong::first-letter {
+  text-transform: uppercase;
+}
+#saturday-help {
+  margin: 0.5rem 0;
+  color: var(--color-muted);
+}
+
+.top button,
+.month button,
+.day {
+  display: grid;
+  place-items: center;
+  width: min(100%, 2.75rem);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-primary-dark);
+}
+
+.top button,
+.month button {
+  width: 2.75rem;
+}
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  justify-items: center;
+  gap: 0.25rem;
+}
+.week span {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--color-muted);
+}
+.day:enabled,
+.top button:hover,
+.month button:hover:enabled {
+  background: var(--color-tint);
+}
+.day:enabled {
+  font-weight: 700;
+}
+.day:disabled,
+.month button:disabled {
+  opacity: 0.42;
+}
+.day[aria-pressed='true']:enabled {
+  background: var(--color-primary);
+  color: #fff;
+}
+.confirm {
+  width: 100%;
+  margin-top: 1rem;
+  text-transform: none;
+}
+.confirm::first-letter {
+  text-transform: uppercase;
+}
+.confirm:disabled {
+  opacity: 0.55;
+}

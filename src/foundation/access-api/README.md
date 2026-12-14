@@ -21,7 +21,7 @@ for the contract and the tracing setup. `GET /` is plain text.
 | Method and path | Who | Behaviour |
 | --- | --- | --- |
 | `GET /` | anyone | plain text `Access API` (deployment smoke check) |
-| `POST /access/requests` | any signed-in user | creates a request (`SubmitAccessRequestDto`: `locks`, `start`, `end`, `reason`) and mails the board: `201` with `Location` and an `AccessRequestDto`; `400` for an invalid body; `409` `period-reserved` when the period overlaps a time in which the clubhouse is rented and `503` when that could not be checked (nothing is stored, mailed or sent to Bold), see [Reservations](#reservations); `409` `bold-user-not-found` when Bold has no user with the requester's e-mail address (nothing is stored or mailed), see [Bold](#bold-smart-locks); `503` when it could not be stored |
+| `POST /access/requests` | any signed-in user | creates a request (`SubmitAccessRequestDto`: `category`, `locks`, `start`, `end`, `reason`) and mails the board: `201` with `Location` and an `AccessRequestDto`; `400` for an invalid body; `409` `period-reserved` when the period overlaps a time in which the clubhouse is rented and `503` when that could not be checked (nothing is stored, mailed or sent to Bold), see [Reservations](#reservations); `409` `bold-user-not-found` when Bold has no user with the requester's e-mail address (nothing is stored or mailed), see [Bold](#bold-smart-locks); `503` when it could not be stored |
 | `GET /access/blocked-periods?from=&to=` | any signed-in user | the times in which the clubhouse is rented and no access can be requested (`BlockedPeriodsDto`: `periods`, each with `start` and `end` as UTC instants), the ones that start first first, for the days `from` to `to` (`yyyy-MM-dd`, days in Amsterdam, both included); `400` keyed `from` and `to` for a date that is missing or not valid, for `to` before `from`, for more than 731 days from `from` to `to` or for a date before 2000-01-01 or after 2999-12-31; `503` when they could not be read, see [Reservations](#reservations) |
 | `GET /access/requests?status=` | managers | the requests, optionally filtered by `pending`, `approved` or `rejected`, soonest `start` first; `400` for another status; `503` |
 | `GET /access/requests/{id}` | managers | one request; `404` when unknown; `503` |
@@ -32,7 +32,8 @@ for the contract and the tracing setup. `GET /` is plain text.
 ### Submitting a request
 
 ```json
-{ "locks": ["voordeur-grote-gebouw", "magazijn-buitendeur"],
+{ "category": "kamp",
+  "locks": ["voordeur-grote-gebouw", "magazijn-buitendeur"],
   "start": "2026-12-28T16:00:00Z", "end": "2026-12-28T22:00:00Z",
   "reason": "Winterkamp welpen: opbouw." }
 ```
@@ -42,9 +43,22 @@ for the contract and the tracing setup. `GET /` is plain text.
 is 10 to 500 characters once trimmed. The requester is never part of the body: the API takes the
 `email` (lowercased) and `name` claims of the bearer token, so a member cannot ask on behalf of
 someone else, and a token without an `email` is `403`. Validation (all problems at once, keyed
-`locks`, `start`, `end`, `reason`): at least one lock, each only once; `start` not more than five
+`category`, `locks`, `start`, `end`, `reason`): at least one lock, each only once; `start` not more than five
 minutes in the past (the form checks it when the button is pressed); `end` after `start` and at
 most two years ahead.
+
+`category` is required. Send one of `draaidag`, `afwijkende-draaidag`, `kamp`,
+`ophalen-uitleen-materiaal`, `voorbereiden-opruimen-programma` or `overig`.
+The API converts both instants to Europe/Amsterdam to check the calendar dates.
+Draaidag requires a Saturday. Only Kamp can span multiple calendar days. Kamp may start
+and end on the same day. The late-access notice in the form asks the member to explain
+their request for the board's review. Late hours can be submitted.
+
+Firestore stores the same category string. Request responses include `category` when
+present. Older documents remain readable and updates preserve the original category.
+Release the API and frontend together. The old form omits this mandatory field, and
+the old API does not store it. After switching versions, members with an older form
+still open must reload it before submitting.
 
 The API sets `status` (`pending`), `submittedAt` and a `history` with one `submitted` entry, and
 answers `201` with `Location: /access/requests/{id}`:
@@ -52,6 +66,7 @@ answers `201` with `Location: /access/requests/{id}`:
 ```json
 { "id": "BBVjr4TU7Jtyj5c47tWd",
   "requester": { "email": "mila@scpp.nl", "name": "Mila Koster" },
+  "category": "kamp",
   "locks": ["voordeur-grote-gebouw", "magazijn-buitendeur"],
   "start": "2026-12-28T16:00:00Z", "end": "2026-12-28T22:00:00Z",
   "reason": "Winterkamp welpen: opbouw.", "status": "pending",

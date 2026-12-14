@@ -1,3 +1,4 @@
+import type { AccessRequestCategory } from '../lock-access/access-request-category';
 /** The locks a member can ask access to. */
 export const accessLocks = [
   'Voordeur grote gebouw',
@@ -62,6 +63,7 @@ export interface AccessRequest {
   readonly end: string;
   readonly submittedAt: string;
   readonly reason: string;
+  readonly category?: AccessRequestCategory | null;
   readonly status: AccessRequestStatus;
   readonly decidedBy?: string;
   readonly decidedAt?: string;

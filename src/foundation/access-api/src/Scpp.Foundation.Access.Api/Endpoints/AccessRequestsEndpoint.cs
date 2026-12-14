@@ -108,6 +108,7 @@ internal sealed class AccessRequestsEndpoint(
             Start = request.Start.ToUniversalTime(),
             End = end,
             Reason = request.Reason.Trim(),
+            Category = request.Category,
             SubmittedAt = submittedAt,
             ExpiresAt = AccessRequestRetention.ExpiresAt(end),
             History = [new AccessRequestHistoryRecord { Event = AccessHistoryEvent.Submitted, At = submittedAt }],

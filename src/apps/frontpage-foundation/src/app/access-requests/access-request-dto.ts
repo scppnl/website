@@ -1,3 +1,4 @@
+import type { AccessRequestCategory } from '../lock-access/access-request-category';
 import { LockId } from '../lock-access/lock-access-request';
 
 /**
@@ -60,6 +61,7 @@ export type AccessRequestDto = {
   readonly start: string;
   readonly end: string;
   readonly reason: string;
+  readonly category?: AccessRequestCategory | null;
   readonly status: 'pending' | 'approved' | 'rejected';
   readonly submittedAt: string;
   /** The latest decision; missing while the request is pending. */

@@ -25,6 +25,7 @@ internal static class FirestoreAccessRequestReader
                 Start = Instant(fields, "start"),
                 End = Instant(fields, "end"),
                 Reason = Text(fields, "reason"),
+                Category = fields.TryGetProperty("category", out _) ? Enum(Text(fields, "category"), AccessJsonContext.Default.AccessRequestCategory) : null,
                 Status = Enum(Text(fields, "status"), AccessJsonContext.Default.AccessRequestStatus),
                 Decision = fields.TryGetProperty("decision", out var decision) ? Decision(decision.GetProperty("mapValue").GetProperty("fields")) : null,
                 LockAccess = fields.TryGetProperty("lockAccess", out var access) ? LockAccess(access.GetProperty("mapValue").GetProperty("fields")) : null,

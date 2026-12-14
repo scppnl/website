@@ -19,7 +19,7 @@ internal sealed class AccessRequestValidator(TimeProvider clock)
         var errors = new Dictionary<string, string[]>();
         var now = clock.GetUtcNow();
 
-        if (request.Locks.Count == 0 || request.Locks.Distinct().Count() != request.Locks.Count) {
+        if (request.Locks is not { Count: > 0 } || request.Locks.Distinct().Count() != request.Locks.Count) {
             errors["locks"] = ["Choose at least one lock, each only once."];
         }
 
@@ -36,12 +36,31 @@ internal sealed class AccessRequestValidator(TimeProvider clock)
         }
 
         AddAmbiguousTimeErrors(request, errors);
+        AddCategoryErrors(request, errors);
 
-        if (request.Reason.Trim().Length is < ReasonMinLength or > ReasonMaxLength) {
+        if (request.Reason?.Trim().Length is not (>= ReasonMinLength and <= ReasonMaxLength)) {
             errors["reason"] = [$"Give a reason of {ReasonMinLength} to {ReasonMaxLength} characters."];
         }
 
         return errors;
+    }
+
+    private static void AddCategoryErrors(SubmitAccessRequestDto request, Dictionary<string, string[]> errors)
+    {
+        if (request.Category is not { } category || !Enum.IsDefined(category)) {
+            errors["category"] = ["Choose an access request category."];
+            return;
+        }
+
+        var start = TimeZoneInfo.ConvertTime(request.Start, VenueTime.Zone);
+        var end = TimeZoneInfo.ConvertTime(request.End, VenueTime.Zone);
+        if (category == AccessRequestCategory.RegularMeeting && start.DayOfWeek != DayOfWeek.Saturday) {
+            errors.TryAdd("start", ["A regular meeting must take place on a Saturday."]);
+        }
+
+        if (category != AccessRequestCategory.Camp && start.Date != end.Date) {
+            errors.TryAdd("end", ["Only camps can run across more than one calendar day."]);
+        }
     }
 
     /// <summary>Bold takes local times, so a start or end in the hour that occurs twice when summer time ends cannot be sent.</summary>

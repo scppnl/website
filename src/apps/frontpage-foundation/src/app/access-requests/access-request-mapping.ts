@@ -41,6 +41,7 @@ export function toAccessRequest(dto: AccessRequestDto): AccessRequest {
     end: dto.end,
     submittedAt: dto.submittedAt,
     reason: dto.reason,
+    ...(dto.category == null ? {} : { category: dto.category }),
     status: dto.status,
     ...(decision
       ? {
