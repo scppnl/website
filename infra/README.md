@@ -64,20 +64,6 @@ in the same bucket.
 All IAM is additive (`*_iam_member`), so Terraform never removes access it does not
 know about.
 
-## Booking WebKeys
-
-The booking API uses a separate `booking-bold-api-key` Secret Manager secret, a regional Cloud KMS key for URLs,
-and a Cloud Run job triggered every five minutes. Terraform creates the secret container and KMS key first.
-Keep `booking_web_key_job_image` unset until the native Bold provider has been verified and the secret has a version.
-Deploy the verified booking API revision with WebKeys disabled, then set the variable to that image digest to enable issuance and scheduled recovery.
-The worker uses the booking API runtime identity and requires access to the booking API's existing credentials.
-The scheduler identity can invoke only the WebKey job. The venue configuration includes the two front door device IDs.
-
-Check issuance for both doors using a single test URL, check its booked hours and email, then revoke it. Use a test
-configuration and designated test locks. Watch booking API and worker logs for WebKey issuance, email review and
-revocation failures. Logs use reservation IDs and status categories. Keep the worker and its Bold access available
-while resolving outstanding revocations.
-
 ## Firestore
 
 `firestore.tf` owns the project's `(default)` Firestore database (Native mode, Standard

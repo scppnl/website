@@ -12,8 +12,6 @@ resource "google_project_service" "apis" {
     "firestore.googleapis.com",
     "telemetry.googleapis.com",
     "cloudtrace.googleapis.com",
-    "cloudkms.googleapis.com",
-    "cloudscheduler.googleapis.com",
   ])
 
   project            = local.project_id
