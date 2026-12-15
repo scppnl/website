@@ -54,7 +54,7 @@ internal static class FirestoreAccessRequestDocument
         Instant(writer, "end", request.End);
         Text(writer, "reason", request.Reason);
         if (request.Category is { } category) {
-            Text(writer, "category", EnumWireName.Of(category, AccessJsonContext.Default.AccessRequestCategory));
+            Text(writer, "category", category);
         }
         Instant(writer, "submittedAt", request.SubmittedAt);
         WriteDecisionFields(writer, request);

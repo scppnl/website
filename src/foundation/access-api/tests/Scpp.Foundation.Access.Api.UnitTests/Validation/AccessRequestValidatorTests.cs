@@ -135,6 +135,19 @@ public sealed class AccessRequestValidatorTests
     }
 
     [TestMethod]
+    public void AOneDayRequestMayEndAtLocalMidnightButCannotExtendBeyondIt()
+    {
+        // Saturday in Amsterdam, but the midnight boundary still falls on Saturday in UTC.
+        var start = DateTimeOffset.Parse("2027-01-09T18:00:00Z");
+        var midnight = DateTimeOffset.Parse("2027-01-09T23:00:00Z");
+        foreach (var category in Enum.GetValues<AccessRequestCategory>().Where(value => value != AccessRequestCategory.Camp)) {
+            Assert.IsEmpty(Validator.Validate(Request(start: start, end: midnight, category: category)), category.ToString());
+            var errors = Validator.Validate(Request(start: start, end: midnight.AddTicks(1), category: category));
+            CollectionAssert.AreEqual(new[] { "end" }, errors.Keys.ToArray());
+        }
+    }
+
+    [TestMethod]
     [DataRow(null)]
     [DataRow((AccessRequestCategory)99)]
     public void ACategoryMustBeKnown(AccessRequestCategory? category) =>

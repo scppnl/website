@@ -121,7 +121,14 @@ export class LockAccess {
 
   /** The visible fields define the requested period. A hidden end date can never affect it. */
   private static effectivePeriod({ category, period }: FormValue): FormValue['period'] {
-    return category === 'kamp' ? period : { ...period, endDate: period.startDate };
+    if (category === 'kamp') return period;
+
+    const { startDate, endTime } = period;
+    const endDate =
+      startDate && (endTime === '00:00' || endTime === '00:00:00')
+        ? addDays(startDate, 1)
+        : startDate;
+    return { ...period, endDate };
   }
   /**
    * The form only shows in the browser. The page is prerendered for everybody, and the route guard
@@ -502,8 +509,8 @@ export class LockAccess {
       category: this.content.errors.category,
       locks: this.content.errors.locks,
       reason: this.content.errors.reason,
-      start: 'Kies een geldige startdatum en starttijd voor deze categorie.',
-      end: 'Kies een geldig eindmoment binnen twee jaar.',
+      start: this.content.errors.checkStart,
+      end: this.content.errors.checkEnd,
     };
     const errors = Object.fromEntries(
       FIELD_ORDER.filter((key) => fields[key]?.length && messages[key]).map((key) => [

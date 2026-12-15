@@ -50,12 +50,13 @@ most two years ahead.
 `category` is required. Send one of `draaidag`, `afwijkende-draaidag`, `kamp`,
 `ophalen-uitleen-materiaal`, `voorbereiden-opruimen-programma` or `overig`.
 The API converts both instants to Europe/Amsterdam to check the calendar dates.
-Draaidag requires a Saturday. Only Kamp can span multiple calendar days. Kamp may start
-and end on the same day. The late-access notice in the form asks the member to explain
+Draaidag requires a Saturday. Only Kamp can span multiple calendar days. A request can end
+at midnight because access stops at the start of the next day. Kamp may start and end on the same day. The late-access notice in the form asks the member to explain
 their request for the board's review. Late hours can be submitted.
 
 Firestore stores the same category string. Request responses include `category` when
-present. Older documents remain readable and updates preserve the original category.
+present. Older documents remain readable and updates preserve the original category,
+including names introduced by a newer API.
 Release the API and frontend together. The old form omits this mandatory field, and
 the old API does not store it. After switching versions, members with an older form
 still open must reload it before submitting.

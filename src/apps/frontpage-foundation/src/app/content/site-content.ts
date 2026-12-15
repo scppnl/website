@@ -665,6 +665,7 @@ export const lockAccessPage = {
     failed:
       'De verhuurde tijden konden niet worden geladen. Je kunt je aanvraag wel versturen: we controleren hem bij het versturen.',
   },
+  endMidnightHint: '00:00 is het einde van de gekozen dag.',
   reasonLabel: 'Toelichting',
   reasonHint:
     'Bijvoorbeeld de opkomst, de klus of het materiaal dat je ophaalt. Het bestuur leest dit bij het beoordelen.',
@@ -685,6 +686,8 @@ export const lockAccessPage = {
     endMissing: 'Vul een einddatum en eindtijd in.',
     endBeforeStart: 'De eindtijd moet na de starttijd liggen.',
     endTooFar: 'Kies een eindmoment binnen twee jaar.',
+    checkStart: 'Controleer de startdatum en starttijd.',
+    checkEnd: 'Controleer de eindtijd en bij een kamp ook de einddatum.',
     endAmbiguous:
       'Deze eindtijd komt die dag twee keer voor, omdat de klok dan een uur teruggaat. Kies een ander tijdstip.',
     reason: 'Vertel kort waarvoor je toegang nodig hebt.',

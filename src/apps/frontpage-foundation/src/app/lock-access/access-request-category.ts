@@ -14,8 +14,11 @@ export const ACCESS_REQUEST_CATEGORIES = {
 
 export type AccessRequestCategory = keyof typeof ACCESS_REQUEST_CATEGORIES;
 
-export function categoryLabel(category?: AccessRequestCategory | null): string {
-  return category ? ACCESS_REQUEST_CATEGORIES[category].label : 'Niet opgegeven';
+export function categoryLabel(category?: string | null): string {
+  if (!category) return 'Niet opgegeven';
+  return Object.hasOwn(ACCESS_REQUEST_CATEGORIES, category)
+    ? ACCESS_REQUEST_CATEGORIES[category as AccessRequestCategory].label
+    : category;
 }
 
 export function isSaturday(date: string): boolean {

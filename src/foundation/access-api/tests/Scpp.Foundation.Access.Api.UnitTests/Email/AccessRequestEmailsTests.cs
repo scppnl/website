@@ -19,7 +19,7 @@ public sealed class AccessRequestEmailsTests
 
     private static AccessRequestRecord Decided(AccessDecisionOutcome outcome, string comment = "Akkoord.", bool revised = false)
     {
-        var decided = AccessRequests.Decided(outcome, comment, start: Start) with { Category = AccessRequestCategory.Camp };
+        var decided = AccessRequests.Decided(outcome, comment, start: Start) with { Category = "kamp" };
         return revised ? decided with { History = [.. decided.History.Take(1), new() { Event = decided.History[1].Event, At = decided.History[1].At, By = decided.History[1].By, Revised = true }] } : decided;
     }
 
@@ -109,7 +109,7 @@ public sealed class AccessRequestEmailsTests
     [TestMethod]
     public void TheBoardIsToldWhoAsksForWhatAndWhereToDecide()
     {
-        var message = AccessRequestEmails.Submitted(AccessRequests.Pending(start: Start) with { Category = AccessRequestCategory.Camp }, Settings);
+        var message = AccessRequestEmails.Submitted(AccessRequests.Pending(start: Start) with { Category = "kamp" }, Settings);
 
         Assert.AreEqual(AccessTestHost.From, message.From);
         Assert.AreEqual("Blokhut De Wildert", message.FromName);

@@ -26,8 +26,8 @@ internal sealed record AccessRequestRecord
     /// <summary>What access is needed for, trimmed.</summary>
     public required string Reason { get; init; }
 
-    /// <summary>The member's category. Older requests may have no category.</summary>
-    public AccessRequestCategory? Category { get; init; }
+    /// <summary>The stored category name, which can come from a newer API. Older requests may have none.</summary>
+    public string? Category { get; init; }
 
     /// <summary>Pending until a manager decides.</summary>
     public AccessRequestStatus Status { get; init; } = AccessRequestStatus.Pending;

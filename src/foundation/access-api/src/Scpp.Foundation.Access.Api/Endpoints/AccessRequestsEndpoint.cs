@@ -108,7 +108,9 @@ internal sealed class AccessRequestsEndpoint(
             Start = request.Start.ToUniversalTime(),
             End = end,
             Reason = request.Reason.Trim(),
-            Category = request.Category,
+            Category = request.Category is { } category
+                ? EnumWireName.Of(category, AccessJsonContext.Default.AccessRequestCategory)
+                : throw new InvalidOperationException("The request must be validated before storage."),
             SubmittedAt = submittedAt,
             ExpiresAt = AccessRequestRetention.ExpiresAt(end),
             History = [new AccessRequestHistoryRecord { Event = AccessHistoryEvent.Submitted, At = submittedAt }],

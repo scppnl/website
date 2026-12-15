@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Store and return the required access request category. Validate category and venue calendar dates before external calls. Requests created before categories were introduced remain readable.
 - Include the category in board notifications and decision emails. Use with foundation frontend 1.2.4 or newer.
+- Accept midnight as the exclusive end of a one-day request. Preserve category names introduced by newer API versions.
 
 ## [1.1.2] - 2026-12-13
 

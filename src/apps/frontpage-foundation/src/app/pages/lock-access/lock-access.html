@@ -171,7 +171,12 @@
                     <p id="start-error" class="error">{{ message }}</p>
                   }
                 </fieldset>
-                <fieldset id="field-end" class="period__inputs" aria-label="Einde">
+                <fieldset
+                  id="field-end"
+                  class="period__inputs"
+                  aria-label="Einde"
+                  [attr.aria-describedby]="camp() ? null : 'end-midnight-hint'"
+                >
                   @if (camp()) {
                     <label class="field">
                       Einddatum
@@ -195,6 +200,11 @@
                       [attr.aria-describedby]="errors().end ? 'end-error' : null"
                     />
                   </label>
+                  @if (!camp()) {
+                    <p id="end-midnight-hint" class="hint end-midnight-hint">
+                      {{ content.endMidnightHint }}
+                    </p>
+                  }
                   @if (errors().end; as message) {
                     <p id="end-error" class="error">{{ message }}</p>
                   }

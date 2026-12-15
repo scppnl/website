@@ -21,9 +21,9 @@ public sealed class AccessRequestDto
 
     public required string Reason { get; init; }
 
-    /// <summary>The selected category, absent for requests submitted before categories were introduced.</summary>
+    /// <summary>The stored category name. Readers may encounter a name added by a newer API.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public AccessRequestCategory? Category { get; init; }
+    public string? Category { get; init; }
     public required AccessRequestStatus Status { get; init; }
 
     /// <summary>Set by the API when the request is received.</summary>

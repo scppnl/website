@@ -53,13 +53,16 @@ internal sealed class AccessRequestValidator(TimeProvider clock)
         }
 
         var start = TimeZoneInfo.ConvertTime(request.Start, VenueTime.Zone);
-        var end = TimeZoneInfo.ConvertTime(request.End, VenueTime.Zone);
         if (category == AccessRequestCategory.RegularMeeting && start.DayOfWeek != DayOfWeek.Saturday) {
             errors.TryAdd("start", ["A regular meeting must take place on a Saturday."]);
         }
 
-        if (category != AccessRequestCategory.Camp && start.Date != end.Date) {
-            errors.TryAdd("end", ["Only camps can run across more than one calendar day."]);
+        if (category != AccessRequestCategory.Camp && request.End > request.Start) {
+            // Access ends at the exclusive boundary. Ending at midnight leaves the next day untouched.
+            var lastAccess = TimeZoneInfo.ConvertTime(request.End.ToUniversalTime().AddTicks(-1), VenueTime.Zone);
+            if (start.Date != lastAccess.Date) {
+                errors.TryAdd("end", ["Only camps can run across more than one calendar day."]);
+            }
         }
     }
 

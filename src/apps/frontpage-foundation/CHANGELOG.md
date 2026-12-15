@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Require a category when requesting access. Draaidag uses a Saturday-only calendar, Kamp offers separate dates, and the other categories use one date. Management shows and searches the category.
 - Requires access API 1.1.3 for category storage and validation.
+- A one-day request can end at midnight. Management displays unfamiliar categories and searches only recorded category values.
 
 ## [1.2.3] - 2026-12-13
 

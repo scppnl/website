@@ -96,7 +96,8 @@
     color: var(--color-text);
   }
 
-  .error {
+  .error,
+  .end-midnight-hint {
     grid-column: 1 / -1;
     margin: 0;
   }

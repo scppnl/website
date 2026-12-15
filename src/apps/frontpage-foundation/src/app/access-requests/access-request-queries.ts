@@ -79,7 +79,7 @@ export function filterRequests(
     (tab === 'all' || request.status === tab) &&
     (lock === 'all' || request.locks.includes(lock)) &&
     (!needle ||
-      `${request.name ?? ''} ${request.email} ${categoryLabel(request.category)} ${request.reason}`
+      `${request.name ?? ''} ${request.email} ${request.category ? categoryLabel(request.category) : ''} ${request.reason}`
         .toLowerCase()
         .includes(needle));
   return sortRequests(requests.filter(matches), tab);

@@ -509,17 +509,39 @@ describe('LockAccess', () => {
     );
   });
 
+  it('interprets 00:00 as the end of the selected day for a one-day request', async () => {
+    const { fillValidForm, choose, setValue, text, submitForm } = await setup();
+    await fillValidForm();
+    await choose('afwijkende-draaidag');
+    await setValue('[formControlName="endTime"]', '00:00');
+
+    expect(text('#end-midnight-hint')).toBe('00:00 is het einde van de gekozen dag.');
+    expect(text('.period__summary')).toContain('5 uur');
+    expect(text('.late')).toContain('22.00 uur');
+    await submitForm();
+
+    expect(submit).toHaveBeenCalledWith(
+      expect.objectContaining({ category: 'afwijkende-draaidag', end: `${DAY}T22:00:00.000Z` }),
+    );
+  });
+
   it('presents field errors from the API and preserves the request while it is corrected', async () => {
     submit.mockRejectedValueOnce(
       new HttpErrorResponse({
         status: 400,
-        error: { error: { code: 'validation-failed', fields: { end: ['Invalid period.'] } } },
+        error: {
+          error: {
+            code: 'validation-failed',
+            fields: { start: ['Invalid start.'], end: ['Invalid period.'] },
+          },
+        },
       }),
     );
     const { fillValidForm, submitForm, text, field, setValue } = await setup();
     await fillValidForm();
     await submitForm();
-    expect(text('#end-error')).toContain('Kies een geldig eindmoment');
+    expect(text('#start-error')).toBe('Controleer de startdatum en starttijd.');
+    expect(text('#end-error')).toBe('Controleer de eindtijd en bij een kamp ook de einddatum.');
     expect(field('#reason').value).toContain('Tenten drogen');
     await setValue('[formControlName="endTime"]', '21:00');
     expect(text('#end-error')).toBe('');

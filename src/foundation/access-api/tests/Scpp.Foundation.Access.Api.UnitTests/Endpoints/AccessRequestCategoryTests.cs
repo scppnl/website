@@ -28,6 +28,25 @@ public sealed class AccessRequestCategoryTests
     }
 
     [TestMethod]
+    public async Task DraaidagCanEndAtTheMidnightBoundary()
+    {
+        await using var host = await AccessTestHost.StartAsync();
+        var start = Upcoming(DayOfWeek.Saturday);
+        var nextDay = TimeZoneInfo.ConvertTime(start, VenueTime.Zone).Date.AddDays(1);
+        var midnight = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(nextDay, VenueTime.Zone));
+
+        using var created = await host.SendWithTokenAsync(HttpMethod.Post, Requests, TestTokens.Valid(),
+            Submission(start, midnight - start, "\"draaidag\""));
+        using var rejected = await host.SendWithTokenAsync(HttpMethod.Post, Requests, TestTokens.Valid(),
+            Submission(start, midnight - start + TimeSpan.FromSeconds(1), "\"draaidag\""));
+
+        Assert.AreEqual(HttpStatusCode.Created, created.StatusCode);
+        Assert.AreEqual(AccessTestHost.Instant(midnight), (await ApiBody.DataAsync(created)).GetProperty("end").GetString());
+        Assert.AreEqual(HttpStatusCode.BadRequest, rejected.StatusCode);
+        Assert.IsTrue((await ApiBody.FieldsAsync(rejected)).TryGetProperty("end", out _));
+    }
+
+    [TestMethod]
     [DataRow("")]
     [DataRow("null")]
     [DataRow("\"unknown\"")]
@@ -81,10 +100,30 @@ public sealed class AccessRequestCategoryTests
         await AssertCategoryAsync(saved);
     }
 
-    private static async Task AssertCategoryAsync(HttpResponseMessage response)
+    [TestMethod]
+    public async Task ACategoryFromANewerApiSurvivesListingAndDecisionUpdates()
+    {
+        await using var host = await AccessTestHost.StartAsync();
+        host.Cloud.Seed(AccessRequests.Pending() with { Category = "nieuw-programma" });
+        var manager = TestTokens.Karin();
+        var path = Requests + "/" + AccessRequests.Id;
+
+        using var list = await host.SendWithTokenAsync(HttpMethod.Get, Requests, manager);
+        Assert.AreEqual(HttpStatusCode.OK, list.StatusCode);
+        Assert.AreEqual("nieuw-programma", (await ApiBody.DataAsync(list))[0].GetProperty("category").GetString());
+
+        using var rejected = await host.SendWithTokenAsync(HttpMethod.Put, path + "/decision", manager,
+            """{"outcome":"rejected","comment":"Graag een andere week.","notify":false}""");
+        await AssertCategoryAsync(rejected, "nieuw-programma");
+
+        using var detail = await host.SendWithTokenAsync(HttpMethod.Get, path, manager);
+        await AssertCategoryAsync(detail, "nieuw-programma");
+    }
+
+    private static async Task AssertCategoryAsync(HttpResponseMessage response, string category = "draaidag")
     {
         Assert.IsTrue(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
-        Assert.AreEqual("draaidag", (await ApiBody.DataAsync(response)).GetProperty("category").GetString());
+        Assert.AreEqual(category, (await ApiBody.DataAsync(response)).GetProperty("category").GetString());
     }
 
     private static void AssertNoSideEffects(AccessTestHost host)
