@@ -6,7 +6,10 @@ import { ACCESS_API_BASE_URL } from './access-api-config';
 import { HttpLockAccessRequestService } from './http-lock-access-request.service';
 import { LockAccessRequest } from './lock-access-request';
 import { SessionExpiredError } from './lock-access-request.service';
-import { BoldUserNotFoundError, PeriodReservedError } from '../access-requests/access-request-errors';
+import {
+  BoldUserNotFoundError,
+  PeriodReservedError,
+} from '../access-requests/access-request-errors';
 import { apiBody, apiErrorBody } from '../api/api-response-testing';
 
 describe('HttpLockAccessRequestService', () => {
@@ -14,6 +17,7 @@ describe('HttpLockAccessRequestService', () => {
     locks: ['voordeur-grote-gebouw', 'magazijn-buitendeur'],
     start: '2026-12-28T16:00:00.000Z',
     end: '2026-12-28T22:00:00.000Z',
+    category: 'kamp',
     reason: 'Winterkamp welpen: opbouw.',
   };
 
@@ -43,6 +47,7 @@ describe('HttpLockAccessRequestService', () => {
     expect(call.request.method).toBe('POST');
     expect(call.request.body).toEqual(request);
     expect(Object.keys(call.request.body as object).sort()).toEqual([
+      'category',
       'end',
       'locks',
       'reason',

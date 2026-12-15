@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
@@ -26,6 +27,8 @@ describe('LockAccess', () => {
   afterEach(() => vi.useRealTimers());
 
   beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2098-12-01T10:00:00Z'));
     vi.clearAllMocks();
     submit.mockResolvedValue(undefined);
     listBlocked.mockResolvedValue([]);
@@ -57,7 +60,12 @@ describe('LockAccess', () => {
       locks()[index].click();
       await stable();
     };
+    const choose = async (value: string) => {
+      field(`[formControlName="category"][value="${value}"]`).click();
+      await stable();
+    };
     const setPeriod = async (start = '19:00', end = '21:30', date = DAY, endDate = date) => {
+      await choose('kamp');
       await setValue('[formControlName="startDate"]', date);
       await setValue('[formControlName="startTime"]', start);
       await setValue('[formControlName="endDate"]', endDate);
@@ -88,6 +96,7 @@ describe('LockAccess', () => {
       field,
       locks,
       toggleLock,
+      choose,
       setValue,
       setPeriod,
       fillValidForm,
@@ -116,17 +125,18 @@ describe('LockAccess', () => {
     const { element, submitForm, text } = await setup();
     await submitForm();
 
-    expect(text('.summary__title')).toBe('Nog 4 dingen voor je kunt versturen');
-    expect(element.querySelectorAll('.summary li').length).toBe(4);
+    expect(text('.summary__title')).toBe('Nog 3 dingen voor je kunt versturen');
+    expect(element.querySelectorAll('.summary li').length).toBe(3);
     expect(text('#field-locks .error')).toBe('Kies minstens één slot.');
-    expect(text('#field-start .error')).toBe('Vul een startdatum en starttijd in.');
-    expect(text('#field-end .error')).toBe('Vul een einddatum en eindtijd in.');
+    expect(text('#field-category .error')).toBe('Kies een categorie.');
+    expect(element.querySelector('.period')?.hasAttribute('hidden')).toBe(true);
     expect(text('#field-reason .error')).toBe('Vertel kort waarvoor je toegang nodig hebt.');
     expect(submit).not.toHaveBeenCalled();
   });
 
   it('marks invalid fields and lets the summary links focus them', async () => {
-    const { element, field, submitForm } = await setup();
+    const { element, field, choose, submitForm } = await setup();
+    await choose('kamp');
     await submitForm();
 
     expect(field('[formControlName="startDate"]').getAttribute('aria-invalid')).toBe('true');
@@ -212,17 +222,18 @@ describe('LockAccess', () => {
     expect(submit).not.toHaveBeenCalled();
   });
 
-  it('moves the end date along with the start date', async () => {
-    const { setValue, field } = await setup();
+  it('keeps a compatible camp end date and clears an earlier one', async () => {
+    const { setValue, field, choose } = await setup();
+    await choose('kamp');
     await setValue('[formControlName="startDate"]', DAY);
-    expect(field('[formControlName="endDate"]').value).toBe(DAY);
+    expect(field('[formControlName="endDate"]').value).toBe('');
 
     await setValue('[formControlName="endDate"]', NEXT_DAY);
     await setValue('[formControlName="startDate"]', '2099-06-03');
     expect(field('[formControlName="endDate"]').value).toBe(NEXT_DAY);
 
     await setValue('[formControlName="startDate"]', '2099-06-10');
-    expect(field('[formControlName="endDate"]').value).toBe('2099-06-10');
+    expect(field('[formControlName="endDate"]').value).toBe('');
   });
 
   it('summarises the period once it is valid', async () => {
@@ -309,6 +320,7 @@ describe('LockAccess', () => {
 
     // 19:00 and 21:30 in Amsterdam in June (UTC+2): the API receives instants, not wall-clock times.
     expect(submit).toHaveBeenCalledWith({
+      category: 'kamp',
       locks: ['magazijn-binnendeur', 'magazijn-buitendeur'],
       start: `${DAY}T17:00:00.000Z`,
       end: `${DAY}T19:30:00.000Z`,
@@ -317,6 +329,7 @@ describe('LockAccess', () => {
     expect(element.querySelector('form')).toBeNull();
     expect(text('.sent h2')).toBe('Aanvraag verstuurd');
     const details = text('.sent__details');
+    expect(details).toContain('Kamp');
     expect(details).toContain('Magazijn binnendeur, Magazijn buitendeur');
     expect(details).toContain('Tenten drogen en opbergen na het najaarskamp.');
     // The confirmation still shows what the visitor typed: clubhouse time, not UTC.
@@ -465,10 +478,75 @@ describe('LockAccess', () => {
     expect(fieldset.firstElementChild?.textContent?.trim()).toBe('Sloten');
   });
 
-  it('says that times are clubhouse time', async () => {
-    const { text } = await setup();
+  it('has one date for each non-camp category and removes the camp end date', async () => {
+    const { choose, element, setPeriod, field, toggleLock, setValue, submitForm } = await setup();
+    for (const category of [
+      'draaidag',
+      'afwijkende-draaidag',
+      'ophalen-uitleen-materiaal',
+      'voorbereiden-opruimen-programma',
+      'overig',
+    ]) {
+      await setPeriod('14:00', '18:00', DAY, NEXT_DAY);
+      await choose(category);
+      expect(element.querySelector('[formControlName="endDate"]')).toBeNull();
+      expect(field('[formControlName="startTime"]').value).toBe('14:00');
+      if (category === 'draaidag') {
+        expect(element.querySelector('#saturday-value')?.textContent).toBe('Kies een datum');
+      } else {
+        expect(field('[formControlName="startDate"]').value).toBe(DAY);
+      }
+    }
+    await toggleLock(0);
+    await setValue('#reason', 'We ruimen het materiaal op.');
+    await submitForm();
+    expect(submit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        category: 'overig',
+        start: `${DAY}T12:00:00.000Z`,
+        end: `${DAY}T16:00:00.000Z`,
+      }),
+    );
+  });
 
-    expect(text('#period-hint')).toBe('Alle tijden zijn Nederlandse tijd.');
+  it('interprets 00:00 as the end of the selected day for a one-day request', async () => {
+    const { fillValidForm, choose, setValue, text, submitForm } = await setup();
+    await fillValidForm();
+    await choose('afwijkende-draaidag');
+    await setValue('[formControlName="endTime"]', '00:00');
+
+    expect(text('#end-midnight-hint')).toBe('00:00 is het einde van de gekozen dag.');
+    expect(text('.period__summary')).toContain('5 uur');
+    expect(text('.late')).toContain('22.00 uur');
+    await submitForm();
+
+    expect(submit).toHaveBeenCalledWith(
+      expect.objectContaining({ category: 'afwijkende-draaidag', end: `${DAY}T22:00:00.000Z` }),
+    );
+  });
+
+  it('presents field errors from the API and preserves the request while it is corrected', async () => {
+    submit.mockRejectedValueOnce(
+      new HttpErrorResponse({
+        status: 400,
+        error: {
+          error: {
+            code: 'validation-failed',
+            fields: { start: ['Invalid start.'], end: ['Invalid period.'] },
+          },
+        },
+      }),
+    );
+    const { fillValidForm, submitForm, text, field, setValue } = await setup();
+    await fillValidForm();
+    await submitForm();
+    expect(text('#start-error')).toBe('Controleer de startdatum en starttijd.');
+    expect(text('#end-error')).toBe('Controleer de eindtijd en bij een kamp ook de einddatum.');
+    expect(field('#reason').value).toContain('Tenten drogen');
+    await setValue('[formControlName="endTime"]', '21:00');
+    expect(text('#end-error')).toBe('');
+    await submitForm();
+    expect(text('.sent h2')).toBe('Aanvraag verstuurd');
   });
 
   it('confirms what was sent, even if the form changes while sending', async () => {
@@ -495,6 +573,7 @@ describe('LockAccess', () => {
 
     expect(submit.mock.calls[0][0].locks).toEqual(['magazijn-binnendeur', 'magazijn-buitendeur']);
     const details = text('.sent__details');
+    expect(details).toContain('Kamp');
     expect(details).toContain('Magazijn binnendeur, Magazijn buitendeur');
     expect(details).not.toContain('Voordeur');
   });
@@ -536,7 +615,10 @@ describe('LockAccess', () => {
   });
   describe('blocked periods', () => {
     /** 07:00 – 18:00 on 4 June 2099 at the clubhouse (summer time, UTC+2). */
-    const rented = { start: new Date('2099-06-04T05:00:00Z'), end: new Date('2099-06-04T16:00:00Z') };
+    const rented = {
+      start: new Date('2099-06-04T05:00:00Z'),
+      end: new Date('2099-06-04T16:00:00Z'),
+    };
 
     it('loads the blocked periods of the coming three months when the form shows', async () => {
       await setup();
@@ -590,7 +672,9 @@ describe('LockAccess', () => {
       ]);
       const { element, setPeriod, text } = await setup();
       const announced = () =>
-        Array.from(element.querySelectorAll('.blocked__region p')).map((p) => p.textContent?.trim());
+        Array.from(element.querySelectorAll('.blocked__region p')).map((p) =>
+          p.textContent?.trim(),
+        );
 
       await setPeriod('17:00', '19:00');
       expect(announced()).toEqual([
@@ -712,8 +796,9 @@ describe('LockAccess', () => {
       const today = clubhouseNow().date;
       listBlocked.mockClear();
 
-      await setPeriod('19:00', '21:30', DAY, NEXT_DAY);
-      await setPeriod('20:00', '22:30', DAY, NEXT_DAY);
+      const far = addDays(today, 800);
+      await setPeriod('19:00', '21:30', far);
+      await setPeriod('20:00', '22:30', far);
 
       expect(listBlocked).toHaveBeenCalledTimes(1);
       expect(listBlocked).toHaveBeenCalledWith(today, addDays(today, 731));
@@ -794,7 +879,7 @@ describe('LockAccess', () => {
       listBlocked.mockRejectedValue(new Error('down'));
       const { element, fillValidForm, submitForm, text } = await setup();
 
-      expect(text('.blocked')).toContain('De verhuurde tijden konden niet worden geladen.');
+      expect(text('.blocked__failed')).toContain('De verhuurde tijden konden niet worden geladen.');
       expect(element.querySelector('.blocked [role="status"]')).toBeTruthy();
       expect(element.querySelector('.alert')).toBeNull();
       expect(element.querySelector('.summary')).toBeNull();
@@ -822,7 +907,7 @@ describe('LockAccess', () => {
       listBlocked.mockRejectedValue(new Error('down'));
       // This end lies past the three months that were loaded, so the list is asked for again, and that fails.
       await setPeriod('06:00', '08:00', DAY, NEXT_DAY);
-      expect(text('.blocked')).toContain('De verhuurde tijden konden niet worden geladen.');
+      expect(text('.blocked__failed')).toContain('De verhuurde tijden konden niet worden geladen.');
       // Back to the hours the old list had as rented: the page says the access API will check, and it must.
       await setPeriod('17:00', '19:00');
       await toggleLock(0);

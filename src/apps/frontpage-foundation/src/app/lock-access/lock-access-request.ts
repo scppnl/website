@@ -1,3 +1,5 @@
+import type { AccessRequestCategory } from './access-request-category';
+
 export type LockId =
   | 'voordeur-grote-gebouw'
   | 'voordeur-kleine-gebouw'
@@ -10,6 +12,7 @@ export type LockId =
  * asks is not part of it; the API takes that from the bearer token.
  */
 export interface LockAccessRequest {
+  readonly category: AccessRequestCategory;
   readonly locks: readonly LockId[];
   readonly start: string;
   readonly end: string;

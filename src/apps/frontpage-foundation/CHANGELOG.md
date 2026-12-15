@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.4] - 2026-12-14
+
+### Added
+
+- Require a category when requesting access. Draaidag uses a Saturday-only calendar, Kamp offers separate dates, and the other categories use one date. Management shows and searches the category.
+- Requires access API 1.1.3 for category storage and validation.
+- A one-day request can end at midnight. Management displays unfamiliar categories and searches only recorded category values.
+
 ## [1.2.3] - 2026-12-13
 
 ### Fixed

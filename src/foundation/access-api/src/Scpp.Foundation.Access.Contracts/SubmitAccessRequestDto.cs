@@ -8,6 +8,9 @@ namespace Scpp.Foundation.Access.Contracts;
 /// </summary>
 public sealed class SubmitAccessRequestDto
 {
+    /// <summary>The category is required by request validation.</summary>
+    public AccessRequestCategory? Category { get; init; }
+
     /// <summary>The ids of the locks, without duplicates.</summary>
     public required IReadOnlyList<AccessLockId> Locks { get; init; }
 

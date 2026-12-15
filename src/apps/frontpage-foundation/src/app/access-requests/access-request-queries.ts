@@ -1,3 +1,4 @@
+import { categoryLabel } from '../lock-access/access-request-category';
 import {
   AccessLock,
   accessLocks,
@@ -68,7 +69,7 @@ export function lockAccessDisplayState(
     : state;
 }
 
-/** Status tab, search text (name, e-mail address and reason) and lock, sorted for the list. */
+/** Status tab, search text (name, e-mail address, category and reason) and lock, sorted for the list. */
 export function filterRequests(
   requests: readonly AccessRequest[],
   { tab, query, lock }: AccessRequestFilter,
@@ -78,7 +79,9 @@ export function filterRequests(
     (tab === 'all' || request.status === tab) &&
     (lock === 'all' || request.locks.includes(lock)) &&
     (!needle ||
-      `${request.name ?? ''} ${request.email} ${request.reason}`.toLowerCase().includes(needle));
+      `${request.name ?? ''} ${request.email} ${request.category ? categoryLabel(request.category) : ''} ${request.reason}`
+        .toLowerCase()
+        .includes(needle));
   return sortRequests(requests.filter(matches), tab);
 }
 

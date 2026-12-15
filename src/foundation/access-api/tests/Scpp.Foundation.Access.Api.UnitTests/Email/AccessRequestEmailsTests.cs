@@ -19,7 +19,7 @@ public sealed class AccessRequestEmailsTests
 
     private static AccessRequestRecord Decided(AccessDecisionOutcome outcome, string comment = "Akkoord.", bool revised = false)
     {
-        var decided = AccessRequests.Decided(outcome, comment, start: Start);
+        var decided = AccessRequests.Decided(outcome, comment, start: Start) with { Category = "kamp" };
         return revised ? decided with { History = [.. decided.History.Take(1), new() { Event = decided.History[1].Event, At = decided.History[1].At, By = decided.History[1].By, Revised = true }] } : decided;
     }
 
@@ -40,6 +40,7 @@ public sealed class AccessRequestEmailsTests
 
             Sloten: Voordeur grote gebouw, Magazijn buitendeur
             Periode: maandag 28 december 2026 van 17:00 tot 23:00
+            Categorie: Kamp
             Reden: Winterkamp welpen: opbouw.
             Besloten door: Karin Willems
 
@@ -108,7 +109,7 @@ public sealed class AccessRequestEmailsTests
     [TestMethod]
     public void TheBoardIsToldWhoAsksForWhatAndWhereToDecide()
     {
-        var message = AccessRequestEmails.Submitted(AccessRequests.Pending(start: Start), Settings);
+        var message = AccessRequestEmails.Submitted(AccessRequests.Pending(start: Start) with { Category = "kamp" }, Settings);
 
         Assert.AreEqual(AccessTestHost.From, message.From);
         Assert.AreEqual("Blokhut De Wildert", message.FromName);
@@ -120,6 +121,7 @@ public sealed class AccessRequestEmailsTests
 
             Sloten: Voordeur grote gebouw, Magazijn buitendeur
             Periode: maandag 28 december 2026 van 17:00 tot 23:00
+            Categorie: Kamp
             Reden: Winterkamp welpen: opbouw.
 
             Bekijk de aanvraag en keur hem goed of af op https://blokhutdewildert.nl/beheer/toegangsaanvragen/BBVjr4TU7Jtyj5c47tWd

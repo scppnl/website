@@ -25,6 +25,7 @@ internal static class FirestoreAccessRequestReader
                 Start = Instant(fields, "start"),
                 End = Instant(fields, "end"),
                 Reason = Text(fields, "reason"),
+                Category = ReadCategory(fields),
                 Status = Enum(Text(fields, "status"), AccessJsonContext.Default.AccessRequestStatus),
                 Decision = fields.TryGetProperty("decision", out var decision) ? Decision(decision.GetProperty("mapValue").GetProperty("fields")) : null,
                 LockAccess = fields.TryGetProperty("lockAccess", out var access) ? LockAccess(access.GetProperty("mapValue").GetProperty("fields")) : null,
@@ -37,6 +38,13 @@ internal static class FirestoreAccessRequestReader
             throw new GoogleUnavailableException("invalid-response", exception);
         }
     }
+
+    // A newer API can write categories this version cannot validate for new requests. Preserve them on read and update.
+    private static string? ReadCategory(JsonElement fields) =>
+        fields.TryGetProperty("category", out var category) && category.ValueKind == JsonValueKind.Object &&
+        category.TryGetProperty("stringValue", out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
 
     private static AccessRequestDecisionRecord Decision(JsonElement fields) => new()
     {

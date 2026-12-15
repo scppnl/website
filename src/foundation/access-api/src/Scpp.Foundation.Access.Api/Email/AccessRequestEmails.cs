@@ -37,6 +37,7 @@ internal static class AccessRequestEmails
             : $"Je toegangsaanvraag is {result}.").AppendLine();
         text.AppendLine($"Sloten: {AccessLockNames.List(request.Locks)}");
         text.AppendLine($"Periode: {DutchDateTime.Period(request.Start, request.End)}");
+        text.AppendLine($"Categorie: {AccessRequestCategoryNames.Label(request.Category)}");
         text.AppendLine($"Reden: {request.Reason}");
         if (decision.By.Name is { } decidedBy) {
             text.AppendLine($"Besloten door: {decidedBy}");
@@ -58,6 +59,7 @@ internal static class AccessRequestEmails
         text.AppendLine($"{who} ({request.Requester.Email}) vraagt toegang aan.").AppendLine();
         text.AppendLine($"Sloten: {AccessLockNames.List(request.Locks)}");
         text.AppendLine($"Periode: {DutchDateTime.Period(request.Start, request.End)}");
+        text.AppendLine($"Categorie: {AccessRequestCategoryNames.Label(request.Category)}");
         text.AppendLine($"Reden: {request.Reason}").AppendLine();
         text.AppendLine($"Bekijk de aanvraag en keur hem goed of af op {settings.RequestUrl(request.Id).AbsoluteUri}");
         text.AppendLine().Append("Beantwoord deze e-mail om de aanvrager te bereiken.");

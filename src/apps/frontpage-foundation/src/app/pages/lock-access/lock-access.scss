@@ -191,40 +191,6 @@ legend,
   gap: 0.75rem;
 }
 
-.period__pair {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem 1.5rem;
-
-  fieldset {
-    flex: 1 1 16rem;
-  }
-
-  legend {
-    margin-bottom: 0.5rem;
-    font: inherit;
-    font-weight: 700;
-    color: inherit;
-  }
-}
-
-.period__inputs {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: 0.625rem;
-
-  .field {
-    font-size: 0.875rem;
-    font-weight: 600;
-    color: var(--color-muted);
-  }
-
-  input {
-    font-size: 1rem;
-    color: var(--color-text);
-  }
-}
-
 .error {
   margin-top: 0.5rem;
   font-weight: 700;
@@ -269,7 +235,8 @@ legend,
   font-variant-numeric: tabular-nums;
 }
 
-.period__summary {
+.period__summary,
+.period__prompt {
   display: flex;
   align-items: flex-start;
   gap: 0.625rem;

@@ -147,6 +147,42 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     expect(list).toContain('Naam niet gevonden');
   });
 
+  it('shows the category in the list and details and matches it in search', async () => {
+    await render('/beheer/toegangsaanvragen', {
+      configure: (service) =>
+        service.replace(
+          service.stored.map((request) =>
+            request.id === 'm1'
+              ? { ...request, category: 'voorbereiden-opruimen-programma' }
+              : request,
+          ),
+        ),
+    });
+    expect(rows().map(text).join(' ')).toContain('Niet opgegeven');
+    await click(button('Alle'));
+    await type('input[type="search"]', 'Voorbereiden/opruimen');
+    expect(rows()).toHaveLength(1);
+    expect(text(rows()[0])).toContain('Voorbereiden/opruimen programma');
+    await open('m1');
+    const category = $$('.facts dt').find((term) => text(term) === 'Categorie');
+    expect(text(category?.nextElementSibling)).toBe('Voorbereiden/opruimen programma');
+  });
+
+  it('shows an unfamiliar category from a newer API in the list and details', async () => {
+    await render('/beheer/toegangsaanvragen', {
+      configure: (service) =>
+        service.replace(
+          service.stored.map((request) =>
+            request.id === 'm1' ? { ...request, category: 'nieuw-programma' } : request,
+          ),
+        ),
+    });
+    expect(rows().map(text).join(' ')).toContain('nieuw-programma');
+    await open('m1');
+    const category = $$('.facts dt').find((term) => text(term) === 'Categorie');
+    expect(text(category?.nextElementSibling)).toBe('nieuw-programma');
+  });
+
   it('switches status', async () => {
     await render();
     await click(button('Goedgekeurd'));

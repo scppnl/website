@@ -62,6 +62,7 @@ export interface AccessRequest {
   readonly end: string;
   readonly submittedAt: string;
   readonly reason: string;
+  readonly category?: string | null;
   readonly status: AccessRequestStatus;
   readonly decidedBy?: string;
   readonly decidedAt?: string;

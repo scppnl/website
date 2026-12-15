@@ -126,7 +126,7 @@ public sealed class SubmitAccessRequestEmailTests
     {
         await using var host = await AccessTestHost.StartAsync();
 
-        using var invalid = await SubmitAsync(host, Mila, """{"locks":[],"start":"2030-01-01T10:00:00Z","end":"2030-01-01T12:00:00Z","reason":"kort"}""");
+        using var invalid = await SubmitAsync(host, Mila, """{"category":"kamp","locks":[],"start":"2030-01-01T10:00:00Z","end":"2030-01-01T12:00:00Z","reason":"kort"}""");
         host.Cloud.FirestoreFailure = new HttpRequestException("down");
         using var unavailable = await SubmitAsync(host, Mila);
 

@@ -20,6 +20,10 @@ public sealed class AccessRequestDto
     public required DateTimeOffset End { get; init; }
 
     public required string Reason { get; init; }
+
+    /// <summary>The stored category name. Readers may encounter a name added by a newer API.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Category { get; init; }
     public required AccessRequestStatus Status { get; init; }
 
     /// <summary>Set by the API when the request is received.</summary>

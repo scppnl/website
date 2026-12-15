@@ -134,7 +134,7 @@ public sealed class SubmitAccessRequestTests
     {
         await using var host = await AccessTestHost.StartAsync();
         var start = Start.ToOffset(TimeSpan.FromHours(1));
-        var body = $$"""{"locks":["voordeur-grote-gebouw"],"start":"{{start:yyyy-MM-dd'T'HH:mm:sszzz}}","end":"{{start.AddHours(1):yyyy-MM-dd'T'HH:mm:sszzz}}","reason":"Opruimen na de kerstmarkt"}""";
+        var body = $$"""{"category":"kamp","locks":["voordeur-grote-gebouw"],"start":"{{start:yyyy-MM-dd'T'HH:mm:sszzz}}","end":"{{start.AddHours(1):yyyy-MM-dd'T'HH:mm:sszzz}}","reason":"Opruimen na de kerstmarkt"}""";
 
         using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access/requests", TestTokens.Valid(), body);
 

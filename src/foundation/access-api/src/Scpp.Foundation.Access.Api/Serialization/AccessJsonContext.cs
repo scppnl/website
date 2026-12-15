@@ -12,6 +12,7 @@ namespace Scpp.Foundation.Access.Api.Serialization;
 [JsonSerializable(typeof(ApiResponse<AccessRequestDto[]>))]
 [JsonSerializable(typeof(ApiResponse<BlockedPeriodsDto>))]
 [JsonSerializable(typeof(AccessLockId))]
+[JsonSerializable(typeof(AccessRequestCategory))]
 [JsonSerializable(typeof(AccessHistoryEvent))]
 [JsonSerializable(typeof(AccessRequestStatus))]
 [JsonSerializable(typeof(AccessDecisionOutcome))]

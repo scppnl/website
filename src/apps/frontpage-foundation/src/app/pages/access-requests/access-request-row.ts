@@ -1,3 +1,4 @@
+import { categoryLabel } from '../../lock-access/access-request-category';
 import { Location } from '@angular/common';
 import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -49,6 +50,7 @@ import { FROM_LIST_STATE, openedFromList } from './list-navigation';
       </span>
       <app-access-status-badge [status]="request().status" />
       <span class="row__foot">
+        <span class="row__category">{{ categoryLabel(request().category) }}</span>
         <span class="row__reason">{{ request().reason }}</span>
         @if (reserved()) {
           <span class="row__reserved">
@@ -67,6 +69,7 @@ import { FROM_LIST_STATE, openedFromList } from './list-navigation';
   `,
 })
 export class AccessRequestRow {
+  protected readonly categoryLabel = categoryLabel;
   readonly request = input.required<AccessRequest>();
   readonly selected = input(false);
   /** Requests from the same person that are still open, this one included. */

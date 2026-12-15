@@ -53,6 +53,9 @@ internal static class FirestoreAccessRequestDocument
         Instant(writer, "start", request.Start);
         Instant(writer, "end", request.End);
         Text(writer, "reason", request.Reason);
+        if (request.Category is { } category) {
+            Text(writer, "category", category);
+        }
         Instant(writer, "submittedAt", request.SubmittedAt);
         WriteDecisionFields(writer, request);
         Instant(writer, "expiresAt", request.ExpiresAt);
