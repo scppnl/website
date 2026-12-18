@@ -1,0 +1,203 @@
+<div class="policy-fields">
+  <div class="fields-two">
+    <label class="field">
+      Groep van de aanvrager
+      <select [formControl]="form.controls.group">
+        @for (group of groups(); track group) {
+          <option [value]="group">{{ group }}</option>
+        }
+        <option value="">Geen van deze groepen</option>
+      </select>
+    </label>
+    <label class="field">
+      Al goedgekeurd deze maand
+      <input type="number" min="0" step="1" [formControl]="form.controls.approvedThisMonth" />
+    </label>
+  </div>
+
+  @if (quota(); as usage) {
+    <div class="quota">
+      <span
+        >{{ usage.used }} van {{ usage.limit }} goedgekeurd in deze categorie ·
+        {{ usage.remaining ? usage.remaining + ' over deze maand' : 'maandlimiet bereikt' }}</span
+      >
+      <div class="meter" aria-hidden="true"><span [style.width.%]="usage.filled"></span></div>
+    </div>
+  }
+
+  @if (isCamp()) {
+    <div class="fields-two">
+      <label class="field">
+        Aankomstdag
+        <select [formControl]="form.controls.startDay">
+          @for (day of weekdays; track day; let i = $index) {
+            <option [ngValue]="i">{{ day }}</option>
+          }
+        </select>
+      </label>
+      <label class="field">
+        Aankomsttijd
+        <select [formControl]="form.controls.start">
+          @for (time of startTimes; track time) {
+            <option [ngValue]="time">{{ clock(time) }}</option>
+          }
+        </select>
+      </label>
+      <label class="field">
+        Vertrekdag
+        <select [formControl]="form.controls.departureOffset">
+          @for (day of departureDays(); track day.offset) {
+            <option [ngValue]="day.offset">{{ day.label }}</option>
+          }
+        </select>
+      </label>
+      <label class="field">
+        Vertrektijd
+        <select [formControl]="form.controls.end">
+          @for (time of endTimes; track time) {
+            <option [ngValue]="time">
+              {{ time === 1440 ? '00:00 (einde dag)' : clock(time) }}
+            </option>
+          }
+        </select>
+      </label>
+    </div>
+    <div class="note camp" aria-live="polite">
+      <strong [class.over-limit]="elapsed() > policy().maximumDuration">
+        @if (elapsed() > 0) {
+          {{ duration(elapsed()) }} · {{ request().departureOffset }}
+          {{ request().departureOffset === 1 ? 'nacht' : 'nachten' }}
+          @if (policy().mode === 'auto') {
+            · maximaal {{ duration(policy().maximumDuration) }}
+          }
+        } @else {
+          Controleer de tijden
+        }
+      </strong>
+      @if (campDays().length) {
+        <div class="camp-days" aria-hidden="true">
+          @for (day of campDays(); track $index) {
+            <div>
+              {{ day.label }}
+              <div class="rail">
+                <span
+                  [style.left.%]="position(day.from)"
+                  [style.width.%]="position(day.to - day.from)"
+                ></span>
+              </div>
+            </div>
+          }
+        </div>
+      }
+      <span class="hint">{{ period() }}</span>
+    </div>
+  } @else {
+    <div class="fields-three">
+      <label class="field">
+        Starttijd
+        <select [formControl]="form.controls.start">
+          @for (time of startTimes; track time) {
+            <option [ngValue]="time">{{ clock(time) }}</option>
+          }
+        </select>
+      </label>
+      <label class="field">
+        Eindtijd
+        <select [formControl]="form.controls.end">
+          @for (time of endTimes; track time) {
+            <option [ngValue]="time">
+              {{ time === 1440 ? '00:00 (einde dag)' : clock(time) }}
+            </option>
+          }
+        </select>
+      </label>
+      @if (category() === 'draaidag') {
+        <div class="fixed-day"><strong>Dag</strong><span>Zaterdag</span></div>
+      } @else {
+        <label class="field">
+          Dag
+          <select [formControl]="form.controls.startDay">
+            @for (day of weekdays; track day; let i = $index) {
+              <option [ngValue]="i">{{ day }}</option>
+            }
+          </select>
+        </label>
+      }
+    </div>
+
+    @if (timeline()) {
+      <div class="comparison" aria-hidden="true">
+        <span></span>
+        <div class="axis">
+          <span>00</span><span>06</span><span>12</span><span>18</span><span>24</span>
+        </div>
+        <span>Tijdvak regel</span>
+        <div class="rail">
+          <span
+            [style.left.%]="position(policy().start)"
+            [style.width.%]="position(policy().end - policy().start)"
+          ></span>
+        </div>
+        <span>Aanvraag</span>
+        <div class="rail request">
+          <span
+            [style.left.%]="position(request().start)"
+            [style.width.%]="position(elapsed())"
+          ></span>
+        </div>
+      </div>
+    }
+  }
+
+  <fieldset>
+    <legend>Aangevraagde sloten</legend>
+    <div class="checks">
+      @for (lock of locks; track lock.id) {
+        <label class="check">
+          <input
+            type="checkbox"
+            [checked]="request().locks.includes(lock.id)"
+            (change)="toggleLock(lock.id)"
+          />
+          {{ lock.name }}
+        </label>
+      }
+    </div>
+  </fieldset>
+  <label class="check rental">
+    <input type="checkbox" [formControl]="form.controls.overlapsRental" />
+    Overlap met verhuur of het uur ervoor of erna
+  </label>
+
+  @let answer = result();
+  <div class="result" [class]="answer.outcome" role="status" aria-atomic="true">
+    <app-icon [name]="answer.outcome === 'approved' ? 'check' : 'alert-circle'" [size]="20" />
+    <div>
+      <strong>{{ verdicts[answer.outcome] }}</strong>
+      @if (answer.outcome === 'approved') {
+        <p>{{ approval() }}</p>
+      } @else if (answer.reasons.length === 1) {
+        @let reason = answer.reasons[0];
+        <p>
+          {{
+            reason.code === 'lock'
+              ? lockLabel(reason.message) + ' valt buiten de regel.'
+              : reason.message
+          }}
+        </p>
+      } @else {
+        <ul>
+          @for (reason of answer.reasons; track $index) {
+            <li>
+              {{
+                reason.code === 'lock'
+                  ? lockLabel(reason.message) + ' valt buiten de regel.'
+                  : reason.message
+              }}
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  </div>
+</div>

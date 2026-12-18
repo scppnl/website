@@ -62,7 +62,7 @@ export const routes: Routes = [
         runGuardsAndResolvers: 'always',
         providers: [{ provide: AccessRequestService, useClass: HttpAccessRequestService }],
         loadComponent: () =>
-          import('./pages/access-requests/access-requests').then((m) => m.AccessRequests),
+          import('./pages/access-requests/access-management').then((m) => m.AccessManagement),
         // One component for the list and for every request: opening another request does not rebuild the page. The
         // children render nothing; the page reads which request is open from the child route's `aanvraag`.
         children: [
