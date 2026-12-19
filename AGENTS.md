@@ -1,3 +1,22 @@
+# Executing approved plans
+
+These instructions apply to the lead agent only.
+
+- In Plan mode, include a short execution step in the proposed plan assigning
+  implementation and testing to the `executor` subagent (GPT-6.2 Sol, high
+  effort) and review to the lead.
+  Wait for acceptance before starting implementation.
+- When the user accepts the plan, including through **Accept and use Auto mode**,
+  immediately spawn `executor` to implement it. Use the accepted plan directly.
+  Skip a second proposal, model selection, or approval of the same plan.
+- Give the executor the agreed scope, relevant paths and interfaces, acceptance
+  criteria, and verification steps. If only model-based delegation is available,
+  spawn a `gpt-6.2-sol` subagent at high reasoning effort with that assignment.
+- Review the diff and test results against the plan. Send any needed fixes back
+  to the executor, verify the result, and report the changes and remaining gaps.
+  If delegation is unavailable, report the blocker and leave the plan ready
+  for execution.
+
 # Git commit identity
 
 Use `Michel Megens <mtm.megens@gmail.com>` for both
