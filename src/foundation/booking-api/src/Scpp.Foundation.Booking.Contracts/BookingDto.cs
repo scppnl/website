@@ -59,4 +59,7 @@ public sealed class BookingDto
     /// with 412 when the booking has changed since. Opaque: compare, never parse.
     /// </summary>
     public required string Revision { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public BookingWebKeyDto? WebKey { get; init; }
 }

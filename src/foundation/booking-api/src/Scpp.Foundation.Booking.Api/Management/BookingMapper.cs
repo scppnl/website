@@ -7,7 +7,7 @@ namespace Scpp.Foundation.Booking.Api.Management;
 /// <summary>Makes what a manager sees of a stored booking.</summary>
 internal static class BookingMapper
 {
-    internal static BookingDto ToDto(StoredBooking stored, AccessConflictCheck check)
+    internal static BookingDto ToDto(StoredBooking stored, AccessConflictCheck check, BookingWebKeyDto? webKey = null)
     {
         var booking = stored.Booking;
         return new()
@@ -26,6 +26,7 @@ internal static class BookingMapper
             StatusChange = StatusChange(booking),
             History = [.. booking.History.Select(Entry)],
             Revision = stored.UpdateTime,
+            WebKey = webKey,
             AccessConflicts = check.For(booking.Id),
             AccessConflictsUnavailable = check.IsUnavailable(booking.Id),
         };

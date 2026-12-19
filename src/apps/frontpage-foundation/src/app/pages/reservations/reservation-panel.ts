@@ -37,12 +37,14 @@ import {
   undoTarget,
 } from '../../reservations/reservation-rules';
 import { Icon } from '../../shared/icon/icon';
+import { ReservationKey } from './reservation-key';
+import { ReservationWebKey } from '../../reservations/reservation-web-key';
 import { ReservationStatusBadge } from './reservation-status-badge';
 
 /** The details of one reservation, what its status can become, and the history. The page does the saving. */
 @Component({
   selector: 'app-reservation-panel',
-  imports: [ReactiveFormsModule, RouterLink, Icon, ReservationStatusBadge],
+  imports: [ReactiveFormsModule, RouterLink, Icon, ReservationStatusBadge, ReservationKey],
   styleUrl: './reservation-panel.scss',
   template: `
     <section class="panel" aria-labelledby="reservation-title">
@@ -107,6 +109,15 @@ import { ReservationStatusBadge } from './reservation-status-badge';
       </dl>
       <p class="panel__note">{{ holds() ? content.panel.holds : content.panel.holdsNothing }}</p>
 
+      @if (webKey() ?? reservation().webKey; as key) {
+        <app-reservation-key
+          [key]="key"
+          [renterEmail]="reservation().renter.email"
+          [disabled]="saving() || blocked()"
+          (requested)="webKeyRequested.emit($event)"
+        />
+      }
+
       <h3>{{ content.panel.renter }}</h3>
       <dl class="facts">
         @if (reservation().renter.organisation) {
@@ -170,13 +181,17 @@ import { ReservationStatusBadge } from './reservation-status-badge';
               {{ countText() }}
             </p>
           </div>
-          <label class="check">
-            <input type="checkbox" formControlName="notify" aria-describedby="status-mail-note" />
-            <span>{{ content.status.notify }}</span>
-          </label>
-          <p id="status-mail-note" class="hint status__mail">
-            {{ form.controls.notify.value ? content.status.notifyHint : content.status.notifyNone }}
-          </p>
+          @if (automaticKeyMail(chosen)) {
+            <p class="hint">Rond de reservering af zodra de huurovereenkomst is ondertekend en de huur volledig is betaald. De digitale sleutel wordt automatisch gemaild naar {{ reservation().renter.email }}.</p>
+          } @else {
+            <label class="check">
+              <input type="checkbox" formControlName="notify" aria-describedby="status-mail-note" />
+              <span>{{ content.status.notify }}</span>
+            </label>
+            <p id="status-mail-note" class="hint status__mail">
+              {{ form.controls.notify.value ? content.status.notifyHint : content.status.notifyNone }}
+            </p>
+          }
           @if (blocked()) {
             <p class="hint">{{ content.errors.blocked }}</p>
           }
@@ -267,6 +282,8 @@ export class ReservationPanel {
   readonly canOpenAccessRequests = input(false);
   readonly changed = output<StatusChange>();
   readonly retryMail = output<void>();
+  readonly webKey = input<ReservationWebKey>();
+  readonly webKeyRequested = output<boolean>();
   readonly edit = output<void>();
   readonly back = output<void>();
 
@@ -315,6 +332,12 @@ export class ReservationPanel {
       void this.reservation().revision;
       untracked(() => this.close());
     });
+  }
+
+  protected automaticKeyMail(status: ReservationStatus): boolean {
+    const reservation = this.reservation();
+    return status === 'completed' && !!reservation.webKey?.enabled &&
+      reservation.building !== 'terrein' && reservation.webKey?.status !== 'expired';
   }
 
   protected label(status: ReservationStatus): string {

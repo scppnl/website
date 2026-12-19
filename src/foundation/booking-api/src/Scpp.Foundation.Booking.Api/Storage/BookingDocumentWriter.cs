@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using Scpp.Foundation.Booking.Api.Serialization;
 using Scpp.Shared.Firestore;
 
@@ -20,7 +21,7 @@ internal static class BookingDocumentWriter
 
     /// <summary>What a manager's change writes: everything except the id, the source, the submission time and the mail to the rental team.</summary>
     internal static readonly string[] ManagementFields =
-        ["status", "renter", "building", "groupType", "date", "dayparts", "guests", "remarks", "history", "expiresAt"];
+        ["status", "renter", "building", "groupType", "date", "dayparts", "guests", "remarks", "history", "expiresAt", "webKey"];
 
     /// <summary>The field that records what happened to the booking.</summary>
     internal static readonly string[] HistoryFields = ["history"];
@@ -37,6 +38,9 @@ internal static class BookingDocumentWriter
         fields.Text("remarks", booking.Remarks);
         fields.MapArray("history", booking.History, WriteHistoryEntry);
         fields.Instant("expiresAt", booking.ExpiresAt);
+        if (booking.WebKey is { } webKey) {
+            fields.Text("webKey", JsonSerializer.Serialize(webKey, BookingJsonContext.Default.WebKeyRecord));
+        }
     });
 
     /// <summary>The history only.</summary>

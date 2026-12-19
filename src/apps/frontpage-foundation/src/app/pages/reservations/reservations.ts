@@ -50,6 +50,7 @@ import {
   sortReservations,
 } from '../../reservations/reservation-queries';
 import { latestEntry } from '../../reservations/reservation-rules';
+import { ReservationWebKey } from '../../reservations/reservation-web-key';
 import { ReservationService } from '../../reservations/reservation.service';
 import { Icon } from '../../shared/icon/icon';
 import { ReservationForm } from './reservation-form';
@@ -146,6 +147,16 @@ export class Reservations {
   protected readonly selected = computed(
     () => this.all().find((item) => item.id === this.selectedId()) ?? null,
   );
+  private readonly keyDetail = signal<{ id: string; revision: string; key?: ReservationWebKey } | null>(null);
+  protected readonly selectedWebKey = computed(() => {
+    const detail = this.keyDetail();
+    const reservation = this.selected();
+    return detail && detail.id === reservation?.id && detail.revision === reservation.revision
+      ? detail.key
+      : undefined;
+  });
+  private readonly hasKey = computed(() => !!this.selected()?.webKey);
+
   /** A reservation was open that is no longer there. */
   protected readonly missing = computed(() => !!this.selectedId() && !this.selected());
   protected readonly showDetail = computed(() => this.view() !== 'detail' || !!this.selectedId());
@@ -208,6 +219,53 @@ export class Reservations {
         this.fieldErrors.set({});
         const toast = this.toast();
         if (toast && toast.about !== this.selectedId()) this.toast.set(null);
+      });
+    });
+
+    // Fetch credentials only for the open detail and clear them on navigation, writes or a failed read.
+    effect((onCleanup) => {
+      const id = this.selectedId();
+      const show = id && this.view() === 'detail' && this.hasKey() && !this.saving() &&
+        canManageBookings(this.authSession.session());
+      this.keyDetail.set(null);
+      if (!show) return;
+
+      let closed = false;
+      let timer: ReturnType<typeof setTimeout>;
+      const refresh = async () => {
+        let delay = 10000;
+        try {
+          const result = await this.service.get(id);
+          if (closed) return;
+          const { webKey, ...reservation } = result;
+          if (webKey) {
+            const { url, doors: _doors, periods, ...summary } = webKey;
+            this.apply({ ...reservation, webKey: summary });
+            const end = periods?.at(-1)?.end;
+            const remaining = end ? Date.parse(end) - Date.now() : 0;
+            const key = url && !(remaining > 0) ? { ...webKey, status: 'expired' as const, url: undefined } : webKey;
+            this.keyDetail.set({ id, revision: result.revision, key });
+            if (url && remaining > 0) {
+              delay = Math.min(delay, remaining);
+            }
+          } else {
+            this.apply(reservation);
+            this.keyDetail.set(null);
+          }
+        } catch (error) {
+          if (closed) return;
+          this.keyDetail.set(null);
+          if (error instanceof SessionExpiredError) void this.authSession.load();
+        }
+        timer = setTimeout(() => {
+          if (delay < 10000) this.keyDetail.set(null);
+          void refresh();
+        }, delay);
+      };
+      void refresh();
+      onCleanup(() => {
+        closed = true;
+        clearTimeout(timer);
       });
     });
 
@@ -300,7 +358,9 @@ export class Reservations {
   protected async changeStatus(shown: Reservation, change: StatusChange): Promise<void> {
     const updated = await this.save(() => this.service.setStatus(shown.id, change, shown.revision));
     if (!updated) return;
-    const mail = change.notify ? this.mailText(updated) : '';
+    const mail = change.notify && !(updated.status === 'completed' && updated.webKey?.enabled && updated.building !== 'terrein' && updated.webKey.status !== 'expired')
+      ? this.mailText(updated)
+      : '';
     this.toast.set({
       about: updated.id,
       text: this.content.toast.changed
@@ -380,6 +440,10 @@ export class Reservations {
       detail: '',
       undo: null,
     });
+  }
+
+  protected async updateWebKey(reservation: Reservation, emailOnly: boolean): Promise<void> {
+    await this.save(() => this.service.synchronizeWebKey(reservation.id, reservation.revision, emailOnly));
   }
 
   protected closeToast(): void {

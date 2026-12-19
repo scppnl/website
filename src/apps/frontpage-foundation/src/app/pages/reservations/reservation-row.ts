@@ -9,6 +9,7 @@ import {
   renterName,
   timeLabel,
 } from '../../reservations/reservation-format';
+import { webKeyLabels } from '../../reservations/reservation-web-key';
 import { ReservationStatusBadge } from './reservation-status-badge';
 
 /** One reservation in the list. A button: the page shows which one is open. */
@@ -37,6 +38,9 @@ import { ReservationStatusBadge } from './reservation-status-badge';
       <app-reservation-status-badge [status]="reservation().status" />
       <span class="row__foot">
         {{ foot() }}
+        @if (reservation().webKey; as key) {
+          <span> · {{ keyLabels[key.status] }}</span>
+        }
         @if (conflicted()) {
           <span class="row__conflict">
             <app-icon name="alert-circle" [size]="16" [strokeWidth]="2.2" />
@@ -52,6 +56,7 @@ export class ReservationRow {
   readonly selected = input(false);
   readonly opened = output<void>();
 
+  protected readonly keyLabels = webKeyLabels;
   protected readonly conflictText = reservationsPage.conflicts.short;
   protected readonly conflicted = computed(
     () => (this.reservation().accessConflicts?.length ?? 0) > 0,

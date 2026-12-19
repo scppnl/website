@@ -5,11 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.2.8] - 2026-12-19
+## [1.2.9] - 2026-12-19
 
 ### Fixed
 
 - Show the reservation form in the Reserveringen side panel in one column when the panel is narrow, so labels and inputs line up. The form uses two columns again when the panel is wide enough.
+
+## [1.2.8] - 2026-12-19
+
+### Added
+
+- Reservation details can show one digital key, its doors and access hours, and renter email status when the
+  booking API has WebKeys enabled.
 
 ## [1.2.7] - 2026-12-19
 
