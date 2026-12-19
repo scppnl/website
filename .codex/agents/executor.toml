@@ -1,7 +1,7 @@
 name = "executor"
 description = "Implements well-scoped coding tasks, refactors, and tests defined by the lead planner."
 model = "gpt-6.2-sol"
-model_reasoning_effort = "medium"
+model_reasoning_effort = "high"
 developer_instructions = """
 Follow the exact file paths, interfaces, and acceptance criteria provided in your prompt.
 Do not alter unrelated architecture. Run relevant tests after editing.
