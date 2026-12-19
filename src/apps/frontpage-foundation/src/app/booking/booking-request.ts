@@ -14,7 +14,7 @@ export interface BookingRequest {
   readonly groupType: GroupType;
   /** ISO date (yyyy-MM-dd). */
   readonly date: string;
-  /** The rented dagdelen, in day order. The price is per dagdeel. */
+  /** The rented dagdelen, in day order. They decide availability; the price is per day. */
   readonly dayparts: readonly DaypartId[];
   readonly guests: number;
   readonly remarks: string;

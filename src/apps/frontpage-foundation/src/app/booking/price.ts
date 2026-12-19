@@ -1,4 +1,6 @@
 import {
+  bookingPage,
+  commercialSurcharge,
   dayparts,
   freeCancellationWeeks,
   rentalOption,
@@ -6,26 +8,41 @@ import {
   type DaypartId,
   type RentalOption,
 } from '../content/site-content';
+import type { GroupType } from './booking-request';
 
 /** What a rental costs. The rent is the full amount: there is no deposit. */
 export interface Quote {
   readonly option: RentalOption;
-  /** Number of dagdelen. */
-  readonly count: number;
+  /** Whether the renter pays the commercial rate: schools and companies. */
+  readonly commercial: boolean;
+  /** The day rate of the building. */
+  readonly base: number;
+  /** The extra amount for a commercial renter; `0` otherwise. */
+  readonly surcharge: number;
   readonly rent: number;
 }
 
-/** `null` until a building and at least one dagdeel are chosen. */
+/** Schools and companies rent at the commercial rate. */
+export function isCommercial(groupType: GroupType | '' | null | undefined): boolean {
+  return bookingPage.groupTypes.some((type) => type.value === groupType && type.commercial);
+}
+
+/**
+ * The price per day. The dagdelen the renter picks do not change it.
+ * `null` until a building and a group type are chosen.
+ */
 export function quote(
   building: BuildingChoice | '' | null | undefined,
-  selected: readonly DaypartId[],
+  groupType: GroupType | '' | null | undefined,
 ): Quote | null {
-  const count = dayparts.filter((daypart) => selected.includes(daypart.id)).length;
-  if (!building || count === 0) {
+  if (!building || !groupType) {
     return null;
   }
   const option = rentalOption(building);
-  return { option, count, rent: option.amount * count };
+  const commercial = isCommercial(groupType);
+  const base = option.amount;
+  const surcharge = commercial ? base * commercialSurcharge : 0;
+  return { option, commercial, base, surcharge, rent: base + surcharge };
 }
 
 /**
@@ -48,14 +65,6 @@ export function daypartRanges(selected: readonly DaypartId[]): string {
 /** `1 dagdeel`, `2 dagdelen` */
 export function countLabel(count: number): string {
   return `${count} ${count === 1 ? 'dagdeel' : 'dagdelen'}`;
-}
-
-/** What renting both buildings costs extra per dagdeel; `null` unless a single building is chosen. */
-export function bundleUpgrade(building: BuildingChoice | '' | null | undefined): number | null {
-  if (building !== 'groot' && building !== 'klein') {
-    return null;
-  }
-  return rentalOption('beide').amount - rentalOption(building).amount;
 }
 
 /** Parses `yyyy-MM-dd` at local noon, so daylight saving never moves the day. */
