@@ -111,7 +111,7 @@ locals {
       ]
     }
     "booking-api" = {
-      additional_env = {
+      additional_env = merge({
         # Tokens come from the auth API, which publishes the keys that verify them.
         Booking__Auth__Issuer   = "https://auth.blokhutdewildert.nl"
         Booking__Auth__Audience = "https://api.blokhutdewildert.nl"
@@ -125,10 +125,12 @@ locals {
         # The project whose Firestore database holds the bookings (`booking-requests`) and the
         # dayparts they hold (`booking-slots`).
         Booking__Firestore__ProjectId = local.project_id
-      }
-      additional_secrets = {
+        }, local.booking_web_keys_enabled ? local.booking_web_key_env : {}
+      )
+      additional_secrets = merge({
         BOOKING_GMAIL_OAUTH_JSON = google_secret_manager_secret.booking_gmail_oauth.secret_id
-      }
+        }, local.booking_web_keys_enabled ? local.booking_web_key_secrets : {}
+      )
       image          = "${local.registry_host}/scppnl/booking-api:0.0.3"
       secret_id      = "booking-turnstile-secret-key"
       secret_env_var = "BOOKING_TURNSTILE_SECRET_KEY"
