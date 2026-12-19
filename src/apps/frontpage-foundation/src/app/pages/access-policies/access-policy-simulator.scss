@@ -1,0 +1,90 @@
+.quota,
+.camp,
+.fixed-day {
+  display: grid;
+  gap: 0.375rem;
+}
+.quota,
+.comparison {
+  font-size: 0.9375rem;
+  color: var(--color-muted);
+}
+.fixed-day span {
+  min-height: 3rem;
+  padding: 0.625rem 0.875rem;
+  border-radius: 0.5rem;
+  background: var(--color-bg);
+}
+.meter,
+.rail {
+  position: relative;
+  height: 0.625rem;
+  border-radius: 0.375rem;
+  background: var(--color-border);
+  overflow: hidden;
+  span {
+    display: block;
+    position: absolute;
+    height: 100%;
+    background: var(--color-primary);
+    border-radius: inherit;
+  }
+}
+.meter {
+  background: var(--color-tint);
+}
+.comparison {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.375rem 0.75rem;
+  align-items: center;
+}
+.axis {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.request span {
+  background: var(--color-accent);
+}
+.camp-days {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0.25rem;
+  text-align: center;
+  font-size: 0.8125rem;
+  .rail {
+    margin-top: 0.25rem;
+  }
+}
+.over-limit {
+  color: var(--color-pending);
+}
+.rental {
+  border-top: 1px solid var(--color-border);
+  padding-top: 0.875rem;
+}
+.result {
+  display: flex;
+  gap: 0.625rem;
+  padding: 0.875rem 1rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-pending-bg);
+  color: var(--color-pending);
+  app-icon {
+    flex: none;
+    margin-top: 0.2rem;
+  }
+  &.approved {
+    background: var(--color-approved-bg);
+    color: var(--color-primary-dark);
+  }
+  &.blocked,
+  &.unavailable,
+  &.invalid {
+    background: var(--color-rejected-bg);
+    color: var(--color-rejected);
+  }
+}

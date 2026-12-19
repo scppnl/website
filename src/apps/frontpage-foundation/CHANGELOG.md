@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.5] - 2026-12-18
+
+### Added
+
+- Add Toegangsbeleid to the management menu. Managers can edit policies for the six request categories and test them with example requests. Drafts are stored in the signed-in manager's browser tab.
+
+### Changed
+
+- Use the collapsible management menu below 60rem (960px at the default font size), giving the expanded menu enough room for Toegangsbeleid.
+
 ## [1.2.4] - 2026-12-14
 
 ### Added

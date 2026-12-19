@@ -1,0 +1,157 @@
+<div class="policy-fields">
+  <label class="field">
+    Wie beslist?
+    <select [formControl]="form.controls.mode">
+      @for (mode of modes; track mode.id) {
+        <option [value]="mode.id">{{ mode.label }}</option>
+      }
+    </select>
+  </label>
+
+  @if (policy().mode === 'auto') {
+    <fieldset>
+      <legend>E-mailgroepen die in aanmerking komen</legend>
+      <p class="hint">
+        De aanvrager moet lid zijn van minstens één geselecteerde groep. Dit zijn voorbeeldadressen.
+      </p>
+      <div class="checks">
+        @for (group of groups(); track group) {
+          <label class="check">
+            <input
+              type="checkbox"
+              [checked]="policy().groups.includes(group)"
+              (change)="toggle(form.controls.groups, group)"
+            />
+            <span>{{ group }}</span>
+          </label>
+        }
+      </div>
+      <details>
+        <summary>Groep toevoegen</summary>
+        <form class="add-group" novalidate (submit)="$event.preventDefault(); addGroup()">
+          <label class="field">
+            Groepsadres
+            <input
+              type="email"
+              placeholder="groep@scpp.nl"
+              maxlength="254"
+              autocomplete="off"
+              [formControl]="groupAddress"
+              [attr.aria-invalid]="groupError() ? 'true' : null"
+              [attr.aria-describedby]="groupError() ? 'policy-group-error' : null"
+            />
+          </label>
+          <button type="submit" class="btn btn--outline">Toevoegen</button>
+        </form>
+        @if (groupError()) {
+          <p id="policy-group-error" class="error" role="alert">{{ groupError() }}</p>
+        }
+      </details>
+    </fieldset>
+
+    <label class="month-limit">
+      <span>
+        <strong id="policy-month-label">Maximum per persoon per maand</strong>
+        <span class="hint" id="policy-month-hint"
+          >Goedgekeurde aanvragen in deze categorie. De startdatum bepaalt de kalendermaand.</span
+        >
+      </span>
+      <input
+        type="number"
+        min="1"
+        step="1"
+        [formControl]="form.controls.monthlyLimit"
+        aria-labelledby="policy-month-label"
+        [attr.aria-describedby]="
+          limitError() ? 'policy-month-hint policy-month-error' : 'policy-month-hint'
+        "
+        [attr.aria-invalid]="limitError() ? 'true' : null"
+      />
+      <span class="month-error error" id="policy-month-error" aria-live="polite">{{
+        limitError()
+      }}</span>
+    </label>
+
+    <fieldset>
+      <legend>Dagen voor automatische goedkeuring</legend>
+      @if (category() === 'draaidag') {
+        <p class="hint">Alleen zaterdag, zoals op het aanvraagformulier.</p>
+      } @else {
+        <div class="day-buttons">
+          @for (day of weekdays; track day; let i = $index) {
+            <button
+              type="button"
+              [attr.aria-label]="day"
+              [attr.aria-pressed]="policy().days.includes(i)"
+              (click)="toggle(form.controls.days, i)"
+            >
+              {{ day.slice(0, 2) }}
+            </button>
+          }
+        </div>
+      }
+    </fieldset>
+
+    <div class="fields-three">
+      <label class="field">
+        {{ isCamp() ? 'Aankomst vanaf' : 'Vanaf' }}
+        <select [formControl]="form.controls.start">
+          @for (time of startOptions; track time) {
+            <option [ngValue]="time">{{ clock(time) }}</option>
+          }
+        </select>
+      </label>
+      <label class="field">
+        {{ isCamp() ? 'Vertrek uiterlijk' : 'Tot' }}
+        <select [formControl]="form.controls.end">
+          @for (time of endOptions; track time) {
+            <option [ngValue]="time">{{ clock(time) }}</option>
+          }
+        </select>
+      </label>
+      <label class="field">
+        Maximale duur
+        <select [formControl]="form.controls.maximumDuration">
+          @for (time of durationOptions(); track time) {
+            <option [ngValue]="time">{{ duration(time) }}</option>
+          }
+        </select>
+      </label>
+    </div>
+
+    @if (isCamp()) {
+      <label class="check note">
+        <input type="checkbox" [formControl]="form.controls.allowOvernight" />
+        Ook de tussenliggende nachten automatisch goedkeuren
+      </label>
+    }
+    <fieldset>
+      <legend>Sloten voor automatische goedkeuring</legend>
+      <div class="checks">
+        @for (lock of locks; track lock.id) {
+          <label class="check">
+            <input
+              type="checkbox"
+              [checked]="policy().locks.includes(lock.id)"
+              (change)="toggle(form.controls.locks, lock.id)"
+            />
+            {{ lock.name }}
+          </label>
+        }
+      </div>
+      @if (warehouseSelected()) {
+        <p class="caution" role="status">
+          De geselecteerde groepen kunnen automatisch toegang krijgen tot het magazijn. Uitleen
+          blijft een apart besluit.
+        </p>
+      }
+    </fieldset>
+
+    <ul class="error other-issues" aria-live="polite">
+      @for (issue of otherIssues(); track issue.code) {
+        <li>{{ issue.message }}</li>
+      }
+    </ul>
+  }
+  <p class="note" aria-live="polite">{{ summary() }}</p>
+</div>

@@ -1,6 +1,16 @@
 import { afterNextRender, Component, computed, effect, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationStart, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import {
+  NavigationEnd,
+  NavigationStart,
+  Router,
+  RouterLink,
+  RouterLinkActive,
+  RouterOutlet,
+} from '@angular/router';
+import { filter, map } from 'rxjs';
+import { isPolicyUrl, policyQueryParams } from '../../access-policies/access-policy-links';
+import { AccessPolicyService } from '../../access-policies/access-policy.service';
 import { AuthSessionService } from '../../auth/auth-session.service';
 import { canManageAccessRequests, canManageBookings } from '../../auth/permissions';
 import { returnQuery } from '../../auth/return-paths';
@@ -46,9 +56,16 @@ import { Logo } from '../../shared/logo/logo';
             @if (canManageAccess()) {
               <a
                 routerLink="/beheer/toegangsaanvragen"
-                routerLinkActive="active"
-                ariaCurrentWhenActive="page"
+                [class.active]="accessRequestsActive()"
+                [attr.aria-current]="accessRequestsActive() ? 'page' : null"
                 >Toegangsaanvragen</a
+              >
+              <a
+                routerLink="/beheer/toegangsaanvragen"
+                [queryParams]="policyQuery"
+                [class.active]="policyActive()"
+                [attr.aria-current]="policyActive() ? 'page' : null"
+                >Toegangsbeleid</a
               >
             }
             @if (canManageReservations()) {
@@ -107,6 +124,18 @@ export class AdminLayout {
   protected readonly menuOpen = signal(false);
   protected readonly signingOut = signal(false);
   protected readonly signOutFailed = signal(false);
+  protected readonly policyQuery = policyQueryParams;
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter((event) => event instanceof NavigationEnd),
+      map(() => this.router.url),
+    ),
+    { initialValue: this.router.url },
+  );
+  protected readonly policyActive = computed(() => isPolicyUrl(this.url()));
+  protected readonly accessRequestsActive = computed(
+    () => /^\/beheer\/toegangsaanvragen(?:[/?#]|$)/.test(this.url()) && !this.policyActive(),
+  );
   /** Each page is linked for the people who may use it. This only hides links: the APIs enforce access. */
   protected readonly canManageAccess = computed(() =>
     canManageAccessRequests(this.authSession.session()),
@@ -116,6 +145,8 @@ export class AdminLayout {
   );
 
   constructor() {
+    // Keep the tab-scoped draft tied to the active account, including when leaving the policy page.
+    inject(AccessPolicyService);
     this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
       if (event instanceof NavigationStart) this.menuOpen.set(false);
     });
