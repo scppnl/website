@@ -11,19 +11,19 @@
 
     <ul class="prices">
       @for (option of options; track option.id) {
-        <li class="price-card" [class.price-card--featured]="option.id === 'beide'">
+        <li class="price-card">
           <p class="price-card__label">
             <span class="long">{{ option.label }}</span>
             <span class="short">{{ option.shortLabel }}</span>
           </p>
           <p class="price-card__amount">{{ formatEuro(option.amount) }}</p>
-          <p class="price-card__unit">per dagdeel</p>
+          <p class="price-card__unit">per dag</p>
           <p class="price-card__text long">{{ option.description }}</p>
-          @if (option.id === 'beide') {
-            <p class="price-card__saving">
-              <span class="pill pill--amber"><app-copy [text]="content.savingLabel" /></span>
-            </p>
-          }
+          <p class="price-card__commercial">
+            <span class="long">{{ content.commercial.label }}</span>
+            <span class="short">{{ content.commercial.shortLabel }}</span>
+            <strong>{{ formatEuro(commercialRate(option.amount)) }}</strong>
+          </p>
         </li>
       }
     </ul>

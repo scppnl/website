@@ -54,14 +54,16 @@ describe('Booking', () => {
     };
     const chooseBuilding = (id: string) =>
       (element.querySelector(`input[name="building"][value="${id}"]`) as HTMLInputElement).click();
+    const chooseGroupType = (id: string) =>
+      (element.querySelector(`input[name="groupType"][value="${id}"]`) as HTMLInputElement).click();
     /** The dagdelen in day order: 0 is ochtend, 1 is middag, 2 is avond. */
     const toggleDaypart = (index: number) =>
       (element.querySelectorAll('.daypart-card input')[index] as HTMLInputElement).click();
     const fillValidForm = () => {
       setValue('name', 'Jan Jansen');
       setValue('email', 'jan@example.nl');
-      chooseBuilding('beide');
-      setValue('groupType', 'business');
+      chooseBuilding('groot');
+      chooseGroupType('business');
       setValue('guests', '20');
       setValue('date', RENTAL_DATE);
       toggleDaypart(0);
@@ -79,6 +81,7 @@ describe('Booking', () => {
       element,
       setValue,
       chooseBuilding,
+      chooseGroupType,
       toggleDaypart,
       fillValidForm,
       submitForm,
@@ -102,6 +105,55 @@ describe('Booking', () => {
     expect(element.textContent).toContain('Kies het gebouw dat u wilt huren.');
     expect(element.querySelector('input[name="building"]:checked')).toBeNull();
     expect(submit).not.toHaveBeenCalled();
+  });
+
+  it('requires a group type', async () => {
+    const { element, setValue, submitForm } = await setup();
+    setValue('name', 'Jan Jansen');
+    await submitForm();
+
+    expect(element.textContent).toContain('Kies het type groep.');
+    expect(element.querySelector('input[name="groupType"]:checked')).toBeNull();
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it('offers the large, the small and both buildings, and no outdoor-only option', async () => {
+    const { element } = await setup();
+    const values = Array.from(
+      element.querySelectorAll<HTMLInputElement>('input[name="building"]'),
+    ).map((input) => input.value);
+
+    expect(values).toEqual(['groot', 'klein', 'beide']);
+    expect(element.querySelectorAll('.building-card')).toHaveLength(3);
+    expect(element.querySelectorAll('.building-card app-photo')).toHaveLength(3);
+    expect(element.textContent).toContain('Beide gebouwen');
+    expect(element.textContent).not.toContain('buitenterrein');
+    expect(element.textContent).not.toContain('per dagdeel');
+  });
+
+  it('shows the day rate on each building card', async () => {
+    const { element } = await setup();
+    const prices = Array.from(element.querySelectorAll('.building-card__price')).map((node) =>
+      (node.textContent ?? '').replace(/\s+/g, ' ').trim(),
+    );
+    expect(prices).toEqual(['€ 100 per dag', '€ 75 per dag', '€ 150 per dag']);
+  });
+
+  it('offers four group types and marks the commercial ones', async () => {
+    const { element } = await setup();
+    const tiles = Array.from(element.querySelectorAll('.group-tile')).map((tile) => ({
+      value: tile.querySelector<HTMLInputElement>('input')?.value,
+      tag: tile.querySelector('.group-tile__tag')?.textContent?.trim(),
+    }));
+    expect(tiles).toEqual([
+      { value: 'family', tag: 'Niet-commercieel' },
+      { value: 'school', tag: 'Commercieel · +50%' },
+      { value: 'business', tag: 'Commercieel · +50%' },
+      { value: 'other', tag: 'Niet-commercieel' },
+    ]);
+    expect(element.querySelector('.group-explainer')?.textContent).toContain(
+      'Scholen en bedrijven betalen het commerciële tarief.',
+    );
   });
 
   it('requires at least one dagdeel', async () => {
@@ -138,88 +190,183 @@ describe('Booking', () => {
   });
 
   describe('price calculator', () => {
-    it('asks for a building and a dagdeel before it shows a price', async () => {
-      const { fixture, text, chooseBuilding, toggleDaypart } = await setup();
+    it('asks for a building and a group type before it shows a price', async () => {
+      const { fixture, text, chooseBuilding, chooseGroupType } = await setup();
       expect(text('.summary__calc .price-total__amount')).toBe('€ –');
-      expect(text('.summary__calc .price-hint')).toContain(
-        'Kies een gebouw en minstens één dagdeel',
-      );
+      expect(text('.summary__calc .price-hint')).toContain('Kies een gebouw en het type groep');
 
       chooseBuilding('groot');
       await fixture.whenStable();
-      expect(text('.summary__calc .price-hint')).toContain('Kies nog minstens één dagdeel');
+      expect(text('.summary__calc .price-hint')).toContain('Kies nog het type groep');
 
-      toggleDaypart(0);
+      chooseGroupType('family');
       await fixture.whenStable();
-      expect(text('.summary__calc .price-total__amount')).toBe('€ 75,00');
+      expect(text('.summary__calc .price-total__amount')).toBe('€ 100,00');
     });
 
-    it('works out the rent while the renter chooses, without a deposit', async () => {
-      const { fixture, text, chooseBuilding, toggleDaypart, setValue } = await setup();
+    it('asks for a building when only the group type is chosen', async () => {
+      const { fixture, text, chooseGroupType } = await setup();
+      chooseGroupType('school');
+      await fixture.whenStable();
+
+      expect(text('.summary__calc .price-hint')).toContain('Kies nog wat u wilt huren');
+      expect(text('.summary__calc .price-total__amount')).toBe('€ –');
+    });
+
+    it('charges the day rate to a non-commercial renter, without a surcharge', async () => {
+      const { fixture, element, text, chooseBuilding, chooseGroupType } = await setup();
       chooseBuilding('groot');
-      setValue('date', RENTAL_DATE);
-      toggleDaypart(0);
-      toggleDaypart(1);
+      chooseGroupType('family');
       await fixture.whenStable();
 
       const summary = text('.summary__calc');
-      expect(text('.summary__calc .price-total__amount')).toBe('€ 150,00');
-      expect(summary).toContain('2 dagdelen × € 75,00');
+      expect(text('.summary__calc .price-total__amount')).toBe('€ 100,00');
+      expect(text('.summary__calc .tariff-badge')).toBe('Niet-commercieel tarief');
+      expect(summary).toContain('Groot gebouw');
+      expect(summary).toContain('1 dag');
+      expect(summary).not.toContain('dagdelen ×');
+      expect(element.querySelector('.summary__calc .price-row--surcharge')).toBeNull();
       expect(text('.summary__calc .price-row--muted')).toContain('Gas, water en elektra');
       expect(text('.summary__calc .price-row--muted')).toContain('inbegrepen');
       expect(summary).toContain('Dit is het volledige bedrag');
       expect(summary.replace(/geen borg/gi, '')).not.toMatch(/borg|€ 250/i);
-      expect(summary).toContain('08:00 – 17:00');
-      expect(summary).toContain('Huur € 150,00');
+    });
+
+    it('charges 50% more to a school or a company and shows the surcharge', async () => {
+      const { fixture, element, text, chooseBuilding, chooseGroupType } = await setup();
+      chooseBuilding('klein');
+      chooseGroupType('business');
+      await fixture.whenStable();
+
+      expect(text('.summary__calc .price-total__amount')).toBe('€ 112,50');
+      expect(text('.summary__calc .tariff-badge')).toBe('Commercieel tarief');
+      expect(element.querySelector('.summary__calc .tariff-badge--commercial')).not.toBeNull();
+      expect(text('.summary__calc')).toContain('Klein gebouw');
+      expect(text('.summary__calc .price-row:not(.price-row--surcharge) .price-row__amount')).toBe(
+        '€ 75,00',
+      );
+      expect(text('.summary__calc .price-row--surcharge')).toContain('Commerciële toeslag (50%)');
+      expect(text('.summary__calc .price-row--surcharge')).toContain('+ € 37,50');
+
+      chooseGroupType('school');
+      await fixture.whenStable();
+      expect(text('.summary__calc .price-total__amount')).toBe('€ 112,50');
+    });
+
+    it('prices each building and group type', async () => {
+      const { fixture, text, chooseBuilding, chooseGroupType } = await setup();
+      const cases = [
+        ['groot', 'family', '€ 100,00'],
+        ['groot', 'other', '€ 100,00'],
+        ['groot', 'school', '€ 150,00'],
+        ['groot', 'business', '€ 150,00'],
+        ['klein', 'family', '€ 75,00'],
+        ['klein', 'other', '€ 75,00'],
+        ['klein', 'school', '€ 112,50'],
+        ['klein', 'business', '€ 112,50'],
+        ['beide', 'family', '€ 150,00'],
+        ['beide', 'other', '€ 150,00'],
+        ['beide', 'school', '€ 225,00'],
+        ['beide', 'business', '€ 225,00'],
+      ] as const;
+      for (const [building, groupType, total] of cases) {
+        chooseBuilding(building);
+        chooseGroupType(groupType);
+        await fixture.whenStable();
+        expect(text('.summary__calc .price-total__amount'), `${building} ${groupType}`).toBe(total);
+        expect(text('.total-bar__amount'), `${building} ${groupType}`).toBe(total);
+      }
+    });
+
+    it('prices both buildings for a company at 225 with a surcharge of 75', async () => {
+      const { fixture, text, chooseBuilding, chooseGroupType } = await setup();
+      chooseBuilding('beide');
+      chooseGroupType('business');
+      await fixture.whenStable();
+
+      expect(text('.summary__calc .price-total__amount')).toBe('€ 225,00');
+      expect(text('.summary__calc')).toContain('Beide gebouwen');
+      expect(text('.summary__calc .price-row--surcharge')).toContain('+ € 75,00');
+    });
+
+    it('updates the total when the group type changes from non-commercial to commercial and back', async () => {
+      const { fixture, element, text, chooseBuilding, chooseGroupType } = await setup();
+      chooseBuilding('groot');
+      chooseGroupType('family');
+      await fixture.whenStable();
+      expect(text('.summary__calc .price-total__amount')).toBe('€ 100,00');
+
+      chooseGroupType('business');
+      await fixture.whenStable();
+      expect(text('.summary__calc .price-total__amount')).toBe('€ 150,00');
+      expect(text('.summary__calc .price-row--surcharge')).toContain('+ € 50,00');
+
+      chooseGroupType('other');
+      await fixture.whenStable();
+      expect(text('.summary__calc .price-total__amount')).toBe('€ 100,00');
+      expect(element.querySelector('.summary__calc .price-row--surcharge')).toBeNull();
+    });
+
+    it('updates the total when the building changes', async () => {
+      const { fixture, text, chooseBuilding, chooseGroupType } = await setup();
+      chooseGroupType('family');
+      chooseBuilding('klein');
+      await fixture.whenStable();
+      expect(text('.summary__calc .price-total__amount')).toBe('€ 75,00');
+      chooseBuilding('groot');
+      await fixture.whenStable();
+      expect(text('.summary__calc .price-total__amount')).toBe('€ 100,00');
+    });
+
+    it('does not change the price with the dagdelen, but keeps them for availability', async () => {
+      const { fixture, text, chooseBuilding, chooseGroupType, toggleDaypart, setValue } =
+        await setup();
+      chooseBuilding('groot');
+      chooseGroupType('family');
+      setValue('date', RENTAL_DATE);
+      toggleDaypart(0);
+      await fixture.whenStable();
+      expect(text('.summary__calc .price-total__amount')).toBe('€ 100,00');
+
+      toggleDaypart(1);
+      toggleDaypart(2);
+      await fixture.whenStable();
+
+      const summary = text('.summary__calc');
+      expect(text('.summary__calc .price-total__amount')).toBe('€ 100,00');
+      expect(summary).toContain('08:00 – 22:00');
+      expect(summary).toContain('Huur € 100,00');
       expect(summary).not.toContain('Na oplevering');
+      expect(text('.dayparts__summary')).toContain('3 dagdelen');
+      expect(text('.dayparts .hint')).toBe('De prijs is per dag. Kies de dagdelen waarin u er bent.');
       const timeline = (fixture.nativeElement as HTMLElement).querySelector('app-payment-timeline');
       expect(timeline?.querySelectorAll('li')).toHaveLength(3);
-
-      toggleDaypart(2);
-      await fixture.whenStable();
-      expect(text('.summary__calc .price-total__amount')).toBe('€ 225,00');
-      expect(text('.dayparts__summary')).toContain('3 dagdelen');
     });
 
-    it('prices a single dagdeel in the singular', async () => {
-      const { fixture, text, chooseBuilding, toggleDaypart } = await setup();
-      chooseBuilding('terrein');
-      toggleDaypart(2);
-      await fixture.whenStable();
-
-      expect(text('.summary__calc')).toContain('1 dagdeel × € 40,00');
-      expect(text('.summary__calc .price-total__amount')).toBe('€ 40,00');
-    });
-
-    it('shows the same price in the total bar on phones', async () => {
-      const { fixture, text, chooseBuilding, toggleDaypart } = await setup();
+    it('shows the same price and tariff in the total bar on phones', async () => {
+      const { fixture, text, chooseBuilding, chooseGroupType } = await setup();
       expect(text('.total-bar__amount')).toBe('€ –');
 
       chooseBuilding('klein');
-      toggleDaypart(0);
-      toggleDaypart(1);
+      chooseGroupType('family');
       await fixture.whenStable();
+      expect(text('.total-bar__amount')).toBe('€ 75,00');
+      expect(text('.total-bar__note')).toContain('Niet-commercieel tarief · alles inbegrepen');
 
-      expect(text('.total-bar__amount')).toBe('€ 90,00');
-      expect(text('.total-bar__note')).toContain('2 dagdelen · alles inbegrepen');
+      chooseGroupType('school');
+      await fixture.whenStable();
+      expect(text('.total-bar__amount')).toBe('€ 112,50');
+      expect(text('.total-bar__note')).toContain('Commercieel tarief · alles inbegrepen');
     });
 
-    it('offers the whole clubhouse when a single building is chosen', async () => {
-      const { fixture, element, text, chooseBuilding, toggleDaypart } = await setup();
+    it('does not offer an upgrade to both buildings', async () => {
+      const { fixture, element, chooseBuilding, chooseGroupType } = await setup();
       chooseBuilding('groot');
-      toggleDaypart(0);
+      chooseGroupType('family');
       await fixture.whenStable();
 
-      expect(text('.summary__calc .price-note--upsell')).toContain('Voor € 25,00 meer per dagdeel');
-
-      (element.querySelector('.summary__calc .link-button') as HTMLButtonElement).click();
-      await fixture.whenStable();
-
-      expect(
-        (element.querySelector('input[name="building"]:checked') as HTMLInputElement).value,
-      ).toBe('beide');
-      expect(text('.summary__calc .price-total__amount')).toBe('€ 100,00');
-      expect(element.querySelector('.summary__calc .price-note--upsell')).toBeNull();
+      expect(element.querySelector('.price-note--upsell')).toBeNull();
+      expect(element.querySelector('.summary__calc .link-button')).toBeNull();
     });
 
     it('shows the last day for free cancellation once a date is chosen', async () => {
@@ -235,9 +382,9 @@ describe('Booking', () => {
     });
 
     it('opens and closes the breakdown sheet', async () => {
-      const { fixture, element, chooseBuilding, toggleDaypart } = await setup();
-      chooseBuilding('beide');
-      toggleDaypart(1);
+      const { fixture, element, chooseBuilding, chooseGroupType } = await setup();
+      chooseBuilding('groot');
+      chooseGroupType('business');
       await fixture.whenStable();
 
       const dialog = element.querySelector('dialog.sheet') as HTMLDialogElement;
@@ -250,6 +397,8 @@ describe('Booking', () => {
       expect(dialog.open).toBe(true);
       expect(open.getAttribute('aria-expanded')).toBe('true');
       expect(dialog.textContent).toContain('Dit is het volledige bedrag');
+      expect(dialog.textContent).toContain('€ 150,00');
+      expect(dialog.textContent).toContain('Commerciële toeslag');
 
       (element.querySelector('.sheet__close') as HTMLButtonElement).click();
       await fixture.whenStable();
@@ -266,7 +415,7 @@ describe('Booking', () => {
     expect(submit).toHaveBeenCalledOnce();
     expect(submit.mock.calls[0][0]).toMatchObject({
       name: 'Jan Jansen',
-      building: 'beide',
+      building: 'groot',
       groupType: 'business',
       date: RENTAL_DATE,
       dayparts: ['ochtend', 'middag'],
@@ -577,9 +726,9 @@ describe('Booking', () => {
     expect(element.querySelector('app-turnstile')).toBeNull();
     expect((element.querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(true);
     (element.querySelector('input[name="building"][value="groot"]') as HTMLInputElement).click();
-    (element.querySelector('.daypart-card input') as HTMLInputElement).click();
+    (element.querySelector('input[name="groupType"][value="school"]') as HTMLInputElement).click();
     await fixture.whenStable();
-    expect(element.querySelector('.summary__calc .price-total__amount')?.textContent).toContain('75,00');
+    expect(element.querySelector('.summary__calc .price-total__amount')?.textContent).toContain('150,00');
     element.querySelector('form')!.dispatchEvent(new Event('submit'));
     expect(submit).not.toHaveBeenCalled();
   });

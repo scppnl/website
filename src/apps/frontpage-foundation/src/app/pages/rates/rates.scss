@@ -4,7 +4,7 @@
   color: var(--color-muted);
 }
 
-/* Price cards: 2 × 2 on phones so a price never wraps. */
+/* Price cards: two side by side on phones, with the last one across the full width. */
 .prices {
   list-style: none;
   margin: 0;
@@ -12,6 +12,12 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
+}
+
+@media (max-width: 37.4375rem) {
+  .price-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
 }
 
 .price-card {
@@ -25,12 +31,6 @@
   p {
     margin: 0;
   }
-
-  &--featured {
-    background: var(--color-primary-dark);
-    border-color: var(--color-primary-dark);
-    color: #fff;
-  }
 }
 
 .price-card__label {
@@ -39,10 +39,6 @@
   font-size: 0.97rem;
   line-height: 1.3;
   color: var(--color-primary-dark);
-
-  .price-card--featured & {
-    color: #fff;
-  }
 }
 
 .price-card__amount {
@@ -52,42 +48,35 @@
   line-height: 1.1;
   white-space: nowrap;
   color: var(--color-primary-dark);
-
-  .price-card--featured & {
-    color: #fff;
-  }
 }
 
 .price-card__unit {
   font-size: 0.85rem;
   color: var(--color-muted);
-
-  .price-card--featured & {
-    margin-bottom: 0.625rem !important;
-    color: #d5e0d0;
-  }
 }
 
 .price-card__text {
   margin-top: 1rem !important;
+}
 
-  .price-card--featured & {
-    margin-top: 0 !important;
-    color: var(--color-tint);
+/* What a school or company pays for the same building. */
+.price-card__commercial {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  margin-top: auto !important;
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--color-border);
+  font-size: 0.875rem;
+  color: var(--color-muted);
+
+  strong {
+    color: var(--color-primary-dark);
+    font-size: 1rem;
   }
 }
 
-.price-card__saving {
-  margin-top: auto !important;
-  padding-top: 1rem;
-}
-
-.pill--amber {
-  background: var(--color-accent);
-  color: var(--color-text);
-  font-weight: 700;
-  font-size: 0.8125rem;
-}
 
 .info-boxes {
   display: grid;

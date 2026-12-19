@@ -16,6 +16,28 @@
   }
 }
 
+.tariff-badge {
+  align-self: flex-start;
+  margin: 0;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--color-primary);
+  border-radius: 999px;
+  background: var(--color-tint);
+  color: var(--color-primary-dark);
+  font-size: 0.875rem;
+  font-weight: 700;
+
+  &--commercial {
+    border-color: #ecc488;
+    background: #fdf3e3;
+    color: #6b4210;
+  }
+}
+
+.price-row--surcharge .price-row__amount {
+  color: #6b4210;
+}
+
 .price-row__label {
   display: flex;
   flex-direction: column;
@@ -77,24 +99,4 @@
     margin-top: 0.125rem;
     color: var(--color-primary);
   }
-
-  &--upsell {
-    background: #fdf3e3;
-    border: 1px solid #ecc488;
-
-    app-icon {
-      color: #8a5610;
-    }
-  }
-}
-
-.link-button {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: #6b4210;
-  font: inherit;
-  font-weight: 700;
-  text-decoration: underline;
-  cursor: pointer;
 }

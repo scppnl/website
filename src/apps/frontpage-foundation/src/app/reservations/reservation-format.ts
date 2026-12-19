@@ -1,13 +1,13 @@
 import { daypartRanges, formatShortDate, parseIsoDate } from '../booking/price';
-import { dayparts, rentalOption, reservationsPage } from '../content/site-content';
+import { buildingLabels, dayparts, reservationsPage } from '../content/site-content';
 import { formatMoment } from '../access-requests/access-request-format';
 import {
-  BuildingChoice,
   DaypartId,
   GroupType,
   Reservation,
   ReservationHistoryEntry,
   ReservationStatus,
+  StoredBuilding,
 } from './reservation';
 
 const content = reservationsPage;
@@ -16,8 +16,8 @@ export function statusLabel(status: ReservationStatus): string {
   return content.statusLabels[status];
 }
 
-export function buildingLabel(building: BuildingChoice): string {
-  return rentalOption(building).label;
+export function buildingLabel(building: StoredBuilding): string {
+  return buildingLabels[building];
 }
 
 export function groupLabel(group: GroupType): string {
