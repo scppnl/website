@@ -9,21 +9,28 @@ Claude Code; each tool defines its own `executor` subagent:
 | Claude Code | `.claude/agents/executor.md`  | Claude Sonnet, high effort |
 
 - In plan mode, include a short execution step in the proposed plan assigning
-  implementation and testing to the `executor` subagent and review to the lead.
-  Wait for acceptance before starting implementation.
+  implementation, testing and local commits to the `executor` subagent, and
+  review and any push to the lead. Wait for acceptance before starting
+  implementation.
 - When the user accepts the plan, including when accepting also switches to an
   auto or auto-accept mode, immediately spawn `executor` to implement it. Use
   the accepted plan directly. Skip a second proposal, model selection, or
   approval of the same plan.
 - Give the executor the agreed scope, relevant paths and interfaces, acceptance
-  criteria, and verification steps. If the named `executor` is unavailable but
-  model-based delegation is, spawn a subagent on the executor model from the
-  table above (Codex: `gpt-6.2-sol` at high reasoning effort; Claude Code:
-  `sonnet` at high effort) with that assignment.
+  criteria, and verification steps. Its work stays in the local checkout: it may
+  commit, but leave pushes, pull requests and other GitHub writes out of its
+  assignment and tell it not to do them. Claude Code's auto mode reviews the
+  assignment before the subagent starts and blocks one that pushes to the
+  remote, so a push in the hand-off stops the whole plan. If the named
+  `executor` is unavailable but model-based delegation is, spawn a subagent on
+  the executor model from the table above (Codex: `gpt-6.2-sol` at high
+  reasoning effort; Claude Code: `sonnet` at high effort) with that assignment.
 - Review the diff and test results against the plan. Send any needed fixes back
   to the executor, verify the result, and report the changes and remaining gaps.
-  If delegation is unavailable, report the blocker and leave the plan ready
-  for execution.
+  The lead pushes the reviewed commits itself, to the branch the session
+  designates, when the user's request or the session's git instructions call for
+  a push. If delegation is unavailable, report the blocker and leave the plan
+  ready for execution.
 
 # Git commit identity
 
