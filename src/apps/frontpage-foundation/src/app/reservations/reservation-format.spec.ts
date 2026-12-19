@@ -1,4 +1,5 @@
 import {
+  buildingLabel,
   daypartNames,
   dateLabel,
   historyLine,
@@ -10,6 +11,13 @@ import { countByStatus, filterReservations, sortReservations } from './reservati
 import { sampleReservation } from './reservation-testing';
 
 describe('reservation format', () => {
+  it('names the buildings, including the outdoor area only old reservations hold', () => {
+    expect(buildingLabel('groot')).toBe('Groot gebouw');
+    expect(buildingLabel('klein')).toBe('Klein gebouw');
+    expect(buildingLabel('beide')).toBe('Beide gebouwen');
+    expect(buildingLabel('terrein')).toBe('Alleen het buitenterrein');
+  });
+
   it('names the dayparts in a sentence', () => {
     expect(daypartNames(['ochtend'])).toBe('Ochtend');
     expect(daypartNames(['ochtend', 'middag'])).toBe('Ochtend en middag');

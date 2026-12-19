@@ -5,12 +5,46 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.2.4] - 2026-12-14
+## [1.2.8] - 2026-12-19
 
 ### Added
 
 - Reservation details can show one digital key, its doors and access hours, and renter email status when the
   booking API has WebKeys enabled.
+
+## [1.2.7] - 2026-12-19
+
+### Changed
+
+- Rent the large building for € 100 per day, the small building for € 75 and both buildings for € 150. Schools and companies pay the commercial rate of 50% more (€ 150, € 112,50 and € 225); families and other groups pay the normal rate. The price is per day: the dagdelen no longer change it, but still decide what is free. Renting the outdoor area on its own is no longer offered.
+- Redesign the Reserveren page: photo cards for the three buildings, group types as tiles that show whether they are commercial (the building cards show the rate of the chosen group, labelled normal or commercial), and a live price summary with the tariff, the day rate and the commercial surcharge. Choosing the group type now comes before the date. The building and group choices are marked as required for screen readers and keep a visible selection in Windows high contrast.
+- Show the per-day prices on Tarieven & info, with what a school or company pays for each building, and on the home page ("Vanaf € 75 per dag").
+- Management still shows and edits reservations for the outdoor area, and now offers both buildings again.
+- The booking API is unchanged.
+
+## [1.2.6] - 2026-12-19
+
+### Changed
+
+- Show category names in the Toegangsbeleid picker and sidebar. The selected policy summary appears above Regels and Proefaanvraag, and a separate overview lists incomplete rules, blocked categories and categories that need a manager's decision.
+
+## [1.2.5] - 2026-12-18
+
+### Added
+
+- Add Toegangsbeleid to the management menu. Managers can edit policies for the six request categories and test them with example requests. Drafts are stored in the signed-in manager's browser tab.
+
+### Changed
+
+- Use the collapsible management menu below 60rem (960px at the default font size), giving the expanded menu enough room for Toegangsbeleid.
+
+## [1.2.4] - 2026-12-14
+
+### Added
+
+- Require a category when requesting access. Draaidag uses a Saturday-only calendar, Kamp offers separate dates, and the other categories use one date. Management shows and searches the category.
+- Requires access API 1.1.3 for category storage and validation.
+- A one-day request can end at midnight. Management displays unfamiliar categories and searches only recorded category values.
 
 ## [1.2.3] - 2026-12-13
 

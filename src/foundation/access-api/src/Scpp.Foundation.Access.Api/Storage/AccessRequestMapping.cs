@@ -19,6 +19,7 @@ internal static class AccessRequestMapping
         Start = record.Start,
         End = record.End,
         Reason = record.Reason,
+        Category = record.Category,
         Status = record.Status,
         Decision = record.Decision?.ToDto(),
         SubmittedAt = record.SubmittedAt,

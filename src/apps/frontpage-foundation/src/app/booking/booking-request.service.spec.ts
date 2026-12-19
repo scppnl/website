@@ -16,7 +16,7 @@ const request: BookingRequest = {
   organisation: 'Test Organisation',
   email: 'renter@example.org',
   phone: '0123456789',
-  building: 'beide',
+  building: 'groot',
   groupType: 'family',
   date: '2027-03-13',
   dayparts: ['ochtend', 'middag'],

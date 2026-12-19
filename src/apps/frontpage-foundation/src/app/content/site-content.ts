@@ -103,13 +103,14 @@ export const building = {
  * ------------------------------------------------------------------------- */
 
 export interface RentalOption {
-  readonly id: 'groot' | 'klein' | 'beide' | 'terrein';
+  readonly id: 'groot' | 'klein' | 'beide';
   readonly label: string;
-  /** Label for tight spaces such as the two-column price cards on phones. */
+  /** Label for tight spaces such as the price cards on phones. */
   readonly shortLabel: string;
-  /** Euros per dagdeel. */
+  /** Euros per day, flat, for non-commercial renters. */
   readonly amount: number;
   readonly description: string;
+  readonly photo: PhotoSlot;
 }
 
 // TODO: verify
@@ -118,33 +119,49 @@ export const rentalOptions = [
     id: 'groot',
     label: 'Groot gebouw',
     shortLabel: 'Groot gebouw',
-    amount: 75,
+    amount: 100,
     description: 'Twee activiteitenruimtes, keuken en toiletten.',
+    photo: { src: 'images/groot-gebouw', alt: 'Het grote gebouw van buiten' },
   },
   {
     id: 'klein',
     label: 'Klein gebouw',
     shortLabel: 'Klein gebouw',
-    amount: 45,
+    amount: 75,
     description: 'Eén activiteitenruimte, keuken, toiletten en washok.',
+    photo: { src: 'images/klein-gebouw', alt: 'Het kleine gebouw van buiten' },
   },
   {
     id: 'beide',
     label: 'Beide gebouwen',
     shortLabel: 'Beide gebouwen',
-    amount: 100,
+    amount: 150,
     description: 'Het hele clubhuis, voor groepen tot 45 personen.',
-  },
-  {
-    id: 'terrein',
-    label: 'Alleen het buitenterrein',
-    shortLabel: 'Alleen buitenterrein',
-    amount: 40,
-    description: 'Met kampvuurplek en speelveld.',
+    photo: {
+      src: 'images/terrein-gebouwen',
+      alt: 'De twee gebouwen van het clubhuis tussen de herfstbomen',
+    },
   },
 ] as const satisfies readonly RentalOption[];
 
+/** What a renter can choose. */
 export type BuildingChoice = (typeof rentalOptions)[number]['id'];
+
+/** The surcharge for commercial renters (schools and companies), as a fraction of the day rate. */
+export const commercialSurcharge = 0.5;
+
+/**
+ * Every building a stored reservation can hold. `terrein` (the outdoor area on its own) can no longer be rented, but
+ * reservations made earlier may still say it; management keeps showing and editing them.
+ */
+export const buildingLabels = {
+  groot: 'Groot gebouw',
+  klein: 'Klein gebouw',
+  beide: 'Beide gebouwen',
+  terrein: 'Alleen het buitenterrein',
+} as const satisfies Record<string, string>;
+
+export type StoredBuilding = keyof typeof buildingLabels;
 
 /** Free cancellation up to this many weeks before the rental day. */
 export const freeCancellationWeeks = 4;
@@ -158,7 +175,7 @@ export interface Daypart {
   readonly to: string;
 }
 
-/** The rental is priced per dagdeel. Consecutive dagdelen join up without a gap. */
+/** The rental is priced per day. The dagdelen show when the renter is there; consecutive ones join up without a gap. */
 // TODO: verify
 export const dayparts = [
   { id: 'ochtend', label: 'Ochtend', from: '08:00', to: '12:00' },
@@ -168,9 +185,13 @@ export const dayparts = [
 
 export type DaypartId = (typeof dayparts)[number]['id'];
 
-/** `€ 75`, or `€ 75,00` with `cents`. Amounts stay below 1.000, so no thousands separator. */
+/**
+ * `€ 100`, or `€ 100,00` with `cents`. An amount with cents always shows them (`€ 112,50`).
+ * Amounts stay below 1.000, so no thousands separator.
+ */
 export function formatEuro(amount: number, cents = false): string {
-  return `€ ${cents ? amount.toFixed(2).replace('.', ',') : amount}`;
+  const exact = Number.isInteger(amount);
+  return `€ ${cents || !exact ? amount.toFixed(2).replace('.', ',') : amount}`;
 }
 
 export function rentalOption(id: BuildingChoice): RentalOption {
@@ -181,10 +202,22 @@ export function lowestRate(): number {
   return Math.min(...rentalOptions.map((option) => option.amount));
 }
 
-/** What renting both buildings together saves compared with renting them separately. */
-export function bundleSaving(): number {
-  return rentalOption('groot').amount + rentalOption('klein').amount - rentalOption('beide').amount;
+/** `50`, the surcharge as a percentage. */
+export const commercialPercentage = Math.round(commercialSurcharge * 100);
+
+/** What a commercial renter pays per day for a rate of `amount` euros. */
+export function commercialRate(amount: number): number {
+  return amount + amount * commercialSurcharge;
 }
+
+/** The commercial day rates in a sentence, for the rates page. */
+const commercialPrices = {
+  long: `${formatEuro(commercialRate(rentalOption('groot').amount))} per dag voor het grote gebouw, ${formatEuro(commercialRate(rentalOption('klein').amount))} voor het kleine gebouw en ${formatEuro(commercialRate(rentalOption('beide').amount))} voor beide gebouwen`,
+  short: [...rentalOptions]
+    .map((option) => formatEuro(commercialRate(option.amount)))
+    .join(' / ')
+    .concat(' per dag'),
+};
 
 /* ---------------------------------------------------------------------------
  * Pages
@@ -251,7 +284,7 @@ export const home = {
     {
       icon: 'tag',
       title: { long: `Vanaf ${formatEuro(lowestRate())}` },
-      text: 'per dagdeel',
+      text: 'per dag',
     },
     {
       icon: 'map-pin',
@@ -465,20 +498,21 @@ export const ratesPage = {
     short: 'De kosten, de regels en het verloop van een verhuur.',
   },
   ratesIntro: <Copy>{
-    long: 'Prijzen per dagdeel, inclusief gas, water en elektra bij normaal gebruik.',
-    short: 'Per dagdeel, inclusief gas, water en elektra.',
+    long: 'Prijs per dag, inclusief gas, water en elektra bij normaal gebruik.',
+    short: 'Per dag, inclusief gas, water en elektra.',
   },
-  savingLabel: <Copy>{
-    long: `${formatEuro(bundleSaving())} voordeliger dan los`,
-    short: `${formatEuro(bundleSaving())} voordeliger`,
+  commercial: {
+    /** Shown on each price card, before the commercial price. */
+    label: 'Commercieel (school of bedrijf)',
+    shortLabel: 'Commercieel',
   },
   infoBoxes: [
     {
       icon: 'clock',
-      title: <Copy>{ long: 'Wat is een dagdeel?', short: 'Dagdeel:' },
+      title: <Copy>{ long: 'Commercieel tarief', short: 'Commercieel:' },
       text: <Copy>{
-        long: `Een ochtend, een middag of een avond. Een hele dag telt als twee dagdelen. Verhuur is mogelijk tussen ${building.earliestStart} en ${building.latestEnd} uur.`,
-        short: `een ochtend, middag of avond. Een hele dag telt als twee. Tussen ${building.earliestStart} en ${building.latestEnd} uur.`,
+        long: `Scholen en bedrijven betalen ${commercialPercentage}% extra: ${commercialPrices.long}. De prijs is per dag, ook als u maar een deel van de dag komt. Bij uw aanvraag kiest u de dagdelen (ochtend, middag, avond) waarin u er bent, tussen ${building.earliestStart} en ${building.latestEnd} uur.`,
+        short: `scholen en bedrijven betalen ${commercialPercentage}% extra (${commercialPrices.short}). Dagdelen geven alleen aan wanneer u er bent.`,
       },
     },
     {
@@ -586,14 +620,13 @@ export const bookingPage = {
   lead: 'Stel uw dag samen en zie meteen wat u betaalt. De aanvraag is vrijblijvend: u betaalt pas na ondertekening van de overeenkomst.',
   sections: {
     rental: 'Wat wilt u huren?',
+    group: 'Wat voor groep bent u?',
     when: 'Wanneer?',
-    group: 'Uw groep',
     details: 'Uw gegevens',
   },
-  perDaypart: 'per dagdeel',
+  perDay: 'per dag',
   daypartsLabel: 'Dagdelen *',
-  daypartsHint:
-    'Kies één of meer dagdelen. U betaalt per dagdeel; een hele dag (ochtend + middag) telt als twee.',
+  daypartsHint: 'De prijs is per dag. Kies de dagdelen waarin u er bent.',
   daypartsError: 'Kies minstens één dagdeel.',
   daypartTaken: 'Niet beschikbaar',
   daypartsTakenNotice:
@@ -602,9 +635,20 @@ export const bookingPage = {
     'Een van de gekozen dagdelen is net verhuurd. Kies een ander dagdeel of een andere datum en verstuur uw aanvraag opnieuw.',
   remarksHint:
     'Wat voor activiteit plant u? Andere aankomst- of vertrektijden binnen uw dagdelen kunt u hier ook kwijt.',
+  buildingError: 'Kies het gebouw dat u wilt huren.',
+  groupTypeError: 'Kies het type groep.',
+  commercialTag: `Commercieel · +${commercialPercentage}%`,
+  nonCommercialTag: 'Niet-commercieel',
+  groupExplainer: 'Scholen en bedrijven betalen het commerciële tarief.',
+  /** Shown beside the day rate on a building card, so the amount is never taken for another tariff. */
+  rate: { normal: 'normaal tarief', commercial: 'commercieel tarief' },
   price: {
     title: 'Uw prijsberekening',
     nothingChosen: 'Nog niets gekozen',
+    nonCommercialBadge: 'Niet-commercieel tarief',
+    commercialBadge: 'Commercieel tarief',
+    dayLabel: '1 dag',
+    surchargeLabel: `Commerciële toeslag (${commercialPercentage}%)`,
     includedLabel: 'Gas, water en elektra',
     includedValue: 'inbegrepen',
     rentTitle: 'Uw huurprijs',
@@ -612,11 +656,9 @@ export const bookingPage = {
     barIncludedNote: 'alles inbegrepen',
     openBreakdown: 'Prijsopbouw',
     closeBreakdown: 'Prijsopbouw sluiten',
-    emptyBoth: 'Kies een gebouw en minstens één dagdeel. Dan rekenen we direct uit wat u betaalt.',
+    emptyBoth: 'Kies een gebouw en het type groep. Dan rekenen we direct uit wat u betaalt.',
     emptyBuilding: 'Kies nog wat u wilt huren. Dan rekenen we direct uit wat u betaalt.',
-    emptyDayparts: 'Kies nog minstens één dagdeel. Dan rekenen we direct uit wat u betaalt.',
-    upsellSuffix: 'meer per dagdeel heeft u het hele clubhuis.',
-    upsellAction: 'Kies beide gebouwen',
+    emptyGroupType: 'Kies nog het type groep. Dan rekenen we direct uit wat u betaalt.',
   },
   payment: {
     title: 'Wanneer betaalt u wat?',
@@ -632,17 +674,17 @@ export const bookingPage = {
   notice: 'Het clubhuis is alleen overdag te huur. Overnachten is niet mogelijk.',
   questionsTitle: 'Vragen voor u begint?',
   groupTypes: [
-    { value: 'family', label: 'Gezin of familie' },
-    { value: 'school', label: 'School' },
-    { value: 'business', label: 'Bedrijf' },
-    { value: 'other', label: 'Anders' },
+    { value: 'family', label: 'Gezin of familie', commercial: false },
+    { value: 'school', label: 'School', commercial: true },
+    { value: 'business', label: 'Bedrijf', commercial: true },
+    { value: 'other', label: 'Anders', commercial: false },
   ] as const,
 };
 
 export const lockAccessPage = {
   eyebrow: 'Sloten',
   title: 'Toegang aanvragen',
-  lead: 'Kies de sloten en de periode waarin je erin moet, en vertel kort waarvoor. Het bestuur van de stichting beoordeelt je aanvraag en laat je het besluit per e-mail weten.',
+  lead: 'Kies een categorie en geef aan welke sloten je wanneer nodig hebt.',
   locks: [
     { id: 'voordeur-grote-gebouw', name: 'Voordeur grote gebouw', place: 'Grote gebouw' },
     { id: 'voordeur-kleine-gebouw', name: 'Voordeur kleine gebouw', place: 'Kleine gebouw' },
@@ -657,8 +699,6 @@ export const lockAccessPage = {
   locksHint: 'Kies alle sloten die je nodig hebt. Je kunt er meerdere kiezen.',
   selectAll: 'Alle sloten kiezen',
   selectNone: 'Alles deselecteren',
-  periodTitle: 'Periode',
-  periodHint: 'Alle tijden zijn Nederlandse tijd.',
   blocked: {
     title: 'Het clubhuis is in deze periode verhuurd',
     hint: 'Voor deze tijden kun je geen toegang aanvragen. Het uur voor en na de verhuur is meegerekend. Kies een andere periode.',
@@ -667,7 +707,8 @@ export const lockAccessPage = {
     failed:
       'De verhuurde tijden konden niet worden geladen. Je kunt je aanvraag wel versturen: we controleren hem bij het versturen.',
   },
-  reasonLabel: 'Waarvoor heb je toegang nodig?',
+  endMidnightHint: '00:00 is het einde van de gekozen dag.',
+  reasonLabel: 'Toelichting',
   reasonHint:
     'Bijvoorbeeld de opkomst, de klus of het materiaal dat je ophaalt. Het bestuur leest dit bij het beoordelen.',
   late: {
@@ -678,12 +719,17 @@ export const lockAccessPage = {
   reasonMaxLength: 500,
   errors: {
     locks: 'Kies minstens één slot.',
+    category: 'Kies een categorie.',
+    saturday: 'Kies een zaterdag voor je draaidag.',
     startMissing: 'Vul een startdatum en starttijd in.',
     startPast: 'De starttijd ligt in het verleden.',
     startAmbiguous:
       'Deze starttijd komt die dag twee keer voor, omdat de klok dan een uur teruggaat. Kies een ander tijdstip.',
     endMissing: 'Vul een einddatum en eindtijd in.',
     endBeforeStart: 'De eindtijd moet na de starttijd liggen.',
+    endTooFar: 'Kies een eindmoment binnen twee jaar.',
+    checkStart: 'Controleer de startdatum en starttijd.',
+    checkEnd: 'Controleer de eindtijd en bij een kamp ook de einddatum.',
     endAmbiguous:
       'Deze eindtijd komt die dag twee keer voor, omdat de klok dan een uur teruggaat. Kies een ander tijdstip.',
     reason: 'Vertel kort waarvoor je toegang nodig hebt.',
@@ -713,7 +759,7 @@ export const lockAccessPage = {
     steps: [
       {
         title: 'Je dient de aanvraag in',
-        text: 'Eén aanvraag per periode. Meerdere dagen? Dien gerust een paar aanvragen achter elkaar in.',
+        text: 'Kies één dag per aanvraag. Voor een kamp kun je meerdere dagen kiezen.',
       },
       {
         title: 'Het bestuur beoordeelt hem',

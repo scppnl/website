@@ -20,11 +20,16 @@
         </div>
       }
 
-      <fieldset>
-        <legend><span class="step-number">1</span>{{ content.sections.rental }}</legend>
-        <div class="choice-cards">
+      <fieldset
+        role="radiogroup"
+        aria-required="true"
+        [attr.aria-invalid]="showError('building') ? 'true' : null"
+        [attr.aria-describedby]="showError('building') ? 'building-error' : null"
+      >
+        <legend><span class="step-number">1</span>{{ content.sections.rental }}&nbsp;*</legend>
+        <div class="building-cards">
           @for (option of options; track option.id) {
-            <label class="choice-card">
+            <label class="building-card">
               <input
                 type="radio"
                 name="building"
@@ -32,27 +37,73 @@
                 [value]="option.id"
                 [attr.value]="option.id"
               />
-              <span class="choice-card__text">
+              <app-photo
+                [src]="option.photo.src"
+                [alt]="option.photo.alt"
+                ratio="16 / 9"
+                sizes="(min-width: 64rem) 200px, (min-width: 37.5rem) calc((100vw - 120px) / 3), 7.5rem"
+                class="building-card__photo"
+              />
+              <span class="building-card__check" aria-hidden="true">
+                <app-icon name="check" [size]="18" [strokeWidth]="3" />
+              </span>
+              <span class="building-card__body">
                 <strong>{{ option.label }}</strong>
-                <span class="choice-card__description">{{ option.description }}</span>
-                <span class="choice-card__price">
-                  <span class="choice-card__amount">{{ formatEuro(option.amount) }}</span>
-                  {{ content.perDaypart }}
-                  @if (option.id === 'beide') {
-                    <span class="pill pill--amber"><app-copy [text]="savingLabel" /></span>
-                  }
+                <span class="building-card__description">{{ option.description }}</span>
+                <span class="building-card__price">
+                  <span class="building-card__amount">{{ formatEuro(cardRate(option.amount)) }}</span>
+                  {{ content.perDay }}
+                  <span
+                    class="building-card__rate"
+                    [class.building-card__rate--commercial]="commercial()"
+                    >{{ rateLabel() }}</span
+                  >
                 </span>
               </span>
             </label>
           }
         </div>
         @if (showError('building')) {
-          <p class="error">Kies het gebouw dat u wilt huren.</p>
+          <p id="building-error" class="error">{{ content.buildingError }}</p>
+        }
+      </fieldset>
+
+      <fieldset
+        role="radiogroup"
+        aria-required="true"
+        [attr.aria-invalid]="showError('groupType') ? 'true' : null"
+        [attr.aria-describedby]="showError('groupType') ? 'group-explainer group-error' : 'group-explainer'"
+      >
+        <legend><span class="step-number">2</span>{{ content.sections.group }}&nbsp;*</legend>
+        <div class="group-tiles">
+          @for (type of content.groupTypes; track type.value) {
+            <label class="group-tile">
+              <input
+                type="radio"
+                name="groupType"
+                formControlName="groupType"
+                [value]="type.value"
+                [attr.value]="type.value"
+              />
+              <span class="group-tile__text">
+                <strong>{{ type.label }}</strong>
+                <span
+                  class="group-tile__tag"
+                  [class.group-tile__tag--commercial]="type.commercial"
+                  >{{ type.commercial ? content.commercialTag : content.nonCommercialTag }}</span
+                >
+              </span>
+            </label>
+          }
+        </div>
+        <p id="group-explainer" class="hint group-explainer">{{ content.groupExplainer }}</p>
+        @if (showError('groupType')) {
+          <p id="group-error" class="error">{{ content.groupTypeError }}</p>
         }
       </fieldset>
 
       <fieldset>
-        <legend><span class="step-number">2</span>{{ content.sections.when }}</legend>
+        <legend><span class="step-number">3</span>{{ content.sections.when }}</legend>
         <div class="field when__date">
           <label for="date">Datum *</label>
           <input
@@ -103,25 +154,8 @@
       </fieldset>
 
       <fieldset>
-        <legend><span class="step-number">3</span>{{ content.sections.group }}</legend>
+        <legend><span class="step-number">4</span>{{ content.sections.details }}</legend>
         <div class="form">
-          <div class="field">
-            <label for="groupType">Type groep *</label>
-            <select
-              id="groupType"
-              formControlName="groupType"
-              [attr.aria-invalid]="showError('groupType')"
-            >
-              <option value="" disabled>Maak een keuze</option>
-              @for (type of content.groupTypes; track type.value) {
-                <option [value]="type.value">{{ type.label }}</option>
-              }
-            </select>
-            @if (showError('groupType')) {
-              <p class="error">Kies het type groep.</p>
-            }
-          </div>
-
           <div class="field">
             <label for="guests"
               >Aantal personen * <span class="optional">(max. {{ capacity }})</span></label
@@ -143,12 +177,7 @@
               <p class="error">Vul een aantal in tussen 1 en {{ capacity }}.</p>
             }
           </div>
-        </div>
-      </fieldset>
 
-      <fieldset>
-        <legend><span class="step-number">4</span>{{ content.sections.details }}</legend>
-        <div class="form">
           <div class="field">
             <label for="name">Naam *</label>
             <input
@@ -253,12 +282,7 @@
             <p>{{ headerLine() }}</p>
           </div>
           <div class="price-card__body">
-            <app-price-breakdown
-              [quote]="price()"
-              [upgrade]="upgrade()"
-              [emptyHint]="emptyHint()"
-              (bundle)="chooseBundle()"
-            />
+            <app-price-breakdown [quote]="price()" [emptyHint]="emptyHint()" />
           </div>
         </section>
         <app-payment-timeline [rent]="price()?.rent ?? null" [cancelBy]="cancelBy()" />
@@ -281,7 +305,8 @@
         <strong class="total-bar__amount">{{ bar ? formatEuro(bar.rent, true) : '€ –' }}</strong>
         <span class="total-bar__note">
           @if (bar) {
-            {{ countLabel(bar.count) }} · {{ content.price.barIncludedNote }}
+            {{ bar.commercial ? content.price.commercialBadge : content.price.nonCommercialBadge }} ·
+            {{ content.price.barIncludedNote }}
           } @else {
             {{ content.price.nothingChosen }}
           }
@@ -322,12 +347,7 @@
         <app-icon name="close" [size]="20" [strokeWidth]="2.2" />
       </button>
     </div>
-    <app-price-breakdown
-      [quote]="price()"
-      [upgrade]="upgrade()"
-      [emptyHint]="emptyHint()"
-      (bundle)="chooseBundle()"
-    />
+    <app-price-breakdown [quote]="price()" [emptyHint]="emptyHint()" />
     <app-payment-timeline [rent]="price()?.rent ?? null" [cancelBy]="cancelBy()" />
   </div>
 </dialog>

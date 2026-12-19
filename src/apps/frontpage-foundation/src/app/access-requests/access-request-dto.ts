@@ -60,6 +60,7 @@ export type AccessRequestDto = {
   readonly start: string;
   readonly end: string;
   readonly reason: string;
+  readonly category?: string | null;
   readonly status: 'pending' | 'approved' | 'rejected';
   readonly submittedAt: string;
   /** The latest decision; missing while the request is pending. */

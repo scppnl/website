@@ -1,0 +1,143 @@
+<header class="intro">
+  <p class="eyebrow">Toegangsaanvragen</p>
+  <h1>Toegangsbeleid</h1>
+</header>
+
+@if (!authorized()) {
+  <p class="alert alert--error" role="alert">Je hebt geen toegang tot het toegangsbeleid.</p>
+  <a class="btn btn--outline" routerLink="/beheer">Terug naar beheer</a>
+} @else {
+  <ng-template #categoryName let-name>
+    @for (part of name.split('/'); track $index) {
+      <span [textContent]="$last ? part : part + '/'"></span>
+      @if (!$last) {
+        <wbr />
+      }
+    }
+  </ng-template>
+  <p class="notice">
+    <strong>Proefversie</strong>
+    Je wijzigingen worden bewaard in dit browsertabblad en hebben geen effect op echte aanvragen.
+  </p>
+  @if (store.storageUnavailable()) {
+    <p class="alert alert--error" role="status">
+      Opslag is niet beschikbaar. Wijzigingen blijven open tot je de pagina vernieuwt of sluit.
+    </p>
+  }
+  <div class="policy-layout">
+    <aside class="categories" aria-label="Categorieën en algemene regels">
+      <div class="category-cards" role="group" aria-label="Aanvraagcategorieën">
+        @for (id of categories; track id) {
+          <button
+            type="button"
+            class="category"
+            [attr.aria-pressed]="category() === id"
+            [attr.aria-describedby]="categoryStatuses().get(id)?.id"
+            (click)="select(id)"
+          >
+            <app-icon [name]="definitions[id].icon" [size]="20" />
+            <strong>
+              <ng-container
+                *ngTemplateOutlet="categoryName; context: { $implicit: definitions[id].label }"
+              />
+            </strong>
+          </button>
+        }
+      </div>
+      @if (statusOverview().length) {
+        <section class="status-overview" aria-labelledby="policy-status-title">
+          <p class="eyebrow" id="policy-status-title">Regelstatus per categorie</p>
+          <dl>
+            @for (status of statusOverview(); track status.id) {
+              <div>
+                <dt [id]="status.id">{{ status.label }}</dt>
+                <dd>{{ status.names.join(', ') }}</dd>
+              </div>
+            }
+          </dl>
+        </section>
+      }
+      <div class="shared-rules">
+        <p class="eyebrow">Voor alle categorieën</p>
+        <p>Tijdens verhuur en in het uur ervoor en erna kan niemand een aanvraag indienen.</p>
+        <p>
+          Tussen 22:00 en 08:00 beslist een beheerder, tenzij de stichting de tussenliggende nachten
+          van een kamp toestaat.
+        </p>
+      </div>
+    </aside>
+    <section class="policy-card" aria-labelledby="policy-category">
+      <div class="policy-heading">
+        <label class="field mobile-category">
+          <span id="policy-category-label">Categorie</span>
+          <span class="category-picker">
+            <select
+              #categoryPicker
+              aria-labelledby="policy-category-label"
+              aria-describedby="policy-summary"
+              (change)="select(categoryPicker.value)"
+            >
+              @for (id of categories; track id) {
+                <option
+                  [value]="id"
+                  [selected]="id === category()"
+                  [attr.aria-describedby]="categoryStatuses().get(id)?.id"
+                >
+                  {{ definitions[id].label }}
+                </option>
+              }
+            </select>
+            <span class="category-picker-value" aria-hidden="true">
+              <span>
+                <ng-container
+                  *ngTemplateOutlet="
+                    categoryName;
+                    context: { $implicit: definitions[category()].label }
+                  "
+                />
+              </span>
+              <app-icon name="chevron-down" [size]="20" [strokeWidth]="2.2" />
+            </span>
+          </span>
+        </label>
+        <h2 id="policy-category">{{ definitions[category()].label }}</h2>
+        <p id="policy-summary" class="policy-summary">{{ summary() }}</p>
+      </div>
+      <div class="switch" role="group" aria-label="Weergave">
+        <button
+          type="button"
+          [attr.aria-pressed]="view() === 'rules'"
+          aria-controls="policy-rules"
+          (click)="view.set('rules')"
+        >
+          Regels
+        </button>
+        <button
+          type="button"
+          [attr.aria-pressed]="view() === 'simulation'"
+          aria-controls="policy-simulation"
+          (click)="view.set('simulation')"
+        >
+          Proefaanvraag
+        </button>
+      </div>
+      @for (id of [category()]; track id) {
+        <div id="policy-rules" [hidden]="view() !== 'rules'">
+          <app-access-policy-editor
+            [category]="id"
+            [policy]="store.policies()[id]"
+            [groups]="store.groups()"
+            (policyChange)="save(id, $event)"
+          />
+        </div>
+      }
+      <div id="policy-simulation" [hidden]="view() !== 'simulation'">
+        <app-access-policy-simulator
+          [category]="category()"
+          [policy]="store.policies()[category()]"
+          [groups]="store.groups()"
+        />
+      </div>
+    </section>
+  </div>
+}

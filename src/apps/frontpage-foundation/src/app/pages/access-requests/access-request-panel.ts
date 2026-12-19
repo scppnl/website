@@ -1,3 +1,4 @@
+import { categoryLabel } from '../../lock-access/access-request-category';
 import { Location } from '@angular/common';
 import {
   afterRenderEffect,
@@ -109,6 +110,10 @@ const MAX_TIMER_MS = 2 ** 31 - 1;
         <div>
           <dt>Duur</dt>
           <dd class="facts__plain">{{ length() }}</dd>
+        </div>
+        <div>
+          <dt>Categorie</dt>
+          <dd class="facts__plain">{{ categoryLabel(request().category) }}</dd>
         </div>
         <div>
           <dt>Reden</dt>
@@ -292,6 +297,7 @@ const MAX_TIMER_MS = 2 ** 31 - 1;
   `,
 })
 export class AccessRequestPanel {
+  protected readonly categoryLabel = categoryLabel;
   readonly request = input.required<AccessRequest>();
   /** The person's other open requests. */
   readonly siblings = input<readonly SeriesMember[]>([]);

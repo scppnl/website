@@ -1,0 +1,135 @@
+.categories legend {
+  float: left;
+  margin-bottom: 0.75rem;
+}
+
+.categories__hint {
+  float: right;
+  margin-bottom: 0.75rem;
+}
+
+.categories__list {
+  clear: both;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20.25rem), 1fr));
+  gap: 0.625rem 0.75rem;
+}
+
+.category {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 3rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.6875rem;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.35;
+  cursor: pointer;
+
+  app-icon {
+    color: var(--color-primary);
+  }
+
+  input {
+    flex-shrink: 0;
+    width: 1.25rem;
+    height: 1.25rem;
+    margin: 0 0 0 auto;
+    accent-color: var(--color-primary);
+  }
+
+  &:hover {
+    border-color: var(--color-primary);
+  }
+
+  &:has(input:checked) {
+    border-color: var(--color-primary);
+    box-shadow: inset 0 0 0 1px var(--color-primary);
+    background: var(--color-tint);
+    color: var(--color-primary-dark);
+    font-weight: 700;
+  }
+}
+
+.request__divider {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.request {
+  container-type: inline-size;
+}
+
+.period[hidden] {
+  display: none;
+}
+
+.period__pair {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
+  gap: 0.75rem;
+
+  &--camp {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.period__inputs {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(7rem, 1fr);
+  gap: 0.625rem;
+  align-content: start;
+
+  .field {
+    font-size: 0.9375rem;
+    font-weight: 700;
+  }
+
+  input {
+    font-size: 1rem;
+    font-weight: 600;
+    padding-inline: 0.625rem;
+    color: var(--color-text);
+  }
+
+  .error,
+  .end-midnight-hint {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+}
+
+.period__pair:not(.period__pair--camp) #field-end {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@container (max-width: 39rem) {
+  .period__pair--camp {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container (max-width: 32rem) {
+  .period__pair:not(.period__pair--camp) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    #field-start {
+      display: contents;
+      .period__date {
+        grid-column: 1 / -1;
+      }
+      .error {
+        grid-row: 3;
+      }
+    }
+  }
+}
+
+@container (max-width: 17rem) {
+  .period__pair--camp .period__inputs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

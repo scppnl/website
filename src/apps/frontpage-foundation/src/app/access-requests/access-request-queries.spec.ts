@@ -46,6 +46,17 @@ describe('access request queries', () => {
     expect(filterRequests(requests, { ...all, query: 'bestaat niet' })).toEqual([]);
   });
 
+  it('matches recorded categories and omits the missing-category label from search', () => {
+    const fixtures = [
+      { ...byId('m1'), reason: 'Controle van de sleutels.' },
+      { ...byId('m2'), category: 'ophalen-uitleen-materiaal' },
+      { ...byId('m3'), category: 'nieuw-programma', reason: 'Controle van de sleutels.' },
+    ];
+    expect(ids(filterRequests(fixtures, { ...all, query: 'op' }))).toEqual(['m2']);
+    expect(ids(filterRequests(fixtures, { ...all, query: 'nieuw-programma' }))).toEqual(['m3']);
+    expect(filterRequests(fixtures, { ...all, query: 'Niet opgegeven' })).toEqual([]);
+  });
+
   it('filters on a lock and combines it with the status', () => {
     expect(
       ids(filterRequests(requests, { tab: 'pending', query: '', lock: 'Voordeur grote gebouw' })),

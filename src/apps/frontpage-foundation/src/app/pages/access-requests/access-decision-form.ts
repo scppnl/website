@@ -1,3 +1,4 @@
+import { categoryLabel } from '../../lock-access/access-request-category';
 import {
   afterNextRender,
   Component,
@@ -199,7 +200,10 @@ function decisionRules(group: AbstractControl): ValidationErrors | null {
           <ul>
             @for (member of members(); track member.request.id) {
               <li class="series__item">
-                <span>{{ period(member.request) }} · {{ member.request.reason }}</span>
+                <span
+                  >{{ period(member.request) }} · {{ categoryLabel(member.request.category) }} ·
+                  {{ member.request.reason }}</span
+                >
                 <span class="series__locks">
                   <app-icon name="lock" [size]="14" [strokeWidth]="2.2" />
                   {{ locks(member.request) }}
@@ -300,6 +304,7 @@ function decisionRules(group: AbstractControl): ValidationErrors | null {
   `,
 })
 export class AccessDecisionForm {
+  protected readonly categoryLabel = categoryLabel;
   readonly request = input.required<AccessRequest>();
   /** The person's other open requests, which the decision can be applied to as well. */
   readonly siblings = input<readonly SeriesMember[]>([]);

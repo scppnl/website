@@ -60,7 +60,7 @@ internal sealed class AccessTestHost : IAsyncDisposable
 
     /// <summary>A submission starting at <paramref name="start"/>, as the frontend sends it (UTC, with a <c>Z</c>).</summary>
     internal static string SubmitJson(DateTimeOffset start, TimeSpan duration, string reason = Reason) =>
-        $$"""{"locks":["voordeur-grote-gebouw","magazijn-buitendeur"],"start":"{{Instant(start)}}","end":"{{Instant(start + duration)}}","reason":"{{reason}}"}""";
+        $$"""{"category":"kamp","locks":["voordeur-grote-gebouw","magazijn-buitendeur"],"start":"{{Instant(start)}}","end":"{{Instant(start + duration)}}","reason":"{{reason}}"}""";
 
     internal static string Instant(DateTimeOffset value) => value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture);
 

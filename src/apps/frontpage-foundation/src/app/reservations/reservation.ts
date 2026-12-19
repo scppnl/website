@@ -1,8 +1,9 @@
-import type { BuildingChoice, DaypartId } from '../booking/booking-request';
+import type { DaypartId } from '../booking/booking-request';
+import type { StoredBuilding } from '../content/site-content';
 import type { ReservationWebKey } from './reservation-web-key';
 import type { GroupType } from '../booking/booking-request';
 
-export type { BuildingChoice, DaypartId, GroupType };
+export type { DaypartId, GroupType, StoredBuilding };
 
 /** Where a reservation stands. Only `approved` and `completed` hold their dayparts. */
 export type ReservationStatus = 'requested' | 'approved' | 'completed' | 'rejected' | 'cancelled';
@@ -67,7 +68,8 @@ export interface Reservation {
   readonly status: ReservationStatus;
   readonly source: ReservationSource;
   readonly renter: ReservationRenter;
-  readonly building: BuildingChoice;
+  /** `beide` and `terrein` can only come from reservations made before the rates changed. */
+  readonly building: StoredBuilding;
   readonly groupType: GroupType;
   /** `yyyy-MM-dd`, the rental day. */
   readonly date: string;
@@ -96,7 +98,8 @@ export interface ReservationDetails {
   readonly organisation: string;
   readonly email: string;
   readonly phone: string;
-  readonly building: BuildingChoice;
+  /** `beide` and `terrein` can only come from reservations made before the rates changed. */
+  readonly building: StoredBuilding;
   readonly groupType: GroupType;
   readonly date: string;
   readonly dayparts: readonly DaypartId[];

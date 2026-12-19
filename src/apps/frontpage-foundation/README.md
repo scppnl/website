@@ -216,6 +216,27 @@ The page says what the API answers:
   (`PUT .../lock-access`), also when a lock has no record yet. A decision is only mailed once the access
   stands. For a series, the message lists the requests that need another try next to those not saved.
 
+### Toegangsbeleid
+
+Managers with `access-requests.manage` can open **Toegangsbeleid** from the management
+menu at `/beheer/toegangsaanvragen?weergave=beleid`. The existing sign-in flow returns
+signed-out visitors to the access request list. The policy view can be reopened from
+the menu after sign-in.
+
+The six category names and the available locks come from the request form. Each
+category has its own draft rules. Drafts are stored in the signed-in manager's
+browser tab and cleared when they sign out or switch accounts.
+
+**Proefaanvraag** uses example group membership, previous approvals and rental
+overlap. The start of the access period determines which calendar month's
+approvals to enter. The camp example runs from Friday at 18:00 to Sunday at 12:00.
+Camp limits range from one to 96 hours in one-hour increments. Overnight approval
+requires explicit selection. Rental overlap makes submission impossible in the
+simulator regardless of the category's mode.
+
+The prototype evaluates policies locally. Actual access decisions continue through
+the existing management workflow.
+
 ## Turnstile protection
 
 Contact submissions require a current Turnstile token. Set the public site key

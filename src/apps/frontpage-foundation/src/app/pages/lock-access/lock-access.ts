@@ -17,6 +17,14 @@ import {
   BoldUserNotFoundError,
   PeriodReservedError,
 } from '../../access-requests/access-request-errors';
+import { apiFieldErrors } from '../../api/api-response';
+import {
+  ACCESS_REQUEST_CATEGORIES,
+  AccessRequestCategory,
+  categoryLabel,
+  isSaturday,
+} from '../../lock-access/access-request-category';
+import { SaturdayPicker } from './saturday-picker';
 import { currentDate } from '../../../current-date';
 import { AUTH_API_BASE_URL } from '../../auth/auth-api-config';
 import { signInUrl } from '../../auth/sign-in-url';
@@ -50,11 +58,12 @@ import { Icon } from '../../shared/icon/icon';
 
 type SubmitStatus =
   'idle' | 'submitting' | 'success' | 'error' | 'session-expired' | 'bold-user-not-found';
-type FieldKey = 'locks' | 'start' | 'end' | 'period' | 'reason';
+type FieldKey = 'category' | 'locks' | 'start' | 'end' | 'period' | 'reason';
 type BlockedState = 'loading' | 'ready' | 'failed';
 type Errors = Partial<Record<FieldKey, string>>;
 
 interface FormValue {
+  readonly category: AccessRequestCategory | '';
   readonly locks: Readonly<Record<LockId, boolean>>;
   readonly period: {
     readonly startDate: string;
@@ -66,6 +75,7 @@ interface FormValue {
 }
 
 interface SentRequest {
+  readonly category: string;
   readonly locks: string;
   readonly start: string;
   readonly end: string;
@@ -74,15 +84,16 @@ interface SentRequest {
 }
 
 /** The error summary lists problems in the order the fields appear on the page. */
-const FIELD_ORDER: readonly FieldKey[] = ['locks', 'start', 'end', 'period', 'reason'];
+const FIELD_ORDER: readonly FieldKey[] = ['category', 'start', 'end', 'period', 'locks', 'reason'];
 
 /** How far ahead the blocked periods are loaded before the member has picked a period. */
 const BLOCKED_MONTHS_AHEAD = 3;
+const MAX_AHEAD_MS = 730 * 86_400_000;
 
 @Component({
   selector: 'app-lock-access',
-  imports: [ReactiveFormsModule, RouterLink, MemberBar, Icon],
-  styleUrl: './lock-access.scss',
+  imports: [ReactiveFormsModule, RouterLink, MemberBar, Icon, SaturdayPicker],
+  styleUrls: ['./lock-access.scss', './lock-access-fields.scss'],
   templateUrl: './lock-access.html',
 })
 export class LockAccess {
@@ -92,6 +103,7 @@ export class LockAccess {
   private readonly injector = inject(Injector);
 
   protected readonly content = lockAccessPage;
+  protected readonly categories = Object.entries(ACCESS_REQUEST_CATEGORIES);
   /**
    * Signing in again is a full page load, which would empty the form, so the link opens a new tab and
    * the visitor presses the button again here. `null` while no auth API is configured.
@@ -101,6 +113,23 @@ export class LockAccess {
   });
   /** Prerendered with the build's date, then the clubhouse date in the browser. */
   protected readonly minDate = signal(currentDate()().today);
+  protected readonly maxDate = signal('');
+  protected readonly camp = computed(() => this.value().category === 'kamp');
+  protected readonly saturday = computed(() => this.value().category === 'draaidag');
+  protected readonly startDate = computed(() => this.value().period.startDate);
+  protected readonly category = computed(() => this.value().category);
+
+  /** The visible fields define the requested period. A hidden end date can never affect it. */
+  private static effectivePeriod({ category, period }: FormValue): FormValue['period'] {
+    if (category === 'kamp') return period;
+
+    const { startDate, endTime } = period;
+    const endDate =
+      startDate && (endTime === '00:00' || endTime === '00:00:00')
+        ? addDays(startDate, 1)
+        : startDate;
+    return { ...period, endDate };
+  }
   /**
    * The form only shows in the browser. The page is prerendered for everybody, and the route guard
    * only lets signed-in members reach it once it runs there, so the prerendered page holds no form.
@@ -124,7 +153,7 @@ export class LockAccess {
    * overlap it, never the whole schedule. `null` while the period is free, not yet filled in, or the clubhouse is not rented in it.
    */
   protected readonly reservedWarning = computed(() => {
-    const { period } = this.value();
+    const period = LockAccess.effectivePeriod(this.value());
     const start = clubhouseInstant(period.startDate, period.startTime);
     const end = clubhouseInstant(period.endDate, period.endTime);
     if (!start || !end || end <= start) {
@@ -142,7 +171,11 @@ export class LockAccess {
   protected readonly overlapCount = computed(() => {
     const count = this.reservedWarning()?.lines.length ?? 0;
     const { overlapsOne, overlapsMany } = this.content.blocked;
-    return count === 0 ? '' : count === 1 ? overlapsOne : overlapsMany.replace('{count}', String(count));
+    return count === 0
+      ? ''
+      : count === 1
+        ? overlapsOne
+        : overlapsMany.replace('{count}', String(count));
   });
   /** The last clubhouse day the blocked periods cover, or the one being loaded; `''` before the first load. */
   private loadedTo = '';
@@ -163,7 +196,9 @@ export class LockAccess {
   /** The alert about a submit that failed; only one of them is shown at a time. */
   private readonly failure = viewChild<ElementRef<HTMLElement>>('failure');
 
+  private readonly serverErrors = signal<Errors>({});
   protected readonly form = this.fb.group({
+    category: this.fb.control<AccessRequestCategory | ''>(''),
     locks: this.fb.group(
       Object.fromEntries(
         this.content.locks.map((lock) => [lock.id, this.fb.control(false)]),
@@ -193,7 +228,7 @@ export class LockAccess {
 
   /** Shown once both ends are valid and in the right order. */
   protected readonly summaryLine = computed(() => {
-    const { startDate, startTime, endDate, endTime } = this.value().period;
+    const { startDate, startTime, endDate, endTime } = LockAccess.effectivePeriod(this.value());
     const [start, end] = [
       clubhouseInstant(startDate, startTime),
       clubhouseInstant(endDate, endTime),
@@ -208,7 +243,7 @@ export class LockAccess {
 
   /** Warns while the period has access after 22:00, so the reason can explain it before the form is sent. */
   protected readonly lateAccess = computed(() => {
-    const { startDate, startTime, endDate, endTime } = this.value().period;
+    const { startDate, startTime, endDate, endTime } = LockAccess.effectivePeriod(this.value());
     return runsPastLateHour(startDate, startTime, endDate, endTime);
   });
 
@@ -218,7 +253,7 @@ export class LockAccess {
 
   protected readonly errors = computed<Errors>(() => {
     this.attempt();
-    return this.submitted() ? this.validate(this.value()) : {};
+    return this.submitted() ? { ...this.validate(this.value()), ...this.serverErrors() } : {};
   });
 
   protected readonly errorList = computed(() => {
@@ -237,25 +272,39 @@ export class LockAccess {
   });
 
   constructor() {
-    // A period can only end after it starts, so the end date follows the start date.
+    // Keep an explicitly selected camp end date while it is still compatible with the start.
     const { startDate, endDate } = this.form.controls.period.controls;
     const subscription = startDate.valueChanges.subscribe((date) => {
-      if (date && (!endDate.value || endDate.value < date)) {
-        endDate.setValue(date);
+      if (
+        this.form.controls.category.value === 'kamp' &&
+        date &&
+        endDate.value &&
+        endDate.value < date
+      ) {
+        endDate.setValue('', { emitEvent: false });
       }
     });
     // A period that reaches past the blocked periods loaded so far needs the ones after them too, and a refusal only counts for
     // the period it was given for: the clubhouse may be free again by the time the member comes back to it.
-    const reach = this.form.controls.period.valueChanges.subscribe(() => {
+    const categoryChange = this.form.controls.category.valueChanges.subscribe((category) => {
+      if (category !== 'kamp') endDate.setValue('', { emitEvent: false });
+      if (category === 'draaidag' && !isSaturday(startDate.value)) {
+        startDate.setValue('', { emitEvent: false });
+      }
+    });
+    const reach = this.form.valueChanges.subscribe(() => {
+      this.serverErrors.set({});
       this.forgetRefusalOfAnotherPeriod();
       this.loadBlockedFor();
     });
     inject(DestroyRef).onDestroy(() => {
       subscription.unsubscribe();
+      categoryChange.unsubscribe();
       reach.unsubscribe();
     });
     afterNextRender(() => {
       this.minDate.set(clubhouseNow().date);
+      this.maxDate.set(clubhouseNow(Date.now() + MAX_AHEAD_MS).date);
       this.ready.set(true);
       void this.loadBlocked(addMonths(clubhouseNow().date, BLOCKED_MONTHS_AHEAD));
     });
@@ -288,14 +337,17 @@ export class LockAccess {
   /** The refusal protects the period it was given for, as long as the form holds it unchanged. */
   private forgetRefusalOfAnotherPeriod(): void {
     const refused = this.refusedPeriod();
-    if (refused !== null && refused !== LockAccess.periodKey(this.form.getRawValue().period)) {
+    if (
+      refused !== null &&
+      refused !== LockAccess.periodKey(LockAccess.effectivePeriod(this.form.getRawValue()))
+    ) {
       this.refusedPeriod.set(null);
     }
   }
 
   /** Extends the blocked periods when the chosen period ends after the last day they cover. */
   private loadBlockedFor(): void {
-    const { endDate, endTime } = this.form.getRawValue().period;
+    const { endDate, endTime } = LockAccess.effectivePeriod(this.form.getRawValue());
     if (
       this.blockedState() === 'failed' ||
       this.loadedTo === '' ||
@@ -321,15 +373,40 @@ export class LockAccess {
   private validate(value: FormValue): Errors {
     const errors: Errors = {};
     const messages = this.content.errors;
-    const { locks, period, reason } = value;
+    const { category, locks, reason } = value;
+    const period = LockAccess.effectivePeriod(value);
     const start = clubhouseInstant(period.startDate, period.startTime);
     const end = clubhouseInstant(period.endDate, period.endTime);
 
     if (!this.content.locks.some((lock) => locks[lock.id])) {
       errors.locks = messages.locks;
     }
+    if (!category) {
+      errors.category = messages.category;
+    } else {
+      this.validatePeriod(category, period, start, end, errors);
+    }
+    if (
+      reason.trim().length < this.content.reasonMinLength ||
+      reason.trim().length > this.content.reasonMaxLength
+    ) {
+      errors.reason = messages.reason;
+    }
+    return errors;
+  }
+
+  private validatePeriod(
+    category: AccessRequestCategory,
+    period: FormValue['period'],
+    start: Date | null,
+    end: Date | null,
+    errors: Errors,
+  ): void {
+    const messages = this.content.errors;
     if (!start) {
       errors.start = messages.startMissing;
+    } else if (category === 'draaidag' && !isSaturday(period.startDate)) {
+      errors.start = messages.saturday;
     } else if (start.getTime() < Date.now()) {
       errors.start = messages.startPast;
     } else if (isAmbiguousClubhouseTime(period.startDate, period.startTime)) {
@@ -339,6 +416,8 @@ export class LockAccess {
       errors.end = messages.endMissing;
     } else if (start && end <= start) {
       errors.end = messages.endBeforeStart;
+    } else if (end.getTime() > Date.now() + MAX_AHEAD_MS) {
+      errors.end = messages.endTooFar;
     } else if (isAmbiguousClubhouseTime(period.endDate, period.endTime)) {
       errors.end = messages.endAmbiguous;
     }
@@ -352,10 +431,10 @@ export class LockAccess {
     ) {
       errors.period = messages.periodReserved;
     }
-    if (reason.trim().length < this.content.reasonMinLength) {
-      errors.reason = messages.reason;
-    }
-    return errors;
+  }
+
+  protected pickSaturday(date: string): void {
+    this.form.controls.period.controls.startDate.setValue(date);
   }
 
   protected toggleAll(): void {
@@ -373,7 +452,9 @@ export class LockAccess {
     event.preventDefault();
     const group = document.getElementById(id);
     // The blocked periods hold no input: the group itself takes the focus.
-    (group?.querySelector<HTMLElement>('input, textarea') ?? group)?.focus();
+    (
+      group?.querySelector<HTMLElement>('input, textarea, app-saturday-picker > button') ?? group
+    )?.focus();
   }
 
   protected async submit(): Promise<void> {
@@ -388,9 +469,9 @@ export class LockAccess {
     }
 
     const { request, local } = this.toRequest();
-    const period = LockAccess.periodKey(this.form.getRawValue().period);
+    const period = LockAccess.periodKey(LockAccess.effectivePeriod(this.form.getRawValue()));
     this.status.set('submitting');
-    this.form.disable();
+    this.form.disable({ emitEvent: false });
     try {
       await this.service.submit(request);
     } catch (error) {
@@ -423,6 +504,26 @@ export class LockAccess {
 
   /** Shows why the submit failed and moves focus to it: the button is below the form, where the message would go unseen. */
   private fail(error: unknown): void {
+    const fields = apiFieldErrors(error);
+    const messages: Errors = {
+      category: this.content.errors.category,
+      locks: this.content.errors.locks,
+      reason: this.content.errors.reason,
+      start: this.content.errors.checkStart,
+      end: this.content.errors.checkEnd,
+    };
+    const errors = Object.fromEntries(
+      FIELD_ORDER.filter((key) => fields[key]?.length && messages[key]).map((key) => [
+        key,
+        messages[key],
+      ]),
+    );
+    if (Object.keys(errors).length > 0) {
+      this.serverErrors.set(errors);
+      this.status.set('idle');
+      afterNextRender(() => this.summary()?.nativeElement.focus(), { injector: this.injector });
+      return;
+    }
     if (error instanceof BoldUserNotFoundError) {
       this.rejectedEmail.set(error.email);
       this.status.set('bold-user-not-found');
@@ -456,11 +557,15 @@ export class LockAccess {
    * typed, which the confirmation shows. The form was validated, so both ends are real times.
    */
   private toRequest(): { request: LockAccessRequest; local: { start: string; end: string } } {
-    const { period, reason } = this.form.getRawValue();
+    const value = this.form.getRawValue();
+    const { category, reason } = value;
+    if (!category) throw new Error('A category is required before submitting.');
+    const period = LockAccess.effectivePeriod(value);
     const instant = (date: string, time: string) =>
       (clubhouseInstant(date, time) ?? new Date(Number.NaN)).toISOString();
     return {
       request: {
+        category,
         locks: this.chosenLocks().map((lock) => lock.id),
         start: instant(period.startDate, period.startTime),
         end: instant(period.endDate, period.endTime),
@@ -480,6 +585,7 @@ export class LockAccess {
       return `${formatDay(date, true)}, ${time}`;
     };
     return {
+      category: categoryLabel(request.category),
       locks: request.locks
         .map((id) => this.content.locks.find((lock) => lock.id === id)?.name ?? id)
         .join(', '),

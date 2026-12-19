@@ -249,7 +249,7 @@ describe('foundation /beheer navigation and landing', () => {
   it('links the access requests for the people who manage them', async () => {
     const { element } = await visit('/beheer/toegangsaanvragen', 'signed-in', [access]);
 
-    expect(links(element)).toEqual(['Toegangsaanvragen', 'Naar de website']);
+    expect(links(element)).toEqual(['Toegangsaanvragen', 'Toegangsbeleid', 'Naar de website']);
   });
 
   it('links the reservations for the rental team, and not the access requests', async () => {
@@ -262,7 +262,12 @@ describe('foundation /beheer navigation and landing', () => {
   it('links both pages for someone who manages both', async () => {
     const { element } = await visit('/beheer/toegangsaanvragen', 'signed-in', [access, bookings]);
 
-    expect(links(element)).toEqual(['Toegangsaanvragen', 'Reserveringen', 'Naar de website']);
+    expect(links(element)).toEqual([
+      'Toegangsaanvragen',
+      'Toegangsbeleid',
+      'Reserveringen',
+      'Naar de website',
+    ]);
   });
 
   it('links neither page for someone who manages nothing', async () => {
@@ -307,4 +312,3 @@ describe('foundation /beheer navigation and landing', () => {
     expect(element.querySelector('a.brand')?.getAttribute('href')).toBe('/beheer');
   });
 });
-

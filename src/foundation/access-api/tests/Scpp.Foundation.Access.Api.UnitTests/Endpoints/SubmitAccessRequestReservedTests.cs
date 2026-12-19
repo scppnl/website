@@ -127,7 +127,7 @@ public sealed class SubmitAccessRequestReservedTests
     {
         await using var host = await AccessTestHost.StartAsync();
         host.Slots.Hold(Start.AddHours(-1), Start.AddHours(4));
-        var oneLock = $$"""{"locks":["magazijn-buitendeur"],"start":"{{AccessTestHost.Instant(Start)}}","end":"{{AccessTestHost.Instant(Start + Duration)}}","reason":"{{AccessTestHost.Reason}}"}""";
+        var oneLock = $$"""{"category":"kamp","locks":["magazijn-buitendeur"],"start":"{{AccessTestHost.Instant(Start)}}","end":"{{AccessTestHost.Instant(Start + Duration)}}","reason":"{{AccessTestHost.Reason}}"}""";
 
         using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access/requests", TestTokens.Valid(), oneLock);
 
@@ -139,7 +139,7 @@ public sealed class SubmitAccessRequestReservedTests
     {
         await using var host = await AccessTestHost.StartAsync();
         host.Slots.Hold(Start.AddHours(-1), Start.AddHours(4));
-        var past = $$"""{"locks":[],"start":"{{AccessTestHost.Instant(Start)}}","end":"{{AccessTestHost.Instant(Start + Duration)}}","reason":"{{AccessTestHost.Reason}}"}""";
+        var past = $$"""{"category":"kamp","locks":[],"start":"{{AccessTestHost.Instant(Start)}}","end":"{{AccessTestHost.Instant(Start + Duration)}}","reason":"{{AccessTestHost.Reason}}"}""";
 
         using var response = await host.SendWithTokenAsync(HttpMethod.Post, "/access/requests", TestTokens.Valid(), past);
 

@@ -109,14 +109,15 @@
   display: flex;
   flex: 1 1 100%;
   align-items: center;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.375rem 0.75rem;
   min-width: 0;
   font-size: 0.9375rem;
   color: var(--color-muted);
 }
 
 .row__reason {
-  flex: 1 1 auto;
+  flex: 1 1 10rem;
   min-width: 0;
 }
 
@@ -136,4 +137,11 @@
   gap: 0.375rem;
   color: var(--color-primary-dark);
   font-weight: 700;
+}
+
+.row__category {
+  align-self: flex-start;
+  font-weight: 700;
+  color: var(--color-primary-dark);
+  overflow-wrap: anywhere;
 }

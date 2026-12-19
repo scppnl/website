@@ -24,6 +24,8 @@
               </div>
             </div>
             <dl class="sent__details">
+              <dt>Categorie</dt>
+              <dd>{{ done.category }}</dd>
               <dt>Sloten</dt>
               <dd>{{ done.locks }}</dd>
               <dt>Van</dt>
@@ -94,88 +96,117 @@
               </p>
             }
 
-            <fieldset id="field-locks" class="locks" aria-describedby="locks-hint">
-              <legend>Sloten</legend>
-              <button
-                type="button"
-                class="link-button locks__all"
-                [disabled]="status() === 'submitting'"
-                (click)="toggleAll()"
-              >
-                {{ allChosen() ? content.selectNone : content.selectAll }}
-              </button>
-              <p id="locks-hint" class="hint">{{ content.locksHint }}</p>
-              <div class="locks__list" formGroupName="locks">
-                @for (lock of content.locks; track lock.id) {
-                  <label class="lock" [class.lock--error]="errors().locks">
-                    <input type="checkbox" [formControlName]="lock.id" />
-                    <span class="lock__text">
-                      <strong>{{ lock.name }}</strong>
-                      <span>{{ lock.place }}</span>
-                    </span>
-                    <app-icon name="lock" [size]="20" [strokeWidth]="2" />
+            <fieldset id="field-category" class="categories" aria-describedby="category-error">
+              <legend>Categorie</legend>
+              <p class="categories__hint hint">Kies één categorie</p>
+              <div class="categories__list">
+                @for (option of categories; track option[0]) {
+                  <label class="category">
+                    <app-icon [name]="option[1].icon" [size]="20" />
+                    <span>{{ option[1].label }}</span>
+                    <input
+                      type="radio"
+                      formControlName="category"
+                      [value]="option[0]"
+                      [attr.value]="option[0]"
+                      required
+                      [attr.aria-invalid]="!!errors().category"
+                    />
                   </label>
                 }
               </div>
-              @if (errors().locks; as message) {
-                <p class="error">{{ message }}</p>
+              @if (errors().category; as message) {
+                <p id="category-error" class="error">{{ message }}</p>
               }
             </fieldset>
 
-            <div class="period" formGroupName="period">
-              <h2>{{ content.periodTitle }}</h2>
-              <p id="period-hint" class="hint">{{ content.periodHint }}</p>
-              <div class="period__pair">
-                <fieldset id="field-start" aria-describedby="period-hint">
-                  <legend>Van</legend>
-                  <div class="period__inputs">
-                    <label class="field">
-                      Startdatum
+            <div class="period" formGroupName="period" [hidden]="!category()">
+              <h2>{{ camp() ? 'Periode' : 'Datum en tijd' }}</h2>
+              @if (saturday()) {
+                <p id="saturday-rule" class="hint">
+                  Voor een draaidag kun je alleen een zaterdag kiezen.
+                </p>
+              }
+              <div class="period__pair" [class.period__pair--camp]="camp()">
+                <fieldset
+                  id="field-start"
+                  class="period__inputs"
+                  [attr.aria-label]="camp() ? 'Start' : 'Datum en starttijd'"
+                >
+                  <div class="field period__date">
+                    @if (saturday()) {
+                      <span id="saturday-label">Datum</span>
+                      <app-saturday-picker
+                        [value]="startDate()"
+                        [min]="minDate()"
+                        [max]="maxDate()"
+                        [invalid]="!!errors().start"
+                        [disabled]="status() === 'submitting'"
+                        (picked)="pickSaturday($event)"
+                      />
+                    } @else {
+                      <label for="start-date">{{ camp() ? 'Startdatum' : 'Datum' }}</label>
                       <input
+                        id="start-date"
                         type="date"
                         formControlName="startDate"
                         [min]="minDate()"
+                        [max]="maxDate()"
                         [attr.aria-invalid]="!!errors().start"
+                        [attr.aria-describedby]="errors().start ? 'start-error' : null"
                       />
-                    </label>
-                    <label class="field">
-                      Starttijd
-                      <input
-                        type="time"
-                        step="900"
-                        formControlName="startTime"
-                        [attr.aria-invalid]="!!errors().start"
-                      />
-                    </label>
+                    }
                   </div>
+                  <label class="field">
+                    Starttijd
+                    <input
+                      type="time"
+                      step="900"
+                      formControlName="startTime"
+                      [attr.aria-invalid]="!!errors().start"
+                      [attr.aria-describedby]="errors().start ? 'start-error' : null"
+                    />
+                  </label>
                   @if (errors().start; as message) {
-                    <p class="error">{{ message }}</p>
+                    <p id="start-error" class="error">{{ message }}</p>
                   }
                 </fieldset>
-                <fieldset id="field-end" aria-describedby="period-hint">
-                  <legend>Tot</legend>
-                  <div class="period__inputs">
+                <fieldset
+                  id="field-end"
+                  class="period__inputs"
+                  aria-label="Einde"
+                  [attr.aria-describedby]="camp() ? null : 'end-midnight-hint'"
+                >
+                  @if (camp()) {
                     <label class="field">
                       Einddatum
                       <input
                         type="date"
                         formControlName="endDate"
-                        [min]="minDate()"
+                        [min]="startDate() || minDate()"
+                        [max]="maxDate()"
                         [attr.aria-invalid]="!!errors().end"
+                        [attr.aria-describedby]="errors().end ? 'end-error' : null"
                       />
                     </label>
-                    <label class="field">
-                      Eindtijd
-                      <input
-                        type="time"
-                        step="900"
-                        formControlName="endTime"
-                        [attr.aria-invalid]="!!errors().end"
-                      />
-                    </label>
-                  </div>
+                  }
+                  <label class="field">
+                    Eindtijd
+                    <input
+                      type="time"
+                      step="900"
+                      formControlName="endTime"
+                      [attr.aria-invalid]="!!errors().end"
+                      [attr.aria-describedby]="errors().end ? 'end-error' : null"
+                    />
+                  </label>
+                  @if (!camp()) {
+                    <p id="end-midnight-hint" class="hint end-midnight-hint">
+                      {{ content.endMidnightHint }}
+                    </p>
+                  }
                   @if (errors().end; as message) {
-                    <p class="error">{{ message }}</p>
+                    <p id="end-error" class="error">{{ message }}</p>
                   }
                 </fieldset>
               </div>
@@ -209,7 +240,9 @@
                   <div>
                     <div class="blocked__region" role="status">
                       @if (warning) {
-                        <p id="blocked-title" class="reserved__title">{{ content.blocked.title }}</p>
+                        <p id="blocked-title" class="reserved__title">
+                          {{ content.blocked.title }}
+                        </p>
                         @if (overlapCount(); as count) {
                           <p>{{ count }}</p>
                         }
@@ -227,12 +260,46 @@
                     }
                   </div>
                 </div>
-                <!-- Only while the period is free to send: a refused period is not sent, whatever the list could not tell. -->
-                @if (blockedState() === 'failed' && !warning) {
-                  <p class="hint blocked__failed" role="status">{{ content.blocked.failed }}</p>
-                }
               </section>
             </div>
+            @if (blockedState() === 'failed' && !reservedWarning()) {
+              <p class="hint blocked__failed" role="status">{{ content.blocked.failed }}</p>
+            }
+            @if (!category()) {
+              <p class="period__prompt">
+                <app-icon name="info" [size]="20" />
+                Kies eerst een categorie om de datum en tijd in te vullen.
+              </p>
+            }
+
+            <hr class="request__divider" />
+            <fieldset id="field-locks" class="locks" aria-describedby="locks-hint">
+              <legend>Sloten</legend>
+              <button
+                type="button"
+                class="link-button locks__all"
+                [disabled]="status() === 'submitting'"
+                (click)="toggleAll()"
+              >
+                {{ allChosen() ? content.selectNone : content.selectAll }}
+              </button>
+              <p id="locks-hint" class="hint">{{ content.locksHint }}</p>
+              <div class="locks__list" formGroupName="locks">
+                @for (lock of content.locks; track lock.id) {
+                  <label class="lock" [class.lock--error]="errors().locks">
+                    <input type="checkbox" [formControlName]="lock.id" />
+                    <span class="lock__text">
+                      <strong>{{ lock.name }}</strong>
+                      <span>{{ lock.place }}</span>
+                    </span>
+                    <app-icon name="lock" [size]="20" [strokeWidth]="2" />
+                  </label>
+                }
+              </div>
+              @if (errors().locks; as message) {
+                <p class="error">{{ message }}</p>
+              }
+            </fieldset>
 
             <!-- The live region stays on the page and only its content comes and goes, so screen readers announce the warning. -->
             <div class="late-region" role="status">
