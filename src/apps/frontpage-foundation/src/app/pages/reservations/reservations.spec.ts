@@ -721,6 +721,59 @@ describe('foundation /beheer/reserveringen page', () => {
       expect($('#res-status')).toBeNull();
     });
 
+    it('offers the buildings that can be rented now, and not the outdoor area', async () => {
+      await render();
+      await startEdit();
+
+      const values = Array.from(page.querySelectorAll<HTMLOptionElement>('#res-building option')).map(
+        (option) => option.value,
+      );
+      expect(values).toEqual(['', 'groot', 'klein', 'beide']);
+    });
+
+    it('still shows an old reservation for the outdoor area, and saves it unchanged', async () => {
+      await render({
+        items: [reservation('r-anna', 'Anna de Vries', { date: '2027-03-13', building: 'terrein' })],
+      });
+      expect(text(rows()[0])).toContain('Alleen het buitenterrein');
+      await open('Anna');
+      expect(text($('app-reservation-panel'))).toContain('Alleen het buitenterrein');
+
+      await click(button('Gegevens wijzigen'));
+      const options = Array.from(
+        page.querySelectorAll<HTMLOptionElement>('#res-building option'),
+      ).map((option) => [option.value, option.textContent?.trim()]);
+      expect(options).toEqual([
+        ['', 'Kies…'],
+        ['groot', 'Groot gebouw'],
+        ['klein', 'Klein gebouw'],
+        ['beide', 'Beide gebouwen'],
+        ['terrein', 'Alleen het buitenterrein'],
+      ]);
+      expect($<HTMLSelectElement>('#res-building')!.value).toBe('terrein');
+
+      await type('#res-guests', '12');
+      await submit();
+
+      expect(service.editCalls).toHaveLength(1);
+      expect(service.editCalls[0].details).toMatchObject({ building: 'terrein', guests: 12 });
+      expect(toast()).toContain('De gegevens van Anna de Vries zijn gewijzigd.');
+    });
+
+    it('shows and saves a reservation for both buildings', async () => {
+      await render({
+        items: [reservation('r-anna', 'Anna de Vries', { date: '2027-03-13', building: 'beide' })],
+      });
+      await open('Anna');
+      expect(text($('app-reservation-panel'))).toContain('Beide gebouwen');
+
+      await click(button('Gegevens wijzigen'));
+      expect($<HTMLSelectElement>('#res-building')!.value).toBe('beide');
+      await submit();
+
+      expect(service.editCalls[0].details).toMatchObject({ building: 'beide' });
+    });
+
     it('replaces all details, naming the revision, and shows the result', async () => {
       await render();
       await startEdit();

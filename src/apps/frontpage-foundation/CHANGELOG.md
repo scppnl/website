@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.7] - 2026-12-19
+
+### Changed
+
+- Rent the large building for € 100 per day, the small building for € 75 and both buildings for € 150. Schools and companies pay the commercial rate of 50% more (€ 150, € 112,50 and € 225); families and other groups pay the normal rate. The price is per day: the dagdelen no longer change it, but still decide what is free. Renting the outdoor area on its own is no longer offered.
+- Redesign the Reserveren page: photo cards for the three buildings, group types as tiles that show whether they are commercial (the building cards show the rate of the chosen group, labelled normal or commercial), and a live price summary with the tariff, the day rate and the commercial surcharge. Choosing the group type now comes before the date. The building and group choices are marked as required for screen readers and keep a visible selection in Windows high contrast.
+- Show the per-day prices on Tarieven & info, with what a school or company pays for each building, and on the home page ("Vanaf € 75 per dag").
+- Management still shows and edits reservations for the outdoor area, and now offers both buildings again.
+- The booking API is unchanged.
+
 ## [1.2.6] - 2026-12-19
 
 ### Changed

@@ -19,8 +19,15 @@ import {
   Validators,
 } from '@angular/forms';
 import { amsterdamDay } from '../../access-requests/amsterdam-time';
-import { BuildingChoice, DaypartId, GroupType } from '../../booking/booking-request';
-import { bookingPage, dayparts, rentalOptions, reservationsPage } from '../../content/site-content';
+import { DaypartId, GroupType } from '../../booking/booking-request';
+import { StoredBuilding } from '../../reservations/reservation';
+import {
+  bookingPage,
+  buildingLabels,
+  dayparts,
+  rentalOptions,
+  reservationsPage,
+} from '../../content/site-content';
 import {
   NewReservation,
   ReservationDetails,
@@ -103,7 +110,7 @@ function atLeastOneDaypart(group: AbstractControl): ValidationErrors | null {
           <select id="res-building" formControlName="building"
             [attr.aria-invalid]="invalid('building') ? 'true' : null" [attr.aria-describedby]="invalid('building') ? 'res-building-error' : null">
             <option value="">{{ content.choose }}</option>
-            @for (option of buildings; track option.id) {
+            @for (option of buildings(); track option.id) {
               <option [value]="option.id">{{ option.label }}</option>
             }
           </select>
@@ -192,7 +199,21 @@ export class ReservationForm implements OnInit, AfterViewInit {
   readonly cancelled = output<void>();
 
   protected readonly content = reservationsPage.form;
-  protected readonly buildings = rentalOptions;
+  /**
+   * The buildings that can be rented. A reservation made before the rates changed may still hold `beide` or `terrein`:
+   * that building stays in the list while it is edited, so the form keeps validating.
+   */
+  protected readonly buildings = computed(() => {
+    const options: { id: StoredBuilding; label: string }[] = rentalOptions.map((option) => ({
+      id: option.id,
+      label: option.label,
+    }));
+    const stored = this.initial()?.building;
+    if (stored && !options.some((option) => option.id === stored)) {
+      options.push({ id: stored, label: buildingLabels[stored] });
+    }
+    return options;
+  });
   protected readonly groupTypes = bookingPage.groupTypes;
   protected readonly dayparts = dayparts;
   protected readonly maxGuests = this.content.maxGuests;
@@ -212,7 +233,7 @@ export class ReservationForm implements OnInit, AfterViewInit {
     organisation: [''],
     email: ['', [Validators.required, Validators.email]],
     phone: [''],
-    building: ['' as BuildingChoice | '', Validators.required],
+    building: ['' as StoredBuilding | '', Validators.required],
     groupType: ['' as GroupType | '', Validators.required],
     date: ['', [Validators.required, (control: AbstractControl) => this.pastDate(control)]],
     dayparts: this.fb.group(
@@ -290,7 +311,7 @@ export class ReservationForm implements OnInit, AfterViewInit {
       organisation: (value.organisation ?? '').trim(),
       email: value.email!.trim(),
       phone: (value.phone ?? '').trim(),
-      building: value.building as BuildingChoice,
+      building: value.building as StoredBuilding,
       groupType: value.groupType as GroupType,
       date: value.date!,
       dayparts: dayparts.filter((part) => value.dayparts[part.id]).map((part) => part.id),

@@ -32,26 +32,26 @@ import { newSubmissionId } from '../../booking/submission-id';
 import { BOOKING_TURNSTILE_SITE_KEY } from '../../booking/booking-turnstile';
 import { TurnstileWidget } from '../../contact/turnstile-widget';
 import {
-  bundleUpgrade,
   countLabel,
   daypartRanges,
   formatLongDate,
   formatShortDate,
   freeCancellationDeadline,
+  isCommercial,
   parseIsoDate,
   quote,
 } from '../../booking/price';
 import {
   bookingPage,
   building,
+  commercialRate,
   dayparts,
   formatEuro,
-  ratesPage,
   rentalOptions,
 } from '../../content/site-content';
-import { CopyText } from '../../shared/copy/copy';
 import { Icon } from '../../shared/icon/icon';
 import { PageHeader } from '../../shared/page-header/page-header';
+import { Photo } from '../../shared/photo/photo';
 import { PaymentTimeline } from './payment-timeline';
 import { PriceBreakdown } from './price-breakdown';
 
@@ -61,7 +61,7 @@ type RequestDetails = Omit<BookingRequest, 'submissionId'>;
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** The price is per dagdeel, so at least one has to be chosen. */
+/** The price is per day, but the dagdelen decide what is free, so at least one has to be chosen. */
 function atLeastOneDaypart(group: AbstractControl): ValidationErrors | null {
   const chosen = Object.values(group.value as Record<string, boolean>).some(Boolean);
   return chosen ? null : { noDaypart: true };
@@ -75,11 +75,11 @@ function atLeastOneDaypart(group: AbstractControl): ValidationErrors | null {
     RouterLink,
     PageHeader,
     Icon,
-    CopyText,
+    Photo,
     PriceBreakdown,
     PaymentTimeline,
   ],
-  styleUrl: './booking.scss',
+  styleUrls: ['./booking.scss', './booking-choices.scss'],
   templateUrl: './booking.html',
 })
 export class Booking {
@@ -95,7 +95,6 @@ export class Booking {
   protected readonly options = rentalOptions;
   protected readonly dayparts = dayparts;
   protected readonly countLabel = countLabel;
-  protected readonly savingLabel = ratesPage.savingLabel;
   protected readonly formatEuro = formatEuro;
   protected readonly capacity = building.capacity;
   protected readonly today = currentDate();
@@ -147,8 +146,19 @@ export class Booking {
     return dayparts.filter((part) => chosen[part.id]).map((part) => part.id);
   });
 
-  /** `null` until a building and at least one dagdeel are chosen. */
-  protected readonly price = computed(() => quote(this.value().building, this.selectedDayparts()));
+  /** `null` until a building and a group type are chosen. The dagdelen do not change the price. */
+  protected readonly price = computed(() => quote(this.value().building, this.value().groupType));
+
+  /** What the building cards show: the commercial rate for a school or company, the normal rate otherwise. */
+  protected readonly commercial = computed(() => isCommercial(this.value().groupType));
+
+  protected readonly rateLabel = computed(() =>
+    this.commercial() ? this.content.rate.commercial : this.content.rate.normal,
+  );
+
+  protected cardRate(amount: number): number {
+    return this.commercial() ? commercialRate(amount) : amount;
+  }
 
   protected readonly ranges = computed(() => daypartRanges(this.selectedDayparts()));
 
@@ -181,19 +191,13 @@ export class Booking {
     return deadline ? formatLongDate(deadline) : null;
   });
 
-  /** Extra cost per dagdeel of the whole clubhouse; only offered with a single building. */
-  protected readonly upgrade = computed(() =>
-    this.price() ? bundleUpgrade(this.value().building) : null,
-  );
-
   protected readonly emptyHint = computed(() => {
     const { price } = this.content;
-    if (this.value().building && this.selectedDayparts().length === 0) {
-      return price.emptyDayparts;
+    const { building: chosen, groupType } = this.value();
+    if (chosen && !groupType) {
+      return price.emptyGroupType;
     }
-    return this.value().building === '' && this.selectedDayparts().length > 0
-      ? price.emptyBuilding
-      : price.emptyBoth;
+    return !chosen && groupType ? price.emptyBuilding : price.emptyBoth;
   });
 
   protected readonly guestsTooMany = computed(() => (this.value().guests ?? 0) > building.capacity);
@@ -232,10 +236,6 @@ export class Booking {
   /** A date on which every dagdeel is taken leaves no enabled control to fail the group's validator. */
   private noDaypart(): boolean {
     return this.form.controls.dayparts.invalid || this.selectedDayparts().length === 0;
-  }
-
-  protected chooseBundle(): void {
-    this.form.controls.building.setValue('beide');
   }
 
   protected openBreakdown(): void {
