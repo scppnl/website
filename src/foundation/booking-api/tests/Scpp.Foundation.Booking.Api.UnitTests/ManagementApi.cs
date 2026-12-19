@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Scpp.Foundation.Booking.Api.Email;
 using Scpp.Foundation.Booking.Api.Storage;
+using Scpp.Foundation.Booking.Api.WebKeys;
 using Scpp.Foundation.Booking.Contracts;
 using Scpp.Shared.Firestore;
 
@@ -42,7 +43,7 @@ internal sealed class ManagementApi : IAsyncDisposable
 
     internal LogCollector Log { get; }
 
-    internal static async Task<ManagementApi> StartAsync()
+    internal static async Task<ManagementApi> StartAsync(BookingWebKeyProviderStub? webKeys = null)
     {
         var firestore = new FakeFirestore();
         var renter = new RenterEmailStub();
@@ -50,6 +51,11 @@ internal sealed class ManagementApi : IAsyncDisposable
         var log = new LogCollector();
         var app = BookingApi.Build(["--urls", "http://127.0.0.1:0", "--environment", "Testing"], builder => {
             ManagementHost.Configure(builder);
+            if (webKeys is not null) {
+                builder.Configuration["Booking:WebKeys:Enabled"] = "true";
+                builder.Services.AddSingleton<IBookingWebKeyProvider>(webKeys);
+                builder.Services.AddSingleton<IWebKeyProtection, WebKeyProtectionStub>();
+            }
             builder.Services.AddSingleton<Serilog.Core.ILogEventSink>(log);
             builder.Services.AddSingleton<IBookingEmailSender>(team);
             builder.Services.AddSingleton<IRenterEmailSender>(renter);
@@ -69,7 +75,7 @@ internal sealed class ManagementApi : IAsyncDisposable
 
     /// <summary>A reservation of the given status in Firestore, with the slots it holds when it is approved or completed.</summary>
     internal async Task<BookingRecord> SeedAsync(string id, BookingStatus status = BookingStatus.Requested, string date = "2099-06-04",
-        string[]? dayparts = null, IReadOnlyList<BookingHistoryRecord>? history = null)
+        string[]? dayparts = null, IReadOnlyList<BookingHistoryRecord>? history = null, string building = "groot")
     {
         var day = DateOnly.Parse(date);
         var booking = new BookingRecord
@@ -77,7 +83,7 @@ internal sealed class ManagementApi : IAsyncDisposable
             Id = id,
             Status = status,
             Renter = new("Anne de Vries", "", "anne@example.org", ""),
-            Building = "groot",
+            Building = building,
             GroupType = "family",
             Date = day,
             Dayparts = dayparts ?? ["ochtend"],

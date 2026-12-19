@@ -301,9 +301,33 @@ that was not added by hand, is `409 submission-conflict`.
 An **edit** is validated the same way, except that the date of the reservation may stay as it is when it is in the past, so a
 reservation of last month can still be corrected. Sending the details it already has changes nothing and adds no history.
 
+### Reservation WebKeys
+
+With a registered WebKey provider and `Booking__WebKeys__Enabled=true`, finishing a signed and paid building
+reservation saves the desired WebKey in the same Firestore commit as the status change. One native URL covers the
+rented front doors. Periods follow the reserved dayparts in Amsterdam time, including gaps. Grounds-only bookings
+use the ordinary status email. Existing completed bookings appear as missing until a manager issues their key.
+
+The `webKey` field in a manager's list response contains status and email state. The manager's single-booking GET
+also returns door labels, access periods and the current URL when ready. This response is private and uncached.
+`PUT /bookings/{id}/web-key` issues or retries a key. `PUT /bookings/{id}/web-key/email` sends the current URL again.
+Both routes require `bookings.manage` and the booking revision in `If-Match`. If an operation is already running,
+a write returns `409 web-key-busy`.
+
+The booking API queues the Dutch completion email after saving the encrypted URL. Gmail retries reuse this URL.
+A failed or interrupted send can have been accepted, so a manager reviews the email state before sending again.
+Cancellation and undo hide the URL and initiate revocation. An edit to the doors, dates, dayparts or renter retires
+the old URL before a replacement is issued. The booking API container accepts `--process-web-keys` for scheduled recovery.
+
+The orchestration currently runs against a provider supplied by the test harness. Production activation requires
+Bold's documented native WebKey create, lookup and revoke operations, including the maximum door and period
+coverage, credential scope, reconciliation after a lost response and official URL origins. Supply a provider
+that returns a single native URL only for the exact requested access. See the [infrastructure guide](../../../infra/README.md#booking-webkeys).
+
 ### Mail to the renter
 
-Only when the manager ticks notify. The mail is plain Dutch text that addresses the renter as *u*, from `BookingEmail:From`
+Status mail follows the manager's notify setting. When WebKeys are enabled, the completion email for an eligible
+building rental contains the WebKey and is sent automatically after issuance. The mail is plain Dutch text that addresses the renter as *u*, from `BookingEmail:From`
 with `Reply-To` set to `BookingEmail:To`, one text per new status: goedgekeurd (the agreement follows), afgewezen,
 geannuleerd and afgerond (thanks, all set); with the manager's comment as *Toelichting*. An undo uses the text of the status
 it returns to, under the subject "Uw reservering ... is gewijzigd". One attempt is made per change, after the change is

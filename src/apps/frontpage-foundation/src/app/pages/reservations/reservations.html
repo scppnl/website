@@ -153,6 +153,8 @@
             <app-reservation-form
               mode="edit"
               [initial]="editable()"
+              [webKeyEdit]="reservation.status === 'completed' && !!reservation.webKey?.enabled &&
+                !['missing', 'not-needed', 'expired'].includes(reservation.webKey?.status ?? '')"
               [saving]="saving()"
               [fieldErrors]="fieldErrors()"
               [now]="now()"
@@ -162,11 +164,13 @@
           } @else if (selected(); as reservation) {
             <app-reservation-panel
               [reservation]="reservation"
+              [webKey]="selectedWebKey()"
               [saving]="saving()"
               [blocked]="listStale()"
               [canOpenAccessRequests]="canOpenAccessRequests()"
               (changed)="changeStatus(reservation, $event)"
               (retryMail)="retryMail(reservation)"
+              (webKeyRequested)="updateWebKey(reservation, $event)"
               (edit)="startEdit()"
               (back)="closeDetail()"
             />

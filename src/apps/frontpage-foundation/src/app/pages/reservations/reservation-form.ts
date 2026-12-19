@@ -171,6 +171,10 @@ function atLeastOneDaypart(group: AbstractControl): ValidationErrors | null {
         <textarea id="res-remarks" rows="3" formControlName="remarks"></textarea>
       </div>
 
+      @if (replacementEmail(); as recipient) {
+        <p class="lead">Bij het opslaan wordt de oude sleutel ingetrokken en een nieuwe link gemaild naar {{ recipient }}.</p>
+      }
+
       @if (showSummary()) {
         <p class="error" role="alert">{{ content.problems }}</p>
       }
@@ -191,6 +195,7 @@ export class ReservationForm implements OnInit, AfterViewInit {
   /** What an edit starts with; an addition starts empty. */
   readonly initial = input<ReservationDetails | null>(null);
   readonly saving = input(false);
+  readonly webKeyEdit = input(false);
   /** What the API refused, per field (`name`, `dayparts`, ...). */
   readonly fieldErrors = input<Readonly<Record<string, readonly string[]>>>({});
   readonly now = input(new Date());
@@ -253,6 +258,20 @@ export class ReservationForm implements OnInit, AfterViewInit {
   protected readonly showSummary = computed(
     () => this.submitted() && (this.form.invalid || Object.keys(this.fieldErrors()).length > 0),
   );
+
+  protected replacementEmail(): string | null {
+    const initial = this.initial();
+    if (!this.webKeyEdit() || !initial) return null;
+    const value = this.form.getRawValue();
+    if (value.building === 'terrein' || !value.email) return null;
+    const selected = dayparts.filter((part) => value.dayparts[part.id]).map((part) => part.id);
+    return value.building !== initial.building || value.date !== initial.date ||
+      selected.join(',') !== initial.dayparts.join(',') || value.name?.trim() !== initial.name ||
+      (value.organisation ?? '').trim() !== initial.organisation ||
+      value.email.trim().toLowerCase() !== initial.email.toLowerCase()
+      ? value.email.trim()
+      : null;
+  }
 
   ngOnInit(): void {
     const initial = this.initial();

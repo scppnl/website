@@ -1,5 +1,6 @@
 import type { DaypartId } from '../booking/booking-request';
 import type { StoredBuilding } from '../content/site-content';
+import type { ReservationWebKey } from './reservation-web-key';
 import type { GroupType } from '../booking/booking-request';
 
 export type { DaypartId, GroupType, StoredBuilding };
@@ -88,6 +89,7 @@ export interface Reservation {
   readonly accessConflicts?: readonly AccessConflict[];
   /** The access requests could not be read, so the lack of a warning says nothing. */
   readonly accessConflictsUnavailable?: true;
+  readonly webKey?: ReservationWebKey;
 }
 
 /** All details of a reservation that an edit replaces: the renter and the rental, never the status. */

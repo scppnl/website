@@ -1,20 +1,60 @@
 using Scpp.Foundation.Booking.Api.AccessConflicts;
 using Scpp.Foundation.Booking.Api.Storage;
+using Scpp.Foundation.Booking.Api.WebKeys;
 using Scpp.Foundation.Booking.Contracts;
 
 namespace Scpp.Foundation.Booking.Api.Management;
 
-/// <summary>Makes what a manager sees of stored reservations, with the warnings about access requests that conflict with them.</summary>
-internal sealed class BookingDtoFactory(AccessConflictFinder conflicts)
+/// <summary>Makes the management views. Only the single-reservation GET includes a key URL.</summary>
+internal sealed class BookingDtoFactory(AccessConflictFinder conflicts, WebKeyWorkflow webKeys)
 {
-    /// <summary>One reservation, with its warnings.</summary>
     internal async Task<BookingDto> CreateAsync(StoredBooking stored, CancellationToken cancellationToken) =>
-        BookingMapper.ToDto(stored, await conflicts.CheckAsync([stored.Booking], cancellationToken));
+        BookingMapper.ToDto(stored, await conflicts.CheckAsync([stored.Booking], cancellationToken), Summary(stored.Booking));
 
-    /// <summary>The reservations, in the order given, with their warnings; the access requests are read once for all of them.</summary>
+    internal async Task<BookingDto> CreateDetailAsync(StoredBooking stored, CancellationToken cancellationToken)
+    {
+        var booking = stored.Booking;
+        var check = await conflicts.CheckAsync([booking], cancellationToken);
+        var summary = Summary(booking);
+        if (summary is null) {
+            return BookingMapper.ToDto(stored, check);
+        }
+
+        var url = summary.Status == "ready" ? await webKeys.ReadyUrlAsync(booking, cancellationToken) : null;
+        return BookingMapper.ToDto(stored, check, new()
+        {
+            Enabled = summary.Enabled,
+            Status = summary.Status == "ready" && url is null ? "url-unavailable" : summary.Status,
+            EmailStatus = summary.EmailStatus,
+            Doors = WebKeyAccess.Doors(booking.Building),
+            Periods = (booking.WebKey?.Periods ?? WebKeyAccess.Periods(booking)).Select(period =>
+                new BookingWebKeyPeriodDto(period.Start, period.End)).ToArray(),
+            Url = url,
+        });
+    }
+
     internal async Task<BookingDto[]> CreateAllAsync(IReadOnlyList<StoredBooking> stored, CancellationToken cancellationToken)
     {
         var check = await conflicts.CheckAsync([.. stored.Select(booking => booking.Booking)], cancellationToken);
-        return [.. stored.Select(booking => BookingMapper.ToDto(booking, check))];
+        return [.. stored.Select(booking => BookingMapper.ToDto(booking, check, Summary(booking.Booking)))];
+    }
+
+    private BookingWebKeyDto? Summary(BookingRecord booking)
+    {
+        if (booking.WebKey is { } key) {
+            var status = key.DesiredReference is not null && !webKeys.HasTimeLeft(booking) ? "expired" : key.Status;
+            return new() { Enabled = webKeys.Enabled, Status = status, EmailStatus = key.EmailStatus };
+        }
+
+        if (!webKeys.Enabled) {
+            return null;
+        }
+
+        if (WebKeyAccess.Doors(booking.Building).Count == 0) {
+            return new() { Enabled = true, Status = "not-needed", EmailStatus = "none" };
+        }
+
+        var statusWithoutKey = booking.Status == BookingStatus.Completed ? "missing" : "not-issued";
+        return new() { Enabled = true, Status = webKeys.HasTimeLeft(booking) ? statusWithoutKey : "expired", EmailStatus = "none" };
     }
 }

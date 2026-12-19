@@ -4,6 +4,7 @@ using Scpp.Foundation.Booking.Api.Email;
 using Scpp.Foundation.Booking.Api.Serialization;
 using Scpp.Foundation.Booking.Api.Storage;
 using Scpp.Foundation.Booking.Contracts;
+using Scpp.Foundation.Booking.Api.WebKeys;
 using Scpp.Shared.Api.Authentication;
 using Scpp.Shared.Api.Hosting.Results;
 using Scpp.Shared.Firestore;
@@ -15,7 +16,7 @@ namespace Scpp.Foundation.Booking.Api.Management;
 /// body. Every change names, in <c>If-Match</c>, the version of the reservation the manager saw.
 /// </summary>
 internal sealed class BookingStatusEndpoint(BookingLoader loader, BookingChanger changer, IRenterEmailSender mail, IBookingStore store,
-    BookingDtoFactory dtos, TimeProvider clock, ILogger<BookingStatusEndpoint> logger)
+    BookingDtoFactory dtos, TimeProvider clock, WebKeyWorkflow webKeys, ILogger<BookingStatusEndpoint> logger)
 {
     internal const int MaxCommentLength = 1000;
 
@@ -77,13 +78,23 @@ internal sealed class BookingStatusEndpoint(BookingLoader loader, BookingChanger
             return ManagementResults.TransitionNotAllowed(booking.Status, target);
         }
 
-        var result = await changer.ChangeAsync(stored, Next(booking, new(target, undo, comment, by, update.Notify)), cancellationToken);
+        return await CommitTransitionAsync(stored, new(target, undo, comment, by, update.Notify), cancellationToken);
+    }
+
+    private async Task<Results<ApiResult<BookingDto>, ApiErrorResult>> CommitTransitionAsync(
+        StoredBooking stored, StatusChange change, CancellationToken cancellationToken)
+    {
+        var booking = stored.Booking;
+        var notify = change.Notify && !(webKeys.Enabled && webKeys.NeedsKey(booking with { Status = change.Target }));
+        var after = webKeys.PrepareChange(booking, Next(booking, change with { Notify = notify }));
+        var result = await changer.ChangeAsync(stored, after, cancellationToken);
         if (ManagementResults.Problem(result) is { } failed) {
             return failed;
         }
 
-        logger.LogInformation("Booking {BookingId} is {Status}", booking.Id, target);
-        return await FinishAsync(result.Stored!, update.Notify, cancellationToken);
+        logger.LogInformation("Booking {BookingId} is {Status}", booking.Id, change.Target);
+        var current = await webKeys.TryProcessAsync(result.Stored!);
+        return await FinishAsync(current, notify, cancellationToken);
     }
 
     /// <summary>The same status again: nothing changes when it is the change that was just made, and anything else is not a move.</summary>
@@ -97,7 +108,9 @@ internal sealed class BookingStatusEndpoint(BookingLoader loader, BookingChanger
             return ManagementResults.TransitionNotAllowed(stored.Booking.Status, target);
         }
 
-        return await FinishAsync(stored, notify && latest.Notified != true, cancellationToken);
+        var usesKeyEmail = stored.Booking.WebKey?.DesiredReference is not null ||
+            webKeys.Enabled && webKeys.NeedsKey(stored.Booking);
+        return await FinishAsync(stored, !usesKeyEmail && notify && latest.Notified != true, cancellationToken);
     }
 
     private BookingRecord Next(BookingRecord booking, StatusChange change)
