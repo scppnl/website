@@ -62,9 +62,14 @@
         step="1"
         [formControl]="form.controls.monthlyLimit"
         aria-labelledby="policy-month-label"
-        aria-describedby="policy-month-hint"
-        [attr.aria-invalid]="invalidLimit() ? 'true' : null"
+        [attr.aria-describedby]="
+          limitError() ? 'policy-month-hint policy-month-error' : 'policy-month-hint'
+        "
+        [attr.aria-invalid]="limitError() ? 'true' : null"
       />
+      <span class="month-error error" id="policy-month-error" aria-live="polite">{{
+        limitError()
+      }}</span>
     </label>
 
     <fieldset>
@@ -142,13 +147,11 @@
       }
     </fieldset>
 
-    @if (issues().length) {
-      <ul class="error" aria-live="polite">
-        @for (issue of issues(); track issue.code) {
-          <li>{{ issue.message }}</li>
-        }
-      </ul>
-    }
+    <ul class="error other-issues" aria-live="polite">
+      @for (issue of otherIssues(); track issue.code) {
+        <li>{{ issue.message }}</li>
+      }
+    </ul>
   }
   <p class="note" aria-live="polite">{{ summary() }}</p>
 </div>

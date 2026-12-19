@@ -172,7 +172,7 @@ export function evaluateAccessPolicy(
   if (
     request.start < firstDaytimeMinute ||
     request.start >= lastDaytimeMinute ||
-    request.end <= firstDaytimeMinute ||
+    request.end < firstDaytimeMinute ||
     request.end > lastDaytimeMinute
   ) {
     reasons.push(

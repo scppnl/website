@@ -17,8 +17,8 @@
     </p>
   }
   <div class="policy-layout">
-    <aside class="categories" aria-label="Aanvraagcategorieën">
-      <div class="category-cards">
+    <aside class="categories" aria-label="Categorieën en algemene regels">
+      <div class="category-cards" role="group" aria-label="Aanvraagcategorieën">
         @for (id of categories; track id) {
           <button
             type="button"
@@ -28,7 +28,14 @@
           >
             <app-icon [name]="definitions[id].icon" [size]="20" />
             <span>
-              <strong>{{ definitions[id].label }}</strong>
+              <strong>
+                @for (part of definitions[id].label.split('/'); track $index) {
+                  <span [textContent]="$last ? part : part + '/'"></span>
+                  @if (!$last) {
+                    <wbr />
+                  }
+                }
+              </strong>
               <small>{{ summary(id) }}</small>
             </span>
           </button>
@@ -52,9 +59,12 @@
           (change)="select(categoryPicker.value)"
         >
           @for (id of categories; track id) {
-            <option [value]="id" [selected]="id === category()">{{ definitions[id].label }}</option>
+            <option [value]="id" [selected]="id === category()">
+              {{ definitions[id].label }} — {{ summary(id) }}
+            </option>
           }
         </select>
+        <span class="mobile-status" aria-hidden="true">{{ summary(category()) }}</span>
       </label>
       <h2 id="policy-category">{{ definitions[category()].label }}</h2>
       <div class="switch" role="group" aria-label="Weergave">
@@ -84,14 +94,14 @@
             (policyChange)="save(id, $event)"
           />
         </div>
-        <div id="policy-simulation" [hidden]="view() !== 'simulation'">
-          <app-access-policy-simulator
-            [category]="id"
-            [policy]="store.policies()[id]"
-            [groups]="store.groups()"
-          />
-        </div>
       }
+      <div id="policy-simulation" [hidden]="view() !== 'simulation'">
+        <app-access-policy-simulator
+          [category]="category()"
+          [policy]="store.policies()[category()]"
+          [groups]="store.groups()"
+        />
+      </div>
     </section>
   </div>
 }

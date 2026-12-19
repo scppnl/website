@@ -59,8 +59,11 @@ export class AccessPolicyEditor {
     return minuteOptions(step, this.isCamp() ? campMaximum : ordinaryMaximum, step);
   });
   protected readonly issues = computed(() => policyIssues(this.category(), this.policy()));
-  protected readonly invalidLimit = computed(() =>
-    this.issues().some(({ code }) => code === 'limit-invalid'),
+  protected readonly limitError = computed(
+    () => this.issues().find(({ code }) => code === 'limit-invalid')?.message ?? '',
+  );
+  protected readonly otherIssues = computed(() =>
+    this.issues().filter(({ code }) => code !== 'limit-invalid'),
   );
   protected readonly warehouseSelected = computed(() =>
     this.policy().locks.some((lock) => warehouseLocks.includes(lock)),

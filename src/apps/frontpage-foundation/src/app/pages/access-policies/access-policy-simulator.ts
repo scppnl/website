@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input } from '@angular/core';
+import { Component, computed, effect, inject, input, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormControl, ReactiveFormsModule } from '@angular/forms';
 import { map } from 'rxjs';
@@ -48,11 +48,9 @@ export class AccessPolicySimulator {
   private readonly fb = inject(FormBuilder).nonNullable;
   protected readonly form = this.fb.group({
     group: this.fb.control<string>(exampleGroups[0]),
-    approvedThisMonth: new FormControl<number | null>(2),
-    startDay: saturday,
-    start: 9 * 60 + 30,
-    end: 12 * 60 + 30,
-    departureOffset: 0,
+    approvedThisMonth: new FormControl<number | null>(0),
+    day: this.fb.group({ startDay: saturday, start: 9 * 60, end: 10 * 60 }),
+    camp: this.fb.group({ startDay: 4, start: 18 * 60, end: 12 * 60, departureOffset: 2 }),
     locks: this.fb.control<readonly LockId[]>(['voordeur-grote-gebouw']),
     overlapsRental: false,
   });
@@ -62,11 +60,12 @@ export class AccessPolicySimulator {
   );
   protected readonly isCamp = computed(() => this.category() === 'kamp');
   protected readonly request = computed<PolicySimulationRequest>(() => {
-    const values = this.inputValues();
+    const { day, camp, ...common } = this.inputValues();
+    const period = this.isCamp() ? camp : { ...day, departureOffset: 0 };
     return {
-      ...values,
-      startDay: this.category() === 'draaidag' ? saturday : values.startDay,
-      departureOffset: this.isCamp() ? values.departureOffset : 0,
+      ...common,
+      ...period,
+      startDay: this.category() === 'draaidag' ? saturday : period.startDay,
     };
   });
   protected readonly weekdays = weekdays;
@@ -146,16 +145,21 @@ export class AccessPolicySimulator {
   });
 
   constructor() {
-    // The parent keys the simulator by category. The example is set once for that category.
     effect(() => {
-      if (this.isCamp())
-        this.form.patchValue({
-          startDay: 4,
-          start: 18 * 60,
-          end: 12 * 60,
-          departureOffset: 2,
-          approvedThisMonth: 0,
-        });
+      if (this.category() === 'kamp' || this.form.controls.day.dirty) return;
+      // Category rules seed the example until the manager enters a period to compare.
+      const rule = untracked(this.policy);
+      const start = rule.end > rule.start ? rule.start : 9 * 60;
+      const end =
+        rule.end > rule.start
+          ? Math.min(rule.end, start + rule.maximumDuration, start + 60)
+          : 10 * 60;
+      this.form.controls.day.setValue({ startDay: rule.days[0] ?? saturday, start, end });
+    });
+    effect(() => {
+      const groups = this.groups();
+      const input = this.form.controls.group;
+      if (input.value && !groups.includes(input.value)) input.setValue('');
     });
   }
 

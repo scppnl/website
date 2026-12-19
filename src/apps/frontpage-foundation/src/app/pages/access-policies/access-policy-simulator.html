@@ -29,7 +29,7 @@
     <div class="fields-two">
       <label class="field">
         Aankomstdag
-        <select [formControl]="form.controls.startDay">
+        <select [formControl]="form.controls.camp.controls.startDay">
           @for (day of weekdays; track day; let i = $index) {
             <option [ngValue]="i">{{ day }}</option>
           }
@@ -37,7 +37,7 @@
       </label>
       <label class="field">
         Aankomsttijd
-        <select [formControl]="form.controls.start">
+        <select [formControl]="form.controls.camp.controls.start">
           @for (time of startTimes; track time) {
             <option [ngValue]="time">{{ clock(time) }}</option>
           }
@@ -45,7 +45,7 @@
       </label>
       <label class="field">
         Vertrekdag
-        <select [formControl]="form.controls.departureOffset">
+        <select [formControl]="form.controls.camp.controls.departureOffset">
           @for (day of departureDays(); track day.offset) {
             <option [ngValue]="day.offset">{{ day.label }}</option>
           }
@@ -53,7 +53,7 @@
       </label>
       <label class="field">
         Vertrektijd
-        <select [formControl]="form.controls.end">
+        <select [formControl]="form.controls.camp.controls.end">
           @for (time of endTimes; track time) {
             <option [ngValue]="time">
               {{ time === 1440 ? '00:00 (einde dag)' : clock(time) }}
@@ -95,7 +95,7 @@
     <div class="fields-three">
       <label class="field">
         Starttijd
-        <select [formControl]="form.controls.start">
+        <select [formControl]="form.controls.day.controls.start">
           @for (time of startTimes; track time) {
             <option [ngValue]="time">{{ clock(time) }}</option>
           }
@@ -103,7 +103,7 @@
       </label>
       <label class="field">
         Eindtijd
-        <select [formControl]="form.controls.end">
+        <select [formControl]="form.controls.day.controls.end">
           @for (time of endTimes; track time) {
             <option [ngValue]="time">
               {{ time === 1440 ? '00:00 (einde dag)' : clock(time) }}
@@ -116,7 +116,7 @@
       } @else {
         <label class="field">
           Dag
-          <select [formControl]="form.controls.startDay">
+          <select [formControl]="form.controls.day.controls.startDay">
             @for (day of weekdays; track day; let i = $index) {
               <option [ngValue]="i">{{ day }}</option>
             }

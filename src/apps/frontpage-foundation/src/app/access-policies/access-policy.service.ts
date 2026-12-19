@@ -1,5 +1,13 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
-import { effect, inject, Injectable, PLATFORM_ID, signal, untracked } from '@angular/core';
+import {
+  computed,
+  effect,
+  inject,
+  Injectable,
+  PLATFORM_ID,
+  signal,
+  untracked,
+} from '@angular/core';
 import { AuthSessionService } from '../auth/auth-session.service';
 import { canManageAccessRequests } from '../auth/permissions';
 import { lockAccessPage } from '../content/site-content';
@@ -24,7 +32,6 @@ export const policyDraftKey = 'foundation.access-policy-draft.v1';
 interface SavedDraft {
   readonly owner: string;
   readonly policies: AccessPoliciesDraft;
-  readonly groups: readonly string[];
 }
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -77,13 +84,17 @@ export class LocalAccessPolicyService extends AccessPolicyService {
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly window = inject(DOCUMENT).defaultView;
   private readonly draft = signal(examplePolicies());
-  private readonly directory = signal<readonly string[]>(exampleGroups);
   private readonly storageFailed = signal(false);
   private owner: string | null = null;
   private initialized = false;
 
   readonly policies = this.draft.asReadonly();
-  readonly groups = this.directory.asReadonly();
+  readonly groups = computed(() => [
+    ...new Set([
+      ...exampleGroups,
+      ...Object.values(this.policies()).flatMap(({ groups }) => groups),
+    ]),
+  ]);
   readonly storageUnavailable = this.storageFailed.asReadonly();
 
   constructor() {
@@ -112,11 +123,9 @@ export class LocalAccessPolicyService extends AccessPolicyService {
       return;
     this.useOwner(session.email.trim().toLowerCase());
     this.draft.update((current) => ({ ...current, [category]: policy }));
-    this.directory.update((groups) => [...new Set([...groups, ...policy.groups])]);
     const saved: SavedDraft = {
       owner: session.email.trim().toLowerCase(),
       policies: this.draft(),
-      groups: this.directory(),
     };
     this.storage((storage) => storage.setItem(policyDraftKey, JSON.stringify(saved)));
   }
@@ -126,7 +135,6 @@ export class LocalAccessPolicyService extends AccessPolicyService {
     this.initialized = true;
     this.owner = owner;
     this.draft.set(examplePolicies());
-    this.directory.set(exampleGroups);
     this.storage((storage) => {
       const raw = storage.getItem(policyDraftKey);
       if (!raw) return;
@@ -145,22 +153,33 @@ export class LocalAccessPolicyService extends AccessPolicyService {
       const restored = examplePolicies();
       for (const category of policyCategories) {
         const value = policies[category];
-        if (isPolicy(value, category)) restored[category] = value;
+        if (isPolicy(value, category)) {
+          // A stored policy may have fields from another version. The editor expects the current shape.
+          const {
+            mode,
+            groups,
+            monthlyLimit,
+            days,
+            start,
+            end,
+            maximumDuration,
+            locks,
+            allowOvernight,
+          } = value;
+          restored[category] = {
+            mode,
+            groups,
+            monthlyLimit,
+            days,
+            start,
+            end,
+            maximumDuration,
+            locks,
+            allowOvernight,
+          };
+        }
       }
-      const savedGroups = saved['groups'];
-      const directory = Array.isArray(savedGroups)
-        ? savedGroups.filter(
-            (group): group is string => typeof group === 'string' && validGroup(group),
-          )
-        : [];
       this.draft.set(restored);
-      this.directory.set([
-        ...new Set([
-          ...exampleGroups,
-          ...directory,
-          ...policyCategories.flatMap((id) => restored[id].groups),
-        ]),
-      ]);
     });
   }
 

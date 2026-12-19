@@ -22,6 +22,16 @@ describe('the access policy simulator', () => {
     departureOffset: 2,
   };
 
+  it('accepts a camp departure at 08:00 and flags 07:45 as night-time', () => {
+    const policy = { ...examplePolicies().kamp, allowOvernight: true };
+    expect(evaluateAccessPolicy('kamp', policy, { ...camp, end: 8 * 60 }).outcome).toBe('approved');
+    expect(
+      evaluateAccessPolicy('kamp', policy, { ...camp, end: 7 * 60 + 45 }).reasons.map(
+        ({ code }) => code,
+      ),
+    ).toEqual(['night-time']);
+  });
+
   it.each(['auto', 'review', 'block'] as const)(
     'shows that rental overlap prevents submission in %s mode',
     (mode) => {

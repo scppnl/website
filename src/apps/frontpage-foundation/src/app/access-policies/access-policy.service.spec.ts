@@ -25,12 +25,35 @@ describe('access policy drafts', () => {
     policies.kamp = { ...policies.kamp, allowOvernight: true, monthlyLimit: 3 };
     sessionStorage.setItem(
       policyDraftKey,
-      JSON.stringify({ owner: managerSession.email, policies }),
+      JSON.stringify({
+        owner: managerSession.email,
+        policies: { ...policies, kamp: { ...policies.kamp, note: 'from another version' } },
+        groups: ['unselected@example.org'],
+      }),
     );
     const store = TestBed.inject(AccessPolicyService);
     TestBed.tick();
     expect(store.policies().kamp).toEqual(policies.kamp);
     expect(store.policies().draaidag).toEqual(examplePolicies().draaidag);
+    expect(store.groups()).not.toContain('unselected@example.org');
+    store.save('kamp', store.policies().kamp);
+    expect(JSON.parse(sessionStorage.getItem(policyDraftKey)!).policies.kamp).not.toHaveProperty(
+      'note',
+    );
+  });
+
+  it('keeps a custom group while any category uses it', () => {
+    const store = TestBed.inject(AccessPolicyService);
+    TestBed.tick();
+    const group = 'custom@example.org';
+    const { kamp, draaidag } = store.policies();
+    store.save('kamp', { ...kamp, groups: [group] });
+    store.save('draaidag', { ...draaidag, groups: [group] });
+    store.save('kamp', kamp);
+    expect(store.groups()).toContain(group);
+    store.save('draaidag', draaidag);
+    expect(store.groups()).not.toContain(group);
+    expect(store.groups()).toContain('leiding@scpp.nl');
   });
 
   it('isolates accounts and clears the current draft on sign-out', () => {
