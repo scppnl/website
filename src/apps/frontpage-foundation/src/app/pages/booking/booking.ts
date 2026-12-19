@@ -37,12 +37,14 @@ import {
   formatLongDate,
   formatShortDate,
   freeCancellationDeadline,
+  isCommercial,
   parseIsoDate,
   quote,
 } from '../../booking/price';
 import {
   bookingPage,
   building,
+  commercialRate,
   dayparts,
   formatEuro,
   rentalOptions,
@@ -77,7 +79,7 @@ function atLeastOneDaypart(group: AbstractControl): ValidationErrors | null {
     PriceBreakdown,
     PaymentTimeline,
   ],
-  styleUrl: './booking.scss',
+  styleUrls: ['./booking.scss', './booking-choices.scss'],
   templateUrl: './booking.html',
 })
 export class Booking {
@@ -146,6 +148,17 @@ export class Booking {
 
   /** `null` until a building and a group type are chosen. The dagdelen do not change the price. */
   protected readonly price = computed(() => quote(this.value().building, this.value().groupType));
+
+  /** What the building cards show: the commercial rate for a school or company, the normal rate otherwise. */
+  protected readonly commercial = computed(() => isCommercial(this.value().groupType));
+
+  protected readonly rateLabel = computed(() =>
+    this.commercial() ? this.content.rate.commercial : this.content.rate.normal,
+  );
+
+  protected cardRate(amount: number): number {
+    return this.commercial() ? commercialRate(amount) : amount;
+  }
 
   protected readonly ranges = computed(() => daypartRanges(this.selectedDayparts()));
 

@@ -20,8 +20,13 @@
         </div>
       }
 
-      <fieldset>
-        <legend><span class="step-number">1</span>{{ content.sections.rental }}</legend>
+      <fieldset
+        role="radiogroup"
+        aria-required="true"
+        [attr.aria-invalid]="showError('building') ? 'true' : null"
+        [attr.aria-describedby]="showError('building') ? 'building-error' : null"
+      >
+        <legend><span class="step-number">1</span>{{ content.sections.rental }}&nbsp;*</legend>
         <div class="building-cards">
           @for (option of options; track option.id) {
             <label class="building-card">
@@ -36,7 +41,7 @@
                 [src]="option.photo.src"
                 [alt]="option.photo.alt"
                 ratio="16 / 9"
-                sizes="(min-width: 64rem) 200px, (min-width: 37.5rem) 30vw, calc(100vw - 80px)"
+                sizes="(min-width: 64rem) 200px, (min-width: 37.5rem) calc((100vw - 120px) / 3), 7.5rem"
                 class="building-card__photo"
               />
               <span class="building-card__check" aria-hidden="true">
@@ -46,20 +51,30 @@
                 <strong>{{ option.label }}</strong>
                 <span class="building-card__description">{{ option.description }}</span>
                 <span class="building-card__price">
-                  <span class="building-card__amount">{{ formatEuro(option.amount) }}</span>
+                  <span class="building-card__amount">{{ formatEuro(cardRate(option.amount)) }}</span>
                   {{ content.perDay }}
+                  <span
+                    class="building-card__rate"
+                    [class.building-card__rate--commercial]="commercial()"
+                    >{{ rateLabel() }}</span
+                  >
                 </span>
               </span>
             </label>
           }
         </div>
         @if (showError('building')) {
-          <p class="error">{{ content.buildingError }}</p>
+          <p id="building-error" class="error">{{ content.buildingError }}</p>
         }
       </fieldset>
 
-      <fieldset>
-        <legend><span class="step-number">2</span>{{ content.sections.group }}</legend>
+      <fieldset
+        role="radiogroup"
+        aria-required="true"
+        [attr.aria-invalid]="showError('groupType') ? 'true' : null"
+        [attr.aria-describedby]="showError('groupType') ? 'group-explainer group-error' : 'group-explainer'"
+      >
+        <legend><span class="step-number">2</span>{{ content.sections.group }}&nbsp;*</legend>
         <div class="group-tiles">
           @for (type of content.groupTypes; track type.value) {
             <label class="group-tile">
@@ -81,9 +96,9 @@
             </label>
           }
         </div>
-        <p class="hint group-explainer">{{ content.groupExplainer }}</p>
+        <p id="group-explainer" class="hint group-explainer">{{ content.groupExplainer }}</p>
         @if (showError('groupType')) {
-          <p class="error">{{ content.groupTypeError }}</p>
+          <p id="group-error" class="error">{{ content.groupTypeError }}</p>
         }
       </fieldset>
 

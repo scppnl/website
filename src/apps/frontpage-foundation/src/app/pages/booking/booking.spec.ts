@@ -131,12 +131,145 @@ describe('Booking', () => {
     expect(element.textContent).not.toContain('per dagdeel');
   });
 
-  it('shows the day rate on each building card', async () => {
+  describe('the rate on the building cards', () => {
+    const cardPrices = (element: HTMLElement) =>
+      Array.from(element.querySelectorAll('.building-card__price')).map((node) =>
+        (node.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      );
+
+    it('shows the normal rate, labelled as such, until a group type is chosen', async () => {
+      const { element } = await setup();
+
+      expect(cardPrices(element)).toEqual([
+        '€ 100 per dag normaal tarief',
+        '€ 75 per dag normaal tarief',
+        '€ 150 per dag normaal tarief',
+      ]);
+      expect(element.querySelector('.building-card__rate--commercial')).toBeNull();
+    });
+
+    it('keeps the normal rate for a family or another non-commercial group', async () => {
+      const { fixture, element, chooseGroupType } = await setup();
+      for (const groupType of ['family', 'other']) {
+        chooseGroupType(groupType);
+        await fixture.whenStable();
+        expect(cardPrices(element)).toEqual([
+          '€ 100 per dag normaal tarief',
+          '€ 75 per dag normaal tarief',
+          '€ 150 per dag normaal tarief',
+        ]);
+      }
+    });
+
+    it('shows the commercial rate, labelled as such, for a school or a company', async () => {
+      const { fixture, element, text, chooseBuilding, chooseGroupType } = await setup();
+      chooseBuilding('klein');
+      chooseGroupType('school');
+      await fixture.whenStable();
+
+      expect(cardPrices(element)).toEqual([
+        '€ 150 per dag commercieel tarief',
+        '€ 112,50 per dag commercieel tarief',
+        '€ 225 per dag commercieel tarief',
+      ]);
+      expect(element.querySelectorAll('.building-card__rate--commercial')).toHaveLength(3);
+      // The chosen card and the live quote agree.
+      expect(text('.building-card:has(input:checked) .building-card__amount')).toBe('€ 112,50');
+      expect(text('.summary__calc .price-total__amount')).toBe('€ 112,50');
+
+      chooseGroupType('business');
+      await fixture.whenStable();
+      expect(cardPrices(element)[1]).toBe('€ 112,50 per dag commercieel tarief');
+    });
+
+    it('goes back to the normal rate when the group type changes to a non-commercial one', async () => {
+      const { fixture, element, chooseGroupType } = await setup();
+      chooseGroupType('business');
+      await fixture.whenStable();
+      chooseGroupType('family');
+      await fixture.whenStable();
+
+      expect(cardPrices(element)[1]).toBe('€ 75 per dag normaal tarief');
+    });
+  });
+
+  it('asks for photos that fit the size they are shown at', async () => {
     const { element } = await setup();
-    const prices = Array.from(element.querySelectorAll('.building-card__price')).map((node) =>
-      (node.textContent ?? '').replace(/\s+/g, ' ').trim(),
+    const sizes = Array.from(element.querySelectorAll('.building-card img')).map((img) =>
+      img.getAttribute('sizes'),
     );
-    expect(prices).toEqual(['€ 100 per dag', '€ 75 per dag', '€ 150 per dag']);
+    expect(sizes).toHaveLength(3);
+    for (const value of sizes) {
+      // The phone photo is 7.5rem wide, which is the .building-card__photo width in booking.scss.
+      expect(value).toMatch(/, 7\.5rem$/);
+      expect(value).toContain('(min-width: 64rem) 200px');
+    }
+  });
+
+  describe('required choices', () => {
+    const group = (element: HTMLElement, name: string) =>
+      element.querySelector(`input[name="${name}"]`)!.closest('fieldset') as HTMLElement;
+
+    it('marks the building and the group type as required', async () => {
+      const { element } = await setup();
+
+      for (const name of ['building', 'groupType']) {
+        const fieldset = group(element, name);
+        expect(fieldset.getAttribute('role')).toBe('radiogroup');
+        expect(fieldset.getAttribute('aria-required')).toBe('true');
+        expect(fieldset.querySelector('legend')?.textContent?.trim()).toMatch(/\*$/);
+      }
+      expect(
+        group(element, 'groupType').querySelector('legend')?.textContent?.replace(/\u00a0/g, ' '),
+      ).toContain('Wat voor groep bent u? *');
+    });
+
+    it('does not flag the group type as invalid before the renter tried to submit', async () => {
+      const { element } = await setup();
+      const fieldset = group(element, 'groupType');
+
+      expect(fieldset.hasAttribute('aria-invalid')).toBe(false);
+      expect(fieldset.getAttribute('aria-describedby')).toBe('group-explainer');
+      expect(element.querySelector('#group-error')).toBeNull();
+    });
+
+    it('links the group type error to the group and marks it invalid', async () => {
+      const { element, submitForm } = await setup();
+      await submitForm();
+
+      const fieldset = group(element, 'groupType');
+      const error = element.querySelector('#group-error') as HTMLElement;
+      expect(error.textContent).toContain('Kies het type groep.');
+      expect(fieldset.getAttribute('aria-invalid')).toBe('true');
+      const described = fieldset.getAttribute('aria-describedby')!.split(' ');
+      expect(described).toContain('group-error');
+      expect(described).toContain('group-explainer');
+      expect(element.querySelector('#group-explainer')).not.toBeNull();
+    });
+
+    it('links the building error to the building group the same way', async () => {
+      const { element, submitForm } = await setup();
+      await submitForm();
+
+      const fieldset = group(element, 'building');
+      expect(element.querySelector('#building-error')?.textContent).toContain(
+        'Kies het gebouw dat u wilt huren.',
+      );
+      expect(fieldset.getAttribute('aria-invalid')).toBe('true');
+      expect(fieldset.getAttribute('aria-describedby')).toBe('building-error');
+    });
+
+    it('clears the error and the invalid state once a group type is chosen', async () => {
+      const { fixture, element, submitForm, chooseGroupType } = await setup();
+      await submitForm();
+      chooseGroupType('family');
+      await fixture.whenStable();
+
+      const fieldset = group(element, 'groupType');
+      expect(element.querySelector('#group-error')).toBeNull();
+      expect(fieldset.hasAttribute('aria-invalid')).toBe(false);
+      expect(fieldset.getAttribute('aria-describedby')).toBe('group-explainer');
+    });
   });
 
   it('offers four group types and marks the commercial ones', async () => {

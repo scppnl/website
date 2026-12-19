@@ -640,6 +640,8 @@ export const bookingPage = {
   commercialTag: `Commercieel · +${commercialPercentage}%`,
   nonCommercialTag: 'Niet-commercieel',
   groupExplainer: 'Scholen en bedrijven betalen het commerciële tarief.',
+  /** Shown beside the day rate on a building card, so the amount is never taken for another tariff. */
+  rate: { normal: 'normaal tarief', commercial: 'commercieel tarief' },
   price: {
     title: 'Uw prijsberekening',
     nothingChosen: 'Nog niets gekozen',
