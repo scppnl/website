@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Show category names in the Toegangsbeleid picker and sidebar. The selected policy summary appears above Regels and Proefaanvraag.
+- Show category names in the Toegangsbeleid picker and sidebar. The selected policy summary appears above Regels and Proefaanvraag, and a separate overview lists incomplete rules, blocked categories and categories that need a manager's decision.
 
 ## [1.2.5] - 2026-12-18
 

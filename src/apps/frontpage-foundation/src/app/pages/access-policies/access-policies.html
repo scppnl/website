@@ -32,6 +32,7 @@
             type="button"
             class="category"
             [attr.aria-pressed]="category() === id"
+            [attr.aria-describedby]="categoryStatuses().get(id)?.id"
             (click)="select(id)"
           >
             <app-icon [name]="definitions[id].icon" [size]="20" />
@@ -43,6 +44,19 @@
           </button>
         }
       </div>
+      @if (statusOverview().length) {
+        <section class="status-overview" aria-labelledby="policy-status-title">
+          <p class="eyebrow" id="policy-status-title">Regelstatus per categorie</p>
+          <dl>
+            @for (status of statusOverview(); track status.id) {
+              <div>
+                <dt [id]="status.id">{{ status.label }}</dt>
+                <dd>{{ status.names.join(', ') }}</dd>
+              </div>
+            }
+          </dl>
+        </section>
+      }
       <div class="shared-rules">
         <p class="eyebrow">Voor alle categorieën</p>
         <p>Tijdens verhuur en in het uur ervoor en erna kan niemand een aanvraag indienen.</p>
@@ -64,7 +78,11 @@
               (change)="select(categoryPicker.value)"
             >
               @for (id of categories; track id) {
-                <option [value]="id" [selected]="id === category()">
+                <option
+                  [value]="id"
+                  [selected]="id === category()"
+                  [attr.aria-describedby]="categoryStatuses().get(id)?.id"
+                >
                   {{ definitions[id].label }}
                 </option>
               }

@@ -20,6 +20,18 @@ import { Icon } from '../../shared/icon/icon';
 import { AccessPolicyEditor } from './access-policy-editor';
 import { AccessPolicySimulator } from './access-policy-simulator';
 
+const policyStatuses = {
+  incomplete: { id: 'policy-status-incomplete', label: 'Regel onvolledig' },
+  blocked: { id: 'policy-status-blocked', label: 'Geblokkeerd' },
+  review: { id: 'policy-status-review', label: 'Beheerder beslist' },
+};
+
+function policyStatus(category: AccessRequestCategory, policy: AccessPolicy) {
+  if (policy.mode === 'review') return policyStatuses.review;
+  if (policy.mode === 'block') return policyStatuses.blocked;
+  return policyIssues(category, policy).length ? policyStatuses.incomplete : null;
+}
+
 @Component({
   selector: 'app-access-policies',
   imports: [AccessPolicyEditor, AccessPolicySimulator, Icon, NgTemplateOutlet, RouterLink],
@@ -36,12 +48,26 @@ export class AccessPolicies {
   protected readonly view = signal<'rules' | 'simulation'>('rules');
   protected readonly definitions = ACCESS_REQUEST_CATEGORIES;
   protected readonly categories = policyCategories;
+  protected readonly categoryStatuses = computed(() => {
+    const policies = this.store.policies();
+    return new Map(this.categories.map((id) => [id, policyStatus(id, policies[id])]));
+  });
+  protected readonly statusOverview = computed(() => {
+    const categoryStatuses = this.categoryStatuses();
+    return Object.values(policyStatuses)
+      .map((status) => ({
+        ...status,
+        names: this.categories
+          .filter((id) => categoryStatuses.get(id) === status)
+          .map((id) => this.definitions[id].label),
+      }))
+      .filter(({ names }) => names.length > 0);
+  });
   protected readonly summary = computed(() => {
     const category = this.category();
+    const status = this.categoryStatuses().get(category);
+    if (status) return status.label;
     const rule = this.store.policies()[category];
-    if (rule.mode === 'review') return 'Beheerder beslist';
-    if (rule.mode === 'block') return 'Geblokkeerd';
-    if (policyIssues(category, rule).length) return 'Regel onvolledig';
     const days =
       rule.days.length === 7
         ? 'Elke dag'

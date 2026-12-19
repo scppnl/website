@@ -92,8 +92,19 @@ describe('Toegangsbeleid in the management area', () => {
 
   it('updates the selected category summary after navigation and policy edits', async () => {
     const { harness, page } = await visit();
+    const categories = page.querySelectorAll<HTMLButtonElement>('.category');
     const picker = page.querySelector<HTMLSelectElement>('.mobile-category select')!;
     const summary = page.querySelector('#policy-summary')!;
+    const overview = page.querySelector('.categories .status-overview')!;
+    const review = overview.querySelector('dt')!;
+    expect(review.textContent?.trim()).toBe('Beheerder beslist');
+    expect(review.nextElementSibling?.textContent?.trim()).toBe(
+      'Afwijkende draaidag, Ophalen/uitleen materiaal, Overig',
+    );
+    expect(categories[1].getAttribute('aria-describedby')).toBe(review.id);
+    expect(picker.options[1].getAttribute('aria-describedby')).toBe(review.id);
+    expect(categories[0].hasAttribute('aria-describedby')).toBe(false);
+    expect(picker.options[0].hasAttribute('aria-describedby')).toBe(false);
     picker.value = 'draaidag';
     picker.dispatchEvent(new Event('change'));
     harness.detectChanges();
@@ -114,12 +125,26 @@ describe('Toegangsbeleid in the management area', () => {
     mode.dispatchEvent(new Event('change'));
     harness.detectChanges();
     expect(summary.textContent?.trim()).toBe('Beheerder beslist');
+    expect(categories[0].getAttribute('aria-describedby')).toBe(review.id);
+    expect(picker.options[0].getAttribute('aria-describedby')).toBe(review.id);
+    expect(review.nextElementSibling?.textContent?.trim()).toBe(
+      'Draaidag, Afwijkende draaidag, Ophalen/uitleen materiaal, Overig',
+    );
     mode.value = 'block';
     mode.dispatchEvent(new Event('change'));
     harness.detectChanges();
     expect(summary.textContent?.trim()).toBe('Geblokkeerd');
+    const blocked = overview.querySelector('dt')!;
+    expect(blocked.textContent?.trim()).toBe('Geblokkeerd');
+    expect(blocked.nextElementSibling?.textContent?.trim()).toBe('Draaidag');
+    expect(review.nextElementSibling?.textContent?.trim()).toBe(
+      'Afwijkende draaidag, Ophalen/uitleen materiaal, Overig',
+    );
+    expect(categories[0].getAttribute('aria-describedby')).toBe(blocked.id);
+    expect(picker.options[0].getAttribute('aria-describedby')).toBe(blocked.id);
+    expect(categories[0].textContent?.trim()).toBe('Draaidag');
+    expect(picker.options[0].textContent?.trim()).toBe('Draaidag');
 
-    const categories = page.querySelectorAll<HTMLButtonElement>('.category');
     categories[4].click();
     harness.detectChanges();
     expect(picker.value).toBe('voorbereiden-opruimen-programma');
@@ -127,6 +152,7 @@ describe('Toegangsbeleid in the management area', () => {
       page.querySelector('.category-picker-value[aria-hidden="true"]')?.textContent?.trim(),
     ).toBe('Voorbereiden/opruimen programma');
     expect(summary.textContent?.trim()).toBe('Vrijdag, Zaterdag · 16:00–21:00 · 2× per maand');
+    expect(blocked.nextElementSibling?.textContent?.trim()).toBe('Draaidag');
     categories[0].click();
     harness.detectChanges();
     expect(picker.value).toBe('draaidag');
@@ -209,10 +235,15 @@ describe('Toegangsbeleid in the management area', () => {
     ).toContain('16:45');
   });
 
-  it('describes an invalid month limit next to its input and in the selected policy summary', async () => {
+  it('keeps an incomplete category visible in the overview until its month limit is fixed', async () => {
     const { harness, page } = await visit();
     const limit = page.querySelector<HTMLInputElement>('.month-limit input')!;
     const liveMessage = page.querySelector('#policy-month-error')!;
+    const picker = page.querySelector<HTMLSelectElement>('.mobile-category select')!;
+    const campOption = picker.options[2];
+    const campButton = page.querySelectorAll<HTMLButtonElement>('.category')[2];
+    const summary = page.querySelector('#policy-summary')!;
+    const overview = page.querySelector('.categories .status-overview')!;
     expect(liveMessage.textContent?.trim()).toBe('');
     limit.value = '';
     limit.dispatchEvent(new Event('input'));
@@ -220,10 +251,32 @@ describe('Toegangsbeleid in the management area', () => {
     expect(limit.getAttribute('aria-describedby')).toContain(liveMessage.id);
     expect(limit.parentElement?.querySelector('[aria-live]')).toBe(liveMessage);
     expect(liveMessage.textContent).toContain('Vul een positief geheel aantal');
-    expect(page.querySelector('#policy-summary')?.textContent?.trim()).toBe('Regel onvolledig');
-    expect(page.querySelector('.mobile-category option[value="kamp"]')?.textContent?.trim()).toBe(
-      'Kamp',
-    );
+    expect(summary.textContent?.trim()).toBe('Regel onvolledig');
+    const incomplete = overview.querySelector('dt')!;
+    expect(incomplete.textContent?.trim()).toBe('Regel onvolledig');
+    expect(incomplete.nextElementSibling?.textContent?.trim()).toBe('Kamp');
+    expect(campButton.getAttribute('aria-describedby')).toBe(incomplete.id);
+    expect(campOption.getAttribute('aria-describedby')).toBe(incomplete.id);
+    expect(campButton.textContent?.trim()).toBe('Kamp');
+    expect(campOption.textContent?.trim()).toBe('Kamp');
+
+    picker.value = 'draaidag';
+    picker.dispatchEvent(new Event('change'));
+    harness.detectChanges();
+    expect(summary.textContent?.trim()).toBe('Zaterdag · 09:00–17:00 · 4× per maand');
+    expect(overview.querySelector('dt')).toBe(incomplete);
+    expect(incomplete.nextElementSibling?.textContent?.trim()).toBe('Kamp');
+
+    campButton.click();
+    harness.detectChanges();
+    const restoredLimit = page.querySelector<HTMLInputElement>('.month-limit input')!;
+    restoredLimit.value = '2';
+    restoredLimit.dispatchEvent(new Event('input'));
+    harness.detectChanges();
+    expect(summary.textContent?.trim()).toBe('Max. 96 uur · 2× per maand');
+    expect(page.querySelector(`#${incomplete.id}`)).toBeNull();
+    expect(campButton.hasAttribute('aria-describedby')).toBe(false);
+    expect(campOption.hasAttribute('aria-describedby')).toBe(false);
     expect(page.querySelector('.shared-rules')?.textContent).toContain('Tussen 22:00 en 08:00');
   });
 });
