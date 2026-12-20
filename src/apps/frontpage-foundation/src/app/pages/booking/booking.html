@@ -72,7 +72,7 @@
         role="radiogroup"
         aria-required="true"
         [attr.aria-invalid]="showError('groupType') ? 'true' : null"
-        [attr.aria-describedby]="showError('groupType') ? 'group-explainer group-error' : 'group-explainer'"
+        [attr.aria-describedby]="showError('groupType') ? 'group-error' : null"
       >
         <legend><span class="step-number">2</span>{{ content.sections.group }}&nbsp;*</legend>
         <div class="group-tiles">
@@ -85,18 +85,10 @@
                 [value]="type.value"
                 [attr.value]="type.value"
               />
-              <span class="group-tile__text">
-                <strong>{{ type.label }}</strong>
-                <span
-                  class="group-tile__tag"
-                  [class.group-tile__tag--commercial]="type.commercial"
-                  >{{ type.commercial ? content.commercialTag : content.nonCommercialTag }}</span
-                >
-              </span>
+              <strong>{{ type.label }}</strong>
             </label>
           }
         </div>
-        <p id="group-explainer" class="hint group-explainer">{{ content.groupExplainer }}</p>
         @if (showError('groupType')) {
           <p id="group-error" class="error">{{ content.groupTypeError }}</p>
         }

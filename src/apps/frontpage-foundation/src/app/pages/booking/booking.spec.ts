@@ -227,7 +227,7 @@ describe('Booking', () => {
       const fieldset = group(element, 'groupType');
 
       expect(fieldset.hasAttribute('aria-invalid')).toBe(false);
-      expect(fieldset.getAttribute('aria-describedby')).toBe('group-explainer');
+      expect(fieldset.hasAttribute('aria-describedby')).toBe(false);
       expect(element.querySelector('#group-error')).toBeNull();
     });
 
@@ -239,10 +239,7 @@ describe('Booking', () => {
       const error = element.querySelector('#group-error') as HTMLElement;
       expect(error.textContent).toContain('Kies het type groep.');
       expect(fieldset.getAttribute('aria-invalid')).toBe('true');
-      const described = fieldset.getAttribute('aria-describedby')!.split(' ');
-      expect(described).toContain('group-error');
-      expect(described).toContain('group-explainer');
-      expect(element.querySelector('#group-explainer')).not.toBeNull();
+      expect(fieldset.getAttribute('aria-describedby')).toBe('group-error');
     });
 
     it('links the building error to the building group the same way', async () => {
@@ -266,23 +263,23 @@ describe('Booking', () => {
       const fieldset = group(element, 'groupType');
       expect(element.querySelector('#group-error')).toBeNull();
       expect(fieldset.hasAttribute('aria-invalid')).toBe(false);
-      expect(fieldset.getAttribute('aria-describedby')).toBe('group-explainer');
+      expect(fieldset.hasAttribute('aria-describedby')).toBe(false);
     });
   });
 
-  it('offers four group types and marks the commercial ones', async () => {
+  it('shows only the four group names without tariff information', async () => {
     const { element } = await setup();
     const tiles = Array.from(element.querySelectorAll('.group-tile')).map((tile) => ({
       value: tile.querySelector<HTMLInputElement>('input')?.value,
-      tag: tile.querySelector('.group-tile__tag')?.textContent?.trim(),
+      label: tile.textContent.trim(),
     }));
     expect(tiles).toEqual([
-      { value: 'family', tag: 'Niet-commercieel' },
-      { value: 'school', tag: 'Commercieel · +50%' },
-      { value: 'business', tag: 'Commercieel · +50%' },
-      { value: 'other', tag: 'Niet-commercieel' },
+      { value: 'family', label: 'Gezin of familie' },
+      { value: 'school', label: 'School' },
+      { value: 'business', label: 'Bedrijf' },
+      { value: 'other', label: 'Anders' },
     ]);
-    expect(element.querySelector('.group-explainer')?.textContent).toContain(
+    expect(element.textContent).not.toContain(
       'Scholen en bedrijven betalen het commerciële tarief.',
     );
   });

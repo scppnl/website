@@ -574,9 +574,6 @@ export const bookingPage = {
     'Wat voor activiteit plant u? Andere aankomst- of vertrektijden binnen uw dagdelen kunt u hier ook kwijt.',
   buildingError: 'Kies het gebouw dat u wilt huren.',
   groupTypeError: 'Kies het type groep.',
-  commercialTag: `Commercieel · +${commercialPercentage}%`,
-  nonCommercialTag: 'Niet-commercieel',
-  groupExplainer: 'Scholen en bedrijven betalen het commerciële tarief.',
   /** So the amount is never taken for another tariff. */
   rate: { normal: 'normaal tarief', commercial: 'commercieel tarief' },
   price: {
