@@ -49,15 +49,18 @@ import { ReservationWebKey, webKeyLabels } from '../../reservations/reservation-
             <p class="hint">De link wordt gemaild naar {{ renterEmail() }}.</p>
           }
         }
-        @if (key().emailStatus === 'review' || key().emailStatus === 'sent') {
+        @if (!off() && (key().emailStatus === 'review' || key().emailStatus === 'sent')) {
           <button type="button" class="btn btn--outline" [disabled]="disabled()" (click)="requested.emit(true)">
             Link opnieuw mailen
           </button>
-        } @else if (key().emailStatus === 'pending') {
+        } @else if (!off() && key().emailStatus === 'pending') {
           <button type="button" class="btn btn--outline" [disabled]="disabled()" (click)="requested.emit(true)">
             Link mailen
           </button>
         }
+      }
+      @if (off()) {
+        <p class="hint">Digitale sleutels staan uit. Regel de toegang voor deze huur zelf in Bold.</p>
       }
       @if (retryLabel(); as action) {
         @if (key().status === 'failed') {
@@ -84,7 +87,12 @@ export class ReservationKey {
   protected readonly times = computed(() =>
     (this.key().periods ?? []).map(({ start, end }) => formatPeriod(start, end)),
   );
+  protected readonly off = computed(() => this.key().enabled === false);
   protected readonly retryLabel = computed(() => {
+    if (this.off()) {
+      return null;
+    }
+
     switch (this.key().status) {
       case 'missing':
         return 'Sleutel aanmaken';

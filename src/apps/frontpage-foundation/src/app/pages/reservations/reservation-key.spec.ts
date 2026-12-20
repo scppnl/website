@@ -73,4 +73,16 @@ describe('ReservationKey', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('says digital keys are off and offers no action', () => {
+    const fixture = TestBed.createComponent(ReservationKey);
+    fixture.componentRef.setInput('key', { enabled: false, status: 'disabled', emailStatus: 'none' });
+    fixture.componentRef.setInput('renterEmail', 'renter@example.org');
+    fixture.detectChanges();
+
+    const section = fixture.nativeElement as HTMLElement;
+    expect(section.querySelector('.key-status')?.textContent).toContain('Digitale sleutels staan uit');
+    expect(section.textContent).toContain('Regel de toegang voor deze huur zelf in Bold.');
+    expect(section.querySelectorAll('button')).toHaveLength(0);
+  });
 });
