@@ -2,7 +2,6 @@ using Scpp.Shared.Api.Hosting.Responses;
 
 namespace Scpp.Shared.Api.Hosting.Errors;
 
-/// <summary>The code and the message of the errors the framework produces without a body.</summary>
 internal static class ApiErrorCatalog
 {
     internal static (string Code, string Message) For(int status) => status switch

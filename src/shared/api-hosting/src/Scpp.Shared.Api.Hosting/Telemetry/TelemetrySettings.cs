@@ -3,12 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace Scpp.Shared.Api.Hosting.Telemetry;
 
-/// <summary>
-/// Where traces go. Export is off unless <c>Telemetry:Enabled</c> is true, so a local run and the tests send nothing anywhere.
-/// </summary>
-/// <param name="ProjectId">The Google Cloud project the traces belong to (the <c>gcp.project_id</c> resource attribute); null when export is off.</param>
-/// <param name="Endpoint">The OTLP/HTTP traces endpoint, including <c>/v1/traces</c>.</param>
-/// <param name="SamplingRatio">The share of traces that is recorded and exported, from 0 to 1.</param>
+/// <summary>Export is off unless <c>Telemetry:Enabled</c> is true, so a local run and the tests send nothing anywhere.</summary>
 public sealed partial record TelemetrySettings(string? ProjectId, Uri Endpoint, double SamplingRatio)
 {
     public const string DefaultEndpoint = "https://telemetry.googleapis.com/v1/traces";
@@ -20,7 +15,6 @@ public sealed partial record TelemetrySettings(string? ProjectId, Uri Endpoint, 
 
     private static readonly Uri GoogleEndpoint = new(DefaultEndpoint);
 
-    /// <summary>Export is on exactly when there is a project to send the traces to.</summary>
     public bool ExportEnabled => ProjectId is not null;
 
     /// <summary>

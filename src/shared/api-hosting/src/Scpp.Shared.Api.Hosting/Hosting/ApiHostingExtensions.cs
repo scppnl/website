@@ -6,9 +6,8 @@ namespace Scpp.Shared.Api.Hosting.Hosting;
 public static class ApiHostingExtensions
 {
     /// <summary>
-    /// Puts the trace id on every response and turns every error into the envelope. Call it right after
-    /// <c>UseApiRequestLogging</c> and before <c>UseCors</c>, so that what comes later (CORS, authentication, the endpoints) is covered,
-    /// and the request log still sees the final status.
+    /// Call it right after <c>UseApiRequestLogging</c> and before <c>UseCors</c>, so that what comes later (CORS, authentication,
+    /// the endpoints) is covered, and the request log still sees the final status.
     /// </summary>
     public static WebApplication UseApiHosting(this WebApplication app)
     {

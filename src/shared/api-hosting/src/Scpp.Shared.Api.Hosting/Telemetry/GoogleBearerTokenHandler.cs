@@ -4,8 +4,8 @@ using Scpp.Shared.Api.Hosting.Google;
 namespace Scpp.Shared.Api.Hosting.Telemetry;
 
 /// <summary>
-/// Signs the exporter's requests with the service account's access token. The OTLP/HTTP exporter sends with the synchronous
-/// <see cref="HttpClient.Send(HttpRequestMessage)"/>, which skips <see cref="SendAsync"/>, so both paths are signed.
+/// The OTLP/HTTP exporter sends with the synchronous <see cref="HttpClient.Send(HttpRequestMessage)"/>, which skips
+/// <see cref="SendAsync"/>, so both paths are signed.
 /// </summary>
 internal sealed class GoogleBearerTokenHandler(MetadataAccessTokenSource tokens) : DelegatingHandler
 {

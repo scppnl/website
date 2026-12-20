@@ -3,8 +3,6 @@ using Scpp.Shared.Api.Hosting.Responses;
 
 namespace Scpp.Shared.Api.Hosting.Results;
 
-/// <summary>A successful response with data: 200, or 201 with a <c>Location</c> header.</summary>
-/// <typeparam name="T">The data.</typeparam>
 public sealed class ApiResult<T> : IResult, IStatusCodeHttpResult
 {
     private readonly JsonTypeInfo<ApiResponse<T>> typeInfo;
