@@ -5,7 +5,7 @@ namespace Scpp.Shared.Contact.Infrastructure.Email;
 internal sealed record ContactEmailSettings(
     string FoundationFrom, string AssociationFrom, string FoundationTo, string AssociationTo, GmailCredentials Credentials)
 {
-    /// <summary>The mailbox the mail is sent from. Gmail sends as the authorized mailbox, so every other sender must be a
+    /// <summary>Gmail sends as the authorized mailbox, so every other sender must be a
     /// verified "Send mail as" alias of it; otherwise Gmail quietly sends from the authorized mailbox instead.</summary>
     internal string Sender(string source) => source switch
     {
