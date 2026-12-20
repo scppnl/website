@@ -1,6 +1,5 @@
 import { nx } from './process.mjs';
 
-// The selected Nx projects that define the given target, in their original order.
 export function projectsWithTarget(projects, target) {
   return projects.filter((name) => {
     const project = JSON.parse(nx(['show', 'project', name, '--json'], {

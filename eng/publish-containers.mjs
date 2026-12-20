@@ -68,9 +68,7 @@ function imageVersion(project, exec) {
   return version;
 }
 
-// Read-only pull request check: report selected APIs whose version tag is already
-// published. It never logs in, builds, tags or pushes. A registry that cannot answer
-// (rate limits for anonymous requests, outages) only warns; the publish step on main
+// A registry that cannot answer (rate limits for anonymous requests, outages) only warns; the publish step on main
 // still fails closed.
 export function checkVersions(env = process.env, exec = execute, log = console.log) {
   const stale = [];
