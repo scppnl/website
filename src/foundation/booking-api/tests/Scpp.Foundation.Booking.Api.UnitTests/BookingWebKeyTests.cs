@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -433,6 +434,58 @@ public sealed class BookingWebKeyTests
         Assert.AreEqual(HttpStatusCode.OK, cancelled.StatusCode);
         Assert.HasCount(mailsBefore, api.Renter.Sent);
         Assert.IsFalse((await ManagementApi.DataAsync(cancelled)).GetProperty("statusChange").GetProperty("notified").GetBoolean());
+    }
+
+    [TestMethod]
+    [DataRow(false, DisplayName = "No provider is registered")]
+    [DataRow(true, DisplayName = "The switch is off")]
+    public async Task WithWebKeysOffACompletedBuildingReservationIsListedAsDisabled(bool withProvider)
+    {
+        var bold = new BookingWebKeyProviderStub();
+        await using var api = await ManagementApi.StartAsync(withProvider ? bold : null);
+        if (withProvider) {
+            Configure(api, "false");
+        }
+
+        await api.SeedAsync(Id, BookingStatus.Completed);
+
+        using var list = await api.SendAsync(HttpMethod.Get, "/bookings", token: TestTokens.Karin());
+        var listed = (await ManagementApi.DataAsync(list)).EnumerateArray().Single(item => item.GetProperty("id").GetString() == Id);
+        AssertDisabled(listed.GetProperty("webKey"));
+        using var detail = await api.SendAsync(HttpMethod.Get, $"/bookings/{Id}", token: TestTokens.Karin());
+        var key = (await ManagementApi.DataAsync(detail)).GetProperty("webKey");
+        AssertDisabled(key);
+        Assert.IsFalse(key.TryGetProperty("url", out var url) && url.ValueKind == JsonValueKind.String);
+        Assert.IsEmpty(bold.Issues);
+    }
+
+    [TestMethod]
+    public async Task WithWebKeysOffOnlyACompletedBuildingReservationWithTimeLeftShowsAKey()
+    {
+        await using var api = await ManagementApi.StartAsync();
+        await api.SeedAsync(Id, BookingStatus.Completed, building: "terrein");
+        await api.SeedAsync(ManagementApi.SecondId, BookingStatus.Requested);
+        const string thirdId = "33333333-3333-4333-8333-333333333333";
+        await api.SeedAsync(thirdId, BookingStatus.Completed, date: "2026-12-01");
+
+        using var list = await api.SendAsync(HttpMethod.Get, "/bookings", token: TestTokens.Karin());
+        var items = (await ManagementApi.DataAsync(list)).EnumerateArray().ToDictionary(item => item.GetProperty("id").GetString()!);
+        foreach (var id in new[] { Id, ManagementApi.SecondId, thirdId }) {
+            Assert.IsFalse(items[id].TryGetProperty("webKey", out var key) && key.ValueKind == JsonValueKind.Object, id);
+        }
+
+        foreach (var id in new[] { Id, ManagementApi.SecondId, thirdId }) {
+            using var detail = await api.SendAsync(HttpMethod.Get, $"/bookings/{id}", token: TestTokens.Karin());
+            var data = await ManagementApi.DataAsync(detail);
+            Assert.IsFalse(data.TryGetProperty("webKey", out var key) && key.ValueKind == JsonValueKind.Object, id);
+        }
+    }
+
+    private static void AssertDisabled(JsonElement key)
+    {
+        Assert.IsFalse(key.GetProperty("enabled").GetBoolean());
+        Assert.AreEqual("disabled", key.GetProperty("status").GetString());
+        Assert.AreEqual("none", key.GetProperty("emailStatus").GetString());
     }
 
     private static JsonObject StoredKey(ManagementApi api, string id = Id) =>

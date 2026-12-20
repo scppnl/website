@@ -49,7 +49,8 @@ internal sealed class BookingDtoFactory(AccessConflictFinder conflicts, WebKeyWo
         }
 
         if (!webKeys.Enabled) {
-            return null;
+            // A completed reservation that would have had a key says so, so a manager knows to arrange access in Bold.
+            return webKeys.NeedsKey(booking) ? new() { Enabled = false, Status = "disabled", EmailStatus = "none" } : null;
         }
 
         if (WebKeyAccess.Doors(booking.Building).Count == 0) {
