@@ -99,6 +99,10 @@ Deploy booking API 1.3.4 or later first (the API reads the settings only when th
    - In the Bold portal there is one temporary user with the renter's name (first name, then the rest as last name), the
      remark `Reservering {reservation id}`, an external id `scpp-booking:{reservation id}:{guid}` and an auto-remove date, and
      **Bold sent no invitation** (the user has no e-mail address or phone number).
+   - That user's auto-remove date is after the end of the rental. Check it for a reservation a few weeks ahead too (the user
+     is set to `MONTH` up to 28 days and `YEAR` beyond), and read the date again after the share is added: if Bold counts it
+     from the end of the share, the longer value only delays the clean-up. A rental more than a year ahead would outlive its
+     user; that is the risk that remains.
    - That user has one share on the right device (the group for `beide`), starting and ending at the hours of the dayparts
      in Dutch time, with the same external id, and Bold sent no mail about it.
    - Making these users does not run into the **organization's user limit**: check that the organization has the
@@ -125,9 +129,10 @@ Reservations that were completed before the switch show no key (`missing`); a ma
 - A key that shows as failed (or revocation failed) is the manager's to handle: try again with the button, or arrange access
   in the Bold portal and revoke the share there. A mail that shows as needing review may or may not have arrived: ask the
   renter before sending it again.
-- A key whose revocation failed with no share id on record (an issue whose answer was lost) is looked up through the user's
-  external id. When Bold has no user and no share under the reference nothing was ever made, and the key counts as revoked; a
-  lookup that cannot be answered stays failed, for a manager to check in the Bold portal.
+- A key whose revocation has no share id on record (an issue whose answer was lost) is looked up through its saved temporary
+  user. When Bold has no share under that user, or no user and no share under the reference, nothing is left to delete and the
+  key counts as revoked. Several users under the reference, or a lookup that cannot be answered, stay failed, for a manager to
+  check in the Bold portal; the API deletes no user it cannot tell is the right one.
 - A booking call answers within 30 seconds. A slow Bold shows as a failed key, never as a failed reservation.
 - Watch the booking API logs for `Bold call was not successful` (the request and Bold's answer, no key) and for
   `WebKey processing for reservation`.

@@ -19,21 +19,26 @@ internal sealed class BoldClient(IHttpClientFactory clients, BoldWebKeySettings 
 
     private static readonly HttpRequestOptionsKey<string> RequestJson = new("Scpp.Bold.RequestJson");
 
+    /// <summary>For a call whose error answer can echo what was sent, which is the renter's name.</summary>
+    private static readonly HttpRequestOptionsKey<bool> ResponseMayHoldName = new("Scpp.Bold.ResponseMayHoldName");
+
     /// <summary>
-    /// Bold's <c>userExternalId</c> filter is not documented beyond its name, so the answer is checked here, as for users: a share
-    /// without an external id could be anybody's (the access API's shares are to real people) and makes the answer something to
-    /// guess from, so it is refused. A share with another external id is not ours and is left out, so it can never be deleted.
+    /// Through the user id when it is known, otherwise through the user's external id. Bold's filters are not documented beyond their
+    /// names, so the answer is checked here, as for users: a share without an external id could be anybody's (the access API's shares
+    /// are to real people) and makes the answer something to guess from, so it is refused. A share with another external id is not
+    /// ours and is left out, so it can never be deleted.
     /// </summary>
-    internal async Task<IReadOnlyList<BoldShare>> ListSharesAsync(string userExternalId, CancellationToken cancellationToken)
+    internal async Task<IReadOnlyList<BoldShare>> ListSharesAsync(string reference, long? userId, CancellationToken cancellationToken)
     {
-        var shares = await ListAsync($"v2/shares?organizationId={settings.OrganizationId}&userExternalId={Uri.EscapeDataString(userExternalId)}",
+        var filter = userId is { } id ? $"userIds={id}" : $"userExternalId={Uri.EscapeDataString(reference)}";
+        var shares = await ListAsync($"v2/shares?organizationId={settings.OrganizationId}&{filter}",
             BookingJsonContext.Default.BoldShareArray, cancellationToken);
         if (shares.Any(share => share.ExternalId is null)) {
             logger.LogWarning("Bold listed a share without an external id ({FailureCategory})", "invalid-response");
             throw new BoldUnavailableException("invalid-response");
         }
 
-        return [.. shares.Where(share => share.ExternalId == userExternalId)];
+        return [.. shares.Where(share => share.ExternalId == reference)];
     }
 
     /// <summary>
@@ -58,13 +63,14 @@ internal sealed class BoldClient(IHttpClientFactory clients, BoldWebKeySettings 
         var requestJson = JsonSerializer.Serialize(user, BookingJsonContext.Default.BoldCreateUserRequest);
         var loggedJson = JsonSerializer.Serialize(new BoldCreateUserRequest
         {
-            OrganizationId = user.OrganizationId, FirstName = "(not logged)", ExternalId = user.ExternalId, Remarks = user.Remarks,
+            OrganizationId = user.OrganizationId, FirstName = "(not logged)", ExternalId = user.ExternalId, Remarks = user.Remarks, AutoRemoveAfter = user.AutoRemoveAfter,
         }, BookingJsonContext.Default.BoldCreateUserRequest);
         using var message = new HttpRequestMessage(HttpMethod.Post, "v2/users")
         {
             Content = new StringContent(requestJson, Encoding.UTF8, "application/json"),
         };
         message.Options.Set(RequestJson, loggedJson);
+        message.Options.Set(ResponseMayHoldName, true);
         using var response = await SendAsync(message, cancellationToken);
         EnsureSuccess(message, response, await ReadRefusalAsync(response, cancellationToken));
         var created = await ReadAsync(message, response, BookingJsonContext.Default.BoldCreateUserResponse, cancellationToken);
@@ -179,9 +185,14 @@ internal sealed class BoldClient(IHttpClientFactory clients, BoldWebKeySettings 
 
         var status = (int)response.StatusCode;
         var category = response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden ? "unauthorized" : "provider-error";
-        Log(LogLevel.Warning, message, status, refusal, category);
-        throw new BoldUnavailableException(category, status, CodeOf(refusal));
+        var code = CodeOf(refusal);
+        Log(LogLevel.Warning, message, status, message.Options.TryGetValue(ResponseMayHoldName, out var hidden) && hidden ? HiddenAnswer(code) : refusal, category);
+        throw new BoldUnavailableException(category, status, code);
     }
+
+    /// <summary>Only the status and the error code (an allowlisted identifier) of such an answer are logged, never its text.</summary>
+    private static string HiddenAnswer(string? code) =>
+        code is null ? "(not logged: may contain the renter's name)" : $"(not logged: may contain the renter's name; code {code})";
 
     private static string? CodeOf(string? body)
     {

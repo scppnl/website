@@ -64,6 +64,30 @@ internal sealed class BoldWebKeyStub : HttpMessageHandler
         }
     }
 
+    /// <summary>A user as the API makes it for a reservation: a name, the remark, and nothing else.</summary>
+    internal BoldStubUser AddTemporaryUser(string reference, string bookingId)
+    {
+        var user = AddUser(reference);
+        user.Body["firstName"] = "Anne";
+        user.Body["remarks"] = $"Reservering {bookingId}";
+        return user;
+    }
+
+    /// <summary>Someone changes the external id of a user in the portal.</summary>
+    internal void RenameUser(long id, string? externalId)
+    {
+        lock (gate) {
+            var index = users.FindIndex(user => user.Id == id);
+            users[index] = users[index] with { ExternalId = externalId };
+        }
+    }
+
+    /// <summary>How long a call takes before it is answered, as when one operation is slow.</summary>
+    internal Func<BoldStubCall, TimeSpan>? DelayFor { get; set; }
+
+    /// <summary>When set, a refusal carries the request it refuses in its error message, as Bold can do.</summary>
+    internal bool EchoesRefusedRequests { get; set; }
+
     internal string LinkHost { get; set; } = "webkey-staging.boldsmartlock.com";
     internal bool OmitWebKey { get; set; }
     internal bool ListsOmitExternalIds { get; set; }
@@ -117,8 +141,10 @@ internal sealed class BoldWebKeyStub : HttpMessageHandler
         }
 
         await Task.Delay(Latency, cancellationToken);
+        await Task.Delay(DelayFor?.Invoke(call) ?? TimeSpan.Zero, cancellationToken);
         if (Refuse?.Invoke(call) is { } refused) {
-            return Status(refused);
+            return Status(refused, EchoesRefusedRequests
+                ? new JsonObject { ["code"] = "ValidationError", ["message"] = call.Body }.ToJsonString() : null);
         }
 
         if (call is { Method: "GET", Path: "/v2/users" }) {
@@ -158,12 +184,13 @@ internal sealed class BoldWebKeyStub : HttpMessageHandler
             return Status(HttpStatusCode.Forbidden);
         }
 
-        var externalId = query["userExternalId"]!;
+        var externalId = query["userExternalId"];
+        var userIds = query["userIds"]?.Split(',').Select(long.Parse).ToList();
         var offset = int.Parse(query["offset"] ?? "0");
         var size = Math.Min(int.Parse(query["size"] ?? "100"), 100);
         List<BoldStubShare> found;
         lock (gate) {
-            var owners = users.Where(user => user.ExternalId == externalId).Select(user => user.Id).ToList();
+            var owners = userIds ?? users.Where(user => user.ExternalId == externalId).Select(user => user.Id).ToList();
             found = [.. shares.Where(share => IgnoresShareFilter || owners.Contains(share.ReceiverId)).Skip(offset).Take(size)];
         }
 
@@ -224,6 +251,12 @@ internal sealed class BoldWebKeyStub : HttpMessageHandler
             var item = new JsonObject { ["id"] = user.Id, ["firstName"] = user.Body["firstName"]?.GetValue<string>() };
             if (user.ExternalId is not null && !UsersOmitExternalIds) {
                 item["externalId"] = user.ExternalId;
+            }
+
+            foreach (var field in new[] { "emailAddress", "phoneNumber", "superUser", "remarks", "account" }) {
+                if (user.Body[field] is { } value) {
+                    item[field] = value.DeepClone();
+                }
             }
 
             return item;

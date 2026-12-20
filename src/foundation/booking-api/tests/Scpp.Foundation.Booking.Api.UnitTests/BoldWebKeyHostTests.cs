@@ -1,4 +1,6 @@
 using System.Net;
+using Scpp.Foundation.Booking.Api.WebKeys;
+using System.Text.Json.Nodes;
 using Scpp.Foundation.Booking.Contracts;
 
 namespace Scpp.Foundation.Booking.Api.UnitTests;
@@ -107,6 +109,48 @@ public sealed class BoldWebKeyHostTests
         Assert.AreEqual("de Vries", user.Body["lastName"]!.GetValue<string>());
         Assert.DoesNotContain("anne@example.org", string.Join(' ', bold.Calls.Select(call => call.Body)));
         Assert.DoesNotContain("Anne", api.Log.Text());
+    }
+
+    [TestMethod]
+    public async Task AShareWhoseAnswerWasLostIsFoundThroughTheSavedUserEvenWhenTheUserWasRenamed()
+    {
+        var bold = new BoldWebKeyStub();
+        bold.LoseCreateAnswers(1);
+        await using var api = await ManagementApi.StartAsync(bold: bold);
+        await api.SeedAsync(Id, BookingStatus.Approved);
+        using var completed = await api.SetStatusAsync(Id, "completed");
+        Assert.AreEqual("failed", (await ManagementApi.DataAsync(completed)).GetProperty("webKey").GetProperty("status").GetString());
+        var stored = JsonNode.Parse(api.Stored(Id)["webKey"]!["stringValue"]!.GetValue<string>())!;
+        Assert.AreEqual(bold.Users.Single().Id, stored["providerUserId"]!.GetValue<long>());
+        Assert.IsNull(stored["providerShareId"]);
+        bold.RenameUser(bold.Users.Single().Id, "changed-in-the-portal");
+
+        using var cancelled = await api.SetStatusAsync(Id, "cancelled");
+
+        Assert.AreEqual("revoked", (await ManagementApi.DataAsync(cancelled)).GetProperty("webKey").GetProperty("status").GetString());
+        Assert.IsEmpty(bold.Shares);
+        Assert.IsEmpty(bold.Users);
+    }
+
+    [TestMethod]
+    public async Task TheUserIsSavedBeforeTheShareIsMadeSoATimeoutDuringTheShareLeavesIt()
+    {
+        var bold = new BoldWebKeyStub { DelayFor = call => call is { Method: "POST", Path: "/v2/shares" } ? TimeSpan.FromSeconds(30) : TimeSpan.Zero };
+        var budgets = new WebKeyBudgets(TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(1.2), TimeSpan.FromSeconds(0.5), TimeSpan.FromSeconds(0.5));
+        await using var api = await ManagementApi.StartAsync(bold: bold, budgets: budgets);
+        await api.SeedAsync(Id, BookingStatus.Approved);
+
+        using var completed = await api.SetStatusAsync(Id, "completed");
+
+        Assert.AreEqual("failed", (await ManagementApi.DataAsync(completed)).GetProperty("webKey").GetProperty("status").GetString());
+        var stored = JsonNode.Parse(api.Stored(Id)["webKey"]!["stringValue"]!.GetValue<string>())!;
+        Assert.AreEqual(bold.Users.Single().Id, stored["providerUserId"]!.GetValue<long>());
+
+        bold.DelayFor = null;
+        using var retry = await api.SendAsync(HttpMethod.Put, $"/bookings/{Id}/web-key", token: TestTokens.Karin(), ifMatch: api.Etag(Id));
+        Assert.AreEqual("ready", (await ManagementApi.DataAsync(retry)).GetProperty("webKey").GetProperty("status").GetString());
+        Assert.HasCount(1, bold.Users);
+        Assert.HasCount(1, bold.Shares);
     }
 
     [TestMethod]

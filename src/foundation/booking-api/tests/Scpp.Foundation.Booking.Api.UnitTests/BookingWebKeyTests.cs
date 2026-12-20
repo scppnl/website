@@ -359,6 +359,82 @@ public sealed class BookingWebKeyTests
         Assert.IsTrue((await ManagementApi.DataAsync(completed)).GetProperty("accessConflictsUnavailable").GetBoolean());
     }
 
+    [TestMethod]
+    public async Task TheReceiverIsSavedAndPassedOnToRevokingAndToARetry()
+    {
+        var bold = new BookingWebKeyProviderStub { Fail = true };
+        await using var api = await ManagementApi.StartAsync(bold);
+        await api.SeedAsync(Id, BookingStatus.Approved);
+        using var completed = await api.SetStatusAsync(Id, "completed");
+        var receiver = StoredKey(api)["providerUserId"]!.GetValue<long>();
+        Assert.AreEqual("failed", (await ShownAsync(api, Id)).Status);
+
+        bold.Fail = false;
+        using var retry = await api.SendAsync(HttpMethod.Put, $"/bookings/{Id}/web-key", token: TestTokens.Karin(), ifMatch: api.Etag(Id));
+        CollectionAssert.AreEqual(new long?[] { null, receiver }, bold.KnownReceivers.ToArray(), "A saved receiver is used as it is.");
+
+        using var cancelled = await api.SetStatusAsync(Id, "cancelled");
+        CollectionAssert.AreEqual(new long?[] { receiver }, bold.RevokedReceiverIds.ToArray());
+        Assert.IsNull(StoredKey(api)["providerUserId"]);
+        Assert.AreEqual("revoked", (await ManagementApi.DataAsync(cancelled)).GetProperty("webKey").GetProperty("status").GetString());
+    }
+
+    [TestMethod]
+    public async Task AReceiverThatCannotBeMadeFailsTheKeyWithoutIssuing()
+    {
+        var bold = new BookingWebKeyProviderStub { FailReceiver = true };
+        await using var api = await ManagementApi.StartAsync(bold);
+        await api.SeedAsync(Id, BookingStatus.Approved);
+
+        using var completed = await api.SetStatusAsync(Id, "completed", notify: true);
+
+        Assert.AreEqual("failed", (await ManagementApi.DataAsync(completed)).GetProperty("webKey").GetProperty("status").GetString());
+        Assert.IsEmpty(bold.Issues);
+        Assert.IsEmpty(api.Renter.Sent);
+    }
+
+    [TestMethod]
+    public async Task ASlowRevocationFollowedByASlowCancellationMailStillAnswersWithinTheBudget()
+    {
+        var bold = new BookingWebKeyProviderStub();
+        var budgets = new WebKeyBudgets(TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(0.5), TimeSpan.FromSeconds(1));
+        await using var api = await ManagementApi.StartAsync(bold, budgets: budgets);
+        await api.SeedAsync(Id, BookingStatus.Approved);
+        using var completed = await api.SetStatusAsync(Id, "completed");
+        bold.WaitBeforeRevoking = () => Task.Delay(800);
+        api.Renter.WaitBeforeSending = () => Task.Delay(Timeout.Infinite);
+        var mailsBefore = api.Renter.Sent.Count;
+
+        var started = DateTimeOffset.UtcNow;
+        using var cancelled = await api.SetStatusAsync(Id, "cancelled", notify: true);
+
+        Assert.IsLessThan(TimeSpan.FromSeconds(3.5), DateTimeOffset.UtcNow - started);
+        Assert.AreEqual(HttpStatusCode.OK, cancelled.StatusCode);
+        Assert.AreEqual("cancelled", api.StoredStatus(Id));
+        Assert.HasCount(mailsBefore + 1, api.Renter.Sent, "The mail was tried, and cut off.");
+        var data = await ManagementApi.DataAsync(cancelled);
+        Assert.IsFalse(data.GetProperty("statusChange").GetProperty("notified").GetBoolean());
+        Assert.AreEqual("revoked", data.GetProperty("webKey").GetProperty("status").GetString());
+    }
+
+    [TestMethod]
+    public async Task WithTooLittleTimeLeftAfterTheRevocationTheCancellationMailIsNotTried()
+    {
+        var bold = new BookingWebKeyProviderStub();
+        var budgets = new WebKeyBudgets(TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(0.5), TimeSpan.FromSeconds(1));
+        await using var api = await ManagementApi.StartAsync(bold, budgets: budgets);
+        await api.SeedAsync(Id, BookingStatus.Approved);
+        using var completed = await api.SetStatusAsync(Id, "completed");
+        bold.WaitBeforeRevoking = () => Task.Delay(1600);
+        var mailsBefore = api.Renter.Sent.Count;
+
+        using var cancelled = await api.SetStatusAsync(Id, "cancelled", notify: true);
+
+        Assert.AreEqual(HttpStatusCode.OK, cancelled.StatusCode);
+        Assert.HasCount(mailsBefore, api.Renter.Sent);
+        Assert.IsFalse((await ManagementApi.DataAsync(cancelled)).GetProperty("statusChange").GetProperty("notified").GetBoolean());
+    }
+
     private static JsonObject StoredKey(ManagementApi api, string id = Id) =>
         JsonNode.Parse(api.Stored(id)["webKey"]!["stringValue"]!.GetValue<string>())!.AsObject();
 

@@ -80,6 +80,7 @@ internal sealed class WebKeyWorkflow(
             DesiredReference = $"scpp-booking:{booking.Id}:{Guid.NewGuid():N}",
             ProviderReference = booking.WebKey?.ProviderReference,
             ProviderShareId = booking.WebKey?.ProviderShareId,
+            ProviderUserId = booking.WebKey?.ProviderUserId,
             Periods = WebKeyAccess.Periods(booking).Where(period => period.End > clock.GetUtcNow()).ToArray(),
         },
     };
@@ -152,13 +153,13 @@ internal sealed class WebKeyWorkflow(
             return await CurrentAsync(stored);
         }
 
-        if (!await RemoteAsync(token => provider!.RevokeAsync(key.ProviderReference!, key.ProviderShareId, token))) {
+        if (!await RemoteAsync(token => provider!.RevokeAsync(key.ProviderReference!, key.ProviderShareId, key.ProviderUserId, token))) {
             return await FailureAsync(claimed, "revocation-failed");
         }
 
         return await SaveBoundedAsync(claimed, key with
         {
-            ProviderReference = null, ProviderShareId = null, EncryptedUrl = null, ClaimUntil = null,
+            ProviderReference = null, ProviderShareId = null, ProviderUserId = null, EncryptedUrl = null, ClaimUntil = null,
             Status = key.DesiredReference is null ? "revoked" : "pending",
         }) ?? await CurrentAsync(claimed);
     }
@@ -176,18 +177,36 @@ internal sealed class WebKeyWorkflow(
             return await FailureAsync(claimed, "expired");
         }
 
+        return await MakeShareAsync(claimed, key, periods);
+    }
+
+    /// <summary>Two steps, with the receiver saved in between: a share whose answer is lost has no id, and is then found through its receiver.</summary>
+    private async Task<StoredBooking> MakeShareAsync(StoredBooking claimed, WebKeyRecord key, IReadOnlyList<WebKeyPeriod> periods)
+    {
         var booking = claimed.Booking;
+        var reference = key.DesiredReference!;
         var request = new WebKeyRequest(reference, WebKeyAccess.Doors(booking.Building), periods, booking.Renter.Name, booking.Id);
-        var result = await RemoteAsync(token => provider!.IssueAsync(request, token));
-        // The share can exist without a usable link: keep its id, so that revoking does not depend on finding it again.
-        var withShare = claimed.Booking.WebKey! with { ProviderShareId = result?.ShareId ?? key.ProviderShareId };
-        if (ValidUrl(result?.Url) &&
-            await RemoteAsync(token => protection.EncryptAsync(reference, result!.Url!, token)) is { } cipher) {
-            return await SaveBoundedAsync(claimed, withShare with { EncryptedUrl = cipher, Status = "ready", ClaimUntil = null })
-                ?? await CurrentAsync(claimed);
+        if (await RemoteAsync(token => provider!.EnsureReceiverAsync(request, key.ProviderUserId, token)) is not { } receiverId) {
+            return await FailureAsync(claimed, "failed");
         }
 
-        return await FailureAsync(claimed, "failed", withShare);
+        var saved = receiverId == key.ProviderUserId
+            ? claimed
+            : await SaveBoundedAsync(claimed, booking.WebKey! with { ProviderUserId = receiverId });
+        if (saved is null) {
+            return await CurrentAsync(claimed);
+        }
+
+        var result = await RemoteAsync(token => provider!.IssueAsync(request, receiverId, token));
+        // The share can exist without a usable link: keep its id, so that revoking does not depend on finding it again.
+        var withShare = saved.Booking.WebKey! with { ProviderShareId = result?.ShareId ?? key.ProviderShareId };
+        if (ValidUrl(result?.Url) &&
+            await RemoteAsync(token => protection.EncryptAsync(reference, result!.Url!, token)) is { } cipher) {
+            return await SaveBoundedAsync(saved, withShare with { EncryptedUrl = cipher, Status = "ready", ClaimUntil = null })
+                ?? await CurrentAsync(saved);
+        }
+
+        return await FailureAsync(saved, "failed", withShare);
     }
 
     private async Task<StoredBooking> SendAsync(StoredBooking stored, WebKeyRecord key)

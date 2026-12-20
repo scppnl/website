@@ -151,6 +151,7 @@ internal static class BookingApi
         builder.Services.AddScoped<ManagerBookingEndpoint>();
         builder.Services.AddScoped<BookingReadEndpoint>();
         builder.Services.AddScoped<BookingStatusEndpoint>();
+        builder.Services.AddScoped<StatusMailer>();
         builder.Services.AddScoped<BookingEditEndpoint>();
         builder.Services.AddTransient<IRenterEmailSender, GmailRenterEmailSender>();
     }

@@ -38,6 +38,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The last 8 seconds of the 30 second call are a reserve: the mail must be done before it, saves after the work are bounded
   by the time left, and the access-conflict check of the answer reports "not checked" when it does not fit, so the call
   answers `200` in time instead of ending in a gateway timeout after the change was saved.
+- The temporary user's id is saved on the key (`providerUserId`) before the share is made, and an issue is two provider steps:
+  the receiver, then the share. A share whose answer is lost is found through the saved user, also when the user's external id
+  was changed in Bold, and a retry uses the saved user as it is. Users are deleted by the saved id, or by the reference only
+  when it finds exactly one user, and a share is only taken to be absent when the lookup was exact.
+- A user found under the reference is reused only while it is still the temporary user: the reservation's remarks, and no linked
+  account, e-mail address, phone number or super user. Otherwise the key fails and no share or user is made.
+- The user's `autoRemoveAfter` covers the end of the rental: `WEEK` up to 7 days away, `MONTH` up to 28 days, otherwise `YEAR`.
+  The share keeps `WEEK`.
+- A refused user creation logs only its status and error code, as Bold can echo the renter's name in the message.
+- The mail of a status change, such as the cancellation mail that follows a slow revocation, is bounded by the same budget: it
+  is not tried with too little time left, and a mail that is cut off counts as not accepted, so the call answers in time.
 - With WebKeys enabled the host does not start without a valid `Booking__WebKeys__KmsKey`.
 - An edit or status change no longer processes a key whose work was abandoned; it waits for the manager's retry.
 - With WebKeys off, an edit that changes the access of a completed reservation clears the usable key and keeps the old

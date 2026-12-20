@@ -331,7 +331,9 @@ with the saved change. Outcomes are saved even when the caller has gone. Every s
 it, is bounded by what is left of the request (at least one second); a save that is cut off leaves the claim to expire, and the
 expired claim shows the state as described above. The access-conflict check of the answer is bounded the same way: when it
 does not fit, the reservation is reported as "conflicts not checked", never as "no conflicts". A middleware stamps the
-start of every request.
+start of every request. The mail of a status change (the cancellation mail, for example) follows the same rules: it must be done
+before the reserve and is not tried when less than the minimum is left, a mail that is cut off counts as not accepted
+(`notified` false, and the page offers to send it again), and writing down that it was accepted is bounded like the other saves.
 
 **What is tried when.** Only the change that scheduled the work processes it: a key whose work was abandoned (an expired
 claim) is not picked up by an edit or status change of something else, but waits for `PUT /web-key` or `/web-key/email`.
@@ -355,7 +357,9 @@ mail can have been accepted, so a manager reviews the email state before sending
 temporary Bold user and one share for it. Renters have no Bold account, so the user is made for the reservation:
 `POST /v2/users` with the renter's name (first name before the first space, the rest as last name, so "Jan de Vries" is "Jan"
 and "de Vries"; one word is a first name only; control characters removed, each part cut to 100 characters), `externalId` the
-key reference, `remarks` `Reservering {booking id}` and `autoRemoveAfter` `WEEK`. It has no e-mail address, phone number or
+key reference, `remarks` `Reservering {booking id}` and an `autoRemoveAfter` that covers the end of the rental from now: `WEEK`
+when it is at most 7 days away, `MONTH` up to 28 days, otherwise `YEAR` (the share keeps `WEEK`, which counts after its own
+end; a rental more than a year out is not covered). It has no e-mail address, phone number or
 invitation, so Bold has nobody to invite or notify, and it is not a super user. Only the name goes to Bold, and the name is
 not logged (a failed call logs its request with the name left out). The share is `POST /v2/shares` for that user:
 `createWebKey` true, no permissions, no notifications, `autoRemoveAfter` `WEEK`, `externalId` the key reference, the start
@@ -363,22 +367,28 @@ and end as local Amsterdam date and time of the single unbroken period. One buil
 (`LargeFrontDoor` for `groot`, `SmallFrontDoor` for `klein`); both buildings are one share on the device group
 `BothFrontDoors`. A reservation with more than one period fails.
 
-Each step looks before it creates, so a retry after a lost answer does not make a second user or share: `GET /v2/users?externalId=`
-finds the user (one user is reused, none is created, a listed user without an `externalId` or more than one is a failure),
-and `GET /v2/shares?userExternalId=` lists its shares. Bold does not document that filter, so the answer is checked here: only
-shares whose `externalId` is the reference count (others are left out and never deleted), and a listed share without an
-`externalId` makes the lookup inconclusive. No share: it is made. Exactly one: it is taken over only when it grants
-exactly what was asked, the same device or device group, that user as receiver, the four local date and time values (`08:00`
-and `08:00:00` are the same) and no schedule. Anything else fails the key. The share id is kept on the key
-(`providerShareId`) until the revocation is confirmed.
+An issue is two steps, with a save in between. First the receiver: `GET /v2/users?externalId=` finds the user (none is created; a
+listed user without an `externalId`, or more than one, is a failure). A found user is reused only while it is still the temporary
+user: its `externalId` is the reference, its remarks are `Reservering {booking id}`, and it has no linked account, no e-mail
+address, no phone number and is not a super user; otherwise the key fails and nothing is made. The user's id is saved on the key
+(`providerUserId`) **before** the share is made, so a share whose answer is lost can still be found, and a retry uses the saved
+user as it is. Then the share: `GET /v2/shares?userIds=` lists the user's shares. Bold does not document its filters, so
+the answer is checked here: only shares whose `externalId` is the reference count (others are left out and never deleted), and
+a listed share without an `externalId` makes the lookup inconclusive. No share: it is made. Exactly one: it is taken over only
+when it grants exactly what was asked, the same device or device group, that user as receiver, the four local date and time
+values (`08:00` and `08:00:00` are the same) and no schedule. Anything else fails the key. The share id is kept on the key
+(`providerShareId`), and both ids until the revocation is confirmed.
 
 Revoking deletes the share by its stored id (`DELETE /v2/shares/{id}`, where `404` counts as gone) or, without an id, the share
-found through `userExternalId`, and then the user found by its reference (`DELETE /v2/users/{id}`). It counts as revoked when
-the share is deleted or gone, or when no user and no share exist under the reference (nothing was ever made). Once the share is
-gone a user that cannot be deleted is only logged, because the access is already gone and Bold removes the user later. Any
-other failure or inconclusive answer is `revocation-failed`. Any link must be https on `boldsmartlock.com` or a subdomain.
-Failed calls are logged once with the request and Bold's answer; the key, the link, the invitation and the body of a success
-are never logged.
+found through the saved user (`userIds`) or, with no saved user, through `userExternalId`. Then the user is deleted: the saved
+one (`404` counts as gone), or the one the reference finds when it finds exactly one; with several none is deleted. It counts as
+revoked when the share is deleted or gone, when the lookup through the saved user finds none, or when no user exists under the
+reference (nothing was ever made). Several users under the reference with no saved user and no share found is not revoked.
+Once the share is gone a user that cannot be deleted is only logged, because the access is already gone and Bold removes the
+user later. Any other failure or inconclusive answer is `revocation-failed`. Any link must be https on `boldsmartlock.com` or a
+subdomain. Failed calls are logged once with the request and Bold's answer; the key, the link, the invitation and the body of a
+success are never logged. The answer to a refused user creation can echo the renter's name, so only its status and error code
+are logged.
 
 Configuration: `Booking:WebKeys:Enabled`, `OrganizationId`, `LargeFrontDoor`, `SmallFrontDoor` and `BothFrontDoors`
 (positive whole numbers), `KmsKey` (a CryptoKey resource name,

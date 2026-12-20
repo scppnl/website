@@ -19,6 +19,9 @@ internal sealed class BoldCreateUserRequest
 
     public required string Remarks { get; init; }
 
-    /// <summary>Bold deletes the user this long after it was made, so users of past reservations do not pile up in the portal.</summary>
-    public BoldAutoRemoveAfter AutoRemoveAfter { get; init; } = BoldAutoRemoveAfter.Week;
+    /// <summary>
+    /// Bold deletes the user this long after it was made, so users of past reservations do not pile up in the portal. It has to
+    /// outlast the rental, which can be booked well ahead: see <see cref="BoldAutoRemoveAfterExtensions.CoveringRentalEnd"/>.
+    /// </summary>
+    public required BoldAutoRemoveAfter AutoRemoveAfter { get; init; }
 }
