@@ -2,17 +2,15 @@ import type { Env } from './env.ts';
 
 type FetchLike = (request: Request) => Promise<Response>;
 
-/** First path segment to the binding that holds the upstream origin. */
 const routes: Readonly<Record<string, 'CONTACT_API_ORIGIN' | 'BOOKING_API_ORIGIN' | 'ACCESS_API_ORIGIN'>> = {
   contact: 'CONTACT_API_ORIGIN',
   bookings: 'BOOKING_API_ORIGIN',
   access: 'ACCESS_API_ORIGIN',
 };
 
-/** A W3C `traceparent` header: version, 32 hex trace id, 16 hex parent id, flags. */
 const traceparent = /^00-(?!0{32})([0-9a-f]{32})-(?!0{16})[0-9a-f]{16}-[0-9a-f]{2}$/;
 
-/** The trace id of the request, so its error can be found next to the API's traces; a new one without a valid `traceparent`. */
+/** So its error can be found next to the API's traces. */
 function traceIdOf(request: Request): string {
   const match = traceparent.exec(request.headers.get('traceparent')?.trim().toLowerCase() ?? '');
   if (match) return match[1]!;
@@ -20,10 +18,8 @@ function traceIdOf(request: Request): string {
 }
 
 /**
- * The gateway's own errors use the envelope of the APIs, `{ data, error, trace }`, and send the trace id as
- * `X-Trace-Id`. For a request from one of the sites (`ALLOWED_ORIGINS`) they also carry the CORS headers the APIs
- * would send, so the browser lets the site read the status, the body and the trace id instead of a network error.
- * Answers of the APIs pass through untouched.
+ * For a request from one of the sites (`ALLOWED_ORIGINS`) they also carry the CORS headers the APIs would send, so the
+ * browser lets the site read the status, the body and the trace id instead of a network error.
  */
 function envelope(request: Request, env: Env, status: number, code: string, message: string): Response {
   const traceId = traceIdOf(request);
@@ -51,7 +47,6 @@ function upstreamOrigin(value: string | undefined): URL | undefined {
 }
 
 /**
- * Forwards /contact, /bookings and /access (and anything below them) to the matching Cloud Run API.
  * CORS, validation, Turnstile and bearer-token checks stay in the APIs; preflights pass straight through,
  * and the `Authorization` header is forwarded untouched.
  */
