@@ -10,10 +10,7 @@ interface BlockedPeriodsBody {
   readonly periods: readonly { readonly start: string; readonly end: string }[];
 }
 
-/**
- * Reads `GET /access/blocked-periods` of the access API. The bearer token is added by
- * `accessTokenInterceptor`. Any signed-in member may read it, and it holds start and end only.
- */
+/** Any signed-in member may read it, and it holds start and end only. */
 @Injectable()
 export class HttpBlockedPeriodsService extends BlockedPeriodsService {
   private readonly http = inject(HttpClient);

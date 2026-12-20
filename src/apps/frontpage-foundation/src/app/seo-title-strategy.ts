@@ -4,10 +4,6 @@ import { ActivatedRouteSnapshot, RouterStateSnapshot, TitleStrategy } from '@ang
 import { foundation } from './content/site-content';
 import { isPolicyUrl } from './access-policies/access-policy-links';
 
-/**
- * Appends the foundation name to every page title, mirrors `data.description` into the meta
- * description and sets or removes the robots meta tag from `data.robots`.
- */
 @Injectable({ providedIn: 'root' })
 export class SeoTitleStrategy extends TitleStrategy {
   private readonly title = inject(Title);

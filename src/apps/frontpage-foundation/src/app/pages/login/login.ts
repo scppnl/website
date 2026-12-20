@@ -25,13 +25,8 @@ export class Login {
   private readonly authApiBaseUrl = inject(AUTH_API_BASE_URL);
   private readonly route = inject(ActivatedRoute);
 
-  /**
-   * The page that sent the visitor here, which they go back to after signing in. Only known in the
-   * browser: the page itself is prerendered without a query string. Other values are ignored.
-   */
+  /** Only known in the browser: the page itself is prerendered without a query string. Other values are ignored. */
   protected readonly returnTo = signal<ReturnPath | null>(null);
-  /** The sign-in prompt is worded for the lock access form when that is where the visitor is headed. */
-  /** Only managers have anything to see at `/beheer`. */
   protected readonly canManage = computed(() =>
     canManageSomething(this.authSession.session()),
   );

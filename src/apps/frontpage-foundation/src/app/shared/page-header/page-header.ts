@@ -19,6 +19,5 @@ import { Component, input } from '@angular/core';
 export class PageHeader {
   readonly title = input.required<string>();
   readonly lead = input.required<string>();
-  /** Shorter text for phones. */
   readonly shortLead = input<string | null>(null);
 }

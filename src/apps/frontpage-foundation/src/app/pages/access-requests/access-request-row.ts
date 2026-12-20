@@ -11,7 +11,6 @@ import { Icon } from '../../shared/icon/icon';
 import { AccessStatusBadge } from './access-status-badge';
 import { FROM_LIST_STATE, openedFromList } from './list-navigation';
 
-/** One request in the list. It is a link, so the address bar always says which one is open. */
 @Component({
   selector: 'app-access-request-row',
   imports: [RouterLink, Icon, AccessStatusBadge],
@@ -72,10 +71,8 @@ export class AccessRequestRow {
   protected readonly categoryLabel = categoryLabel;
   readonly request = input.required<AccessRequest>();
   readonly selected = input(false);
-  /** Requests from the same person that are still open, this one included. */
   readonly seriesSize = input(1);
   readonly now = input.required<Date>();
-  /** The signed-in manager made this request. */
   readonly own = input(false);
   protected readonly ownTag = accessRequestsPage.own.tag;
   protected readonly reservedText = accessRequestsPage.reserved.short;
@@ -84,10 +81,7 @@ export class AccessRequestRow {
 
   private readonly location = inject(Location);
 
-  /**
-   * Opening a request from the list marks the new entry, so the details can go back to the list
-   * instead of adding another entry. Switching between requests replaces the entry and keeps its mark.
-   */
+  /** So the details can go back to the list instead of adding another entry. */
   protected linkState() {
     return this.replaceUrl() ? { fromList: openedFromList(this.location) } : FROM_LIST_STATE;
   }

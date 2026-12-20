@@ -1,10 +1,7 @@
 import { Component, computed, input } from '@angular/core';
 import type { Copy } from '../../content/site-content';
 
-/**
- * Renders text that has a shorter phone variant. Both variants are in the HTML; the
- * global `.long` / `.short` classes show the right one, so prerendered pages need no JavaScript.
- */
+/** Both variants are in the HTML; the global `.long` / `.short` classes show the right one, so prerendered pages need no JavaScript. */
 @Component({
   selector: 'app-copy',
   template: `

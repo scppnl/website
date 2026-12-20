@@ -56,7 +56,6 @@ describe('Booking', () => {
       (element.querySelector(`input[name="building"][value="${id}"]`) as HTMLInputElement).click();
     const chooseGroupType = (id: string) =>
       (element.querySelector(`input[name="groupType"][value="${id}"]`) as HTMLInputElement).click();
-    /** The dagdelen in day order: 0 is ochtend, 1 is middag, 2 is avond. */
     const toggleDaypart = (index: number) =>
       (element.querySelectorAll('.daypart-card input')[index] as HTMLInputElement).click();
     const fillValidForm = () => {
@@ -173,7 +172,6 @@ describe('Booking', () => {
         '€ 225 per dag commercieel tarief',
       ]);
       expect(element.querySelectorAll('.building-card__rate--commercial')).toHaveLength(3);
-      // The chosen card and the live quote agree.
       expect(text('.building-card:has(input:checked) .building-card__amount')).toBe('€ 112,50');
       expect(text('.summary__calc .price-total__amount')).toBe('€ 112,50');
 

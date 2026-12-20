@@ -1,7 +1,6 @@
 import { dayparts } from '../content/site-content';
 import { Reservation, ReservationStatus } from './reservation';
 
-/** A tab of the list: one status, or all. */
 export type ReservationTab = ReservationStatus | 'all';
 
 export function countByStatus(reservations: readonly Reservation[]): Record<ReservationTab, number> {
@@ -33,7 +32,6 @@ function compareText(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-/** The order the API lists in: the date, the first daypart, the moment it was submitted, and the id. */
 export function compareReservations(a: Reservation, b: Reservation): number {
   return (
     compareText(a.date, b.date) ||

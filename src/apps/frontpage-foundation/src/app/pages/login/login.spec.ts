@@ -16,7 +16,6 @@ const signedIn = {
 };
 const manager = { ...signedIn, permissions: ['access-requests.manage'] };
 
-/** Lets the service's promise chain finish, then renders what it changed. */
 async function settle(harness: RouterTestingHarness) {
   await new Promise((resolve) => setTimeout(resolve));
   await harness.fixture.whenStable();
@@ -24,7 +23,6 @@ async function settle(harness: RouterTestingHarness) {
 }
 
 describe('foundation /inloggen page', () => {
-  /** Renders the page and answers its session check: a session object, or null for 401. */
   async function render(authApi: string, session: object | null = null, url = '/inloggen') {
     TestBed.configureTestingModule({
       providers: [

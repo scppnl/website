@@ -33,7 +33,6 @@ import {
   ReservationDetails,
 } from '../../reservations/reservation';
 
-/** What the form is for: changing a reservation, or adding one by hand. */
 export type ReservationFormMode = 'edit' | 'add';
 
 function isoDay(now: Date): string {
@@ -51,11 +50,6 @@ function atLeastOneDaypart(group: AbstractControl): ValidationErrors | null {
   return Object.values(value).some(Boolean) ? null : { dayparts: true };
 }
 
-/**
- * The details of a reservation: to change them (`edit`, filled in with what it has) or to add one (`add`, empty, with the status it
- * starts as). It checks the input like the booking form does, and shows what the API refused in `fieldErrors`. Saving is
- * the page's work: `saved` emits the details.
- */
 @Component({
   selector: 'app-reservation-form',
   imports: [ReactiveFormsModule],
@@ -192,14 +186,12 @@ function atLeastOneDaypart(group: AbstractControl): ValidationErrors | null {
 })
 export class ReservationForm implements OnInit, AfterViewInit {
   readonly mode = input.required<ReservationFormMode>();
-  /** What an edit starts with; an addition starts empty. */
   readonly initial = input<ReservationDetails | null>(null);
   readonly saving = input(false);
   readonly webKeyEdit = input(false);
-  /** What the API refused, per field (`name`, `dayparts`, ...). */
   readonly fieldErrors = input<Readonly<Record<string, readonly string[]>>>({});
   readonly now = input(new Date());
-  /** An addition carries its `status`; the page adds the submission id, so a retry sends the same one. */
+  /** The page adds the submission id, so a retry sends the same one. */
   readonly saved = output<Omit<NewReservation, 'submissionId'> | ReservationDetails>();
   readonly cancelled = output<void>();
 
@@ -302,7 +294,6 @@ export class ReservationForm implements OnInit, AfterViewInit {
     return value < isoDay(this.now()) ? { pastDate: true } : null;
   }
 
-  /** The field has a problem the visitor can still see: after the first attempt to save. */
   protected invalid(name: string): boolean {
     return this.message(name) !== '';
   }

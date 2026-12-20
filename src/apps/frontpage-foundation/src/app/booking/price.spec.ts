@@ -11,7 +11,6 @@ import {
 describe('price', () => {
   describe('quote', () => {
     const matrix = [
-      // building, non-commercial, surcharge, commercial
       ['groot', 100, 50, 150],
       ['klein', 75, 37.5, 112.5],
       ['beide', 150, 75, 225],
