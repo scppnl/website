@@ -77,7 +77,7 @@ internal sealed class WebKeyWorkflow(
     {
         WebKey = new WebKeyRecord
         {
-            DesiredReference = $"scpp-booking:{booking.Id}:{Guid.NewGuid():N}",
+            DesiredReference = WebKeyReference.New(booking.Id),
             ProviderReference = booking.WebKey?.ProviderReference,
             ProviderShareId = booking.WebKey?.ProviderShareId,
             ProviderUserId = booking.WebKey?.ProviderUserId,

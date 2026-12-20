@@ -92,6 +92,38 @@ public sealed class BookingWebKeyTests
     }
 
     [TestMethod]
+    public async Task TheKeyReferenceIsShortEnoughForBoldAndDiffersBetweenReissues()
+    {
+        var bold = new BookingWebKeyProviderStub();
+        await using var api = await ManagementApi.StartAsync(bold);
+        await api.SeedAsync(Id, BookingStatus.Approved);
+
+        using var completed = await api.SetStatusAsync(Id, "completed");
+        Assert.AreEqual(HttpStatusCode.OK, completed.StatusCode);
+        var first = bold.Issues.Single().Reference;
+        Assert.MatchesRegex($"^scpp-booking:{Id}:[0-9a-f]{{6}}$", first);
+        Assert.IsLessThanOrEqualTo(WebKeyReference.MaxLength, first.Length);
+
+        // Changing the access revokes the old share and issues a new one under a reference of its own.
+        using var edit = await api.ChangeAsync(HttpMethod.Put, $"/bookings/{Id}", EditJson(guests: 10, building: "klein"), Id);
+        Assert.AreEqual(HttpStatusCode.OK, edit.StatusCode);
+        Assert.HasCount(2, bold.Issues);
+        var second = bold.Issues[1].Reference;
+        Assert.MatchesRegex($"^scpp-booking:{Id}:[0-9a-f]{{6}}$", second);
+        Assert.AreNotEqual(first, second);
+        Assert.AreEqual(first, bold.Revocations.Single());
+    }
+
+    [TestMethod]
+    public void TheKeyReferenceOfALowercaseUuidIsAtMostTheLengthBoldAccepts()
+    {
+        var references = Enumerable.Range(0, 50).Select(_ => WebKeyReference.New(Id)).ToArray();
+
+        Assert.IsTrue(references.All(reference => reference.Length <= WebKeyReference.MaxLength));
+        Assert.IsGreaterThan(1, references.Distinct().Count());
+    }
+
+    [TestMethod]
     public async Task ALinkThatCannotBeDecryptedLeavesTheMailForReview()
     {
         var protection = new WebKeyProtectionStub { FailDecryption = true };

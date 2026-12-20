@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.6] - 2026-12-20
+
+### Fixed
+
+- The WebKey reference, which is the external id of the Bold user and share, is now `scpp-booking:{booking id}:{6 hex
+  characters}`, 56 characters, instead of ending in a 32 character GUID (82 characters). Bold answered `POST /v2/shares` with
+  a 500 "Unknown database error" for the longer external id. Keys that were already issued keep their old reference.
+
 ## [1.3.5] - 2026-12-20
 
 ### Added
