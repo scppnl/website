@@ -121,6 +121,18 @@ public sealed class ManagerBookingTests
     }
 
     [TestMethod]
+    public async Task AReservationAddedWithAGapBetweenItsDaypartsIs400AndStoresNothing()
+    {
+        await using var api = await ManagementApi.StartAsync();
+
+        using var response = await api.SendAsync(HttpMethod.Post, "/bookings", Body("approved", dayparts: "\"ochtend\",\"avond\""), TestTokens.Karin());
+
+        Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.IsTrue((await ManagementApi.ReadAsync(response)).GetProperty("error").GetProperty("fields").TryGetProperty("dayparts", out _));
+        Assert.IsEmpty(api.SlotIds());
+    }
+
+    [TestMethod]
     public async Task AReservationAddedAsApprovedForATakenDaypartIs409AndStoresNothing()
     {
         await using var api = await ManagementApi.StartAsync();

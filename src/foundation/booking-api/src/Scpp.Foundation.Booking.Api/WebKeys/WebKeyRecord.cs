@@ -10,5 +10,4 @@ internal sealed record WebKeyRecord
     public string Status { get; init; } = "pending";
     public string EmailStatus { get; init; } = "pending";
     public DateTimeOffset? ClaimUntil { get; init; }
-    public DateTimeOffset? RetryAfter { get; init; }
 }

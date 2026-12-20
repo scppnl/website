@@ -6,7 +6,13 @@ internal sealed class BookingWebKeyProviderStub : IBookingWebKeyProvider
 {
     internal List<WebKeyRequest> Issues { get; } = [];
     internal List<string> Revocations { get; } = [];
-    internal bool Review { get; set; }
+
+    /// <summary>When set, the provider cannot issue a key: it answers without a URL.</summary>
+    internal bool Fail { get; set; }
+
+    /// <summary>When set, the provider throws, which a real one must not do. The workflow still treats it as a failure.</summary>
+    internal bool Throw { get; set; }
+
     internal bool FailRevocation { get; set; }
     internal Func<Task>? WaitBeforeIssuing { get; set; }
 
@@ -17,9 +23,11 @@ internal sealed class BookingWebKeyProviderStub : IBookingWebKeyProvider
             await wait().WaitAsync(cancellationToken);
         }
 
-        return Review
-            ? new(Url: null) { RequiresReview = true }
-            : new($"https://keys.example.org/{request.Reference.Split(':')[^1]}");
+        if (Throw) {
+            throw new InvalidOperationException("The provider broke.");
+        }
+
+        return Fail ? new(Url: null) : new($"https://keys.example.org/{request.Reference.Split(':')[^1]}");
     }
 
     public Task<bool> RevokeAsync(string reference, CancellationToken cancellationToken)

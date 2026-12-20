@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Scpp.Foundation.Booking.Api.Dayparts;
 using Scpp.Foundation.Booking.Api.Storage;
 using Scpp.Foundation.Booking.Contracts;
 using Scpp.Shared.Gmail;
@@ -95,15 +96,34 @@ internal sealed partial class BookingRequestValidator(TimeProvider clock)
             errors["date"] = [$"Choose a date up to {BookingRetention.LastSupportedDay.ToString(BookingDocumentWriter.DateFormat, CultureInfo.InvariantCulture)}."];
         }
 
-        if (details.Dayparts is not { Length: > 0 } ||
-            details.Dayparts.Any(part => part is null || !Dayparts.Contains(part)) ||
-            details.Dayparts.Distinct(StringComparer.Ordinal).Count() != details.Dayparts.Length) {
-            errors["dayparts"] = ["Choose at least one supported daypart without duplicates."];
+        if (DaypartsError(details.Dayparts) is { } daypartsError) {
+            errors["dayparts"] = [daypartsError];
         }
 
         if (details.Guests is < 1 or > 45) {
             errors["guests"] = ["Guests must be between 1 and 45."];
         }
+    }
+
+    private static string? DaypartsError(string?[]? dayparts)
+    {
+        if (dayparts is not { Length: > 0 } ||
+            dayparts.Any(part => part is null || !Dayparts.Contains(part)) ||
+            dayparts.Distinct(StringComparer.Ordinal).Count() != dayparts.Length) {
+            return "Choose at least one supported daypart without duplicates.";
+        }
+
+        return HasGap(dayparts!) ? "Choose consecutive dayparts: morning and evening without the afternoon is not allowed." : null;
+    }
+
+    /// <summary>
+    /// Whether the dayparts, in day order, leave a part of the day out between two chosen ones. A reservation is one unbroken window,
+    /// which is what a single WebKey can open. Only called with supported dayparts without duplicates.
+    /// </summary>
+    private static bool HasGap(string?[] dayparts)
+    {
+        var order = dayparts.Select(part => DaypartCatalog.OrderOf(part!)).ToArray();
+        return order.Max() - order.Min() + 1 != order.Length;
     }
 
     [GeneratedRegex(@"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z")]

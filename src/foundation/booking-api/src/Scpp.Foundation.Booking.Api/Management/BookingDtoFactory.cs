@@ -42,8 +42,9 @@ internal sealed class BookingDtoFactory(AccessConflictFinder conflicts, WebKeyWo
     private BookingWebKeyDto? Summary(BookingRecord booking)
     {
         if (booking.WebKey is { } key) {
-            var status = key.DesiredReference is not null && !webKeys.HasTimeLeft(booking) ? "expired" : key.Status;
-            return new() { Enabled = webKeys.Enabled, Status = status, EmailStatus = key.EmailStatus };
+            var (shown, emailStatus) = webKeys.Shown(booking);
+            var status = key.DesiredReference is not null && !webKeys.HasTimeLeft(booking) ? "expired" : shown;
+            return new() { Enabled = webKeys.Enabled, Status = status, EmailStatus = emailStatus };
         }
 
         if (!webKeys.Enabled) {

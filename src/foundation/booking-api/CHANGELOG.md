@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.3] - 2026-12-20
+
+### Added
+
+- A Bold provider for reservation WebKeys. A reservation of one building is one Bold share with a WebKey link on that
+  building's front door, a reservation of both buildings one share on the device group with both front doors. Renters have no
+  Bold account: every share goes to one placeholder Bold user and the renter gets only the link. It is registered only with
+  `Booking__WebKeys__Enabled=true`, which then also needs `Booking__WebKeys__OrganizationId`, `LargeFrontDoor`,
+  `SmallFrontDoor`, `BothFrontDoors` and `Receiver`, and the secret `BOOKING_BOLD_API_KEY_JSON`.
+- A budget for the WebKey work: a booking call answers within 30 seconds, the key work must be done after 20 seconds and the
+  renter mail starts only with 6 seconds left; the mail otherwise stays `pending`.
+
+### Changed
+
+- A WebKey is tried once, inside the booking call. A provider failure or running out of time marks the key `failed`, and a
+  manager handles the rental by hand. The key status `review` is gone. A link that cannot be read back at mail time leaves the
+  mail on `review`. A key or mail whose claim expired (a dead request) shows as `failed`, `revocation-failed` or mail `review`.
+  The claim lasts 30 seconds instead of two minutes.
+- The dayparts of a reservation must be consecutive. `ochtend` and `avond` without `middag` is `400` on `dayparts`, on the
+  public form, when a manager adds a reservation and on an edit. Stored reservations with a gap are unchanged.
+
+### Removed
+
+- The scheduled recovery of WebKeys: `--process-web-keys` and its Cloud Run job and scheduler.
+
 ## [1.3.2] - 2026-12-14
 
 ### Added

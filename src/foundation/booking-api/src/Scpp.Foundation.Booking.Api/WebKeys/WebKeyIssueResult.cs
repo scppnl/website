@@ -1,6 +1,4 @@
 namespace Scpp.Foundation.Booking.Api.WebKeys;
 
-internal sealed record WebKeyIssueResult(string? Url)
-{
-    public bool RequiresReview { get; init; }
-}
+/// <summary>The native WebKey URL, or null when the provider could not issue one.</summary>
+internal sealed record WebKeyIssueResult(string? Url);

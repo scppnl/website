@@ -13,6 +13,18 @@ internal static class ManagementHost
     internal const string ManagePermission = "bookings.manage";
     internal const string ManageUrl = "https://example.org/beheer/reserveringen";
 
+    /// <summary>Turns reservation WebKeys on, with the settings of the Bold provider: the test locks and the placeholder receiver.</summary>
+    internal static void ConfigureWebKeys(WebApplicationBuilder builder)
+    {
+        builder.Configuration["Booking:WebKeys:Enabled"] = "true";
+        builder.Configuration["Booking:WebKeys:OrganizationId"] = BoldWebKeyStub.OrganizationId.ToString();
+        builder.Configuration["Booking:WebKeys:LargeFrontDoor"] = BoldWebKeyStub.LargeFrontDoor.ToString();
+        builder.Configuration["Booking:WebKeys:SmallFrontDoor"] = BoldWebKeyStub.SmallFrontDoor.ToString();
+        builder.Configuration["Booking:WebKeys:BothFrontDoors"] = BoldWebKeyStub.BothFrontDoors.ToString();
+        builder.Configuration["Booking:WebKeys:Receiver"] = BoldWebKeyStub.Receiver.ToString();
+        builder.Configuration["BOOKING_BOLD_API_KEY_JSON"] = BoldWebKeyStub.ApiKeyJson;
+    }
+
     /// <summary>Configures what the API needs to start: Turnstile, Firestore, mail and authentication, with the key set of the auth API replaced.</summary>
     internal static void Configure(WebApplicationBuilder builder, JwksStub? jwks = null)
     {

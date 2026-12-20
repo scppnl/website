@@ -178,6 +178,11 @@ the statuses (see [Managing reservations](#managing-reservations)).
 
 `ochtend` 08:00–12:00, `middag` 12:00–17:00 and `avond` 17:00–22:00, in the `Europe/Amsterdam` time zone.
 
+The dayparts of a reservation must be consecutive: `ochtend` and `avond` without `middag` is `400` with
+`error.fields.dayparts`, on the public form, when a manager adds a reservation and on an edit. A reservation is one
+unbroken window, which one WebKey can open. A reservation stored with a gap before this rule stays as it is; its key
+fails (a share has one period) and a manager takes over.
+
 ### Booking document (`booking-requests/{submissionId}`)
 
 Other code reads and writes this collection, so the shape is a contract.
@@ -303,31 +308,59 @@ reservation of last month can still be corrected. Sending the details it already
 
 ### Reservation WebKeys
 
-With a registered WebKey provider and `Booking__WebKeys__Enabled=true`, finishing a signed and paid building
-reservation saves the desired WebKey in the same Firestore commit as the status change. One native URL covers the
-rented front doors. Periods follow the reserved dayparts in Amsterdam time, including gaps. Grounds-only bookings
-use the ordinary status email. Existing completed bookings appear as missing until a manager issues their key.
+With `Booking__WebKeys__Enabled=true`, finishing a signed and paid building reservation (status `completed`) saves the
+desired WebKey in the same Firestore commit as the status change, then issues the key and mails it to the renter inside
+the same request. There is **no job and no retry**: if anything fails, the key is marked `failed` and a manager handles
+the rental by hand (try again with the button, or arrange access in Bold). Grounds-only bookings use the ordinary status
+email. Existing completed bookings appear as missing until a manager issues their key.
+
+**Key status** (`webKey.status`): `pending`, `ready`, `failed`, `revoking`, `revocation-failed`, `revoked`, plus
+`not-needed`, `not-issued`, `missing`, `expired` and `url-unavailable` that are derived when listing. A provider failure,
+an unusable answer or running out of time is `failed`; there is no separate review status for the key. A failed revoke
+after a cancellation, an undo or an edit is `revocation-failed`. **Mail status** (`webKey.emailStatus`): `pending`,
+`sending`, `sent`, `review` (not confirmed, or the link could not be read back: a manager checks before mailing again) and
+`none`. A key and a mail claim last 30 seconds. A request that dies in the middle of the work leaves its claim to expire;
+listing then shows the key as `failed` (was issuing), `revocation-failed` (was revoking) or the mail as `review` (was
+sending), so the manager's buttons appear.
+
+**Time budget.** A call answers within 30 seconds, WebKey work included (`WebKeyBudgets`): the key work (revoke and issue)
+must be done 20 seconds after the request started, or the key is `failed`; the mail starts only with at least 6 seconds of the
+call left, otherwise it stays `pending` and the page offers to send it. A call that runs out of time still answers `200`
+with the saved change. Outcomes are saved even when the caller has gone, and Firestore's own 10 second timeout bounds that
+save. A middleware stamps the start of every request.
 
 The `webKey` field in a manager's list response contains status and email state. The manager's single-booking GET
 also returns door labels, access periods and the current URL when ready. This response is private and uncached.
-`PUT /bookings/{id}/web-key` issues or retries a key. `PUT /bookings/{id}/web-key/email` sends the current URL again.
-Both routes require `bookings.manage` and the booking revision in `If-Match`. If an operation is already running,
-a write returns `409 web-key-busy`.
+`PUT /bookings/{id}/web-key` issues or retries a key (or retries a revocation). `PUT /bookings/{id}/web-key/email` sends the
+current URL again. Both routes require `bookings.manage` and the booking revision in `If-Match`. If an operation is
+already running, a write returns `409 web-key-busy`.
 
-The booking API queues the Dutch completion email after saving the encrypted URL. Gmail retries reuse this URL.
-A failed or interrupted send can have been accepted, so a manager reviews the email state before sending again.
-Cancellation and undo hide the URL and initiate revocation. An edit to the doors, dates, dayparts or renter retires
-the old URL before a replacement is issued. The booking API container accepts `--process-web-keys` for scheduled recovery.
+The URL is encrypted with Cloud KMS before it is stored. Cancellation and undo hide the URL and revoke the share. An
+edit to the doors, dates, dayparts or renter revokes the old share before a replacement is issued. A failed or interrupted
+mail can have been accepted, so a manager reviews the email state before sending again.
 
-The orchestration currently runs against a provider supplied by the test harness. Production activation requires
-Bold's documented native WebKey create, lookup and revoke operations, including the maximum door and period
-coverage, credential scope, reconciliation after a lost response and official URL origins. Supply a provider
-that returns a single native URL only for the exact requested access. See the [infrastructure guide](../../../infra/README.md#booking-webkeys).
+**Bold.** The provider (`WebKeys/Bold/`, a copy of the parts of the access API's client it needs) makes one share per
+reservation with `POST /v2/shares`: `createWebKey` true, no permissions, no notifications, `autoRemoveAfter` `WEEK`,
+`externalId` the key reference, the start and end as local Amsterdam date and time of the single unbroken period.
+Renters have no Bold account, so every share goes to the placeholder Bold user `Booking:WebKeys:Receiver` and the renter gets
+only the link. One building is a share on its front door device (`LargeFrontDoor` for `groot`, `SmallFrontDoor` for `klein`);
+both buildings are one share on the device group `BothFrontDoors`. A reservation with more than one period fails. If Bold
+answers `409 DuplicateShareExternalId` (an earlier answer was lost), the provider lists the receiver's shares
+(`GET /v2/shares`), matches on `externalId` and uses that share's link. Revoking finds the share by `externalId` in the same
+list and deletes it; nothing found, or `404`, counts as revoked (unless the list carries no external ids at all, which is a
+failure). Any link must be https on `boldsmartlock.com` or a subdomain. Failed calls are logged once with the request and
+Bold's answer; the key, the link and the body of a success are never logged.
+
+Configuration: `Booking:WebKeys:Enabled`, `OrganizationId`, `LargeFrontDoor`, `SmallFrontDoor`, `BothFrontDoors`,
+`Receiver` (positive whole numbers), `KmsKey` and the secret `BOOKING_BOLD_API_KEY_JSON` (`{"key_id", "secret"}`). The
+Bold provider is registered only when WebKeys are enabled; then the host does not start when a setting or the key is
+missing, and the error never names the key. See the [infrastructure guide](../../../infra/README.md#booking-webkeys) for
+switching it on and the test on the test locks.
 
 ### Mail to the renter
 
 Status mail follows the manager's notify setting. When WebKeys are enabled, the completion email for an eligible
-building rental contains the WebKey and is sent automatically after issuance. The mail is plain Dutch text that addresses the renter as *u*, from `BookingEmail:From`
+building rental contains the WebKey and is sent automatically after issuance (when the call has time left; see the time budget above). The mail is plain Dutch text that addresses the renter as *u*, from `BookingEmail:From`
 with `Reply-To` set to `BookingEmail:To`, one text per new status: goedgekeurd (the agreement follows), afgewezen,
 geannuleerd and afgerond (thanks, all set); with the manager's comment as *Toelichting*. An undo uses the text of the status
 it returns to, under the subject "Uw reservering ... is gewijzigd". One attempt is made per change, after the change is

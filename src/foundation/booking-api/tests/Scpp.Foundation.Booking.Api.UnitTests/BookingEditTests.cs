@@ -77,13 +77,38 @@ public sealed class BookingEditTests
     {
         await using var api = await ManagementApi.StartAsync();
         await api.SeedAsync(Other, BookingStatus.Approved, dayparts: ["avond"]);
-        await api.SeedAsync(Id, BookingStatus.Approved, dayparts: ["ochtend"]);
+        await api.SeedAsync(Id, BookingStatus.Approved, dayparts: ["middag"]);
 
-        using var response = await PutAsync(api, Body(dayparts: "\"ochtend\",\"avond\""));
+        using var response = await PutAsync(api, Body(dayparts: "\"middag\",\"avond\""));
 
         Assert.AreEqual(HttpStatusCode.Conflict, response.StatusCode);
         Assert.AreEqual("slot-taken", await ManagementApi.ErrorCodeAsync(response));
         Assert.AreEqual(1, api.Stored(Id)["dayparts"]!["arrayValue"]!["values"]!.AsArray().Count);
+    }
+
+    [TestMethod]
+    public async Task EditingIntoDaypartsWithAGapIs400AndChangesNothing()
+    {
+        await using var api = await ManagementApi.StartAsync();
+        await api.SeedAsync(Id, BookingStatus.Approved, dayparts: ["ochtend"]);
+
+        using var response = await PutAsync(api, Body(dayparts: "\"ochtend\",\"avond\""));
+
+        Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
+        var error = (await ManagementApi.ReadAsync(response)).GetProperty("error");
+        Assert.IsTrue(error.GetProperty("fields").TryGetProperty("dayparts", out _));
+        CollectionAssert.AreEqual(new[] { "2099-06-04-ochtend" }, api.SlotIds().ToArray());
+    }
+
+    [TestMethod]
+    public async Task EditingIntoConsecutiveDaypartsIsAccepted()
+    {
+        await using var api = await ManagementApi.StartAsync();
+        await api.SeedAsync(Id, BookingStatus.Approved, dayparts: ["avond"]);
+
+        using var response = await PutAsync(api, Body(dayparts: "\"ochtend\",\"middag\",\"avond\""));
+
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
     }
 
     [TestMethod]
@@ -92,7 +117,7 @@ public sealed class BookingEditTests
         await using var api = await ManagementApi.StartAsync();
         await api.SeedAsync(Id);
 
-        (await PutAsync(api, Body(dayparts: "\"ochtend\",\"avond\""))).Dispose();
+        (await PutAsync(api, Body(dayparts: "\"ochtend\",\"middag\""))).Dispose();
 
         Assert.IsEmpty(api.SlotIds());
     }
