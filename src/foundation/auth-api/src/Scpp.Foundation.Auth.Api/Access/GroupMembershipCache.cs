@@ -3,10 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace Scpp.Foundation.Auth.Api.Access;
 
-/// <summary>
-/// Remembers successful group lookups for a short time, so a removal from a group takes effect within
-/// <see cref="Lifetime"/>. Failed lookups are never stored. The cache is per instance and in memory only.
-/// </summary>
+/// <summary>A removal from a group takes effect within <see cref="Lifetime"/>. Failed lookups are never stored.</summary>
 internal sealed class GroupMembershipCache(TimeProvider clock)
 {
     internal static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);

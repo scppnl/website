@@ -5,19 +5,15 @@ using System.Text.Json;
 
 namespace Scpp.Shared.Gmail;
 
-/// <summary>
-/// Sends one prepared message through the Gmail API as the authorized mailbox. It never retries and never logs: it returns what
-/// happened, so each API logs in its own words. Authentication and sending share one deadline of 15 seconds.
-/// </summary>
+/// <summary>It never retries and never logs: it returns what happened, so each API logs in its own words.</summary>
 public sealed class GmailSender(HttpClient client, GmailTokenProvider tokens)
 {
     private static readonly TimeSpan Deadline = TimeSpan.FromSeconds(15);
 
-    /// <param name="raw">The message as <see cref="GmailRawMessage.Create"/> makes it.</param>
-    /// <param name="cancellationToken">
-    /// Cancels the wait for the access token. Once sending has started it is finished anyway (within the deadline), so a caller
-    /// that goes away cannot leave a message sent but unrecorded; a cancellation before that point is thrown.
-    /// </param>
+    /// <summary>
+    /// Once sending has started it is finished anyway (within the deadline), so a caller that goes away cannot leave a message
+    /// sent but unrecorded; a cancellation before that point is thrown.
+    /// </summary>
     public async Task<GmailSendResult> SendAsync(string raw, CancellationToken cancellationToken)
     {
         using var deadline = new CancellationTokenSource(Deadline);

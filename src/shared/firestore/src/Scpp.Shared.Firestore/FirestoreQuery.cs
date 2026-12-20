@@ -3,21 +3,13 @@ using System.Text.Json;
 
 namespace Scpp.Shared.Firestore;
 
-/// <summary>Structured queries for <see cref="FirestoreClient.QueryAsync(HttpContent, CancellationToken)"/>.</summary>
 public static class FirestoreQuery
 {
-    /// <summary>
-    /// The documents of a collection whose string field lies between two values, both included. A range on one field needs
-    /// only the single-field index that Firestore creates itself.
-    /// </summary>
+    /// <summary>A range on one field needs only the single-field index that Firestore creates itself.</summary>
     public static HttpContent StringRange(string collection, string field, string from, string to) =>
         Build(collection, writer => Where(writer, field, from, to));
 
-    /// <summary>
-    /// The documents of a collection whose id starts at <paramref name="firstId"/> and comes before <paramref name="beforeId"/>
-    /// (the ids as text, in the order Firestore sorts them). It selects on the id alone, so a document is found whatever fields it has
-    /// or lacks, and it needs no index.
-    /// </summary>
+    /// <summary>It selects on the id alone, so a document is found whatever fields it has or lacks, and it needs no index.</summary>
     public static HttpContent IdRange(FirestoreSettings settings, string collection, string firstId, string beforeId)
     {
         // A reference value is the whole resource name, which does not start with the API version that DocumentsPath carries.
@@ -35,10 +27,9 @@ public static class FirestoreQuery
         });
     }
 
-    /// <summary>Every document of a collection.</summary>
     public static HttpContent All(string collection) => Build(collection, null);
 
-    /// <summary>The documents of a collection whose string field equals a value. An equality on one field needs only the single-field index Firestore creates itself.</summary>
+    /// <summary>An equality on one field needs only the single-field index Firestore creates itself.</summary>
     public static HttpContent StringEquals(string collection, string field, string value) =>
         Build(collection, writer => {
             writer.WritePropertyName("where");
@@ -46,11 +37,9 @@ public static class FirestoreQuery
         });
 
     /// <summary>
-    /// The documents of a collection whose string field equals one of the values, with only the fields named in <paramref name="select"/>
-    /// (a field mask): Firestore leaves every other field out of the answer, so a caller that needs three fields never receives the rest.
+    /// Firestore leaves every field outside the field mask out of the answer, so a caller that needs three fields never receives the rest.
     /// It is one query, so the answer is one snapshot: a document whose field changes from one value to another between two
-    /// separate reads would be missed by both. The document id always comes with a result. Field names are paths of top-level fields.
-    /// An <c>IN</c> on one field needs only the single-field index Firestore creates itself.
+    /// separate reads would be missed by both. An <c>IN</c> on one field needs only the single-field index Firestore creates itself.
     /// </summary>
     public static HttpContent StringInSelecting(string collection, string field, IReadOnlyList<string> values, IReadOnlyList<string> select)
     {

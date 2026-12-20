@@ -7,7 +7,7 @@ namespace Scpp.Shared.Api.Hosting.Results;
 
 internal static class ApiResultWriter
 {
-    /// <summary>Writes data in the envelope. The type info is explicit, so nothing is looked up by reflection.</summary>
+    /// <summary>The type info is explicit, so nothing is looked up by reflection.</summary>
     internal static Task WriteDataAsync<T>(HttpContext context, int statusCode, T data, JsonTypeInfo<ApiResponse<T>> typeInfo) =>
         WriteAsync(context, statusCode, new ApiResponse<T> { Data = data, Trace = TraceOf(context) }, typeInfo);
 

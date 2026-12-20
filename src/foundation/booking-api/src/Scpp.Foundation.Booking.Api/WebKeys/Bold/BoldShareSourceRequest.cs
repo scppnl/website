@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace Scpp.Foundation.Booking.Api.WebKeys.Bold;
 
-/// <summary>What a share gives access to: exactly one of one device or one device group.</summary>
+/// <summary>Bold takes exactly one of a device and a device group.</summary>
 internal sealed class BoldShareSourceRequest
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

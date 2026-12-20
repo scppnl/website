@@ -2,8 +2,6 @@ using System.Net;
 using Scpp.Foundation.Booking.Contracts;
 
 namespace Scpp.Foundation.Booking.Api.UnitTests;
-
-/// <summary>Reservation WebKeys through the whole API, on the real Bold provider with Bold replaced.</summary>
 [TestClass]
 public sealed class BoldWebKeyHostTests
 {

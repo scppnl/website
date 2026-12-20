@@ -1,6 +1,6 @@
 # Reservation WebKeys: decisions of 2026-12-20
 
-Status: decided, implemented in booking API 1.3.3 and off until switched on (see `infra/README.md`). Bold facts come from <https://apidoc.boldsmartlock.com/>.
+Status: decided, implemented in booking API 1.3.4 and off until switched on (see `infra/README.md`). Bold facts come from <https://apidoc.boldsmartlock.com/>.
 
 ## 1. A failed WebKey goes to a manager
 

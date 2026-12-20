@@ -54,7 +54,6 @@ public sealed class SubmitAccessRequestTransactionTests
         host.Bold.AddUser("mila@scpp.nl", 5201);
         var day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(Start, TimeZoneInfo.FindSystemTimeZoneById("Europe/Amsterdam")).DateTime);
         host.Bold.BeforeUserSearchAsync = () => {
-            // The booking API holds the whole day, with the hours of its dayparts.
             foreach (var (daypart, from, to) in new[] { ("ochtend", 8, 12), ("middag", 12, 17), ("avond", 17, 22) }) {
                 host.Cloud.Slots.Add(day, daypart, from, to);
             }
@@ -77,7 +76,6 @@ public sealed class SubmitAccessRequestTransactionTests
 
         Assert.AreEqual(HttpStatusCode.Created, response.StatusCode);
         var calls = host.Cloud.FirestoreCalls.ToArray();
-        // The first check reads without a transaction; then the transaction reads the slots again and commits the request.
         Assert.HasCount(3, calls);
         Assert.IsNull(JsonNode.Parse(calls[0].Body)!["transaction"], "the first check is an ordinary read");
         var transaction = JsonNode.Parse(calls[1].Body)!["transaction"]!.GetValue<string>();

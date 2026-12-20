@@ -7,10 +7,7 @@ using Scpp.Shared.Firestore;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Reservations;
 
-/// <summary>
-/// The access API reads the slot documents of the booking API, and only those. The fixture is the one of the booking API's own
-/// contract test: when the booking API changes the shape, both tests have to change on purpose, and in its README as well.
-/// </summary>
+/// <summary>The fixture is the one of the booking API's own contract test: when the booking API changes the shape, both tests have to change on purpose, and in its README as well.</summary>
 [TestClass]
 public sealed class FirestoreBookedSlotReaderTests
 {
@@ -200,7 +197,6 @@ public sealed class FirestoreBookedSlotReaderTests
         var day = DaysAhead(10);
         host.Cloud.Slots.Add(day, "ochtend", 8, 12);
         var date = day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
-        // A date that disagrees with the id, and an end before the start, both read at the venue's day.
         value = value.Replace("$NEXTDAY", day.AddDays(1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)
             .Replace("$BEFORESTART", FakeBookedSlots.At(day.Year, day.Month, day.Day, 7).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
         host.Cloud.Slots.Fields($"{date}-ochtend")[field] = JsonNode.Parse(value);

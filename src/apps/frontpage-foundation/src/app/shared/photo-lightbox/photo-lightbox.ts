@@ -2,10 +2,6 @@ import { Component, ElementRef, input, viewChild } from '@angular/core';
 import { Icon } from '../icon/icon';
 import { Photo } from '../photo/photo';
 
-/**
- * A captioned photo with a "Vergroot foto" button that opens the large version in a native
- * `<dialog>`. The dialog handles Escape and focus return; a click on the backdrop also closes it.
- */
 @Component({
   selector: 'app-photo-lightbox',
   imports: [Photo, Icon],
@@ -42,12 +38,10 @@ import { Photo } from '../photo/photo';
   `,
 })
 export class PhotoLightbox {
-  /** Path below `public/` without size suffix or extension. */
   readonly src = input.required<string>();
   readonly alt = input.required<string>();
   readonly title = input.required<string>();
   readonly text = input.required<string>();
-  /** Lower-case name used in the button label, e.g. "keuken". */
   readonly label = input.required<string>();
   readonly ratio = input('4 / 3');
   readonly sizes = input('(min-width: 64rem) 363px, (min-width: 35.5rem) 50vw, calc(100vw - 40px)');

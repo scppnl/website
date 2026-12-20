@@ -3,7 +3,6 @@ using System.Text.Json;
 
 namespace Scpp.Shared.Firestore;
 
-/// <summary>Writes fields in Firestore's REST form, where every value is wrapped in its type (<c>stringValue</c>, <c>timestampValue</c>, ...).</summary>
 public sealed class FirestoreFieldWriter
 {
     private readonly Utf8JsonWriter writer;
@@ -34,7 +33,6 @@ public sealed class FirestoreFieldWriter
         writer.WriteEndObject();
     }
 
-    /// <summary>A timestamp in UTC; Firestore keeps it as an instant.</summary>
     public void Instant(string name, DateTimeOffset value)
     {
         writer.WriteStartObject(name);
@@ -42,7 +40,6 @@ public sealed class FirestoreFieldWriter
         writer.WriteEndObject();
     }
 
-    /// <summary>A map field: <c>{ "name": { "mapValue": { "fields": ... } } }</c>.</summary>
     public void Map(string name, Action<FirestoreFieldWriter> fields)
     {
         writer.WriteStartObject(name);
@@ -50,7 +47,6 @@ public sealed class FirestoreFieldWriter
         writer.WriteEndObject();
     }
 
-    /// <summary>An array of strings.</summary>
     public void TextArray(string name, IEnumerable<string> values) =>
         WriteArray(name, () => {
             foreach (var value in values) {
@@ -60,7 +56,6 @@ public sealed class FirestoreFieldWriter
             }
         });
 
-    /// <summary>An array of maps, one per item.</summary>
     public void MapArray<T>(string name, IEnumerable<T> items, Action<FirestoreFieldWriter, T> fields) =>
         WriteArray(name, () => {
             foreach (var item in items) {

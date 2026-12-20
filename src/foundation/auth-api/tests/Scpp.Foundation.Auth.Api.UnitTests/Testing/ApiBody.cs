@@ -2,7 +2,6 @@ using System.Text.Json;
 
 namespace Scpp.Foundation.Auth.Api.UnitTests.Testing;
 
-/// <summary>Reads the parts of the shared response envelope the tests assert on.</summary>
 internal static class ApiBody
 {
     internal static async Task<JsonElement> DataAsync(HttpResponseMessage response)

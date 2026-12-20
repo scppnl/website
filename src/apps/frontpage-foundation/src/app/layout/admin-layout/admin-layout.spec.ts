@@ -42,7 +42,6 @@ describe('foundation /beheer protection', () => {
   );
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
-  /** Opens a management page as the first navigation, like a visitor following a link or a bookmark. */
   async function open(kind: Answer) {
     const harness = await RouterTestingHarness.create('/beheer/toegangsaanvragen');
     await harness.fixture.whenStable();
@@ -224,7 +223,6 @@ describe('foundation /beheer navigation and landing', () => {
     http.verify();
   });
 
-  /** Follows a link to `/beheer` or one of its pages as the first navigation, with the session answered as given. */
   async function visit(url: string, kind: Answer, permissions: string[] = []) {
     const http = TestBed.inject(HttpTestingController);
     const creation = RouterTestingHarness.create(url);

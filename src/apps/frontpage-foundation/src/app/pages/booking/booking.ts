@@ -107,17 +107,11 @@ export class Booking {
   protected readonly today = currentDate();
   protected readonly status = signal<SubmitStatus>('idle');
   protected readonly breakdownOpen = signal(false);
-  /** Errors for the dagdelen only show once the renter tried to submit. */
   private readonly submitted = signal(false);
-  /** The dagdelen of the chosen date that another booking holds. They cannot be ticked. */
   protected readonly taken = signal<readonly DaypartId[]>([]);
-  /** Set when a dagdeel the renter had ticked turned out to be taken. */
   protected readonly takenNotice = signal(false);
-  /** Counts the availability requests, so a late answer for another date is ignored. */
   private availabilityRun = 0;
-  /** The date `taken` is known for, which is what a failed refresh may keep. */
   private takenFor: string | null = null;
-  /** The id of the request being sent, kept for a retry of the same request. */
   private attempt: { readonly fingerprint: string; readonly id: string } | null = null;
 
   protected readonly form = this.fb.group({
@@ -153,10 +147,8 @@ export class Booking {
     return dayparts.filter((part) => chosen[part.id]).map((part) => part.id);
   });
 
-  /** `null` until a building and a group type are chosen. The dagdelen do not change the price. */
   protected readonly price = computed(() => quote(this.value().building, this.value().groupType));
 
-  /** What the building cards show: the commercial rate for a school or company, the normal rate otherwise. */
   protected readonly commercial = computed(() => isCommercial(this.value().groupType));
 
   protected readonly rateLabel = computed(() =>
@@ -171,7 +163,6 @@ export class Booking {
 
   private readonly rentalDate = computed(() => parseIsoDate(this.value().date));
 
-  /** `3 dagdelen op zaterdag 13 maart 2027 · 08:00 – 17:00` */
   protected readonly daypartSummary = computed(() => {
     const count = this.selectedDayparts().length;
     if (count === 0) {
@@ -181,7 +172,6 @@ export class Booking {
     return `${countLabel(count)}${date ? ` op ${formatLongDate(date)}` : ''} · ${this.ranges()}`;
   });
 
-  /** `za 13 mrt 2027 · 08:00 – 17:00 · 30 personen` */
   protected readonly headerLine = computed(() => {
     const date = this.rentalDate();
     const guests = this.value().guests;
@@ -338,10 +328,7 @@ export class Booking {
     return { ...request, submissionId: this.attempt.id };
   }
 
-  /**
-   * Looks up the taken dagdelen of a date. The form works without: a failed lookup shows none, except for what the API already
-   * refused for this date, which stays taken until a lookup says otherwise or the date changes.
-   */
+  /** The form works without: a failed lookup shows none, except for what the API already refused for this date, which stays taken until a lookup says otherwise or the date changes. */
   private async refreshAvailability(date: string): Promise<void> {
     const run = ++this.availabilityRun;
     if (!this.available || !ISO_DATE.test(date) || date < this.today().today) {

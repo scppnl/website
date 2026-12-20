@@ -58,7 +58,6 @@ public sealed class BookingStatusTests
         api.Renter.Accepted = false;
         (await api.SetStatusAsync(Id, "approved", "Voor de oude huurder", notify: true)).Dispose();
         api.Renter.Accepted = true;
-        // The edit gives the reservation another renter, with another mailbox.
         using var edit = await api.ChangeAsync(HttpMethod.Put, $"/bookings/{Id}", """
             {"name":"Nieuwe Huurder","email":"nieuw@example.org","building":"klein","groupType":"business","date":"2099-06-04","dayparts":["ochtend"],"guests":10}
             """, Id);

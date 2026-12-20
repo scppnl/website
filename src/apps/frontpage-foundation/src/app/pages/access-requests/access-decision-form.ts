@@ -43,7 +43,6 @@ import { Icon } from '../../shared/icon/icon';
 export const CHOOSE_OUTCOME_ERROR = 'Kies eerst of je de aanvraag goedkeurt of afwijst.';
 export const COMMENT_REQUIRED_ERROR = 'Geef een toelichting bij een afwijzing.';
 
-/** The explanation is longer than the API accepts: said beside it, with how much has to go. */
 export function commentTooLongError(length: number): string {
   const over = length - MAX_COMMENT_LENGTH;
   return over > 0
@@ -56,10 +55,6 @@ const NOT_SEEN_HINT =
   'De aanvrager ziet dit niet vanzelf: geef het door als je het besluit laat weten.';
 const SEEN_HINT = 'De aanvrager krijgt dit in de e-mail.';
 
-/**
- * Why the decision could not be saved, while the form stays as it is. `comment`: the API refused the
- * explanation, which is shown beside it and not as a failure to save.
- */
 export type DecisionError =
   | 'unavailable'
   | 'session-expired'
@@ -71,18 +66,12 @@ export type DecisionError =
   | 'period-not-supported'
   | 'bold-unavailable';
 
-/**
- * What "Ongedaan maken" opens the form with: the opposite of the decision that was just saved, to check and save.
- * Nothing is saved until the manager does.
- */
 export interface ReversalPrefill {
   readonly outcome: AccessOutcome;
   readonly comment: string;
-  /** Whether the decision that is taken back was mailed, which the mail checkbox follows. */
   readonly notify: boolean;
   /** Taking back an approval records a rejection: the request does not go back to open. */
   readonly recordsRejection: boolean;
-  /** The other requests of the series that was decided: taken back as well while the box is ticked. */
   readonly others: readonly SeriesMember[];
 }
 
@@ -92,15 +81,10 @@ interface DecisionFormValue {
   readonly notify: boolean;
 }
 
-/** Whether the explanation is longer than the API accepts, which counts it trimmed, as it is sent. */
 export function commentTooLong(comment: string): boolean {
   return comment.trim().length > MAX_COMMENT_LENGTH;
 }
 
-/**
- * What is still wrong before a decision can be saved. A rejection needs an explanation, and an
- * explanation has a maximum length.
- */
 export function decisionProblem(
   value: DecisionFormValue,
 ): 'outcome' | 'comment' | 'comment-length' | null {
@@ -115,7 +99,6 @@ function decisionRules(group: AbstractControl): ValidationErrors | null {
   return problem ? { [problem]: true } : null;
 }
 
-/** Approve or reject one request, and optionally the rest of the person's open requests. */
 @Component({
   selector: 'app-access-decision-form',
   imports: [ReactiveFormsModule, Icon],
@@ -306,15 +289,10 @@ function decisionRules(group: AbstractControl): ValidationErrors | null {
 export class AccessDecisionForm {
   protected readonly categoryLabel = categoryLabel;
   readonly request = input.required<AccessRequest>();
-  /** The person's other open requests, which the decision can be applied to as well. */
   readonly siblings = input<readonly SeriesMember[]>([]);
-  /** Changing a decision that was already made. */
   readonly reconsidering = input(false);
-  /** Taking back the decision that was just saved: the form starts on its opposite. */
   readonly reversal = input<ReversalPrefill | null>(null);
-  /** The decision is being sent. */
   readonly saving = input(false);
-  /** Why the last attempt to save failed. */
   readonly error = input<DecisionError | null>(null);
   /** The list on screen may be out of date, so nothing is saved until it was read again. */
   readonly blocked = input(false);
@@ -327,10 +305,7 @@ export class AccessDecisionForm {
   protected readonly errors = accessRequestsPage.errors;
   protected readonly reversalText = accessRequestsPage.reversal;
   private readonly authApiBaseUrl = inject(AUTH_API_BASE_URL);
-  /**
-   * Opens in a new tab, so the filled-in form stays. Signing in again leads back to this request (or to the list, for an id the auth API
-   * would not accept). `null` while no auth API is configured.
-   */
+  /** Opens in a new tab, so the filled-in form stays. */
   protected readonly signInHref = computed(() =>
     signInUrl(this.authApiBaseUrl, {
       returnTo:
@@ -363,10 +338,8 @@ export class AccessDecisionForm {
       initialValue: this.form.getRawValue(),
     },
   );
-  /** Problems only show once the admin tried to save, and go away again as soon as they edit. */
   private readonly attempted = signal(false);
 
-  /** The requests the decision can be applied to as well: the open ones, or the series that is taken back. */
   protected readonly members = computed<readonly SeriesMember[]>(() => {
     const taken = this.reversal();
     if (taken) return taken.others;
@@ -379,11 +352,7 @@ export class AccessDecisionForm {
   );
 
   protected readonly commentLength = computed(() => this.value().comment.trim().length);
-  /**
-   * A comment that is too long is shown as soon as it is typed, because only the person typing can
-   * shorten it. The API refusing the comment (`error`) shows the same. A missing explanation waits
-   * until the manager tried to save.
-   */
+  /** A comment that is too long is shown as soon as it is typed, because only the person typing can shorten it. */
   protected readonly commentError = computed(() => {
     if (commentTooLong(this.value().comment) || this.error() === 'comment') {
       return commentTooLongError(this.commentLength());
@@ -489,7 +458,6 @@ export class AccessDecisionForm {
     });
   }
 
-  /** What saving does, for the outcome that is chosen: the opposite of the decision, or the same one again. */
   protected readonly reversalNote = computed(() => {
     const chosen = this.outcome();
     const taken = this.reversal();

@@ -4,7 +4,6 @@ using Microsoft.Extensions.Hosting;
 
 namespace Scpp.Shared.Firestore.UnitTests;
 
-/// <summary>The library registered the way an API registers it, with Google's servers replaced by stubs.</summary>
 internal sealed class FirestoreHarness : IDisposable
 {
     internal static readonly DateTimeOffset Start = new(2026, 12, 12, 12, 0, 0, TimeSpan.Zero);

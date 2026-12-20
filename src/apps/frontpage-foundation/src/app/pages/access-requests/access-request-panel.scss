@@ -311,7 +311,6 @@ blockquote {
   }
 }
 
-/* The back link only exists where list and details are shown one at a time. */
 @media (min-width: 64rem) {
   .panel__back {
     display: none;

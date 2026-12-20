@@ -4,7 +4,6 @@ using Scpp.Foundation.Access.Contracts;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Endpoints;
 
-/// <summary><c>GET /access/requests/{id}</c>: managers read one request.</summary>
 [TestClass]
 public sealed class GetAccessRequestTests
 {

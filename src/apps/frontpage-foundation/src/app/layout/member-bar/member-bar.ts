@@ -3,7 +3,6 @@ import { RouterLink } from '@angular/router';
 import { foundation } from '../../content/site-content';
 import { Logo } from '../../shared/logo/logo';
 
-/** Slim top bar for the pages outside the public layout that members use: brand and a way back. */
 @Component({
   selector: 'app-member-bar',
   imports: [RouterLink, Logo],

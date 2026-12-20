@@ -5,7 +5,6 @@ using Scpp.Foundation.Access.Contracts;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Decisions;
 
-/// <summary>What a decision does to a request, without any HTTP or storage around it.</summary>
 [TestClass]
 public sealed class AccessRequestDecisionsTests
 {

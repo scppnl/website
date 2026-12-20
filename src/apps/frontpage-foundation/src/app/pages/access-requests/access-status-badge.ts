@@ -9,7 +9,7 @@ const ICONS: Record<AccessRequestStatus, IconName> = {
   rejected: 'close',
 };
 
-/** The status as a coloured label. The icon repeats the word, so colour is never the only cue. */
+/** The icon repeats the word, so colour is never the only cue. */
 @Component({
   selector: 'app-access-status-badge',
   imports: [Icon],

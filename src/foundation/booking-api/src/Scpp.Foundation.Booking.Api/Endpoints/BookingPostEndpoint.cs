@@ -7,11 +7,7 @@ using Scpp.Shared.Api.Hosting.Results;
 
 namespace Scpp.Foundation.Booking.Api.Endpoints;
 
-/// <summary>
-/// <c>POST /bookings</c> is open to the public, and is also how a manager adds a reservation by hand. Which of the two it is depends
-/// on whether the request brings a token: with an <c>Authorization</c> header it is a manager's (401 when the token is not valid, 403
-/// when it lacks the permission, never silently the public form); without one, the public rules apply.
-/// </summary>
+/// <summary>A request with an <c>Authorization</c> header is a manager's (401 when the token is not valid, 403 when it lacks the permission), never silently the public form.</summary>
 internal sealed class BookingPostEndpoint(BookingEndpoint form, ManagerBookingEndpoint manager, IAuthorizationService authorization)
 {
     internal async Task<IResult> PostAsync(BookingRequestDto request, HttpContext context, CancellationToken cancellationToken)

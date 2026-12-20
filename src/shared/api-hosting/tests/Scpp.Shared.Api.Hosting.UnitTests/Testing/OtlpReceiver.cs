@@ -7,7 +7,6 @@ using Microsoft.Extensions.Logging;
 
 namespace Scpp.Shared.Api.Hosting.UnitTests.Testing;
 
-/// <summary>A local stand-in for an OTLP/HTTP collector: it keeps what is posted to <c>/v1/traces</c>.</summary>
 public sealed class OtlpReceiver : IAsyncDisposable
 {
     private readonly WebApplication app;
@@ -36,7 +35,6 @@ public sealed class OtlpReceiver : IAsyncDisposable
         }
     }
 
-    /// <param name="requiredAuthorization">When given, an export without exactly this <c>Authorization</c> header is answered with 401.</param>
     public static async Task<OtlpReceiver> StartAsync(string? requiredAuthorization = null)
     {
         var received = new List<ReceivedExport>();

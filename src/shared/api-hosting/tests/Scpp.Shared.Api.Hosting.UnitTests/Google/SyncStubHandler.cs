@@ -1,6 +1,5 @@
 namespace Scpp.Shared.Api.Hosting.UnitTests.Google;
 
-/// <summary>Answers only the synchronous <see cref="HttpClient.Send(HttpRequestMessage)"/>, as the OTLP exporter sends.</summary>
 public sealed class SyncStubHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
 {
     public List<HttpRequestMessage> Requests { get; } = [];

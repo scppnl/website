@@ -12,7 +12,6 @@ public sealed class BoldWebKeyProviderTests
 {
     private const string Reference = "scpp-booking:11111111-1111-4111-8111-111111111111:abc";
 
-    /// <summary>Morning and afternoon of 2099-06-04 in summer time: 08:00 to 17:00 at the venue.</summary>
     private static readonly WebKeyPeriod Day = new(DateTimeOffset.Parse("2099-06-04T06:00:00Z"), DateTimeOffset.Parse("2099-06-04T15:00:00Z"));
 
     private sealed record Harness(BoldWebKeyProvider Provider, BoldWebKeyStub Bold, CollectingLoggerProvider Log);

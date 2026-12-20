@@ -8,10 +8,6 @@ using Scpp.Foundation.Auth.Api.Sessions;
 
 namespace Scpp.Foundation.Auth.Api.Google;
 
-/// <summary>
-/// Validates a Google ID token: RS256 signature from Google's cached JWKS (a refresh is requested for an
-/// unknown key id), issuer, audience, authorized party, expiry, issue time and nonce.
-/// </summary>
 internal sealed class GoogleIdTokenValidator(
     IConfigurationManager<OpenIdConnectConfiguration> configurationManager,
     AuthSettings settings,

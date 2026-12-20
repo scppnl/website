@@ -3,10 +3,6 @@ import { routes } from '../app.routes';
 import { managementLanding } from './management-landing.guard';
 import { isReturnPath, RETURN_PATHS, returnQuery } from './return-paths';
 
-/**
- * Every page the router can show, as a path: a route with a component, a redirect or the landing guard of `/beheer` (which
- * sends the visitor on to a page), not wildcards.
- */
 function pagePaths(list: Routes, parent = ''): string[] {
   return list.flatMap((route) => {
     if (route.path === '**') return [];

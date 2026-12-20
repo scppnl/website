@@ -5,10 +5,10 @@ using Scpp.Shared.Firestore;
 namespace Scpp.Foundation.Access.Api.Reservations;
 
 /// <summary>
-/// Reads the booking API's <c>booking-slots</c> collection, and nothing else: never the reservations themselves. One query with a range
-/// on the document id, which starts with the date and needs no index, widened by a day on each side so that the hour of margin at
-/// midnight is caught. A document is selected by its id alone, so one that lacks a field is read and refused, never left out. Firestore deletes a document some time after its <c>expiresAt</c>, so a slot that is past it counts as
-/// gone already.
+/// It never reads the reservations themselves. The query is a range on the document id, which starts with the date and needs no
+/// index, widened by a day on each side so that the hour of margin at midnight is caught. A document is selected by its id alone, so
+/// one that lacks a field is read and refused, never left out. Firestore deletes a document some time after its <c>expiresAt</c>,
+/// so a slot that is past it counts as gone already.
 /// </summary>
 internal sealed class FirestoreBookedSlotReader(FirestoreClient firestore, FirestoreSettings settings, TimeProvider clock) : IBookedSlotReader
 {
@@ -30,7 +30,6 @@ internal sealed class FirestoreBookedSlotReader(FirestoreClient firestore, Fires
         }
     }
 
-    /// <summary>The day at the venue, where the slot documents' dates are.</summary>
     private static DateOnly Day(DateTimeOffset instant) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instant, VenueTime.Zone).DateTime);
 
     private static string Format(DateOnly day) => day.ToString(SlotDocumentReader.DateFormat, CultureInfo.InvariantCulture);

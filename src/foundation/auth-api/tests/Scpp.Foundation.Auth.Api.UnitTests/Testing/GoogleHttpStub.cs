@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.WebUtilities;
 
 namespace Scpp.Foundation.Auth.Api.UnitTests.Testing;
 
-/// <summary>Stands in for Google's discovery document, JWKS and token endpoint. Nothing leaves the process.</summary>
 internal sealed class GoogleHttpStub : HttpMessageHandler
 {
     internal ConcurrentQueue<Dictionary<string, string>> TokenRequests { get; } = new();
@@ -14,36 +13,27 @@ internal sealed class GoogleHttpStub : HttpMessageHandler
     internal Exception? TokenFailure { get; set; }
     internal HttpStatusCode DiscoveryStatus { get; set; } = HttpStatusCode.OK;
 
-    /// <summary>Requests to the metadata server's token endpoint.</summary>
     internal ConcurrentQueue<RecordedRequest> MetadataRequests { get; } = new();
     internal HttpStatusCode MetadataStatus { get; set; } = HttpStatusCode.OK;
     internal int MetadataExpiresIn { get; set; } = 3600;
 
-    /// <summary>Requests to the Cloud Identity API: <c>groups:lookup</c>, <c>groups.get</c> and <c>memberships.list</c>.</summary>
     internal ConcurrentQueue<CloudIdentityRequest> GroupRequests { get; } = new();
 
-    /// <summary>The status every Cloud Identity call answers with, unless <see cref="CallStatuses"/> names one for the call.</summary>
     internal HttpStatusCode GroupsStatus { get; set; } = HttpStatusCode.OK;
 
     internal Dictionary<CloudIdentityCall, HttpStatusCode> CallStatuses { get; } = [];
     internal Exception? GroupsFailure { get; set; }
 
-    /// <summary>Replaces the resource name that <c>groups:lookup</c> answers with.</summary>
     internal string? LookupNameOverride { get; set; }
 
-    /// <summary>The email of the user who signed in last; the user that <see cref="Groups"/> puts into groups.</summary>
     internal string SignedInEmail { get; set; } = "member@scpp.nl";
 
-    /// <summary>Security groups, by address, that have the signed-in user as a direct member.</summary>
     internal IReadOnlyList<string> Groups { get; set; } = [];
 
-    /// <summary>Other groups of the directory, by address, next to the ones <see cref="Groups"/> describes.</summary>
     internal Dictionary<string, StubGroup> Directory { get; } = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>How many members one page holds; 0 puts everything on one page.</summary>
     internal int GroupsPageSize { get; set; }
 
-    /// <summary>How many times the API looked up the given group, which is once for every refresh of the memberships.</summary>
     internal int LookupsOf(string address) =>
         GroupRequests.Count(request => request.Call == CloudIdentityCall.Lookup && string.Equals(request.Target, address, StringComparison.OrdinalIgnoreCase));
 
@@ -123,7 +113,6 @@ internal sealed class GoogleHttpStub : HttpMessageHandler
         };
     }
 
-    /// <summary>The explicit directory, plus a security group for every address in <see cref="Groups"/> that has the signed-in user as a member.</summary>
     private Dictionary<string, StubGroup> EffectiveDirectory()
     {
         var directory = new Dictionary<string, StubGroup>(Directory, StringComparer.OrdinalIgnoreCase);
@@ -145,7 +134,6 @@ internal sealed class GoogleHttpStub : HttpMessageHandler
         "{\"name\":\"" + name + "\",\"labels\":{\"cloudidentity.googleapis.com/groups.discussion_forum\":\"\"" +
         (group.Security ? ",\"cloudidentity.googleapis.com/groups.security\":\"\"" : "") + "}}";
 
-    /// <summary>The page the given token asks for. A token is the index of the first member on that page.</summary>
     private string MembersPage(StubGroup group, string? pageToken)
     {
         var start = pageToken is null ? 0 : int.Parse(pageToken, System.Globalization.CultureInfo.InvariantCulture);

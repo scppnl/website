@@ -5,18 +5,9 @@ import { ApiResponse, unwrapApiData } from '../api/api-response';
 import { AUTH_API_BASE_URL } from './auth-api-config';
 import { AuthSession } from './auth-session';
 
-/**
- * - `unknown`: not asked yet. This is also what prerendered pages show.
- * - `signed-out`: the API answered 401, or no auth API is configured.
- * - `unavailable`: the API could not be reached or failed, so nobody can tell who is signed in.
- */
 export type AuthStatus = 'unknown' | 'signed-in' | 'signed-out' | 'unavailable';
 
-/**
- * Reads and ends the session at the auth API and shares the answer with every page. The session
- * cookie is HttpOnly, so the page can only ask the API whose session it is. That works only when
- * the API and this site are the same site.
- */
+/** The session cookie is HttpOnly, so the page can only ask the API whose session it is. That works only when the API and this site are the same site. */
 @Injectable({ providedIn: 'root' })
 export class AuthSessionService {
   private readonly http = inject(HttpClient);
@@ -29,15 +20,10 @@ export class AuthSessionService {
   private pending: Promise<AuthSession | null> | null = null;
 
   readonly status = this.statusState.asReadonly();
-  /** The signed-in user, or `null`. */
   readonly session = this.sessionState.asReadonly();
-  /** True after this page ended the session, so the sign-in page can say so. */
   readonly signedOut = this.signedOutState.asReadonly();
 
-  /**
-   * Asks the API who is signed in and updates `status` and `session`. Calls that overlap share one
-   * request. Browser only: the server never has the visitor's cookie.
-   */
+  /** Browser only: the server never has the visitor's cookie. */
   load(): Promise<AuthSession | null> {
     if (!this.available) {
       this.set('signed-out', null);
@@ -48,10 +34,7 @@ export class AuthSessionService {
     return this.pending;
   }
 
-  /**
-   * Like `load()`, but keeps an answer that is already known. Signing in is a full page load, so a
-   * known status stays right until this page ends the session. An `unavailable` status is asked again.
-   */
+  /** Signing in is a full page load, so a known status stays right until this page ends the session. */
   ensureLoaded(): Promise<AuthSession | null> {
     const status = this.statusState();
     return status === 'unknown' || status === 'unavailable'
@@ -59,7 +42,6 @@ export class AuthSessionService {
       : Promise.resolve(this.sessionState());
   }
 
-  /** The signed-in user, or `null` when nobody is signed in or the API cannot be reached. */
   current(): Promise<AuthSession | null> {
     return this.load();
   }

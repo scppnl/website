@@ -2,11 +2,8 @@ using System.Text;
 using Scpp.Foundation.Booking.Api.WebKeys;
 
 namespace Scpp.Foundation.Booking.Api.UnitTests;
-
-/// <summary>Reversible storage for tests. Production protection uses Cloud KMS.</summary>
 internal sealed class WebKeyProtectionStub : IWebKeyProtection
 {
-    /// <summary>When set, a stored URL cannot be decrypted, as when Cloud KMS fails.</summary>
     internal bool FailDecryption { get; set; }
 
     public Task<string?> EncryptAsync(string reference, string url, CancellationToken cancellationToken) =>

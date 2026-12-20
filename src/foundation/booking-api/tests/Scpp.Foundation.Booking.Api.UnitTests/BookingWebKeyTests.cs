@@ -205,7 +205,6 @@ public sealed class BookingWebKeyTests
 
     private static readonly DateTimeOffset Past = DateTimeOffset.UtcNow.AddMinutes(-5);
 
-    /// <summary>A stored key for a reservation on 2099-06-04 (morning of the large building).</summary>
     private static WebKeyRecord Key(string status, DateTimeOffset claimUntil) => new()
     {
         DesiredReference = "scpp-booking:test",

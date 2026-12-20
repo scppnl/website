@@ -4,10 +4,6 @@ using Scpp.Foundation.Booking.Contracts;
 
 namespace Scpp.Foundation.Booking.Api.UnitTests;
 
-/// <summary>
-/// A reservation that holds its dayparts warns about the pending and approved access requests for a time it keeps members out of.
-/// The warning is only that: nothing is changed, and nothing personal about the access request is read or sent.
-/// </summary>
 [TestClass]
 public sealed class AccessConflictTests
 {
@@ -86,7 +82,6 @@ public sealed class AccessConflictTests
     {
         await using var api = await ManagementApi.StartAsync();
         await api.SeedAsync(Id, BookingStatus.Approved, Day);
-        // Ending where the blocked period starts, starting where it ends, and a request of the next day.
         api.Firestore.SeedAccessRequest("before", "pending", "2099-06-04T03:00:00Z", "2099-06-04T05:00:00Z");
         api.Firestore.SeedAccessRequest("after", "approved", "2099-06-04T11:00:00Z", "2099-06-04T12:00:00Z");
         api.Firestore.SeedAccessRequest("next-day", "approved", "2099-06-05T07:00:00Z", "2099-06-05T09:00:00Z");

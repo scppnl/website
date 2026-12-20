@@ -53,7 +53,7 @@ internal static class BookingApi
         app.UseAuthorization();
     }
 
-    /// <summary>First in the pipeline, so that the budget of the WebKey work counts from the start of the request.</summary>
+    /// <summary>First, so that the budget of the WebKey work counts from the start of the request.</summary>
     private static void UseRequestStart(WebApplication app) =>
         app.Use((context, next) =>
         {
@@ -72,7 +72,7 @@ internal static class BookingApi
         MapManagement(app);
     }
 
-    /// <summary>The reservations, for managers: a route group so none of them can be added without the permission.</summary>
+    /// <summary>A route group so none of them can be added without the permission.</summary>
     private static void MapManagement(WebApplication app)
     {
         var managed = app.MapGroup("/bookings").RequireAuthorization(BookingPolicies.Manage);
@@ -93,7 +93,7 @@ internal static class BookingApi
             endpoint.PutAsync(id, update, ifMatch, user, cancellationToken));
     }
 
-    /// <summary>Registers what reads the settings, after the configuration is complete: the host does not start without them.</summary>
+    /// <summary>The host does not start without them.</summary>
     private static void AddConfiguredServices(WebApplicationBuilder builder)
     {
         builder.Services.AddSingleton(TurnstileSettings.Load(builder.Configuration, builder.Environment));
@@ -103,10 +103,7 @@ internal static class BookingApi
         AddBoldWebKeys(builder);
     }
 
-    /// <summary>
-    /// The Bold provider for reservation WebKeys, only when they are enabled: then the host does not start without its settings
-    /// and API key. A provider registered before (by a test) is kept.
-    /// </summary>
+    /// <summary>A provider registered before (by a test) is kept.</summary>
     private static void AddBoldWebKeys(WebApplicationBuilder builder)
     {
         if (!bool.TryParse(builder.Configuration["Booking:WebKeys:Enabled"], out var enabled) || !enabled) {

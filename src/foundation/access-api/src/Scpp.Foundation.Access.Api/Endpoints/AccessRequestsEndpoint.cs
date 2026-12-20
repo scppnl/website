@@ -14,23 +14,11 @@ using Scpp.Shared.Api.Hosting.Results;
 
 namespace Scpp.Foundation.Access.Api.Endpoints;
 
-/// <summary>
-/// Submitting an access request, which is open to every signed-in user. Reading them is for managers: <see cref="AccessRequestReadEndpoint"/>.
-/// </summary>
 internal sealed class AccessRequestsEndpoint(
     AccessRequestValidator validator, IAccessRequestStore store, IAccessRequestEmailSender email, BoldRequesterCheck boldCheck, BlockedPeriodReader blockedPeriods, AccessRequestSubmitter submitter, TimeProvider clock,
     ILogger<AccessRequestsEndpoint> logger)
 {
-    /// <summary>
-    /// <c>POST /access/requests</c>: 201 with <c>Location</c> and the request, 400 for invalid input, 403 when the session has no
-    /// e-mail address, 409 <c>period-reserved</c> when the period overlaps a time in which the clubhouse is rented (nothing is
-    /// stored and the board is not mailed; Bold is not asked either, unless the reservation was approved after it was; 503 when
-    /// that could not be checked, because a request is only stored when it is known to be free), 409 <c>bold-user-not-found</c> when Bold has no user with the requester's e-mail address (nothing is stored
-    /// and the board is not mailed), or 503 when the request could not be stored. The requester is the signed-in user, never the
-    /// body, and is the only address ever looked up in Bold (read-only). Bold being unreachable does not stop the request: the
-    /// check at approval still applies. Once it is stored the board can be mailed once per requester per UTC hour. E-mail does not
-    /// change the answer.
-    /// </summary>
+    /// <summary>The requester is the signed-in user, never the body, and is the only address ever looked up in Bold (read-only). Bold being unreachable does not stop the request: the check at approval still applies.</summary>
     internal async Task<Results<ApiResult<AccessRequestDto>, ApiErrorResult>> PostAsync(
         SubmitAccessRequestDto request, ClaimsPrincipal user, CancellationToken cancellationToken)
     {
@@ -61,10 +49,7 @@ internal sealed class AccessRequestsEndpoint(
         return ApiResults.Created($"/access/requests/{created.Request.Id}", created.ToDto(), AccessJsonContext.Default.ApiResponseAccessRequestDto);
     }
 
-    /// <summary>
-    /// Null when the request may be stored; otherwise the answer that refuses it, from the cheapest check to the one that asks
-    /// another service: the input, the reservations, and Bold's users.
-    /// </summary>
+    /// <summary>The cheapest check comes first and the one that asks another service last: the input, the reservations, and Bold's users.</summary>
     private async Task<ApiErrorResult?> RefuseAsync(SubmitAccessRequestDto request, AccessRequestPerson requester, CancellationToken cancellationToken)
     {
         var errors = validator.Validate(request);
@@ -79,7 +64,6 @@ internal sealed class AccessRequestsEndpoint(
         return await boldCheck.HasNoUserAsync(requester.Email, cancellationToken) ? BoldProblems.UserNotFound() : null;
     }
 
-    /// <summary>Null when the period is free; otherwise the answer that refuses the request. A check that cannot be done refuses too.</summary>
     private async Task<ApiErrorResult?> CheckReservationsAsync(SubmitAccessRequestDto request, CancellationToken cancellationToken)
     {
         try {

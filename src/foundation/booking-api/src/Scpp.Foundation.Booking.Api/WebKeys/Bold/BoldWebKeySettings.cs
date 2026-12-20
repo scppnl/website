@@ -2,11 +2,7 @@ using System.Globalization;
 
 namespace Scpp.Foundation.Booking.Api.WebKeys.Bold;
 
-/// <summary>
-/// How the API reaches Bold for reservation WebKeys: the organization, the front door devices, the device group with both,
-/// the Bold user every share goes to and the API key. Required at startup when WebKeys are enabled. A class, not a record,
-/// so that a stray log of it cannot print the key.
-/// </summary>
+/// <summary>A class, not a record, so that a stray log of it cannot print the key.</summary>
 internal sealed class BoldWebKeySettings(
     long organizationId, long largeFrontDoor, long smallFrontDoor, long bothFrontDoors, long receiver, BoldCredentials credentials)
 {
@@ -16,16 +12,13 @@ internal sealed class BoldWebKeySettings(
 
     internal long OrganizationId { get; } = organizationId;
 
-    /// <summary>The Bold device of the large building's front door.</summary>
     internal long LargeFrontDoor { get; } = largeFrontDoor;
 
-    /// <summary>The Bold device of the small building's front door.</summary>
     internal long SmallFrontDoor { get; } = smallFrontDoor;
 
-    /// <summary>The Bold device group with both front doors.</summary>
     internal long BothFrontDoors { get; } = bothFrontDoors;
 
-    /// <summary>The Bold user that receives every share. Renters have no Bold account: they get the link only.</summary>
+    /// <summary>Renters have no Bold account: they get the link only.</summary>
     internal long Receiver { get; } = receiver;
 
     internal BoldCredentials Credentials { get; } = credentials;

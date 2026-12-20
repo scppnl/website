@@ -10,27 +10,20 @@ import {
 } from '../content/site-content';
 import type { GroupType } from './booking-request';
 
-/** What a rental costs. The rent is the full amount: there is no deposit. */
+/** The rent is the full amount: there is no deposit. */
 export interface Quote {
   readonly option: RentalOption;
-  /** Whether the renter pays the commercial rate: schools and companies. */
   readonly commercial: boolean;
-  /** The day rate of the building. */
   readonly base: number;
-  /** The extra amount for a commercial renter; `0` otherwise. */
   readonly surcharge: number;
   readonly rent: number;
 }
 
-/** Schools and companies rent at the commercial rate. */
 export function isCommercial(groupType: GroupType | '' | null | undefined): boolean {
   return bookingPage.groupTypes.some((type) => type.value === groupType && type.commercial);
 }
 
-/**
- * The price per day. The dagdelen the renter picks do not change it.
- * `null` until a building and a group type are chosen.
- */
+/** The dagdelen the renter picks do not change it. */
 export function quote(
   building: BuildingChoice | '' | null | undefined,
   groupType: GroupType | '' | null | undefined,
@@ -45,11 +38,7 @@ export function quote(
   return { option, commercial, base, surcharge, rent: base + surcharge };
 }
 
-/**
- * The chosen dagdelen as time ranges. Neighbouring dagdelen join up: ochtend + middag is `08:00 – 17:00`.
- * A rental cannot be made with a gap (see `hasDaypartGap`), but a reservation stored before that rule can have one:
- * ochtend + avond is then `08:00 – 12:00 en 17:00 – 22:00`.
- */
+// A reservation stored before the no-gap rule can have a gap; its ranges then stay separate (ochtend + avond).
 export function daypartRanges(selected: readonly DaypartId[]): string {
   const ranges: { from: string; to: string }[] = [];
   for (const daypart of dayparts.filter((item) => selected.includes(item.id))) {
@@ -63,7 +52,6 @@ export function daypartRanges(selected: readonly DaypartId[]): string {
   return ranges.map((range) => `${range.from} – ${range.to}`).join(' en ');
 }
 
-/** `1 dagdeel`, `2 dagdelen` */
 export function countLabel(count: number): string {
   return `${count} ${count === 1 ? 'dagdeel' : 'dagdelen'}`;
 }
@@ -81,7 +69,6 @@ export function parseIsoDate(iso: string | null | undefined): Date | null {
   return valid ? date : null;
 }
 
-/** The last day the renter can still cancel for free. */
 export function freeCancellationDeadline(iso: string | null | undefined): Date | null {
   const date = parseIsoDate(iso);
   if (!date) {
@@ -91,7 +78,6 @@ export function freeCancellationDeadline(iso: string | null | undefined): Date |
   return date;
 }
 
-/** `zaterdag 13 maart 2027` */
 export function formatLongDate(date: Date): string {
   return date.toLocaleDateString('nl-NL', {
     weekday: 'long',
@@ -101,7 +87,6 @@ export function formatLongDate(date: Date): string {
   });
 }
 
-/** `za 13 mrt 2027` */
 export function formatShortDate(date: Date): string {
   return date.toLocaleDateString('nl-NL', {
     weekday: 'short',

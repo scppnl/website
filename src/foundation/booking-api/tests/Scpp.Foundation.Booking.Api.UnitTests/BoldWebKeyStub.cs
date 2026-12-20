@@ -5,17 +5,8 @@ using System.Text.Json.Nodes;
 using System.Web;
 
 namespace Scpp.Foundation.Booking.Api.UnitTests;
-
-/// <summary>A share the stub holds, as the booking API made it.</summary>
 internal sealed record BoldStubShare(long Id, string? ExternalId, long ReceiverId, long? DeviceId, long? DeviceGroupId, string? WebKey, JsonObject Body);
-
-/// <summary>A request the stub received.</summary>
 internal sealed record BoldStubCall(string Method, string Path, string Query, string? Body, string? Authorization);
-
-/// <summary>
-/// Stands in for the Bold API as far as reservation WebKeys use it: it lists, makes and deletes shares like the documented API, with
-/// a WebKey link on every share made with <c>createWebKey</c>, and a 409 <c>DuplicateShareExternalId</c> for a repeated external id.
-/// </summary>
 internal sealed class BoldWebKeyStub : HttpMessageHandler
 {
     internal const long OrganizationId = 142540;
@@ -44,29 +35,13 @@ internal sealed class BoldWebKeyStub : HttpMessageHandler
             }
         }
     }
-
-    /// <summary>The host of the links made, as the production host is not documented.</summary>
     internal string LinkHost { get; set; } = "webkey-staging.boldsmartlock.com";
-
-    /// <summary>When set, a share is made without a link.</summary>
     internal bool OmitWebKey { get; set; }
-
-    /// <summary>When set, a list of shares leaves out the external ids.</summary>
     internal bool ListsOmitExternalIds { get; set; }
-
-    /// <summary>When set, the connection fails, as when Bold cannot be reached.</summary>
     internal bool Unreachable { get; set; }
-
-    /// <summary>When set, every request is answered with this status, as if Bold were down or refused the key.</summary>
     internal HttpStatusCode? Down { get; set; }
-
-    /// <summary>When set, deleting a share is answered with this status, without deleting it.</summary>
     internal HttpStatusCode? DeleteAnswer { get; set; }
-
-    /// <summary>How long every answer takes, as when Bold is slow.</summary>
     internal TimeSpan Latency { get; set; }
-
-    /// <summary>A share that was made elsewhere, in the Portal for example, for the receiver.</summary>
     internal BoldStubShare AddShare(string? externalId, long receiverId = Receiver, long deviceId = LargeFrontDoor)
     {
         lock (gate) {
@@ -76,8 +51,6 @@ internal sealed class BoldWebKeyStub : HttpMessageHandler
             return share;
         }
     }
-
-    /// <summary>The answers of the next share creations, in order, instead of making the share.</summary>
     internal void FailCreates(params HttpStatusCode[] statuses)
     {
         lock (gate) {
@@ -86,8 +59,6 @@ internal sealed class BoldWebKeyStub : HttpMessageHandler
             }
         }
     }
-
-    /// <summary>The next share creations make the share but answer with an error, as when the answer is lost on the way.</summary>
     internal void LoseCreateAnswers(int count) => Volatile.Write(ref loseNextCreateAnswers, count);
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

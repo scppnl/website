@@ -7,10 +7,7 @@ using System.Web;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Testing;
 
-/// <summary>
-/// Stands in for the Bold API: the users it knows, the shares that exist and what it was asked. It answers like the documented
-/// API and refuses everything the service has no business doing, such as creating a user, which it records as a forbidden call.
-/// </summary>
+/// <summary>It answers like the documented API and refuses everything the service has no business doing, such as creating a user, which it records as a forbidden call.</summary>
 internal sealed class BoldStub : HttpMessageHandler
 {
     internal const long OrganizationId = 142540;
@@ -18,7 +15,6 @@ internal sealed class BoldStub : HttpMessageHandler
     internal const string Secret = "test-key-secret";
     internal const string ApiKeyJson = $$"""{"key_id":"{{KeyId}}","secret":"{{Secret}}"}""";
 
-    /// <summary>The Bold device of each lock, in the order of the <c>AccessLockId</c> values.</summary>
     internal static readonly long[] Devices = [162489, 162680, 128439, 162672];
 
     private readonly object gate = new();
@@ -33,17 +29,14 @@ internal sealed class BoldStub : HttpMessageHandler
     internal BoldStub()
     {
         AddUser("mila@scpp.nl", 5001);
-        // The requesters of the submit tests: the default test token's, and the other members that submit.
         AddUser("member@scpp.nl", 5101);
         AddUser("private.person@scpp.nl", 5102);
         AddUser("daan@scpp.nl", 5103);
         AddUser("mila-other@scpp.nl", 5104);
     }
 
-    /// <summary>Every request, in order.</summary>
     internal IReadOnlyList<BoldCall> Calls => [.. calls];
 
-    /// <summary>Requests the API must never make (anything that creates or changes a user, invitations, ...).</summary>
     internal IReadOnlyList<string> ForbiddenCalls => [.. forbidden];
 
     internal IReadOnlyList<BoldShareRecord> Shares
@@ -55,37 +48,25 @@ internal sealed class BoldStub : HttpMessageHandler
         }
     }
 
-    /// <summary>When set, the lists of users and of shares hold a <c>null</c> entry: a successful answer that is not usable.</summary>
     internal bool ListsHoldNull { get; set; }
 
-    /// <summary>When set, no request gets an answer at all: the connection fails, as when Bold cannot be reached.</summary>
     internal bool Unreachable { get; set; }
 
-    /// <summary>When set, every request is answered with this status, as if Bold were down or refused the key.</summary>
     internal HttpStatusCode? Down { get; set; }
 
-    /// <summary>
-    /// When set, a list of shares leaves out the external ids, as the documented example of Bold's list does: the API must then
-    /// neither recognize its own shares by it nor ever delete one it cannot recognize.
-    /// </summary>
+    /// <summary>The documented example of Bold's list does this: the API must then neither recognize its own shares by it nor ever delete one it cannot recognize.</summary>
     internal bool ListsOmitExternalIds { get; set; }
 
-    /// <summary>Runs before a share is made, to let something else happen in between, such as another manager deciding.</summary>
     internal Func<Task>? BeforeCreateAsync { get; set; }
 
-    /// <summary>Runs before the shares are listed, to let something else happen in between, such as another manager deciding.</summary>
     internal Func<Task>? BeforeListAsync { get; set; }
 
-    /// <summary>Runs before the users are searched, to let something else happen while Bold is being asked, such as a reservation being approved.</summary>
     internal Func<Task>? BeforeUserSearchAsync { get; set; }
 
-    /// <summary>How long Bold takes to answer a search for users, as when it is slow.</summary>
     internal TimeSpan UserLatency { get; set; }
 
-    /// <summary>How long Bold takes to answer a list of shares, as when it is slow.</summary>
     internal TimeSpan ShareLatency { get; set; }
 
-    /// <summary>Someone removes a share in the Portal.</summary>
     internal void RemoveShare(long id)
     {
         lock (gate) {
@@ -107,7 +88,6 @@ internal sealed class BoldStub : HttpMessageHandler
         }
     }
 
-    /// <summary>A share that was made by someone else, in the Portal for example.</summary>
     internal BoldShareRecord AddForeignShare(long deviceId, long userId, string? externalId = null)
     {
         lock (gate) {
@@ -117,7 +97,6 @@ internal sealed class BoldStub : HttpMessageHandler
         }
     }
 
-    /// <summary>The answers of the next share creations, in order, instead of making the share.</summary>
     internal void FailCreates(params HttpStatusCode[] statuses)
     {
         lock (gate) {
@@ -127,7 +106,6 @@ internal sealed class BoldStub : HttpMessageHandler
         }
     }
 
-    /// <summary>The next share creation is refused with this status and JSON body, as Bold does with a reason.</summary>
     internal void FailCreate(HttpStatusCode status, string json)
     {
         lock (gate) {
@@ -135,7 +113,6 @@ internal sealed class BoldStub : HttpMessageHandler
         }
     }
 
-    /// <summary>The next share creations make the share but answer with an error, as when the answer is lost on the way.</summary>
     internal void LoseCreateAnswers(int count) => Volatile.Write(ref loseNextCreateAnswers, count);
 
     internal void AssertNothingForbidden() => Assert.AreEqual(0, forbidden.Count, "Forbidden Bold calls: " + string.Join("; ", forbidden));
@@ -237,7 +214,6 @@ internal sealed class BoldStub : HttpMessageHandler
         return Json(Page(found, query).Select(share => Describe(ListsOmitExternalIds ? share with { ExternalId = null } : share)));
     }
 
-    /// <summary>A share as <c>GET /v2/shares</c> lists it: the external id only when there is one, the device and the user nested.</summary>
     private static string Describe(BoldShareRecord share)
     {
         var item = new JsonObject { ["id"] = share.Id };
@@ -291,7 +267,6 @@ internal sealed class BoldStub : HttpMessageHandler
         }
     }
 
-    /// <summary>What <c>POST /v2/shares</c> requires according to Bold's API reference.</summary>
     private static bool HasRequiredShareFields(JsonElement root) =>
         root.ValueKind == JsonValueKind.Object
         && root.TryGetProperty("organizationId", out var organization) && organization.ValueKind == JsonValueKind.Number
@@ -306,7 +281,6 @@ internal sealed class BoldStub : HttpMessageHandler
         !root.TryGetProperty("autoRemoveAfter", out var value)
         || value is { ValueKind: JsonValueKind.String } && value.GetString() is "WEEK" or "MONTH" or "YEAR";
 
-    /// <summary>Whether <paramref name="name"/> is an object that holds every one of <paramref name="members"/>.</summary>
     private static bool Has(JsonElement root, string name, params string[] members) =>
         root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Object && members.All(member => value.TryGetProperty(member, out _));
 

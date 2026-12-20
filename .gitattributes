@@ -7,9 +7,7 @@
 # text so a misdetection can never corrupt them.
 * text=auto eol=lf
 
-# ---------------------------------------------------------------------------
 # Text: LF everywhere (read by Linux runners, containers, bash and pwsh)
-# ---------------------------------------------------------------------------
 *.sh                    text eol=lf
 *.bash                  text eol=lf
 *.zsh                   text eol=lf
@@ -28,16 +26,11 @@ Dockerfile*             text eol=lf
 *.json                  text eol=lf
 *.md                    text eol=lf
 
-# ---------------------------------------------------------------------------
 # Text: CRLF everywhere (Windows tooling that breaks on bare LF)
-# ---------------------------------------------------------------------------
 *.cmd                   text eol=crlf
 *.bat                   text eol=crlf
 *.sln                   text eol=crlf
 
-# ---------------------------------------------------------------------------
-# Binary (never converted, never diffed as text)
-# ---------------------------------------------------------------------------
 *.png                   binary
 *.jpg                   binary
 *.jpeg                  binary
@@ -65,9 +58,6 @@ Dockerfile*             text eol=lf
 *.7z                    binary
 *.jar                   binary
 
-# ---------------------------------------------------------------------------
-# Diff / language statistics
-# ---------------------------------------------------------------------------
 *.cs                    diff=csharp
 *.md                    diff=markdown
 package-lock.json       -diff linguist-generated

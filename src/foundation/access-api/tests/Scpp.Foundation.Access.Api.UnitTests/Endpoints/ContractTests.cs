@@ -3,7 +3,6 @@ using Scpp.Foundation.Access.Api.UnitTests.Testing;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Endpoints;
 
-/// <summary>The request bodies are the final contract: malformed ones are refused before the logic is reached.</summary>
 [TestClass]
 public sealed class ContractTests
 {

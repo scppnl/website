@@ -86,7 +86,6 @@ internal static class AuthApi
         AddTokenServices(builder);
     }
 
-    /// <summary>The secrets and settings that must be valid for the host to start.</summary>
     private static void AddStartupSecrets(WebApplicationBuilder builder)
     {
         builder.Services.AddSingleton(SessionKeyRing.Load(builder.Configuration["AUTH_SESSION_KEYS"]));

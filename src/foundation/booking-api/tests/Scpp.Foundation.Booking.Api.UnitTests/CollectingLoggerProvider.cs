@@ -2,8 +2,6 @@ using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 
 namespace Scpp.Foundation.Booking.Api.UnitTests;
-
-/// <summary>Collects what is logged through Microsoft.Extensions.Logging, rendered with its properties.</summary>
 internal sealed class CollectingLoggerProvider : ILoggerProvider
 {
     private readonly ConcurrentQueue<string> lines = new();

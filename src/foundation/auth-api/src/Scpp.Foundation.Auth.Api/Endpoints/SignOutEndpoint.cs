@@ -6,8 +6,8 @@ using Scpp.Shared.Api.Hosting.Results;
 namespace Scpp.Foundation.Auth.Api.Endpoints;
 
 /// <summary>
-/// Ends the session in this browser by deleting its cookie. Only the foundation site's origin may do so,
-/// so another site cannot sign a visitor out. Sessions are stateless: a copied cookie stays valid until it expires.
+/// Only the foundation site's origin may do so, so another site cannot sign a visitor out. Sessions are stateless: a copied
+/// cookie stays valid until it expires.
 /// </summary>
 internal sealed class SignOutEndpoint(AuthSettings settings, ILogger<SignOutEndpoint> logger)
 {

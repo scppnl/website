@@ -2,7 +2,6 @@ using System.Text;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Testing;
 
-/// <summary>A message as Gmail received it, decoded: what a recipient's mail program would show.</summary>
 internal sealed record SentMail(string Headers, string Subject, string Body)
 {
     internal string From => Header("From")!;
@@ -14,7 +13,6 @@ internal sealed record SentMail(string Headers, string Subject, string Body)
     internal string? Header(string name) =>
         Headers.Split("\r\n").FirstOrDefault(line => line.StartsWith(name + ": ", StringComparison.Ordinal))?[(name.Length + 2)..];
 
-    /// <summary>Decodes the <c>raw</c> value of Gmail's send call.</summary>
     internal static SentMail Parse(string raw)
     {
         var padded = raw.Replace('-', '+').Replace('_', '/');

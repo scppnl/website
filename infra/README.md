@@ -87,7 +87,7 @@ Nobody should use that user for anything else. The production host of the links 
 
 ### Switching on
 
-Deploy booking API 1.3.3 or later first (the API reads the settings only when the switch is on), then:
+Deploy booking API 1.3.4 or later first (the API reads the settings only when the switch is on), then:
 
 1. **Check the secret.** `booking-bold-api-key` has a version, and the key may create and delete shares in organization
    `142540`.

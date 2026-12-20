@@ -3,7 +3,6 @@ import { Quote } from '../../booking/price';
 import { bookingPage, formatEuro } from '../../content/site-content';
 import { Icon } from '../../shared/icon/icon';
 
-/** The rows of a price calculation: the tariff, the day rate, the commercial surcharge and the headline amount. */
 @Component({
   selector: 'app-price-breakdown',
   imports: [Icon],
@@ -56,7 +55,6 @@ import { Icon } from '../../shared/icon/icon';
   `,
 })
 export class PriceBreakdown {
-  /** `null` until a building and a group type are chosen. */
   readonly quote = input<Quote | null>(null);
   readonly emptyHint = input('');
 

@@ -13,7 +13,6 @@ using Scpp.Shared.Firestore;
 
 namespace Scpp.Foundation.Booking.Api.UnitTests;
 
-/// <summary>The booking API on a loopback port, with Firestore, Gmail, Turnstile and the auth API's key set replaced.</summary>
 internal sealed class ManagementApi : IAsyncDisposable
 {
     internal const string Karin = "karin@scpp.nl";
@@ -44,10 +43,6 @@ internal sealed class ManagementApi : IAsyncDisposable
 
     internal LogCollector Log { get; }
 
-    /// <summary>
-    /// Starts the API. With <paramref name="webKeys"/> or <paramref name="bold"/> reservation WebKeys are on: the first replaces the
-    /// provider, the second replaces Bold itself, under the real provider. <paramref name="budgets"/> replaces the time budgets.
-    /// </summary>
     internal static async Task<ManagementApi> StartAsync(BookingWebKeyProviderStub? webKeys = null, BoldWebKeyStub? bold = null,
         WebKeyBudgets? budgets = null, WebKeyProtectionStub? protection = null)
     {
@@ -90,7 +85,6 @@ internal sealed class ManagementApi : IAsyncDisposable
         await app.DisposeAsync();
     }
 
-    /// <summary>A reservation of the given status in Firestore, with the slots it holds when it is approved or completed.</summary>
     internal async Task<BookingRecord> SeedAsync(string id, BookingStatus status = BookingStatus.Requested, string date = "2099-06-04",
         string[]? dayparts = null, IReadOnlyList<BookingHistoryRecord>? history = null, string building = "groot",
         WebKeyRecord? webKey = null)
@@ -129,7 +123,6 @@ internal sealed class ManagementApi : IAsyncDisposable
         return booking;
     }
 
-    /// <summary>The revision of a stored reservation, quoted as <c>If-Match</c> wants it.</summary>
     internal string Etag(string id) => $"\"{Firestore.UpdateTime(BookingCollections.Bookings, id)}\"";
 
     internal async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, string? json = null, string? token = null, string? ifMatch = null)
@@ -150,7 +143,6 @@ internal sealed class ManagementApi : IAsyncDisposable
         return await client.SendAsync(request);
     }
 
-    /// <summary>A change as the manager Karin: her token, and the revision that is stored now unless another one is named.</summary>
     internal Task<HttpResponseMessage> ChangeAsync(HttpMethod method, string path, string json, string? id = null, string? ifMatch = null) =>
         SendAsync(method, path, json, TestTokens.Karin(), ifMatch ?? (id is null ? null : Etag(id)));
 

@@ -57,13 +57,10 @@ import { ReservationForm } from './reservation-form';
 import { ReservationPanel } from './reservation-panel';
 import { ReservationRow } from './reservation-row';
 
-/** `forbidden`: the signed-in user may not manage reservations. `failed`: the API did not answer. */
 type LoadState = 'loading' | 'ready' | 'failed' | 'forbidden';
 
-/** What the details column shows: the reservation, its edit form, or the form that adds one. */
 type View = 'detail' | 'edit' | 'add';
 
-/** Why a change was not saved, for the message above the list. */
 type ActionAlert =
   | 'session-expired'
   | 'forbidden'
@@ -75,23 +72,18 @@ type ActionAlert =
   | 'unavailable'
   | 'validation';
 
-/** A status change that "Ongedaan maken" takes back: the reservation before it, and as the change left it. */
 interface UndoEntry {
   readonly before: Reservation;
-  /** Undoing names its revision, so it only ever undoes this change. */
   readonly after: Reservation;
 }
 
 interface Toast {
-  /** The reservation the message is about: opening another one leaves it behind. */
   readonly about: string;
   readonly text: string;
   readonly detail: string;
-  /** What "Ongedaan maken" takes back; none when there is nothing to take back. */
   readonly undo: UndoEntry | null;
 }
 
-/** Review the reservations: filter the list, open one, change its status or details, or add one. */
 @Component({
   selector: 'app-reservations',
   imports: [ReservationRow, ReservationPanel, ReservationForm, Icon, RouterLink],
@@ -106,7 +98,6 @@ export class Reservations {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
-  /** The id of the reservation the address names (`/beheer/reserveringen/{id}`), if any. */
   private readonly reservering = toSignal(
     this.router.events.pipe(
       filter((event): event is NavigationEnd => event instanceof NavigationEnd),
@@ -126,7 +117,6 @@ export class Reservations {
   protected readonly alert = signal<ActionAlert | null>(null);
   protected readonly alertDayparts = signal<readonly string[]>([]);
   protected readonly fieldErrors = signal<Readonly<Record<string, readonly string[]>>>({});
-  /** The list could not be refreshed after something went wrong, so what is shown may be old. */
   protected readonly listStale = signal(false);
 
   /** The id of the addition being filled in. It stays the same for retries, so a lost answer never adds a second reservation. */
@@ -157,7 +147,6 @@ export class Reservations {
   });
   private readonly hasKey = computed(() => !!this.selected()?.webKey);
 
-  /** A reservation was open that is no longer there. */
   protected readonly missing = computed(() => !!this.selectedId() && !this.selected());
   protected readonly showDetail = computed(() => this.view() !== 'detail' || !!this.selectedId());
   protected readonly editable = computed(() => {
@@ -179,12 +168,7 @@ export class Reservations {
     };
   });
   protected readonly alertText = computed(() => this.textOf(this.alert()));
-  /**
-   * Where to sign in again, in a new tab, so what was typed stays. Signing in leads back to the open reservation (or to the list, when none
-   * is open or the auth API would not accept the id). While a reservation is being added the previous one is still selected, so that
-   * cancelling can show it again, but it is not what the manager is working on: that leads to the list. `null` while no auth API is
-   * configured.
-   */
+  /** Opens in a new tab, so what was typed stays. While a reservation is being added the previous one is still selected, so that cancelling can show it again, but it is not what the manager is working on: that leads to the list. */
   protected readonly signInHref = computed(() => {
     const id = this.view() === 'add' ? null : this.selectedId();
     return signInUrl(this.authApiBaseUrl, {
@@ -281,7 +265,6 @@ export class Reservations {
     });
   }
 
-  /** Loads the reservations, unless the signed-in user may not manage them. */
   protected async load(): Promise<void> {
     if (!canManageBookings(this.authSession.session())) {
       this.loadState.set('forbidden');
@@ -322,14 +305,12 @@ export class Reservations {
     this.select(null);
   }
 
-  /** Opens a reservation, or none, and puts it in the address so it can be linked to and found with the back button. */
   private select(id: string | null): void {
     this.view.set('detail');
     this.selectedId.set(id);
     void this.router.navigate(reservationLink(id));
   }
 
-  /** The reservation the address names, if any. */
   private openId(): string | undefined {
     return this.route.snapshot.firstChild?.paramMap.get('reservering') ?? undefined;
   }
@@ -354,7 +335,6 @@ export class Reservations {
     this.view.set('detail');
   }
 
-  /** Moves the reservation to the status of the change. */
   protected async changeStatus(shown: Reservation, change: StatusChange): Promise<void> {
     const updated = await this.save(() => this.service.setStatus(shown.id, change, shown.revision));
     if (!updated) return;
@@ -371,7 +351,6 @@ export class Reservations {
     });
   }
 
-  /** Sends the mail about the latest change again, which the API does for the same change with notify. */
   protected async retryMail(shown: Reservation): Promise<void> {
     const comment = latestEntry(shown)?.comment ?? '';
     const updated = await this.save(() =>
@@ -392,7 +371,6 @@ export class Reservations {
     });
   }
 
-  /** Takes the change back with a move to the status it came from, on the revision the change left. */
   protected async undo(entry: UndoEntry): Promise<void> {
     const { before, after } = entry;
     const updated = await this.save(() =>
@@ -454,10 +432,6 @@ export class Reservations {
     this.tab.set(tab);
   }
 
-  /**
-   * Runs one change at the API. A failure leaves the list as it is, tells why, and, when what is on screen may be old, loads the
-   * list again.
-   */
   private async save(work: () => Promise<Reservation>): Promise<Reservation | null> {
     if (this.saving() || this.listStale()) return null;
     this.toast.set(null);
@@ -509,7 +483,6 @@ export class Reservations {
     }
   }
 
-  /** What was shown may be out of date (somebody else was first, or the answer is unknown): load it again. */
   private async refresh(error: unknown): Promise<void> {
     if (error instanceof ReservationStaleError) this.alert.set('stale');
     else if (error instanceof ReservationNotFoundError) this.alert.set('not-found');
@@ -522,7 +495,6 @@ export class Reservations {
     await this.reload();
   }
 
-  /** Loads the list again after something went wrong. `false` (and a notice that says so) when that fails too. */
   private async reload(): Promise<boolean> {
     try {
       this.all.set(await this.service.list());
@@ -572,7 +544,6 @@ export class Reservations {
   }
 }
 
-/** What an edit sends for a reservation: the details it has now. */
 function detailsOf(reservation: Reservation): ReservationDetails {
   return {
     name: reservation.renter.name,

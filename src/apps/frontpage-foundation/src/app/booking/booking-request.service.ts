@@ -11,7 +11,6 @@ import { BOOKING_TURNSTILE_SITE_KEY } from './booking-turnstile';
 
 export { BOOKING_API_BASE_URL };
 
-/** `GET /bookings/availability`: the taken dayparts between two dates, inclusive. */
 interface AvailabilityDto {
   readonly taken: readonly { readonly date: string; readonly daypart: string }[];
 }
@@ -28,11 +27,6 @@ export class BookingRequestService {
 
   readonly available = this.baseUrl.trim().length > 0 && inject(BOOKING_TURNSTILE_SITE_KEY).length > 0;
 
-  /**
-   * Sends the request. Resolves for `200` and `201`. A `409` becomes a
-   * {@link BookingSlotUnavailableError} or a {@link BookingSubmissionConflictError}; every other
-   * failure is the `HttpErrorResponse` itself.
-   */
   async submit(request: BookingRequest, turnstileToken: string): Promise<void> {
     const baseUrl = this.root();
     try {
@@ -48,7 +42,6 @@ export class BookingRequestService {
     }
   }
 
-  /** The dayparts on `date` (`yyyy-MM-dd`) that are held by another booking. */
   async takenDayparts(date: string): Promise<readonly DaypartId[]> {
     const baseUrl = this.root();
     const params = new HttpParams().set('from', date).set('to', date);

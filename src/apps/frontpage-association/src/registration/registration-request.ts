@@ -8,7 +8,6 @@ export interface RegistrationGuardian {
     email: string;
 }
 
-// A second guardian can be included with just a name and a phone number or email.
 type OptionalGuardian = { name: string } & Partial<Omit<RegistrationGuardian, "name">>;
 
 type Payment =

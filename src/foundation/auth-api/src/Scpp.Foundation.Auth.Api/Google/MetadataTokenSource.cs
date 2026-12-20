@@ -3,10 +3,7 @@ using Scpp.Foundation.Auth.Api.Serialization;
 
 namespace Scpp.Foundation.Auth.Api.Google;
 
-/// <summary>
-/// Gets access tokens for the Cloud Run service account from the metadata server. A token is
-/// reused until shortly before it expires. There is no key file to store or rotate.
-/// </summary>
+/// <summary>There is no key file to store or rotate.</summary>
 internal sealed class MetadataTokenSource(IHttpClientFactory clients, TimeProvider clock)
 {
     private static readonly TimeSpan ExpiryMargin = TimeSpan.FromSeconds(60);

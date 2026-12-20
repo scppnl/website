@@ -7,10 +7,7 @@ using Scpp.Shared.Firestore;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Endpoints;
 
-/// <summary>
-/// A pending or approved request for a time in which the clubhouse is rented carries the blocked periods that overlap it, so the
-/// managers see a warning. Nothing is changed by it, and a check that cannot be done is never shown as "no conflicts".
-/// </summary>
+/// <summary>Nothing is changed by it, and a check that cannot be done is never shown as "no conflicts".</summary>
 [TestClass]
 public sealed class ReservedPeriodsTests
 {
@@ -19,7 +16,6 @@ public sealed class ReservedPeriodsTests
 
     private static readonly DateTimeOffset Soon = AccessRequests.Seconds(DateTimeOffset.UtcNow.AddDays(3));
 
-    /// <summary>The request of <see cref="AccessRequests.Pending"/> that starts <see cref="Soon"/> lasts six hours.</summary>
     private static void HoldInsideTheRequest(AccessTestHost host) => host.Slots.Hold(Soon.AddHours(2), Soon.AddHours(4));
 
     private static async Task<JsonElement> GetAsync(AccessTestHost host, string id = Id)
@@ -59,7 +55,6 @@ public sealed class ReservedPeriodsTests
     {
         await using var host = await AccessTestHost.StartAsync();
         host.Cloud.Seed(AccessRequests.Pending(start: Soon));
-        // Two dayparts of one reservation and, back to back, one of another: one blocked period, two reservations.
         host.Slots.Hold(Soon.AddHours(1), Soon.AddHours(2), "booking-a");
         host.Slots.Hold(Soon.AddHours(2), Soon.AddHours(3), "booking-a");
         host.Slots.Hold(Soon.AddHours(3), Soon.AddHours(4), "booking-b");
@@ -84,7 +79,6 @@ public sealed class ReservedPeriodsTests
     public async Task ARequestThatTheBlockedPeriodOnlyTouchesHasNoWarning()
     {
         await using var host = await AccessTestHost.StartAsync();
-        // The request runs from Soon to Soon+6h. This blocked period ends exactly where the request starts.
         host.Cloud.Seed(AccessRequests.Pending(start: Soon));
         host.Slots.Hold(Soon.AddHours(-5), Soon.AddHours(-1));
 
@@ -125,7 +119,6 @@ public sealed class ReservedPeriodsTests
     public async Task ARequestHasTheSameWarningInTheListAsOnItsOwn()
     {
         await using var host = await AccessTestHost.StartAsync();
-        // Two rentals by different renters that join up into one blocked period (their margins touch), each next to a different request.
         host.Cloud.Seed(AccessRequests.Pending(Id, start: Soon));
         host.Cloud.Seed(AccessRequests.Pending(Other, start: Soon.AddHours(8)));
         host.Slots.Hold(Soon.AddHours(4), Soon.AddHours(5), "booking-a");
@@ -149,7 +142,6 @@ public sealed class ReservedPeriodsTests
     {
         await using var host = await AccessTestHost.StartAsync();
         var now = AccessRequests.Seconds(DateTimeOffset.UtcNow);
-        // The request runs from three hours ago to three hours from now. The morning rental, margin included, ended an hour ago.
         host.Cloud.Seed(AccessRequests.Pending(start: now.AddHours(-3)));
         host.Slots.Hold(now.AddHours(-6), now.AddHours(-2), "over");
 
@@ -274,11 +266,7 @@ public sealed class ReservedPeriodsTests
         Assert.DoesNotContain("mila@scpp.nl", host.LogText(), StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>
-    /// The booking API reads three fields of an access request, with a field mask: <c>status</c>, <c>start</c> and <c>end</c>. They are
-    /// a contract, documented in this API's README and pinned from the other side by the booking API's tests. This test fails when this
-    /// API stops writing them as the booking API reads them, so a change has to be made on purpose.
-    /// </summary>
+    /// <summary>They are a contract, documented in this API's README and pinned from the other side by the booking API's tests. This test fails when this API stops writing them as the booking API reads them, so a change has to be made on purpose.</summary>
     [TestMethod]
     [DataRow(AccessRequestStatus.Pending, "pending")]
     [DataRow(AccessRequestStatus.Approved, "approved")]

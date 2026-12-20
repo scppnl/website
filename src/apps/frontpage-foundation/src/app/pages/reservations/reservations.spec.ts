@@ -28,7 +28,6 @@ import { SeoTitleStrategy } from '../../seo-title-strategy';
 
 const future = '2031-05-01';
 
-/** A reservation of someone, in the status the test needs. */
 function reservation(
   id: string,
   name: string,
@@ -72,7 +71,6 @@ function sampleList(): Reservation[] {
   ];
 }
 
-/** The real routes, with the in-memory service where the page asks for the booking API. */
 function routesWith(service: () => ReservationService): Routes {
   const beheer = routes.find((route) => route.path === 'beheer')!;
   return [
@@ -87,7 +85,6 @@ function routesWith(service: () => ReservationService): Routes {
   ];
 }
 
-/** Lets the service's promises finish, then renders what they changed. */
 async function settle(harness: RouterTestingHarness) {
   await new Promise((resolve) => setTimeout(resolve));
   await harness.fixture.whenStable();
@@ -101,10 +98,8 @@ describe('foundation /beheer/reserveringen page', () => {
 
   interface RenderOptions {
     readonly items?: Reservation[];
-    /** Runs before the page asks for the reservations: make something fail. */
     readonly configure?: (service: FakeReservationService) => void;
     readonly session?: AuthSession;
-    /** The address the page is opened at; a reservation's own address opens that reservation. */
     readonly url?: string;
   }
 
@@ -163,7 +158,6 @@ describe('foundation /beheer/reserveringen page', () => {
     await settle(harness);
   }
 
-  /** Opens the row of the reservation with this renter name. */
   async function open(name: string) {
     const row = rows().find((item) => text(item).includes(name))!;
     await click(row.querySelector('button')!);

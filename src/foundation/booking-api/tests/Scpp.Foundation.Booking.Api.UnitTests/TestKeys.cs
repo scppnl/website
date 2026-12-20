@@ -2,7 +2,6 @@ using System.Security.Cryptography;
 
 namespace Scpp.Foundation.Booking.Api.UnitTests;
 
-/// <summary>Signing keys for the tests: one the auth API "publishes" and one it does not.</summary>
 internal static class TestKeys
 {
     internal const string PublishedKeyId = "test-1";

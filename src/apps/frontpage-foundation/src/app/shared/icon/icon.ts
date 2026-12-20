@@ -1,6 +1,5 @@
 import { Component, computed, input } from '@angular/core';
 
-/** Stroke paths on a 24×24 grid, taken from the design. */
 const PATHS = {
   users: [
     'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2',
@@ -71,7 +70,6 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS;
 
-/** Decorative inline icon; it inherits the text colour. Pair it with real text. */
 @Component({
   selector: 'app-icon',
   host: { 'aria-hidden': 'true' },

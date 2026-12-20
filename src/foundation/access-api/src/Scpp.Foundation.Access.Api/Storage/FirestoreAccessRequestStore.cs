@@ -13,11 +13,7 @@ using Scpp.Shared.Firestore;
 
 namespace Scpp.Foundation.Access.Api.Storage;
 
-/// <summary>
-/// Stores requests in the <c>access-requests</c> collection of the project's Firestore database, through its REST API with the
-/// Cloud Run service account's token. Firestore deletes a document once its <c>expiresAt</c> has passed, which can take a
-/// while, so this store treats such a document as gone already.
-/// </summary>
+/// <summary>Firestore deletes a document once its <c>expiresAt</c> has passed, which can take a while, so this store treats such a document as gone already.</summary>
 internal sealed class FirestoreAccessRequestStore(
     IHttpClientFactory clients, MetadataAccessTokenSource tokens, FirestoreSettings settings, TimeProvider clock) : IAccessRequestStore
 {
@@ -97,7 +93,6 @@ internal sealed class FirestoreAccessRequestStore(
 
     private bool IsExpired(AccessRequestRecord request) => request.ExpiresAt <= clock.GetUtcNow();
 
-    /// <summary>Creates the document and returns its version; null when the id is already taken.</summary>
     private async Task<string?> TryCreateAsync(string collection, string id, HttpContent content, CancellationToken cancellationToken)
     {
         var uri = new Uri(settings.BaseUri, $"{settings.DocumentsPath}/{collection}?documentId={Uri.EscapeDataString(id)}");
@@ -117,7 +112,6 @@ internal sealed class FirestoreAccessRequestStore(
         return await ReadUpdateTimeAsync(response, cancellationToken);
     }
 
-    /// <summary>The <c>updateTime</c> of the document a successful write answers with: the version the next change has to name.</summary>
     private static async Task<string> ReadUpdateTimeAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         using var document = await ReadJsonAsync(response, cancellationToken);
@@ -130,10 +124,6 @@ internal sealed class FirestoreAccessRequestStore(
         throw new GoogleUnavailableException("invalid-response");
     }
 
-    /// <summary>
-    /// Sends the request as the service account and returns every answer that is not a transport failure. Callers decide what a
-    /// status means; only what went wrong on the way (never a payload) is reported.
-    /// </summary>
     private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage message, CancellationToken cancellationToken)
     {
         try {
@@ -151,7 +141,6 @@ internal sealed class FirestoreAccessRequestStore(
         }
     }
 
-    /// <summary>The body of a successful answer as JSON; anything else (an error status, a body that is not JSON) is unusable.</summary>
     private static async Task<JsonDocument> ReadJsonAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         if (!response.IsSuccessStatusCode) {

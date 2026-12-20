@@ -5,7 +5,6 @@ using Scpp.Foundation.Access.Contracts;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Endpoints;
 
-/// <summary><c>GET /access/requests</c>: managers read the requests, the ones that start first first.</summary>
 [TestClass]
 public sealed class ListAccessRequestsTests
 {

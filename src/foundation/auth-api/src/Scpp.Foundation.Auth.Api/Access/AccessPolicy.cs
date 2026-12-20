@@ -2,10 +2,8 @@ using Scpp.Foundation.Auth.Api.Configuration;
 
 namespace Scpp.Foundation.Auth.Api.Access;
 
-/// <summary>
-/// Domain rules. Google's <c>hd</c> request hint accepts one domain, so the server requires the
-/// <c>hd</c> claim and the email domain to each be an exact allowed domain.
-/// </summary>
+/// <summary>Google's <c>hd</c> request hint accepts one domain, so the server requires the
+/// <c>hd</c> claim and the email domain to each be an exact allowed domain.</summary>
 internal sealed class AccessPolicy(AuthSettings settings)
 {
     internal AccessDecision Evaluate(string? hostedDomain, string email)
@@ -20,7 +18,6 @@ internal sealed class AccessPolicy(AuthSettings settings)
             : AccessDecision.NotAuthorized;
     }
 
-    /// <summary>The part after the single '@', or null for anything that is not exactly one local part and one domain.</summary>
     private static string? EmailDomain(string email)
     {
         var at = email.IndexOf('@', StringComparison.Ordinal);

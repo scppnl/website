@@ -41,8 +41,6 @@ function affected(...flags) {
     { stdio: ['ignore', 'pipe', 'inherit'] })).sort();
 }
 
-// `projects` are affected by any change and are built and tested. `imageProjects` are
-// affected by changes that can alter a built image; callers keep those with a docker target.
 export async function selectProjects(opts) {
   const selection = opts.files
     ? { all: false, reason: 'explicit changed files', files: opts.files }

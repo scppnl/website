@@ -6,12 +6,7 @@ using Scpp.Foundation.Access.Contracts;
 
 namespace Scpp.Foundation.Access.Api.Decisions;
 
-/// <summary>
-/// Makes the shares in Bold match a stored request: an approved request that has not ended has one share per lock, any other
-/// request has none. It only ever touches shares it can recognize as its own (their external id names the request and the lock),
-/// and it never creates users or invitations. Safe to repeat and safe next to another instance: what it does is derived from
-/// what it reads, and what it recorded is written only if the request did not change meanwhile.
-/// </summary>
+/// <summary>It only ever touches shares it can recognize as its own (their external id names the request and the lock), and it never creates users or invitations. Safe to repeat and safe next to another instance: what it does is derived from what it reads, and what it recorded is written only if the request did not change meanwhile.</summary>
 internal sealed class LockAccessSynchronizer(
     IAccessRequestStore store, BoldClient bold, BoldSettings settings, BoldBudgets budgets, TimeProvider clock, ILogger<LockAccessSynchronizer> logger)
 {
@@ -45,7 +40,6 @@ internal sealed class LockAccessSynchronizer(
         return new(LockAccessSyncOutcome.Failed, last);
     }
 
-    /// <summary>One round against one version of the request. Null when the request changed under it and a new round must start.</summary>
     private async Task<LockAccessSyncResult?> TrySyncAsync(StoredAccessRequest stored, CancellationToken cancellationToken)
     {
         var request = stored.Request;
@@ -65,11 +59,7 @@ internal sealed class LockAccessSynchronizer(
         return await RecordAsync(current, new AccessRequestLockAccessRecord { BoldUserId = boldUserId, Locks = shares }, cancellationToken);
     }
 
-    /// <summary>
-    /// The Bold user the request's shares are for: the one recorded, or (for an approval that has none, for example one from before
-    /// Bold was connected) the one with the requester's e-mail address. Users are only ever looked up. A request that never had
-    /// access and is not approved needs no user: there is nothing to remove.
-    /// </summary>
+    /// <summary>Users are only ever looked up. A request that never had access and is not approved needs no user: there is nothing to remove.</summary>
     private async Task<(long? UserId, LockAccessSyncOutcome Outcome)> FindUserAsync(AccessRequestRecord request, bool grant, CancellationToken cancellationToken)
     {
         if (request.LockAccess is { } recorded) {
@@ -88,10 +78,6 @@ internal sealed class LockAccessSynchronizer(
         return (null, found.Count == 0 ? LockAccessSyncOutcome.UserNotFound : LockAccessSyncOutcome.UserAmbiguous);
     }
 
-    /// <summary>
-    /// Stores a user that was only just looked up, before any share exists for it. Returns the request as stored, which is
-    /// the one given when the user is stored already. Without a request, <c>Done</c> is the result to give (null: it changed, start again).
-    /// </summary>
     private async Task<(StoredAccessRequest? Stored, LockAccessSyncResult? Done)> ClaimUserAsync(
         StoredAccessRequest stored, long boldUserId, CancellationToken cancellationToken)
     {
@@ -104,7 +90,6 @@ internal sealed class LockAccessSynchronizer(
         return (written, gone ? new LockAccessSyncResult(LockAccessSyncOutcome.NotFound, null) : null);
     }
 
-    /// <summary>Writes what was done, unless it is what is recorded already. Null when the request changed since it was read.</summary>
     private async Task<LockAccessSyncResult?> RecordAsync(StoredAccessRequest stored, AccessRequestLockAccessRecord access, CancellationToken cancellationToken)
     {
         var outcome = access.Locks.Any(share => share.State == AccessLockShareState.Failed) ? LockAccessSyncOutcome.Failed : LockAccessSyncOutcome.InSync;
@@ -133,7 +118,6 @@ internal sealed class LockAccessSynchronizer(
         return latest.UpdateTime == stored.UpdateTime ? new(outcome, stored) : null;
     }
 
-    /// <summary>Stores the request if it is still at the version read. <c>Written</c> is null when it changed, <c>Gone</c> when it no longer exists.</summary>
     private async Task<(StoredAccessRequest? Written, bool Gone)> WriteAsync(StoredAccessRequest stored, AccessRequestRecord next, CancellationToken cancellationToken)
     {
         var update = await store.UpdateAsync(next, stored.UpdateTime, cancellationToken);
@@ -145,7 +129,6 @@ internal sealed class LockAccessSynchronizer(
         };
     }
 
-    /// <summary>The locks are independent and handled at the same time, within one budget for all of them.</summary>
     private async Task<List<AccessRequestLockShareRecord>> SyncLocksAsync(AccessRequestRecord request, long userId, bool grant, CancellationToken cancellationToken)
     {
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -159,7 +142,6 @@ internal sealed class LockAccessSynchronizer(
     private async Task<AccessRequestLockShareRecord> SyncLockAsync(LockAccessTarget target, bool grant, CancellationToken cancellationToken)
     {
         var recorded = target.Request.LockAccess?.Locks.FirstOrDefault(share => share.Lock == target.Lock);
-        // What a failure keeps of the lock's record.
         var kept = recorded;
         try {
             var listed = await ListSharesAsync(target);
@@ -248,7 +230,6 @@ internal sealed class LockAccessSynchronizer(
             : new AccessRequestLockShareRecord { Lock = target.Lock, State = AccessLockShareState.Removed };
     }
 
-    /// <summary>No share is known for the lock, but one may have been made: there is no row, or an attempt to make it failed without an answer.</summary>
     private static bool IsUnconfirmed(AccessRequestLockShareRecord? recorded) =>
         recorded is null || (recorded.State == AccessLockShareState.Failed && recorded.ShareId is null);
 

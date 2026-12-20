@@ -5,11 +5,7 @@ using Scpp.Shared.Firestore;
 
 namespace Scpp.Foundation.Booking.Api.WebKeys;
 
-/// <summary>
-/// Issues, revokes and mails reservation WebKeys, once, inside the booking call that needs it. Nothing is retried later: any failure,
-/// running out of time included, leaves the key <c>failed</c> (or <c>revocation-failed</c>, or the mail <c>review</c>) for a manager.
-/// The work stops at <see cref="WebKeyBudgets.WebKeyCutoff"/> after the call started, and the outcome is always saved.
-/// </summary>
+/// <summary>Nothing is retried later: any failure, running out of time included, is left to a manager.</summary>
 internal sealed class WebKeyWorkflow(
     IBookingStore store,
     IWebKeyProtection protection,
@@ -20,7 +16,6 @@ internal sealed class WebKeyWorkflow(
     WebKeyDeadlines deadlines,
     ILogger<WebKeyWorkflow> logger)
 {
-    /// <summary>How long a claim holds a reservation. A request that dies leaves the claim to expire; the key then shows as failed.</summary>
     private static readonly TimeSpan Lease = TimeSpan.FromSeconds(30);
 
     private readonly IBookingWebKeyProvider? provider = providers.SingleOrDefault();
@@ -30,10 +25,8 @@ internal sealed class WebKeyWorkflow(
     internal bool IsClaimed(BookingRecord booking) => booking.WebKey?.ClaimUntil > clock.GetUtcNow();
 
     /// <summary>
-    /// What a manager sees of a key nobody holds a claim on. All work happens inside a request that holds the claim, so a key that
-    /// is still issuing, revoking or sending without one belongs to a request that died: issuing is shown as <c>failed</c>,
-    /// revoking as <c>revocation-failed</c> and a mail that may have gone out as <c>review</c>, so the buttons for those states
-    /// appear. Any other key is shown as stored.
+    /// All work happens inside a request that holds the claim, so a key still issuing, revoking or sending without one belongs to a
+    /// request that died. Showing it as failed puts the manager's buttons back.
     /// </summary>
     internal (string Status, string EmailStatus) Shown(BookingRecord booking)
     {
@@ -83,10 +76,7 @@ internal sealed class WebKeyWorkflow(
         },
     };
 
-    /// <summary>
-    /// Does the work a change has just scheduled: a key to issue (status <c>pending</c>) or to revoke (<c>revoking</c>). A key that
-    /// already failed is left to a manager, so an edit of something else does not try it again.
-    /// </summary>
+    /// <summary>A key that already failed is left to a manager, so an edit of something else does not try it again.</summary>
     internal async Task<StoredBooking> TryProcessAsync(StoredBooking stored)
     {
         if (stored.Booking.WebKey is not { Status: "pending" or "revoking" } || IsClaimed(stored.Booking)) {
@@ -102,7 +92,6 @@ internal sealed class WebKeyWorkflow(
         }
     }
 
-    /// <summary>Revokes what is no longer wanted, issues the key that is, and mails it. Every outcome is saved, whatever the caller does.</summary>
     internal async Task<StoredBooking> ProcessAsync(StoredBooking stored)
     {
         if (provider is null || stored.Booking.WebKey is not { } key || IsClaimed(stored.Booking)) {
@@ -280,11 +269,7 @@ internal sealed class WebKeyWorkflow(
     private async Task<StoredBooking> CurrentAsync(StoredBooking stored) =>
         await store.GetAsync(stored.Booking.Id, CancellationToken.None) ?? stored;
 
-    /// <summary>
-    /// A call to the provider or to key protection, which ends at the cut-off whatever the callee does with its token. Any failure,
-    /// including running out of time, is the default value: the caller treats it as failed. The exception is not logged beyond its
-    /// type, because a provider's exception can carry credentials or an access URL.
-    /// </summary>
+    /// <summary>Ends at the cut-off whatever the callee does with its token. Only the exception type is logged: it can carry credentials or an access URL.</summary>
     private async Task<T?> RemoteAsync<T>(Func<CancellationToken, Task<T>> call)
     {
         var remaining = deadlines.UntilCutoff;

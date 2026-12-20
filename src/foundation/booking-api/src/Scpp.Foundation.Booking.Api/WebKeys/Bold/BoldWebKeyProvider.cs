@@ -1,15 +1,10 @@
 namespace Scpp.Foundation.Booking.Api.WebKeys.Bold;
 
 /// <summary>
-/// Reservation WebKeys on Bold. A reservation is one Bold share, with a WebKey link, on the front door of its building (one
-/// building) or on the device group with both front doors (both buildings). Renters have no Bold account, so every share goes to
-/// the Bold user of <see cref="BoldWebKeySettings.Receiver"/> and the renter gets only the link. The key reference is the share's
-/// external id.
+/// Renters have no Bold account, so every share goes to the Bold user of <see cref="BoldWebKeySettings.Receiver"/> and the renter
+/// gets only the link. The key reference is the share's external id.
 /// </summary>
-/// <remarks>
-/// Every failure is a result, never an exception: a Bold that cannot be reached, refuses or answers with something unusable is
-/// a failure, and a manager takes over the rental. What is logged is described at <see cref="BoldClient"/>; the WebKey is not.
-/// </remarks>
+/// <remarks>Every failure is a result, never an exception: a manager takes over the rental.</remarks>
 internal sealed class BoldWebKeyProvider(BoldClient bold, BoldWebKeySettings settings, ILogger<BoldWebKeyProvider> logger) : IBookingWebKeyProvider
 {
     private const string LargeFrontDoor = "large-front-door";
@@ -79,7 +74,6 @@ internal sealed class BoldWebKeyProvider(BoldClient bold, BoldWebKeySettings set
         return existing?.WebKey;
     }
 
-    /// <summary>The share for the request: one door or both, one unbroken period. Null when Bold cannot be asked for it.</summary>
     private BoldCreateShareRequest? BuildShare(WebKeyRequest request)
     {
         if (request.Periods is not [{ } period] || period.End <= period.Start || !BoldSharePeriod.IsRepresentable(period.Start, period.End)) {
