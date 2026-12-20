@@ -4,41 +4,90 @@
   [shortLead]="content.lead.short ?? null"
 />
 
-<section class="section">
+<section class="section pricing">
   <div class="container">
-    <h2>Tarieven</h2>
-    <p class="section-intro"><app-copy [text]="content.ratesIntro" /></p>
+    <div class="pricing__header">
+      <div>
+        <h2>{{ content.ratesTitle }}</h2>
+        <p>{{ content.ratesIntro }}</p>
+      </div>
+      <fieldset class="tariffs">
+        <legend>Kies uw tarief</legend>
+        <div class="switch">
+          <label>
+            <input
+              type="radio"
+              name="tariff"
+              class="visually-hidden"
+              value="standard"
+              checked
+              (change)="announce('standard')"
+            />
+            <span>{{ content.tariffs.standard }}</span>
+          </label>
+          <label>
+            <input
+              type="radio"
+              name="tariff"
+              class="visually-hidden"
+              value="business"
+              (change)="announce('business')"
+            />
+            <span>{{ content.tariffs.business }}</span>
+          </label>
+        </div>
+        <p class="visually-hidden" role="status" aria-atomic="true">{{ announcement() }}</p>
+      </fieldset>
+    </div>
+
+    <table class="rate-table">
+      <caption class="visually-hidden">
+        {{
+          content.ratesTitle
+        }}
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">Gebouw</th>
+          <th scope="col">{{ content.tariffs.standard }}</th>
+          <th scope="col">{{ content.tariffs.business }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (option of options; track option.id) {
+          <tr>
+            <th scope="row">
+              <span>{{ option.shortLabel }}</span>
+              <small>{{ option.description }}</small>
+            </th>
+            <td>{{ option.standard }}</td>
+            <td>{{ option.business }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
 
     <ul class="prices">
       @for (option of options; track option.id) {
         <li class="price-card">
-          <p class="price-card__label">
-            <span class="long">{{ option.label }}</span>
-            <span class="short">{{ option.shortLabel }}</span>
-          </p>
-          <p class="price-card__amount">{{ formatEuro(option.amount) }}</p>
-          <p class="price-card__unit">per dag</p>
-          <p class="price-card__text long">{{ option.description }}</p>
-          <p class="price-card__commercial">
-            <span class="long">{{ content.commercial.label }}</span>
-            <span class="short">{{ content.commercial.shortLabel }}</span>
-            <strong>{{ formatEuro(commercialRate(option.amount)) }}</strong>
-          </p>
+          <app-photo
+            [src]="option.photo.src"
+            [alt]="option.photo.alt"
+            ratio="2 / 1"
+            sizes="(min-width: 80rem) 368px, calc(30vw - 16px)"
+          />
+          <h3>{{ option.label }}</h3>
+          <p>{{ option.description }}</p>
+          <strong class="standard">{{ option.standard }}</strong>
+          <strong class="business">{{ option.business }}</strong>
         </li>
       }
     </ul>
 
-    <div class="info-boxes">
-      @for (box of content.infoBoxes; track box.icon) {
-        <div class="info-box">
-          <app-icon [name]="box.icon" [size]="28" />
-          <p>
-            <strong><app-copy [text]="box.title" /></strong>{{ ' ' }}
-            <app-copy [text]="box.text" />
-          </p>
-        </div>
-      }
-    </div>
+    <ul class="info-box">
+      <li><app-icon name="shield" [size]="22" />{{ content.noBond }}</li>
+      <li><app-icon name="calendar" [size]="22" />{{ content.cancellation }}</li>
+    </ul>
   </div>
 </section>
 
