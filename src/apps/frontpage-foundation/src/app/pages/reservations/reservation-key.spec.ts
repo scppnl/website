@@ -85,4 +85,28 @@ describe('ReservationKey', () => {
     expect(section.textContent).toContain('Regel de toegang voor deze huur zelf in Bold.');
     expect(section.querySelectorAll('button')).toHaveLength(0);
   });
+
+  it('tells the manager to revoke an old key in Bold when keys are off', () => {
+    const fixture = TestBed.createComponent(ReservationKey);
+    fixture.componentRef.setInput('key', { enabled: false, status: 'revocation-failed', emailStatus: 'none' });
+    fixture.componentRef.setInput('renterEmail', 'renter@example.org');
+    fixture.detectChanges();
+
+    const section = fixture.nativeElement as HTMLElement;
+    expect(section.textContent).toContain('De oude sleutel is nog niet ingetrokken: trek de share voor deze huur zelf in via Bold.');
+    expect(section.textContent).not.toContain('Regel de toegang');
+    expect(section.querySelectorAll('button')).toHaveLength(0);
+  });
+
+  it('only says keys are off for any other status when keys are off', () => {
+    const fixture = TestBed.createComponent(ReservationKey);
+    fixture.componentRef.setInput('key', { enabled: false, status: 'failed', emailStatus: 'pending' });
+    fixture.componentRef.setInput('renterEmail', 'renter@example.org');
+    fixture.detectChanges();
+
+    const section = fixture.nativeElement as HTMLElement;
+    const hints = Array.from(section.querySelectorAll('.hint')).map((item) => item.textContent?.trim());
+    expect(hints).toEqual(['Digitale sleutels staan uit.']);
+    expect(section.querySelectorAll('button')).toHaveLength(0);
+  });
 });

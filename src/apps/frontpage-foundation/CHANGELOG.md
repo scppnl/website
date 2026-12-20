@@ -10,7 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - The reservation page says "Digitale sleutels staan uit" when digital keys are switched off, with a hint to arrange access in
-  Bold, and offers no key or mail buttons then.
+  Bold, and offers no key or mail buttons then. A key whose revocation is still outstanding tells the manager to revoke the
+  share in Bold instead.
 
 ## [1.2.13] - 2026-12-20
 

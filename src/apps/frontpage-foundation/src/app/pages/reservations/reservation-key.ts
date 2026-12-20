@@ -59,8 +59,8 @@ import { ReservationWebKey, webKeyLabels } from '../../reservations/reservation-
           </button>
         }
       }
-      @if (off()) {
-        <p class="hint">Digitale sleutels staan uit. Regel de toegang voor deze huur zelf in Bold.</p>
+      @if (offHint(); as hint) {
+        <p class="hint">{{ hint }}</p>
       }
       @if (retryLabel(); as action) {
         @if (key().status === 'failed') {
@@ -88,6 +88,21 @@ export class ReservationKey {
     (this.key().periods ?? []).map(({ start, end }) => formatPeriod(start, end)),
   );
   protected readonly off = computed(() => this.key().enabled === false);
+  protected readonly offHint = computed(() => {
+    if (!this.off()) {
+      return null;
+    }
+
+    switch (this.key().status) {
+      case 'disabled':
+        return 'Digitale sleutels staan uit. Regel de toegang voor deze huur zelf in Bold.';
+      case 'revoking':
+      case 'revocation-failed':
+        return 'Digitale sleutels staan uit. De oude sleutel is nog niet ingetrokken: trek de share voor deze huur zelf in via Bold.';
+      default:
+        return 'Digitale sleutels staan uit.';
+    }
+  });
   protected readonly retryLabel = computed(() => {
     if (this.off()) {
       return null;
