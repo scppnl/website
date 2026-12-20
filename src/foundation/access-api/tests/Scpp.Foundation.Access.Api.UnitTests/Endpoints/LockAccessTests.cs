@@ -86,6 +86,8 @@ public sealed class LockAccessTests
             }
 
             Assert.IsTrue(body.GetProperty("sendNotifications").GetBoolean());
+            // Bold removes the share itself a week after it has ended; the API runs no clean-up.
+            Assert.AreEqual("WEEK", body.GetProperty("autoRemoveAfter").GetString());
             // Bold requires the receiver's own settings; the member is told about the share by sendNotifications, not by these.
             Assert.IsFalse(body.GetProperty("personalSettings").GetProperty("notifications").GetBoolean());
         }

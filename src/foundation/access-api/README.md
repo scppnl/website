@@ -275,7 +275,7 @@ stored decision, with Bold's own API and shares.
   check at approval has the last word. Nothing is written to Bold at submit.
 - **Approved** gives one share per requested lock for exactly `start` to `end`: one unbroken window in Dutch
   local time (`Europe/Amsterdam`), only via the Bold app (administrate, remote activation, key fobs and PIN
-  codes are all off), and Bold tells the member (`sendNotifications`). Bold requires the receiver's own settings
+  codes are all off), and Bold tells the member (`sendNotifications`). Each share also gets `autoRemoveAfter: "WEEK"`. Bold requires the receiver's own settings
   as well; they are sent as `personalSettings.notifications = false`. Nothing goes into Bold before a manager
   approves.
 - **A changed Bold account.** When the e-mail address now belongs to another Bold user than the one the
@@ -287,7 +287,11 @@ stored decision, with Bold's own API and shares.
   request is refused on submit (`400` on `start` or `end`), and a stored request like that cannot be approved
   (`409` `period-not-supported`, nothing saved) but can be rejected. Periods that only span the hour are fine.
 - **Anything else** (rejected, withdrawn, or an approved request whose period has ended) removes the shares.
-  Bold removes expired shares itself; the API runs no clean-up.
+  Every share is created with `autoRemoveAfter: "WEEK"`, so Bold deletes it by itself about a week after it has
+  ended. The API runs no scheduled clean-up, but when a manager calls `PUT /access/requests/{id}/lock-access` after the
+  period has ended, `LockAccessSynchronizer` deletes any shares it still owns straight away, including ones made before
+  version 1.1.4 (which have no auto-removal), so a share can disappear before the week is up. Shares made before 1.1.4
+  keep their auto-removal settings unchanged.
 - **Ownership.** Every share carries `externalId = scpp-access:{requestId}:{n}:{lock}`. The API only ever
   deletes shares it recognises by that id (or whose id it stored), never a share somebody made in the Bold
   portal, and a lost answer to a create is recovered by adopting the share Bold reports as a duplicate.

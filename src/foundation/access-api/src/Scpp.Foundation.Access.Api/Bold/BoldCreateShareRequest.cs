@@ -20,4 +20,7 @@ internal sealed class BoldCreateShareRequest
 
     /// <summary>Bold tells the member that they were given access.</summary>
     public bool SendNotifications { get; init; } = true;
+
+    /// <summary>Bold deletes the share this long after it has ended, so ended shares do not pile up in the portal.</summary>
+    public BoldAutoRemoveAfter AutoRemoveAfter { get; init; } = BoldAutoRemoveAfter.Week;
 }
