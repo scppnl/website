@@ -179,7 +179,7 @@ public sealed class BoldWebKeyProviderTests
         var harness = Start();
         harness.Bold.LoseCreateAnswers(1);
         await harness.Provider.IssueAsync(Request(), CancellationToken.None);
-        harness.Bold.AddShare(null, harness.Bold.Users.Single().Id);
+        harness.Bold.AddShare(Reference, harness.Bold.Users.Single().Id);
 
         var result = await harness.Provider.IssueAsync(Request(), CancellationToken.None);
 
@@ -463,6 +463,63 @@ public sealed class BoldWebKeyProviderTests
         Assert.IsFalse(await harness.Provider.RevokeAsync(Reference, null, CancellationToken.None));
         Assert.HasCount(1, harness.Bold.Shares);
         Assert.HasCount(1, harness.Bold.Users);
+    }
+
+    [TestMethod]
+    public async Task WhenBoldIgnoresTheFilterOnlyTheSharesOfTheReferenceAreRevoked()
+    {
+        var harness = Start();
+        var issued = await harness.Provider.IssueAsync(Request(), CancellationToken.None);
+        await harness.Provider.IssueAsync(Request(reference: "scpp-booking:other"), CancellationToken.None);
+        var person = harness.Bold.AddUser(null);
+        harness.Bold.AddShare("scpp-access:1234", person.Id);
+        harness.Bold.IgnoresShareFilter = true;
+
+        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, null, CancellationToken.None));
+
+        CollectionAssert.AreEquivalent(new[] { "scpp-booking:other", "scpp-access:1234" }, harness.Bold.Shares.Select(share => share.ExternalId).ToArray());
+        Assert.IsFalse(harness.Bold.Shares.Any(share => share.Id == issued.ShareId));
+    }
+
+    [TestMethod]
+    public async Task WhenBoldIgnoresTheFilterIssuingTakesOverOnlyItsOwnShareOrCreatesOne()
+    {
+        var harness = Start();
+        harness.Bold.LoseCreateAnswers(1);
+        await harness.Provider.IssueAsync(Request(), CancellationToken.None);
+        await harness.Provider.IssueAsync(Request(reference: "scpp-booking:other"), CancellationToken.None);
+        harness.Bold.AddShare("scpp-access:1234", harness.Bold.AddUser(null).Id);
+        harness.Bold.IgnoresShareFilter = true;
+
+        var again = await harness.Provider.IssueAsync(Request(), CancellationToken.None);
+
+        Assert.IsNotNull(again.Url);
+        Assert.AreEqual(harness.Bold.Shares.Single(share => share.ExternalId == Reference).Id, again.ShareId);
+        Assert.HasCount(3, harness.Bold.Shares);
+
+        var fresh = Start();
+        await fresh.Provider.IssueAsync(Request(reference: "scpp-booking:other"), CancellationToken.None);
+        fresh.Bold.IgnoresShareFilter = true;
+        var created = await fresh.Provider.IssueAsync(Request(), CancellationToken.None);
+        Assert.IsNotNull(created.Url);
+        Assert.HasCount(2, fresh.Bold.Shares);
+        Assert.AreEqual(Reference, fresh.Bold.Shares.Single(share => share.Id == created.ShareId).ExternalId);
+    }
+
+    [TestMethod]
+    public async Task AListedShareWithoutAnExternalIdIsInconclusiveAndNothingIsDeleted()
+    {
+        var harness = Start();
+        var issued = await harness.Provider.IssueAsync(Request(), CancellationToken.None);
+        harness.Bold.AddShare(null, harness.Bold.AddUser(null).Id);
+        harness.Bold.IgnoresShareFilter = true;
+
+        Assert.IsFalse(await harness.Provider.RevokeAsync(Reference, null, CancellationToken.None));
+        Assert.IsNull((await harness.Provider.IssueAsync(Request(), CancellationToken.None)).Url);
+
+        Assert.HasCount(2, harness.Bold.Shares);
+        Assert.IsFalse(harness.Bold.Calls.Any(call => call is { Method: "DELETE" }));
+        Assert.IsNotNull(issued.Url);
     }
 
     [TestMethod]

@@ -19,10 +19,22 @@ internal sealed class BoldClient(IHttpClientFactory clients, BoldWebKeySettings 
 
     private static readonly HttpRequestOptionsKey<string> RequestJson = new("Scpp.Bold.RequestJson");
 
-    /// <summary>The shares of the user with this external id. Of any origin: the caller recognizes its own.</summary>
-    internal Task<IReadOnlyList<BoldShare>> ListSharesAsync(string userExternalId, CancellationToken cancellationToken) =>
-        ListAsync($"v2/shares?organizationId={settings.OrganizationId}&userExternalId={Uri.EscapeDataString(userExternalId)}",
+    /// <summary>
+    /// Bold's <c>userExternalId</c> filter is not documented beyond its name, so the answer is checked here, as for users: a share
+    /// without an external id could be anybody's (the access API's shares are to real people) and makes the answer something to
+    /// guess from, so it is refused. A share with another external id is not ours and is left out, so it can never be deleted.
+    /// </summary>
+    internal async Task<IReadOnlyList<BoldShare>> ListSharesAsync(string userExternalId, CancellationToken cancellationToken)
+    {
+        var shares = await ListAsync($"v2/shares?organizationId={settings.OrganizationId}&userExternalId={Uri.EscapeDataString(userExternalId)}",
             BookingJsonContext.Default.BoldShareArray, cancellationToken);
+        if (shares.Any(share => share.ExternalId is null)) {
+            logger.LogWarning("Bold listed a share without an external id ({FailureCategory})", "invalid-response");
+            throw new BoldUnavailableException("invalid-response");
+        }
+
+        return [.. shares.Where(share => share.ExternalId == userExternalId)];
+    }
 
     /// <summary>
     /// Bold's filter is Bold's: a user without an external id makes the answer something to guess from, so it is refused. A user

@@ -49,6 +49,9 @@ internal sealed class BoldWebKeyStub : HttpMessageHandler
     /// <summary>Answers a call with an error instead of doing it, as when Bold refuses one operation.</summary>
     internal Func<BoldStubCall, HttpStatusCode?>? Refuse { get; set; }
 
+    /// <summary>When set, the userExternalId filter of the share list is ignored: every share of the organization is listed.</summary>
+    internal bool IgnoresShareFilter { get; set; }
+
     /// <summary>When set, a list of users leaves out the external ids.</summary>
     internal bool UsersOmitExternalIds { get; set; }
 
@@ -161,7 +164,7 @@ internal sealed class BoldWebKeyStub : HttpMessageHandler
         List<BoldStubShare> found;
         lock (gate) {
             var owners = users.Where(user => user.ExternalId == externalId).Select(user => user.Id).ToList();
-            found = [.. shares.Where(share => owners.Contains(share.ReceiverId)).Skip(offset).Take(size)];
+            found = [.. shares.Where(share => IgnoresShareFilter || owners.Contains(share.ReceiverId)).Skip(offset).Take(size)];
         }
 
         var items = found.Select(share => {

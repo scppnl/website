@@ -365,7 +365,9 @@ and end as local Amsterdam date and time of the single unbroken period. One buil
 
 Each step looks before it creates, so a retry after a lost answer does not make a second user or share: `GET /v2/users?externalId=`
 finds the user (one user is reused, none is created, a listed user without an `externalId` or more than one is a failure),
-and `GET /v2/shares?userExternalId=` lists its shares. No share: it is made. Exactly one: it is taken over only when it grants
+and `GET /v2/shares?userExternalId=` lists its shares. Bold does not document that filter, so the answer is checked here: only
+shares whose `externalId` is the reference count (others are left out and never deleted), and a listed share without an
+`externalId` makes the lookup inconclusive. No share: it is made. Exactly one: it is taken over only when it grants
 exactly what was asked, the same device or device group, that user as receiver, the four local date and time values (`08:00`
 and `08:00:00` are the same) and no schedule. Anything else fails the key. The share id is kept on the key
 (`providerShareId`) until the revocation is confirmed.

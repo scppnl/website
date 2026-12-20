@@ -33,7 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   user that cannot be deleted is only logged, because Bold removes it later.
 - An issue looks before it creates: it reuses the user under the reference, and takes over the one share under it only when its
   device or device group, receiver (that user), four date and time values and (empty) schedule are exactly what was asked;
-  two shares, or one that differs, fail the key.
+  two shares, or one that differs, fail the key. The lists of Bold are checked here too: only shares with exactly the
+  reference as external id are used or deleted, and a listed share without an external id is inconclusive.
 - The last 8 seconds of the 30 second call are a reserve: the mail must be done before it, saves after the work are bounded
   by the time left, and the access-conflict check of the answer reports "not checked" when it does not fit, so the call
   answers `200` in time instead of ending in a gateway timeout after the change was saved.
