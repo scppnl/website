@@ -13,6 +13,5 @@ internal sealed record PkcePair(string Verifier, string Challenge)
         return new(verifier, challenge);
     }
 
-    /// <summary>32 random bytes, base64url-encoded; used for the verifier, state and nonce.</summary>
     internal static string Random() => Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
 }

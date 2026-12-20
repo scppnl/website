@@ -1,6 +1,5 @@
 namespace Scpp.Foundation.Auth.Api.Access;
 
-/// <summary>The claims of a validated Google ID token that the API uses.</summary>
 internal sealed class GoogleIdentity
 {
     public required string Subject { get; init; }

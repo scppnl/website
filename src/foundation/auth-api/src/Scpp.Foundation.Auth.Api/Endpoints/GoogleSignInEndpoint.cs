@@ -8,7 +8,6 @@ using Scpp.Foundation.Auth.Api.Sessions;
 
 namespace Scpp.Foundation.Auth.Api.Endpoints;
 
-/// <summary>Starts the authorization code flow with PKCE, state and nonce.</summary>
 internal sealed class GoogleSignInEndpoint(AuthSettings settings, CookieProtector protector, TimeProvider clock)
 {
     internal const string SelectAccount = "select_account";

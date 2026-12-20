@@ -8,10 +8,6 @@ using Scpp.Foundation.Auth.Api.Sessions;
 
 namespace Scpp.Foundation.Auth.Api.Endpoints;
 
-/// <summary>
-/// Finishes the flow: validates state, code and ID token, applies the domain rules, looks up the
-/// user's group permissions and issues the session.
-/// </summary>
 internal sealed class GoogleCallbackEndpoint(
     AuthSettings settings,
     CookieProtector protector,

@@ -4,7 +4,6 @@ using Scpp.Foundation.Auth.Api.Serialization;
 
 namespace Scpp.Foundation.Auth.Api.Configuration;
 
-/// <summary>Rotatable AES-256 keys. New cookies use the active key; any listed key can still decrypt.</summary>
 internal sealed partial class SessionKeyRing
 {
     internal const int KeySize = 32;

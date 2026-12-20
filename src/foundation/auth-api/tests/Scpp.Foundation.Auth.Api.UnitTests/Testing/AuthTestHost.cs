@@ -10,7 +10,6 @@ using Serilog.Core;
 
 namespace Scpp.Foundation.Auth.Api.UnitTests.Testing;
 
-/// <summary>The real host, listening on loopback, with Google, the clock and logging replaced.</summary>
 internal sealed class AuthTestHost : IAsyncDisposable
 {
     internal const string ApiHost = "auth.example.org";
@@ -67,7 +66,6 @@ internal sealed class AuthTestHost : IAsyncDisposable
         return new(app, client, google, clock, sink);
     }
 
-    /// <summary>A cookie value protected with this host's key ring, for sessions the callback would not issue.</summary>
     internal string Protect(string cookieName, SessionPayload payload) =>
         app.Services.GetRequiredService<CookieProtector>()
             .Protect(cookieName, JsonSerializer.SerializeToUtf8Bytes(payload, AuthJsonContext.Default.SessionPayload));
@@ -87,7 +85,6 @@ internal sealed class AuthTestHost : IAsyncDisposable
     internal Task<HttpResponseMessage> PostAsync(string pathAndQuery, string? cookie = null, string? origin = null) =>
         SendAsync(HttpMethod.Post, pathAndQuery, cookie, ApiHost, origin);
 
-    /// <summary>A CORS preflight, as a browser sends it before a cross-origin request with a non-simple method.</summary>
     internal Task<HttpResponseMessage> PreflightAsync(string pathAndQuery, string origin, string method)
     {
         using var request = new HttpRequestMessage(HttpMethod.Options, pathAndQuery);
@@ -112,7 +109,6 @@ internal sealed class AuthTestHost : IAsyncDisposable
         return client.SendAsync(request);
     }
 
-    /// <summary>Calls <c>GET /auth/google</c> and returns what Google and the browser now hold.</summary>
     internal async Task<SignInAttempt> StartSignInAsync(string query = "")
     {
         using var response = await GetAsync("/auth/google" + query);
@@ -125,7 +121,6 @@ internal sealed class AuthTestHost : IAsyncDisposable
             parameters["code_challenge"].ToString(), $"{AuthCookies.Flow}={cookie}");
     }
 
-    /// <summary>Has Google return the given token, then calls the callback as the browser would.</summary>
     internal Task<HttpResponseMessage> CompleteAsync(SignInAttempt attempt, IdTokenClaims? claims = null,
         string? state = null, string? flowCookie = null, bool sendFlowCookie = true)
     {
@@ -136,7 +131,6 @@ internal sealed class AuthTestHost : IAsyncDisposable
             sendFlowCookie ? flowCookie ?? attempt.FlowCookie : null);
     }
 
-    /// <summary>A complete, valid sign-in; returns the callback response.</summary>
     internal async Task<HttpResponseMessage> SignInAsync(IdTokenClaims? claims = null) =>
         await CompleteAsync(await StartSignInAsync(), claims);
 

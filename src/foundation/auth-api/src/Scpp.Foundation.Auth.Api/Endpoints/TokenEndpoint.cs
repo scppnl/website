@@ -11,9 +11,9 @@ using Scpp.Shared.Api.Hosting.Results;
 namespace Scpp.Foundation.Auth.Api.Endpoints;
 
 /// <summary>
-/// Exchanges the session cookie for a short-lived bearer token. The APIs behind the gateway never see the host-only
-/// session cookie, so this is how the signed-in user proves who they are to them. Only the foundation site's origin may
-/// ask, the token never outlives the session, and permissions are looked up again, failing closed.
+/// The APIs behind the gateway never see the host-only session cookie, so this is how the signed-in user proves who they are
+/// to them. Only the foundation site's origin may ask, the token never outlives the session, and permissions are looked up
+/// again, failing closed.
 /// </summary>
 internal sealed class TokenEndpoint(
     AuthSettings settings,
