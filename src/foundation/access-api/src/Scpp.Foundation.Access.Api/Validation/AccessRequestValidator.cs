@@ -2,7 +2,7 @@ using Scpp.Foundation.Access.Contracts;
 
 namespace Scpp.Foundation.Access.Api.Validation;
 
-/// <summary>The rules the request form shows, enforced here as well because the API is open to every signed-in user.</summary>
+/// <summary>The rules the request form shows are enforced here as well because the API is open to every signed-in user.</summary>
 internal sealed class AccessRequestValidator(TimeProvider clock)
 {
     internal const int ReasonMinLength = 10;
@@ -58,7 +58,6 @@ internal sealed class AccessRequestValidator(TimeProvider clock)
         }
 
         if (category != AccessRequestCategory.Camp && request.End > request.Start) {
-            // Access ends at the exclusive boundary. Ending at midnight leaves the next day untouched.
             var lastAccess = TimeZoneInfo.ConvertTime(request.End.ToUniversalTime().AddTicks(-1), VenueTime.Zone);
             if (start.Date != lastAccess.Date) {
                 errors.TryAdd("end", ["Only camps can run across more than one calendar day."]);

@@ -5,7 +5,6 @@ using Scpp.Foundation.Access.Api.UnitTests.Testing;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Endpoints;
 
-/// <summary>The mail that goes with a new request: the board is told once it is stored.</summary>
 [TestClass]
 public sealed class SubmitAccessRequestEmailTests
 {

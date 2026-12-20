@@ -2,10 +2,7 @@ using System.Globalization;
 
 namespace Scpp.Foundation.Access.Api.Email;
 
-/// <summary>
-/// Times as the foundation's members read them: Dutch, in Amsterdam time, whatever the server's zone or culture. The names are
-/// fixed here, so nothing depends on the culture data of the machine.
-/// </summary>
+/// <summary>The names are fixed here, so nothing depends on the culture data of the machine.</summary>
 internal static class DutchDateTime
 {
     /// <summary>Indexed by <see cref="DayOfWeek"/>, which starts on Sunday.</summary>
@@ -14,10 +11,6 @@ internal static class DutchDateTime
     private static readonly string[] Months =
         ["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"];
 
-    /// <summary>
-    /// "zaterdag 19 december 2026 van 08:00 tot 14:00", or "zaterdag 19 december 2026 08:00 tot zondag 20 december 2026 08:00"
-    /// when the period spans midnight in Amsterdam.
-    /// </summary>
     internal static string Period(DateTimeOffset start, DateTimeOffset end)
     {
         var from = TimeZoneInfo.ConvertTime(start, VenueTime.Zone);

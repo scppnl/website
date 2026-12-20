@@ -5,7 +5,6 @@ using Scpp.Foundation.Access.Contracts;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Endpoints;
 
-/// <summary><c>DELETE /access/requests/{id}/decision</c>: a manager takes a decision back, so the request is pending again.</summary>
 [TestClass]
 public sealed class WithdrawDecisionTests
 {

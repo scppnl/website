@@ -11,20 +11,10 @@ using Scpp.Shared.Api.Hosting.Results;
 
 namespace Scpp.Foundation.Access.Api.Endpoints;
 
-/// <summary>
-/// The smart-lock access of one request, which follows its decision. Managers only, and never on their own request. This is how a
-/// manager asks again for the shares in Bold to be brought in line with the decision after an earlier attempt could not finish
-/// (including after a withdrawal). It changes nothing about the decision.
-/// </summary>
+/// <summary>This is how a manager asks again for the shares in Bold to be brought in line with the decision after an earlier attempt could not finish (including after a withdrawal).</summary>
 internal sealed class AccessRequestLockAccessEndpoint(
     IAccessRequestStore store, LockAccessSynchronizer synchronizer, AccessRequestDtoFactory dtos, ILogger<AccessRequestLockAccessEndpoint> logger)
 {
-    /// <summary>
-    /// <c>PUT /access/requests/{id}/lock-access</c>: brings the shares in Bold in line with the request's current decision, if the
-    /// request is still at the version in <c>If-Match</c>. Idempotent. 200 with the request, 403 for the manager's own request, 404,
-    /// 409 <c>bold-user-not-found</c> or <c>bold-user-ambiguous</c>, 412, 428 without <c>If-Match</c>, 502 <c>bold-unavailable</c> or
-    /// <c>lock-access-failed</c>, or 503.
-    /// </summary>
     internal async Task<Results<ApiResult<AccessRequestDto>, ApiErrorResult>> PutAsync(
         string id, string? ifMatch, ClaimsPrincipal user, CancellationToken cancellationToken)
     {
@@ -49,7 +39,6 @@ internal sealed class AccessRequestLockAccessEndpoint(
         };
     }
 
-    /// <summary>Why the manager may not change this request's lock access now; null when they may.</summary>
     private async Task<ApiErrorResult?> RefusalAsync(string id, string revision, ClaimsPrincipal user, CancellationToken cancellationToken)
     {
         if (user.ToPerson() is not { } manager) {

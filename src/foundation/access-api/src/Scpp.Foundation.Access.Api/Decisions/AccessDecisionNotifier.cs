@@ -9,7 +9,6 @@ internal sealed class AccessDecisionNotifier(IAccessRequestStore store, IAccessR
 {
     private const int Attempts = 3;
 
-    /// <summary>Mails the stored revision. Returns null when the decision changed or its current state could not be confirmed.</summary>
     internal async Task<StoredAccessRequest?> NotifyAsync(AccessRequestRecord decided, CancellationToken cancellationToken)
     {
         try {

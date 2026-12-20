@@ -6,10 +6,7 @@ using Scpp.Foundation.Access.Api.Serialization;
 
 namespace Scpp.Foundation.Access.Api.Bold;
 
-/// <summary>
-/// The only part of the Bold API this service uses. It can look up existing users, and list, make and delete shares. It
-/// has no way to create a user or an invitation, and must never get one.
-/// </summary>
+/// <summary>It has no way to create a user or an invitation, and must never get one.</summary>
 /// <remarks>
 /// A call that is not successful is logged once, where it is found: its method, URL (with the query), its request JSON and Bold's answer,
 /// never a header (so never the key). The body of a successful answer is never logged: a list of users holds names and phone
@@ -21,13 +18,9 @@ internal sealed class BoldClient(IHttpClientFactory clients, BoldSettings settin
     private const int MaxPages = 20;
     private const string DuplicateExternalId = "DuplicateShareExternalId";
 
-    /// <summary>The JSON a request was sent with, kept on the message so a failure can log it.</summary>
     private static readonly HttpRequestOptionsKey<string> RequestJson = new("Scpp.Bold.RequestJson");
 
-    /// <summary>
-    /// The ids of the users of the organization whose e-mail address is exactly <paramref name="email"/> (case aside). Bold's
-    /// search is a wildcard over names, phone numbers and e-mail addresses, so its answer is filtered here.
-    /// </summary>
+    /// <summary>Bold's search is a wildcard over names, phone numbers and e-mail addresses, so its answer is filtered here.</summary>
     internal async Task<IReadOnlyList<long>> FindUserIdsByEmailAsync(string email, CancellationToken cancellationToken)
     {
         var path = $"v2/users?organizationId={settings.OrganizationId}&search={Uri.EscapeDataString(email)}";
@@ -43,12 +36,10 @@ internal sealed class BoldClient(IHttpClientFactory clients, BoldSettings settin
         return [.. users.Where(user => string.Equals(user.EmailAddress, email, StringComparison.OrdinalIgnoreCase)).Select(user => user.Id).Distinct()];
     }
 
-    /// <summary>The shares of one user on one device (of any origin; the caller recognizes its own by external id).</summary>
     internal Task<IReadOnlyList<BoldShare>> ListSharesAsync(long userId, long deviceId, CancellationToken cancellationToken) =>
         ListAsync($"v2/shares?organizationId={settings.OrganizationId}&userIds={userId}&deviceIds={deviceId}",
             AccessJsonContext.Default.BoldShareArray, cancellationToken);
 
-    /// <summary>Makes the share and returns its id, or null when a share with this external id already exists.</summary>
     internal async Task<long?> CreateShareAsync(BoldCreateShareRequest share, CancellationToken cancellationToken)
     {
         var requestJson = JsonSerializer.Serialize(share, AccessJsonContext.Default.BoldCreateShareRequest);
@@ -70,7 +61,6 @@ internal sealed class BoldClient(IHttpClientFactory clients, BoldSettings settin
         return created is { ShareId: > 0 } ? created.ShareId : throw InvalidResponse(message, response);
     }
 
-    /// <summary>Deletes the share. One that is already gone counts as deleted.</summary>
     internal async Task DeleteShareAsync(long shareId, CancellationToken cancellationToken)
     {
         using var message = new HttpRequestMessage(HttpMethod.Delete, $"v2/shares/{shareId}");
@@ -84,7 +74,7 @@ internal sealed class BoldClient(IHttpClientFactory clients, BoldSettings settin
         EnsureSuccess(message, response, refusal);
     }
 
-    /// <summary>All pages of a list, 100 at a time; Bold documents no total, so a page that is not full is the last.</summary>
+    /// <summary>Bold documents no total, so a page that is not full is the last.</summary>
     private async Task<IReadOnlyList<T>> ListAsync<T>(string path, JsonTypeInfo<T[]> typeInfo, CancellationToken cancellationToken)
     {
         var all = new List<T>();
@@ -131,7 +121,6 @@ internal sealed class BoldClient(IHttpClientFactory clients, BoldSettings settin
         }
     }
 
-    /// <summary>The text of an answer that is not a success, read once (empty when it cannot be read); null for a success.</summary>
     private static async Task<string?> ReadRefusalAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         if (response.IsSuccessStatusCode) {
@@ -145,10 +134,7 @@ internal sealed class BoldClient(IHttpClientFactory clients, BoldSettings settin
         }
     }
 
-    /// <summary>
-    /// Throws for an answer that is not a success, after logging the request and what Bold said. The exception keeps only the
-    /// status and, when its error body has one, the <c>code</c> (only when that is a plain identifier).
-    /// </summary>
+    /// <summary>The exception keeps only the status and, when its error body has one, the <c>code</c> (only when that is a plain identifier).</summary>
     private void EnsureSuccess(HttpRequestMessage message, HttpResponseMessage response, string? refusal)
     {
         if (response.IsSuccessStatusCode) {
@@ -161,7 +147,6 @@ internal sealed class BoldClient(IHttpClientFactory clients, BoldSettings settin
         throw new BoldUnavailableException(category, status, CodeOf(refusal));
     }
 
-    /// <summary>The <c>code</c> (or <c>errorCode</c>) of an error answer. Null when there is none, the body is not JSON, or it is not a plain identifier.</summary>
     private static string? CodeOf(string? body)
     {
         if (string.IsNullOrWhiteSpace(body)) {
@@ -192,14 +177,13 @@ internal sealed class BoldClient(IHttpClientFactory clients, BoldSettings settin
         }
     }
 
-    /// <summary>A success status with an answer that cannot be used. Logged without the answer: see the remarks of this class.</summary>
+    /// <summary>Logged without the answer: see the remarks of this class.</summary>
     private BoldUnavailableException InvalidResponse(HttpRequestMessage message, HttpResponseMessage response, Exception? inner = null)
     {
         Log(LogLevel.Warning, message, (int)response.StatusCode, null, "invalid-response");
         return new BoldUnavailableException("invalid-response", inner);
     }
 
-    /// <summary>One line per call that was not successful: the request, as sent, and Bold's answer. Named scalar properties only.</summary>
     private void Log(LogLevel level, HttpRequestMessage message, int? status, string? response, string category) =>
         logger.Log(level, "Bold call was not successful: {BoldMethod} {BoldUrl} ({FailureCategory}, status {BoldStatus}); request {BoldRequestJson}; response {BoldResponseJson}",
             message.Method.Method, message.RequestUri?.OriginalString, category, status,

@@ -5,10 +5,7 @@ using Scpp.Foundation.Access.Api.UnitTests.Testing;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Endpoints;
 
-/// <summary>
-/// The access rules of every route the host really maps, read from its routing table, so a route added later cannot be
-/// reachable without being listed here (and so tested by the other authorization tests) and without the right policy.
-/// </summary>
+/// <summary>Read from its routing table, so a route added later cannot be reachable without being listed here (and so tested by the other authorization tests) and without the right policy.</summary>
 [TestClass]
 public sealed class EndpointAuthorizationTests
 {

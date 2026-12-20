@@ -14,7 +14,6 @@ using Serilog.Core;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Testing;
 
-/// <summary>The real host, listening on loopback, with the auth API's key set and logging replaced.</summary>
 internal sealed class AccessTestHost : IAsyncDisposable
 {
     internal const string Issuer = "https://auth.example.org";
@@ -25,12 +24,10 @@ internal sealed class AccessTestHost : IAsyncDisposable
     internal const string ProjectId = "test-project";
     internal const string Reason = "Opruimen na de kerstmarkt";
 
-    /// <summary>Passed as <c>ifMatch</c> to send no <c>If-Match</c> header at all.</summary>
     internal const string NoIfMatch = "<none>";
 
     internal const string From = "noreply@blokhutdewildert.nl";
 
-    /// <summary>The From header of every mail the API sends: the sender name in front of <see cref="From"/>.</summary>
     internal const string FromHeader = "\"Blokhut De Wildert\" <noreply@blokhutdewildert.nl>";
 
     internal const string ReplyTo = "bestuur@blokhutdewildert.nl";
@@ -55,10 +52,8 @@ internal sealed class AccessTestHost : IAsyncDisposable
         Slots = stubs.Slots;
     }
 
-    /// <summary>A valid submission: one lock, starting a week from now and lasting two hours.</summary>
     internal static string SubmitBody => SubmitJson(DateTimeOffset.UtcNow.AddDays(7), TimeSpan.FromHours(2));
 
-    /// <summary>A submission starting at <paramref name="start"/>, as the frontend sends it (UTC, with a <c>Z</c>).</summary>
     internal static string SubmitJson(DateTimeOffset start, TimeSpan duration, string reason = Reason) =>
         $$"""{"category":"kamp","locks":["voordeur-grote-gebouw","magazijn-buitendeur"],"start":"{{Instant(start)}}","end":"{{Instant(start + duration)}}","reason":"{{reason}}"}""";
 
@@ -68,29 +63,20 @@ internal sealed class AccessTestHost : IAsyncDisposable
 
     internal GoogleCloudStub Cloud { get; }
 
-    /// <summary>Google's mail side: the messages it accepted, and what it should refuse.</summary>
     internal GmailStub Gmail { get; }
 
-    /// <summary>Bold's side: its users and shares, and everything the API asked of it.</summary>
     internal BoldStub Bold { get; }
 
-    /// <summary>The dayparts the booking API holds for reservations: none unless a test holds some.</summary>
     internal FakeBookedSlots Slots { get; }
 
     internal CollectingSink Sink { get; }
 
-    /// <summary>Everything that was logged, as one text: messages, properties and exceptions.</summary>
     internal string LogText() => string.Join('\n', Sink.Events.Select(logEvent =>
         logEvent.RenderMessage() + " " + string.Join(' ', logEvent.Properties.Select(pair => $"{pair.Key}={pair.Value}")) + " " + logEvent.Exception));
 
-    /// <summary>Every route the host maps, to check that none skips the access rules.</summary>
     internal IReadOnlyList<RouteEndpoint> Routes =>
         [.. app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()];
 
-    /// <summary>
-    /// The host with the real reader of the booking API's slot documents, which reads <see cref="GoogleCloudStub.Slots"/> through the
-    /// stub Firestore, instead of the in-memory <see cref="Slots"/>.
-    /// </summary>
     internal static Task<AccessTestHost> StartWithFirestoreSlotsAsync() =>
         StartAsync(builder => builder.Services.AddSingleton<IBookedSlotReader, FirestoreBookedSlotReader>());
 
@@ -132,7 +118,6 @@ internal sealed class AccessTestHost : IAsyncDisposable
         Bold.AssertNothingForbidden();
     }
 
-    /// <summary>Sends a request. A JSON body is sent as given; <paramref name="authorization"/> is the whole header value.</summary>
     internal async Task<HttpResponseMessage> SendAsync(
         HttpMethod method, string path, string? authorization = null, string? json = null, string? origin = null, string? ifMatch = null)
     {
@@ -156,16 +141,10 @@ internal sealed class AccessTestHost : IAsyncDisposable
         return await client.SendAsync(request);
     }
 
-    /// <summary>
-    /// Sends a request with a bearer token, and a valid body when the route takes one. A change to a decision names the version
-    /// the stored request has now, like a manager who has just loaded it, unless <paramref name="ifMatch"/> says otherwise (a
-    /// header value as it is sent, or <see cref="NoIfMatch"/> to leave it out).
-    /// </summary>
     internal Task<HttpResponseMessage> SendWithTokenAsync(
         HttpMethod method, string path, string token, string? json = null, string? origin = null, string? ifMatch = null) =>
         SendAsync(method, path, "Bearer " + token, json ?? BodyFor(method, path), origin, ifMatch ?? CurrentIfMatch(method, path));
 
-    /// <summary>The <c>If-Match</c> of a manager who has the request as it is stored now; null for requests that take none.</summary>
     internal string? CurrentIfMatch(HttpMethod method, string path)
     {
         if ((method != HttpMethod.Put && method != HttpMethod.Delete) ||
@@ -178,10 +157,8 @@ internal sealed class AccessTestHost : IAsyncDisposable
         return Quoted(Cloud.Revision(id) ?? "unknown");
     }
 
-    /// <summary>A revision as an <c>If-Match</c> header carries it: one strong entity tag.</summary>
     internal static string Quoted(string revision) => $"\"{revision}\"";
 
-    /// <summary>A CORS preflight, as a browser sends it before a cross-origin request that carries an Authorization header.</summary>
     internal async Task<HttpResponseMessage> PreflightAsync(string path, string origin, string method)
     {
         using var request = new HttpRequestMessage(HttpMethod.Options, path);
@@ -191,7 +168,7 @@ internal sealed class AccessTestHost : IAsyncDisposable
         return await client.SendAsync(request);
     }
 
-    /// <summary>A valid body for the routes that take one, so a test about access is not answered by a binding error first.</summary>
+    /// <summary>So a test about access is not answered by a binding error first.</summary>
     internal static string? BodyFor(HttpMethod method, string path) =>
         method == HttpMethod.Post && path == "/access/requests" ? SubmitBody :
         method == HttpMethod.Put && path.EndsWith("/decision", StringComparison.Ordinal) ? DecisionBody : null;

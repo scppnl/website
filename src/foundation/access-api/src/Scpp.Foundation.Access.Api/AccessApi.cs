@@ -54,7 +54,7 @@ internal static class AccessApi
         builder.Services.ConfigureHttpJsonOptions(options =>
             options.SerializerOptions.TypeInfoResolverChain.Insert(0, AccessJsonContext.Default));
 
-    /// <summary>Registers what reads the settings, after the configuration is complete: the host does not start without them.</summary>
+    /// <summary>After the configuration is complete: the host does not start without the settings.</summary>
     private static void AddAuthentication(WebApplicationBuilder builder)
     {
         builder.AddBearerAuthentication(AccessPolicies.AuthSection);
@@ -65,7 +65,7 @@ internal static class AccessApi
     {
         app.MapGet("/", DummyEndpoint.Get).AllowAnonymous();
 
-        // Resources, not operations: the HTTP method says what happens. Anyone signed in may submit; the rest is for managers.
+        // Resources, not operations: the HTTP method says what happens.
         var requests = app.MapGroup("/access/requests");
         requests.MapPost("/", (SubmitAccessRequestDto request, ClaimsPrincipal user, AccessRequestsEndpoint endpoint, CancellationToken cancellationToken) =>
             endpoint.PostAsync(request, user, cancellationToken));
@@ -93,14 +93,10 @@ internal static class AccessApi
         builder.Services.AddSingleton(BoldSettings.Load(builder.Configuration));
     }
 
-    /// <summary>
-    /// The services behind submitting, deciding, the mail and the smart-lock access they lead to. The settings are read from the container when first needed, like the authentication's, so a
-    /// test can still change the configuration and replace the HTTP transport after this has run.
-    /// </summary>
+    /// <summary>The settings are read from the container when first needed, like the authentication's, so a test can still change the configuration and replace the HTTP transport after this has run.</summary>
     private static void AddStorage(WebApplicationBuilder builder)
     {
         builder.Services.AddSingleton(TimeProvider.System);
-        // Firestore's settings, its named HTTP clients and the service account's token source, from the shared library.
         builder.Services.AddFirestore("Access:Firestore");
         builder.Services.AddSingleton<IAccessRequestStore, FirestoreAccessRequestStore>();
         builder.Services.AddSingleton<AccessRequestValidator>();
@@ -117,7 +113,6 @@ internal static class AccessApi
         builder.Services.AddScoped<AccessRequestLockAccessEndpoint>();
     }
 
-    /// <summary>The reservations: the booking API's slot documents, which this API only reads, and what is worked out from them.</summary>
     private static void AddReservations(WebApplicationBuilder builder)
     {
         builder.Services.AddSingleton<IBookedSlotReader, FirestoreBookedSlotReader>();
@@ -126,10 +121,7 @@ internal static class AccessApi
         builder.Services.AddScoped<BlockedPeriodsEndpoint>();
     }
 
-    /// <summary>
-    /// The smart locks: Bold's API through a named HTTP client, so tests can replace Bold, and what keeps its shares in line with the
-    /// decisions. The client can only look users up, never create them.
-    /// </summary>
+    /// <summary>The named HTTP client lets tests replace Bold. The client can only look users up, never create them.</summary>
     private static void AddBold(WebApplicationBuilder builder)
     {
         builder.Services.AddHttpClient(BoldEndpoints.Client, client => {

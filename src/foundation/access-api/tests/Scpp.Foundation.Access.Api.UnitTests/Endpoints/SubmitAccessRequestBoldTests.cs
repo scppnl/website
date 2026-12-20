@@ -3,10 +3,6 @@ using Scpp.Foundation.Access.Api.UnitTests.Testing;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Endpoints;
 
-/// <summary>
-/// <c>POST /access/requests</c> and Bold: a requester Bold does not know is told so before anything is stored (read-only, with the
-/// signed-in user's own address), while Bold being unreachable never stops a request that can be stored.
-/// </summary>
 [TestClass]
 public sealed class SubmitAccessRequestBoldTests
 {

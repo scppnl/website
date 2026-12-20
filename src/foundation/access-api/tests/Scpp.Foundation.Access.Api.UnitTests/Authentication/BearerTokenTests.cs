@@ -3,7 +3,6 @@ using Scpp.Foundation.Access.Api.UnitTests.Testing;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Authentication;
 
-/// <summary>Only a token the auth API would issue gets in. Every other kind is the same <c>401</c>, never an error.</summary>
 [TestClass]
 public sealed class BearerTokenTests
 {

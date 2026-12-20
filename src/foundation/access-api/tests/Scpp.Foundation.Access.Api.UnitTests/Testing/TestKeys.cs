@@ -2,7 +2,6 @@ using System.Security.Cryptography;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Testing;
 
-/// <summary>Signing keys for the tests: one the auth API "publishes" and one it does not.</summary>
 internal static class TestKeys
 {
     internal const string PublishedKeyId = "test-1";
