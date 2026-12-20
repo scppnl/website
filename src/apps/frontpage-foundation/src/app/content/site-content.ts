@@ -105,7 +105,7 @@ export const building = {
 export interface RentalOption {
   readonly id: 'groot' | 'klein' | 'beide';
   readonly label: string;
-  /** Label for tight spaces such as the price cards on phones. */
+  /** Row heading in the compact day rate table. */
   readonly shortLabel: string;
   /** Euros per day, flat, for non-commercial renters. */
   readonly amount: number;
@@ -118,7 +118,7 @@ export const rentalOptions = [
   {
     id: 'groot',
     label: 'Groot gebouw',
-    shortLabel: 'Groot gebouw',
+    shortLabel: 'Groot',
     amount: 100,
     description: 'Twee activiteitenruimtes, keuken en toiletten.',
     photo: { src: 'images/groot-gebouw', alt: 'Het grote gebouw van buiten' },
@@ -126,7 +126,7 @@ export const rentalOptions = [
   {
     id: 'klein',
     label: 'Klein gebouw',
-    shortLabel: 'Klein gebouw',
+    shortLabel: 'Klein',
     amount: 75,
     description: 'Eén activiteitenruimte, keuken, toiletten en washok.',
     photo: { src: 'images/klein-gebouw', alt: 'Het kleine gebouw van buiten' },
@@ -134,7 +134,7 @@ export const rentalOptions = [
   {
     id: 'beide',
     label: 'Beide gebouwen',
-    shortLabel: 'Beide gebouwen',
+    shortLabel: 'Beide',
     amount: 150,
     description: 'Het hele clubhuis, voor groepen tot 45 personen.',
     photo: {
@@ -209,15 +209,6 @@ export const commercialPercentage = Math.round(commercialSurcharge * 100);
 export function commercialRate(amount: number): number {
   return amount + amount * commercialSurcharge;
 }
-
-/** The commercial day rates in a sentence, for the rates page. */
-const commercialPrices = {
-  long: `${formatEuro(commercialRate(rentalOption('groot').amount))} per dag voor het grote gebouw, ${formatEuro(commercialRate(rentalOption('klein').amount))} voor het kleine gebouw en ${formatEuro(commercialRate(rentalOption('beide').amount))} voor beide gebouwen`,
-  short: [...rentalOptions]
-    .map((option) => formatEuro(commercialRate(option.amount)))
-    .join(' / ')
-    .concat(' per dag'),
-};
 
 /* ---------------------------------------------------------------------------
  * Pages
@@ -497,35 +488,17 @@ export const ratesPage = {
     long: 'Alles wat u moet weten over de kosten, de regels en het verloop van een verhuur.',
     short: 'De kosten, de regels en het verloop van een verhuur.',
   },
-  ratesIntro: <Copy>{
-    long: 'Prijs per dag, inclusief gas, water en elektra bij normaal gebruik.',
-    short: 'Per dag, inclusief gas, water en elektra.',
-  },
-  commercial: {
-    /** Shown on each price card, before the commercial price. */
-    label: 'Commercieel (school of bedrijf)',
-    shortLabel: 'Commercieel',
-  },
-  infoBoxes: [
-    {
-      icon: 'clock',
-      title: <Copy>{ long: 'Commercieel tarief', short: 'Commercieel:' },
-      text: <Copy>{
-        long: `Scholen en bedrijven betalen ${commercialPercentage}% extra: ${commercialPrices.long}. De prijs is per dag, ook als u maar een deel van de dag komt. Bij uw aanvraag kiest u de dagdelen (ochtend, middag, avond) waarin u er bent, tussen ${building.earliestStart} en ${building.latestEnd} uur.`,
-        short: `scholen en bedrijven betalen ${commercialPercentage}% extra (${commercialPrices.short}). Dagdelen geven alleen aan wanneer u er bent.`,
-      },
-    },
-    {
-      icon: 'shield',
-      title: <Copy>{ long: 'Kosteloos annuleren', short: 'Kosteloos annuleren:' },
-      text: <Copy>{
-        long: `Tot ${freeCancellationWeeks} weken voor aanvang annuleert u zonder kosten. U betaalt geen borg.`,
-        short: `tot ${freeCancellationWeeks} weken voor aanvang. Geen borg.`,
-      },
-    },
-  ] as const,
+  ratesTitle: 'Huurprijzen per dag',
+  ratesIntro: 'U betaalt dezelfde prijs voor één dagdeel als voor een hele dag.',
+  tariffs: { standard: 'Standaard', business: 'Bedrijven' },
+  noticeTitle: 'Geen borg.',
+  cancellation: `U kunt tot ${freeCancellationWeeks} weken voor aanvang gratis annuleren.`,
   conditionsTitle: 'Voorwaarden',
   conditions: <readonly Copy[]>[
+    {
+      long: `Bij uw aanvraag kiest u de dagdelen waarin u er bent (ochtend, middag of avond). U kunt het clubhuis huren tussen ${building.earliestStart} en ${building.latestEnd} uur.`,
+      short: `Kies bij uw aanvraag de dagdelen (ochtend, middag of avond) tussen ${building.earliestStart} en ${building.latestEnd} uur.`,
+    },
     {
       long: 'Het clubhuis is uitsluitend overdag te huur. Overnachten in de gebouwen of op het terrein is niet mogelijk.',
       short: 'Alleen overdag. Overnachten is niet mogelijk.',

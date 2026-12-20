@@ -1,109 +1,200 @@
-.section-intro {
-  max-width: 40rem;
-  margin-bottom: 1.5rem;
-  color: var(--color-muted);
-}
+.pricing {
+  padding-block: 2rem;
+  color: var(--color-primary-dark);
 
-/* Price cards: two side by side on phones, with the last one across the full width. */
-.prices {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.75rem;
-}
-
-@media (max-width: 37.4375rem) {
-  .price-card:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
+  .container {
+    max-width: 48rem;
   }
-}
-
-.price-card {
-  display: flex;
-  flex-direction: column;
-  padding: 1rem;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
 
   p {
     margin: 0;
   }
 }
 
-.price-card__label {
-  margin-bottom: 0.125rem !important;
-  font-weight: 700;
-  font-size: 0.97rem;
-  line-height: 1.3;
-  color: var(--color-primary-dark);
-}
+.pricing__header {
+  margin-bottom: 1.25rem;
 
-.price-card__amount {
-  font-family: var(--font-heading);
-  font-weight: 700;
-  font-size: 2.125rem;
-  line-height: 1.1;
-  white-space: nowrap;
-  color: var(--color-primary-dark);
-}
+  h2 {
+    margin-bottom: 0.5rem;
+  }
 
-.price-card__unit {
-  font-size: 0.85rem;
-  color: var(--color-muted);
-}
-
-.price-card__text {
-  margin-top: 1rem !important;
-}
-
-/* What a school or company pays for the same building. */
-.price-card__commercial {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.25rem 0.75rem;
-  margin-top: auto !important;
-  padding-top: 0.75rem;
-  border-top: 1px dashed var(--color-border);
-  font-size: 0.875rem;
-  color: var(--color-muted);
-
-  strong {
-    color: var(--color-primary-dark);
+  p {
     font-size: 1rem;
+    color: var(--color-muted);
   }
 }
 
+.rate-table {
+  width: 100%;
+  border-spacing: 0;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  overflow: hidden;
+  background: var(--color-surface);
+  font-size: 1rem;
+  line-height: 1.3;
 
-.info-boxes {
-  display: grid;
-  gap: 0.75rem;
-  margin-top: 0.75rem;
+  thead {
+    color: #fff;
+    background: var(--color-primary);
+    font-size: clamp(0.875rem, 3.9vw, 1rem);
+  }
+
+  th,
+  td {
+    text-align: right;
+    padding: 1.125rem clamp(0.375rem, 2.5vw, 1.5rem);
+  }
+
+  th:first-child {
+    text-align: left;
+  }
+
+  tbody tr + tr > * {
+    border-top: 1px solid var(--color-border);
+  }
+
+  td {
+    font: 700 clamp(1.0625rem, 5.25vw, 1.5rem) / 1.2 var(--font-heading);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
 }
 
 .info-box {
   display: flex;
-  gap: 0.875rem;
+  gap: 0.75rem;
   align-items: flex-start;
-  padding: 1rem 1.125rem;
+  padding: 1rem;
+  margin-top: 1rem;
   background: var(--color-tint);
   border-radius: var(--radius-sm);
-  font-size: 0.97rem;
+  font-size: 1rem;
+  color: var(--color-text);
 
   app-icon {
-    margin-top: 0.125rem;
     color: var(--color-primary);
   }
 
-  p {
-    margin: 0;
+  strong {
+    display: block;
+    color: var(--color-primary-dark);
+  }
+}
+
+/* Prerender both layouts. The comparison remains available without scripting. */
+.tariffs,
+.prices {
+  display: none;
+}
+
+@media (min-width: 64rem) and (scripting: enabled) {
+  .pricing {
+    padding-block: 2.75rem;
+
+    .container {
+      max-width: var(--max-width);
+    }
   }
 
-  strong {
-    color: var(--color-primary-dark);
+  .pricing__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+
+    p {
+      font-size: inherit;
+    }
+  }
+
+  .rate-table {
+    display: none;
+  }
+
+  .tariffs {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    flex-shrink: 0;
+    margin: 0;
+    padding: 0.25rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+
+    span {
+      display: block;
+      padding: 0.625rem 1.5rem;
+      border-radius: 0.625rem;
+      cursor: pointer;
+      text-align: center;
+      font-weight: 700;
+      font-size: 1rem;
+    }
+
+    label:hover span {
+      background: var(--color-tint);
+    }
+
+    input:checked + span {
+      color: #fff;
+      background: var(--color-primary);
+
+      @media (forced-colors: active) {
+        outline: 2px solid Highlight;
+        outline-offset: -3px;
+      }
+    }
+
+    input:focus-visible + span {
+      outline: 3px solid var(--color-primary-dark);
+      outline-offset: 2px;
+    }
+  }
+
+  .prices {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.5rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .price-card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    --photo-radius: 0;
+
+    h3 {
+      margin: 1.25rem 1.375rem 0.25rem;
+      font: 700 1.3125rem / 1.3 var(--font-body);
+    }
+
+    p {
+      margin: 0 1.375rem 1rem;
+      color: var(--color-muted);
+      font-size: 0.9375rem;
+    }
+
+    strong {
+      margin: auto 1.375rem 1.375rem;
+      font: 700 2.375rem / 1.1 var(--font-heading);
+    }
+  }
+
+  .info-box {
+    margin-top: 1.5rem;
+    padding: 1.125rem 1.5rem;
+
+    strong {
+      display: inline;
+    }
   }
 }
 
@@ -193,49 +284,6 @@
 .rules__title {
   font-family: var(--font-heading);
   font-size: 1.3125rem;
-}
-
-@media (min-width: 37.5rem) {
-  .prices {
-    grid-template-columns: repeat(auto-fit, minmax(min(14.375rem, 100%), 1fr));
-    gap: 1.5rem;
-  }
-
-  .price-card {
-    padding: 1.75rem;
-    border-radius: var(--radius);
-  }
-
-  .price-card__label {
-    margin-bottom: 0.25rem !important;
-    font-size: 1.0625rem;
-  }
-
-  .price-card__amount {
-    font-size: 2.75rem;
-  }
-
-  .price-card__unit {
-    margin-bottom: 1rem !important;
-    font-size: 0.9375rem;
-  }
-
-  .info-boxes {
-    grid-template-columns: repeat(auto-fit, minmax(min(23.75rem, 100%), 1fr));
-    gap: 1.5rem;
-    margin-top: 1.5rem;
-  }
-
-  .info-box {
-    padding: 1.5rem 1.75rem;
-    border-radius: var(--radius);
-    font-size: inherit;
-
-    strong {
-      display: block;
-      margin-bottom: 0.25rem;
-    }
-  }
 }
 
 @media (min-width: 64rem) {

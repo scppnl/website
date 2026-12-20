@@ -78,10 +78,14 @@ describe('site content', () => {
     expect(copy).not.toMatch(/borg|deposit/i);
   });
 
-  it('explains free cancellation in the rates info box', () => {
-    const box = ratesPage.infoBoxes.find((item) => item.title.long.includes('annuleren'));
-    expect(box?.text.long).toContain(`${freeCancellationWeeks} weken`);
-    expect(box?.text.long).toContain('geen borg');
+  it('keeps the cancellation notice and rental hours in sync with the booking rules', () => {
+    expect(ratesPage.cancellation).toContain(`${freeCancellationWeeks} weken`);
+    expect(ratesPage.noticeTitle).toBe('Geen borg.');
+    for (const hour of [building.earliestStart, building.latestEnd]) {
+      expect(
+        ratesPage.conditions.some((item) => item.long.includes(hour) && item.short?.includes(hour)),
+      ).toBe(true);
+    }
   });
 
   it('keeps the dagdelen unique, in day order and inside the opening hours', () => {

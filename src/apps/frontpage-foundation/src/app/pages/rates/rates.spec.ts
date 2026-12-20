@@ -1,9 +1,10 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { formatEuro, rentalOptions } from '../../content/site-content';
+import { rentalOptions } from '../../content/site-content';
 import { Rates } from './rates';
 
 describe('Rates', () => {
+  let fixture: ComponentFixture<Rates>;
   let element: HTMLElement;
 
   beforeEach(async () => {
@@ -11,47 +12,55 @@ describe('Rates', () => {
       imports: [Rates],
       providers: [provideRouter([])],
     }).compileComponents();
-    const fixture = TestBed.createComponent(Rates);
+    fixture = TestBed.createComponent(Rates);
     await fixture.whenStable();
     element = fixture.nativeElement as HTMLElement;
   });
 
-  it('shows a price card for each building, per day', () => {
-    const amounts = Array.from(element.querySelectorAll('.price-card__amount')).map((node) =>
-      node.textContent?.trim(),
-    );
-    expect(amounts).toEqual(rentalOptions.map((option) => formatEuro(option.amount)));
-    expect(amounts).toEqual(['€ 100', '€ 75', '€ 150']);
-    const units = Array.from(element.querySelectorAll('.price-card__unit')).map((node) =>
-      node.textContent?.trim(),
-    );
-    expect(units).toEqual(['per dag', 'per dag', 'per dag']);
+  function texts(selector: string): string[] {
+    return Array.from(element.querySelectorAll(selector), (node) => node.textContent!.trim());
+  }
+
+  it('compares both day rates for all three buildings in the table', () => {
+    expect(texts('caption')).toEqual(['Huurprijzen per dag']);
+    expect(texts('th[scope="col"]')).toEqual(['Gebouw', 'Standaard', 'Bedrijven']);
+    expect(texts('th[scope="row"]')).toEqual(['Groot', 'Klein', 'Beide']);
+    expect(texts('td')).toEqual(['€ 100', '€ 150', '€ 75', '€ 112,50', '€ 150', '€ 225']);
   });
 
-  it('offers the large, the small and both buildings, and no outdoor-only option', () => {
-    const labels = Array.from(element.querySelectorAll('.price-card__label .long')).map((node) =>
-      node.textContent?.trim(),
+  it('pairs each building with its photo and its description', () => {
+    expect(texts('.price-card h3')).toEqual(rentalOptions.map((option) => option.label));
+    expect(texts('.price-card p')).toEqual(rentalOptions.map((option) => option.description));
+    const photos = element.querySelectorAll<HTMLImageElement>('.price-card img');
+    expect(Array.from(photos, (image) => image.alt)).toEqual(
+      rentalOptions.map((option) => option.photo.alt),
     );
-    expect(labels).toEqual(['Groot gebouw', 'Klein gebouw', 'Beide gebouwen']);
-    expect(element.textContent).not.toContain('Alleen het buitenterrein');
-    expect(element.textContent).not.toContain('per dagdeel');
   });
 
-  it('shows what a school or company pays for each building', () => {
-    const commercial = Array.from(element.querySelectorAll('.price-card__commercial strong')).map(
-      (node) => node.textContent?.trim(),
-    );
-    expect(commercial).toEqual(['€ 150', '€ 112,50', '€ 225']);
+  it('starts on Standaard and updates every card when switching tariffs in either direction', async () => {
+    const [standard, business] = element.querySelectorAll<HTMLInputElement>('input[type=radio]');
+    const prices = () => texts('.price-card strong');
+    expect(texts('fieldset label')).toEqual(['Standaard', 'Bedrijven']);
+    expect(standard.checked).toBe(true);
+    expect(prices()).toEqual(['€ 100', '€ 75', '€ 150']);
+
+    business.click();
+    await fixture.whenStable();
+    expect(business.checked).toBe(true);
+    expect(prices()).toEqual(['€ 150', '€ 112,50', '€ 225']);
+
+    standard.click();
+    await fixture.whenStable();
+    expect(prices()).toEqual(['€ 100', '€ 75', '€ 150']);
   });
 
-  it('explains the commercial tariff', () => {
-    const box = Array.from(element.querySelectorAll('.info-box')).find((item) =>
-      item.textContent?.includes('Commercieel'),
-    );
-    expect(box?.textContent).toContain('50%');
-    expect(box?.textContent).toContain('€ 150 per dag voor het grote gebouw');
-    expect(box?.textContent).toContain('€ 112,50 voor het kleine gebouw');
-    expect(box?.textContent).toContain('€ 225 voor beide gebouwen');
+  it('explains the day rate and keeps only the cancellation notice below the prices', () => {
+    const pricing = element.querySelector('.pricing')!.textContent;
+    expect(pricing).toContain('U betaalt dezelfde prijs voor één dagdeel als voor een hele dag.');
+    expect(pricing).not.toMatch(/commercieel|scholen|50%|buitenterrein|per dagdeel/i);
+    expect(texts('.info-box')).toEqual([
+      'Geen borg. U kunt tot 4 weken voor aanvang gratis annuleren.',
+    ]);
   });
 
   it('renders the FAQ as details elements with the first one open', () => {
