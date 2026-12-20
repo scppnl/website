@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.14] - 2026-12-20
+
+### Added
+
+- The reservation page says "Digitale sleutels staan uit" when digital keys are switched off, with a hint to arrange access in
+  Bold, and offers no key or mail buttons then. A key whose revocation is still outstanding tells the manager to revoke the
+  share in Bold instead.
+
 ## [1.2.13] - 2026-12-20
 
 ### Changed

@@ -1,7 +1,7 @@
 locals {
-  # The switch for reservation WebKeys. false deploys the API with WebKeys off: the secret and the KMS key below stay in place.
-  # Switching on is a commit that sets this to true, after the test described in infra/README.md ("Booking WebKeys").
-  booking_web_keys_enabled = false
+  # The switch for reservation WebKeys. true deploys the API with WebKeys on; false deploys it with WebKeys off, and the secret and
+  # the KMS key below stay in place. It is on: see infra/README.md ("Booking WebKeys").
+  booking_web_keys_enabled = true
 
   # LargeFrontDoor and SmallFrontDoor are the front door devices of the two buildings, BothFrontDoors the device group with both.
   booking_web_key_env = {

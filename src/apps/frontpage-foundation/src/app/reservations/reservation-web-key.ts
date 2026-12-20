@@ -18,5 +18,6 @@ export const webKeyLabels = {
   'revocation-failed': 'Intrekken mislukt',
   revoked: 'Ingetrokken',
   expired: 'Verlopen',
+  disabled: 'Digitale sleutels staan uit',
   'url-unavailable': 'Link tijdelijk niet beschikbaar',
 } as const;

@@ -77,7 +77,7 @@ shows it as failed and a manager handles the rental by hand. See the
 | --- | --- |
 | The `booking-bold-api-key` secret container | Upload the Bold API key as a version, outside Terraform: `{"key_id": "...", "secret": "..."}` (the same form as the access API's). |
 | The Cloud KMS key ring `booking-web-keys` and key `reservation-web-key-urls`, and the booking API's access to it | The links are stored encrypted with this key. |
-| `local.booking_web_keys_enabled` | The switch, `false` in the repository. When `true`, `apis.tf` adds `local.booking_web_key_env` and the secret to the booking API. |
+| `local.booking_web_keys_enabled` | The switch, `true` (on) in the repository. When `true`, `apis.tf` adds `local.booking_web_key_env` and the secret to the booking API. |
 
 The environment holds the Bold organization (`142540`), the front doors of the two buildings (`162489` large, `162680` small),
 and the device group with both front doors (`18913`). Renters have no Bold account: Bold needs a user to receive each share,
@@ -86,6 +86,8 @@ and the renter gets only the link. The production host of the links is not docum
 `https://*.boldsmartlock.com` link.
 
 ### Switching on
+
+The switch is on in the repository. It was switched on with the real doors, without the test-lock run described below.
 
 Deploy booking API 1.3.4 or later first (the API reads the settings only when the switch is on), then:
 

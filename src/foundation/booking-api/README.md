@@ -315,7 +315,9 @@ the rental by hand (try again with the button, or arrange access in Bold). Groun
 email. Existing completed bookings appear as missing until a manager issues their key.
 
 **Key status** (`webKey.status`): `pending`, `ready`, `failed`, `revoking`, `revocation-failed`, `revoked`, plus
-`not-needed`, `not-issued`, `missing`, `expired` and `url-unavailable` that are derived when listing. A provider failure,
+`not-needed`, `not-issued`, `missing`, `expired`, `disabled` and `url-unavailable` that are derived when listing. `disabled`
+means WebKeys are switched off: a completed building reservation that still has time left shows it (with `enabled: false`), and a
+manager arranges access in Bold. A provider failure,
 an unusable answer or running out of time is `failed`; there is no separate review status for the key. A failed revoke
 after a cancellation, an undo or an edit is `revocation-failed`. **Mail status** (`webKey.emailStatus`): `pending`,
 `sending`, `sent`, `review` (not confirmed, or the link could not be read back: a manager checks before mailing again) and
