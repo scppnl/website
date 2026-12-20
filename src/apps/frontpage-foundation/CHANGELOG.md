@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.12] - 2026-12-20
+
+### Changed
+
+- The booking form and the reservation form refuse dagdelen with a gap, such as ochtend and avond without middag, with a
+  message in Dutch. A rental is one unbroken stretch of time.
+- A digital key that could not be made is shown as "Aanmaken mislukt" with the hint to try again or to arrange access in
+  Bold. The key status "Controle nodig in Bold" is gone. A ready key whose link was not mailed yet offers "Link mailen".
+
 ## [1.2.11] - 2026-12-20
 
 ### Changed

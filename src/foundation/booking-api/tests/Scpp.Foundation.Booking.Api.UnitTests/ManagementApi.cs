@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Scpp.Foundation.Booking.Api.Email;
 using Scpp.Foundation.Booking.Api.Storage;
 using Scpp.Foundation.Booking.Api.WebKeys;
+using Scpp.Foundation.Booking.Api.WebKeys.Bold;
 using Scpp.Foundation.Booking.Contracts;
 using Scpp.Shared.Firestore;
 
@@ -42,7 +43,8 @@ internal sealed class ManagementApi : IAsyncDisposable
 
     internal LogCollector Log { get; }
 
-    internal static async Task<ManagementApi> StartAsync(BookingWebKeyProviderStub? webKeys = null)
+    internal static async Task<ManagementApi> StartAsync(BookingWebKeyProviderStub? webKeys = null, BoldWebKeyStub? bold = null,
+        WebKeyBudgets? budgets = null, WebKeyProtectionStub? protection = null)
     {
         var firestore = new FakeFirestore();
         var renter = new RenterEmailStub();
@@ -50,10 +52,21 @@ internal sealed class ManagementApi : IAsyncDisposable
         var log = new LogCollector();
         var app = BookingApi.Build(["--urls", "http://127.0.0.1:0", "--environment", "Testing"], builder => {
             ManagementHost.Configure(builder);
+            if (webKeys is not null || bold is not null) {
+                ManagementHost.ConfigureWebKeys(builder);
+                builder.Services.AddSingleton<IWebKeyProtection>(protection ?? new WebKeyProtectionStub());
+            }
+
             if (webKeys is not null) {
-                builder.Configuration["Booking:WebKeys:Enabled"] = "true";
                 builder.Services.AddSingleton<IBookingWebKeyProvider>(webKeys);
-                builder.Services.AddSingleton<IWebKeyProtection, WebKeyProtectionStub>();
+            }
+
+            if (bold is not null) {
+                builder.Services.AddHttpClient(BoldWebKeyEndpoints.Client).ConfigurePrimaryHttpMessageHandler(() => bold);
+            }
+
+            if (budgets is not null) {
+                builder.Services.AddSingleton(budgets);
             }
             builder.Services.AddSingleton<Serilog.Core.ILogEventSink>(log);
             builder.Services.AddSingleton<IBookingEmailSender>(team);
@@ -73,7 +86,8 @@ internal sealed class ManagementApi : IAsyncDisposable
     }
 
     internal async Task<BookingRecord> SeedAsync(string id, BookingStatus status = BookingStatus.Requested, string date = "2099-06-04",
-        string[]? dayparts = null, IReadOnlyList<BookingHistoryRecord>? history = null, string building = "groot")
+        string[]? dayparts = null, IReadOnlyList<BookingHistoryRecord>? history = null, string building = "groot",
+        WebKeyRecord? webKey = null)
     {
         var day = DateOnly.Parse(date);
         var booking = new BookingRecord
@@ -91,8 +105,15 @@ internal sealed class ManagementApi : IAsyncDisposable
             History = history ?? [new(BookingHistoryEvent.Submitted, DateTimeOffset.Parse("2026-12-01T10:00:00Z"))],
             TeamNotified = true,
             ExpiresAt = BookingRetention.ExpiresAt(day),
+            WebKey = webKey,
         };
-        await SeedDocumentAsync(BookingCollections.Bookings, id, BookingDocumentWriter.ToContent(booking));
+        var fields = JsonNode.Parse(await BookingDocumentWriter.ToContent(booking).ReadAsStringAsync())!["fields"]!.AsObject();
+        if (webKey is not null) {
+            // A new reservation is written without a key, so a stored key is added to the document as the API stores it.
+            fields["webKey"] = new JsonObject { ["stringValue"] = JsonSerializer.Serialize(webKey, Serialization.BookingJsonContext.Default.WebKeyRecord) };
+        }
+
+        Firestore.Seed(BookingCollections.Bookings, id, fields);
         if (status is BookingStatus.Approved or BookingStatus.Completed) {
             foreach (var slot in BookingSlotRecord.For(booking)) {
                 await SeedDocumentAsync(BookingCollections.Slots, slot.Id, SlotDocumentWriter.ToContent(slot));

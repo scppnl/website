@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using Scpp.Shared.Api.Hosting.Responses;
 using Scpp.Foundation.Booking.Api.Logging;
 using Scpp.Foundation.Booking.Api.Verification;
+using Scpp.Foundation.Booking.Api.WebKeys.Bold;
 using Scpp.Foundation.Booking.Contracts;
 
 namespace Scpp.Foundation.Booking.Api.Serialization;
@@ -9,6 +10,15 @@ namespace Scpp.Foundation.Booking.Api.Serialization;
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(WebKeys.WebKeyRecord))]
 [JsonSerializable(typeof(WebKeys.WebKeyCryptogram))]
+[JsonSerializable(typeof(BoldCredentials))]
+[JsonSerializable(typeof(BoldShare[]))]
+[JsonSerializable(typeof(BoldError))]
+[JsonSerializable(typeof(BoldUser))]
+[JsonSerializable(typeof(BoldUser[]))]
+[JsonSerializable(typeof(BoldCreateUserRequest))]
+[JsonSerializable(typeof(BoldCreateUserResponse))]
+[JsonSerializable(typeof(BoldCreateShareRequest))]
+[JsonSerializable(typeof(BoldCreateShareResponse))]
 [JsonSerializable(typeof(BookingRequestDto))]
 [JsonSerializable(typeof(TurnstileResponse))]
 [JsonSerializable(typeof(BookingReceipt))]

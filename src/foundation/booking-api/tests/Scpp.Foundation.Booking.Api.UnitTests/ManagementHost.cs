@@ -12,6 +12,19 @@ internal static class ManagementHost
     internal const string ManagePermission = "bookings.manage";
     internal const string ManageUrl = "https://example.org/beheer/reserveringen";
 
+    internal const string ValidKmsKey = "projects/scpp-test-project/locations/europe-west4/keyRings/booking-web-keys/cryptoKeys/reservation-web-key-urls";
+
+    internal static void ConfigureWebKeys(WebApplicationBuilder builder)
+    {
+        builder.Configuration["Booking:WebKeys:Enabled"] = "true";
+        builder.Configuration["Booking:WebKeys:KmsKey"] = ValidKmsKey;
+        builder.Configuration["Booking:WebKeys:OrganizationId"] = BoldWebKeyStub.OrganizationId.ToString();
+        builder.Configuration["Booking:WebKeys:LargeFrontDoor"] = BoldWebKeyStub.LargeFrontDoor.ToString();
+        builder.Configuration["Booking:WebKeys:SmallFrontDoor"] = BoldWebKeyStub.SmallFrontDoor.ToString();
+        builder.Configuration["Booking:WebKeys:BothFrontDoors"] = BoldWebKeyStub.BothFrontDoors.ToString();
+        builder.Configuration["BOOKING_BOLD_API_KEY_JSON"] = BoldWebKeyStub.ApiKeyJson;
+    }
+
     internal static void Configure(WebApplicationBuilder builder, JwksStub? jwks = null)
     {
         builder.Configuration["BOOKING_TURNSTILE_SECRET_KEY"] = "test-secret";

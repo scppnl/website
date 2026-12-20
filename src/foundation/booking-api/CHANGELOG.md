@@ -5,6 +5,63 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.4] - 2026-12-20
+
+### Added
+
+- A Bold provider for reservation WebKeys. A reservation of one building is one Bold share with a WebKey link on that
+  building's front door, a reservation of both buildings one share on the device group with both front doors. Renters have no
+  Bold account: each reservation gets a temporary Bold user, named after the renter, which Bold removes by itself, and the share
+  goes to that user. Only the name goes to Bold (no e-mail address, phone number or invitation), and the renter gets only the
+  link. It is registered only with `Booking__WebKeys__Enabled=true`, which then also needs `Booking__WebKeys__KmsKey`,
+  `OrganizationId`, `LargeFrontDoor`, `SmallFrontDoor` and `BothFrontDoors`, and the secret `BOOKING_BOLD_API_KEY_JSON`.
+- A budget for the WebKey work: a booking call answers within 30 seconds, the key work must be done after 20 seconds and the
+  renter mail starts only with 6 seconds left; the mail otherwise stays `pending`.
+
+### Changed
+
+- A WebKey is tried once, inside the booking call. A provider failure or running out of time marks the key `failed`, and a
+  manager handles the rental by hand. The key status `review` is gone. A link that cannot be read back at mail time leaves the
+  mail on `review`. A key or mail whose claim expired (a dead request) shows as `failed`, `revocation-failed` or mail `review`.
+  The claim lasts 30 seconds instead of two minutes.
+- The dayparts of a reservation must be consecutive. `ochtend` and `avond` without `middag` is `400` on `dayparts`, on the
+  public form, when a manager adds a reservation and on an edit. Stored reservations with a gap are unchanged.
+
+- The Bold share id is kept on the key (`providerShareId`) and revoking deletes that share, and then the temporary user. A
+  share without a stored id is found through the user's external id. When nothing exists under the reference, nothing was
+  ever made and the key counts as revoked; an inconclusive lookup is `revocation-failed` for a manager. Once the share is gone, a
+  user that cannot be deleted is only logged, because Bold removes it later.
+- An issue looks before it creates: it reuses the user under the reference, and takes over the one share under it only when its
+  device or device group, receiver (that user), four date and time values and (empty) schedule are exactly what was asked;
+  two shares, or one that differs, fail the key. The lists of Bold are checked here too: only shares with exactly the
+  reference as external id are used or deleted, and a listed share without an external id is inconclusive.
+- The last 8 seconds of the 30 second call are a reserve: the mail must be done before it, saves after the work are bounded
+  by the time left, and the access-conflict check of the answer reports "not checked" when it does not fit, so the call
+  answers `200` in time instead of ending in a gateway timeout after the change was saved.
+- The temporary user's id is saved on the key (`providerUserId`) before the share is made, and an issue is two provider steps:
+  the receiver, then the share. A share whose answer is lost is found through the saved user, also when the user's external id
+  was changed in Bold, and a retry uses the saved user as it is. Users are deleted by the saved id, or by the reference only
+  when it finds exactly one user, and a share is only taken to be absent when the lookup was exact.
+- A user is deleted on revoking only while it is still the temporary user of the reservation (fetched first when its id was
+  saved); a user that someone linked to an account, e-mail address or phone number is left alone and the share is still deleted.
+- A user found under the reference is reused only while it is still the temporary user: the reservation's remarks, and no linked
+  account, e-mail address, phone number or super user. Otherwise the key fails and no share or user is made.
+- The user's `autoRemoveAfter` covers the end of the rental: `WEEK` up to 7 days away, `MONTH` up to 28 days, otherwise `YEAR`.
+  The share keeps `WEEK`.
+- A refused user creation logs only its status and error code, as Bold can echo the renter's name in the message.
+- The mail of a status change, such as the cancellation mail that follows a slow revocation, is bounded by the same budget: it
+  is not tried with too little time left, and a mail that is cut off counts as not accepted, so the call answers in time.
+- With WebKeys enabled the host does not start without a valid `Booking__WebKeys__KmsKey`.
+- An edit or status change no longer processes a key whose work was abandoned; it waits for the manager's retry.
+- With WebKeys off, an edit that changes the access of a completed reservation clears the usable key and keeps the old
+  reference and share id, so the old share is revoked before a replacement is issued once WebKeys are on again.
+- An outstanding revocation is shown as `revocation-failed` (`revoking` while claimed) instead of `expired`, and the retry
+  revokes it, also after the replacement period has ended.
+
+### Removed
+
+- The scheduled recovery of WebKeys: `--process-web-keys` and its Cloud Run job and scheduler.
+
 ## [1.3.3] - 2026-12-20
 
 ### Changed

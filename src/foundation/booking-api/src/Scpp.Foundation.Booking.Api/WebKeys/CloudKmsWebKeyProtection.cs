@@ -73,7 +73,7 @@ internal sealed class CloudKmsWebKeyProtection(
 
     private static string Encode(string text) => Convert.ToBase64String(Encoding.UTF8.GetBytes(text));
 
-    private static string? ValidKey(string? value)
+    internal static string? ValidKey(string? value)
     {
         var parts = value?.Split('/');
         return parts is ["projects", _, "locations", _, "keyRings", _, "cryptoKeys", _] &&

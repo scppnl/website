@@ -53,7 +53,7 @@ internal sealed class BookingEditEndpoint(BookingLoader loader, BookingChanger c
         }
 
         logger.LogInformation("Booking {BookingId} was edited", booking.Id);
-        var current = await webKeys.TryProcessAsync(result.Stored!);
+        var current = await webKeys.TryProcessAsync(result.Stored!, booking.WebKey);
         return ApiResults.Ok(await dtos.CreateAsync(current, cancellationToken), BookingJsonContext.Default.ApiResponseBookingDto);
     }
 }

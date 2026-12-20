@@ -1,6 +1,5 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http.HttpResults;
-using Scpp.Foundation.Booking.Api.Email;
 using Scpp.Foundation.Booking.Api.Serialization;
 using Scpp.Foundation.Booking.Api.Storage;
 using Scpp.Foundation.Booking.Contracts;
@@ -12,7 +11,7 @@ using Scpp.Shared.Firestore;
 namespace Scpp.Foundation.Booking.Api.Management;
 
 /// <summary>The manager recorded with a change is the signed-in user, never something from the body.</summary>
-internal sealed class BookingStatusEndpoint(BookingLoader loader, BookingChanger changer, IRenterEmailSender mail, IBookingStore store,
+internal sealed class BookingStatusEndpoint(BookingLoader loader, BookingChanger changer, StatusMailer mailer,
     BookingDtoFactory dtos, TimeProvider clock, WebKeyWorkflow webKeys, ILogger<BookingStatusEndpoint> logger)
 {
     internal const int MaxCommentLength = 1000;
@@ -79,7 +78,7 @@ internal sealed class BookingStatusEndpoint(BookingLoader loader, BookingChanger
         }
 
         logger.LogInformation("Booking {BookingId} is {Status}", booking.Id, change.Target);
-        var current = await webKeys.TryProcessAsync(result.Stored!);
+        var current = await webKeys.TryProcessAsync(result.Stored!, booking.WebKey);
         return await FinishAsync(current, notify, cancellationToken);
     }
 
@@ -120,63 +119,7 @@ internal sealed class BookingStatusEndpoint(BookingLoader loader, BookingChanger
 
     private async Task<Results<ApiResult<BookingDto>, ApiErrorResult>> FinishAsync(StoredBooking stored, bool notify, CancellationToken cancellationToken)
     {
-        var current = notify ? await NotifyAsync(stored) : stored;
+        var current = notify ? await mailer.SendAsync(stored) : stored;
         return ApiResults.Ok(await dtos.CreateAsync(current, cancellationToken), BookingJsonContext.Default.ApiResponseBookingDto);
-    }
-
-    /// <summary>
-    /// The change is stored already, so a mail that fails is not an error of the request: <c>notified</c> stays false,
-    /// and the same change sent again mails again. A concurrent repeat can mail twice. Neither the mail nor the mark of its
-    /// acceptance is cancelled by the caller leaving. Once the mail is accepted, the answer says so whatever happens to the mark
-    /// in the history, so the page never offers to send an accepted mail again.
-    /// </summary>
-    private async Task<StoredBooking> NotifyAsync(StoredBooking stored)
-    {
-        var latest = stored.Booking.History[^1];
-        if (!await mail.SendAsync(new(stored.Booking, latest.Event, latest.Comment ?? ""), CancellationToken.None)) {
-            return stored;
-        }
-
-        return await RecordAcceptedAsync(stored, latest) ?? Accepted(stored, latest);
-    }
-
-    /// <summary>Null when it could not be recorded: the caller still has an accepted mail to report.</summary>
-    private async Task<StoredBooking?> RecordAcceptedAsync(StoredBooking stored, BookingHistoryRecord latest)
-    {
-        if (await TryRecordAsync(stored, latest) is { } written) {
-            return written;
-        }
-
-        var fresh = await TryReadAsync(stored.Booking.Id);
-        // Someone changed the reservation: what is stored now is the truth, and this change is not the latest any more.
-        return fresh is null || !fresh.Booking.History.Contains(latest) ? fresh : await TryRecordAsync(fresh, latest);
-    }
-
-    private async Task<StoredBooking?> TryRecordAsync(StoredBooking stored, BookingHistoryRecord latest)
-    {
-        try {
-            return await store.SetHistoryAsync(stored, Accepted(stored, latest).Booking.History, CancellationToken.None);
-        } catch (FirestoreException exception) {
-            // The mail is out. Say so in the log; the answer still reports it as accepted.
-            logger.LogWarning(exception, "Booking {BookingId} could not record that its renter was mailed: {FailureCategory}", stored.Booking.Id, exception.Category);
-            return null;
-        }
-    }
-
-    private async Task<StoredBooking?> TryReadAsync(string id)
-    {
-        try {
-            return await store.GetAsync(id, CancellationToken.None);
-        } catch (FirestoreException exception) {
-            logger.LogWarning(exception, "Booking {BookingId} could not be read again to record that its renter was mailed: {FailureCategory}", id, exception.Category);
-            return null;
-        }
-    }
-
-    private static StoredBooking Accepted(StoredBooking stored, BookingHistoryRecord latest)
-    {
-        var history = stored.Booking.History.ToArray();
-        history[stored.Booking.History.ToList().LastIndexOf(latest)] = latest with { Notified = true };
-        return stored with { Booking = stored.Booking with { History = history } };
     }
 }

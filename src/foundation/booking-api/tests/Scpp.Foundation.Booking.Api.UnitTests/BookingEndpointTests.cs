@@ -132,6 +132,22 @@ public sealed class BookingEndpointTests
     }
 
     [TestMethod]
+    [DataRow("ochtend", "avond")]
+    [DataRow("avond", "ochtend")]
+    public void DaypartsWithAGapAreRejected(params string[] parts) => AssertInvalid(Request(dayparts: parts), "dayparts");
+
+    [TestMethod]
+    [DataRow("ochtend")]
+    [DataRow("middag")]
+    [DataRow("avond")]
+    [DataRow("ochtend", "middag")]
+    [DataRow("avond", "middag")]
+    [DataRow("middag", "avond")]
+    [DataRow("avond", "middag", "ochtend")]
+    public void ConsecutiveDaypartsAreAccepted(params string[] parts) =>
+        Assert.IsInstanceOfType<ApiResult<BookingCreatedDto>>(Post(Request(dayparts: parts), new RecordingLogger()).Result);
+
+    [TestMethod]
     [DataRow(0)]
     [DataRow(-1)]
     [DataRow(46)]
@@ -396,9 +412,9 @@ public sealed class BookingEndpointTests
     public async Task DaypartsAreStoredInDayOrderWhateverOrderTheFormSent()
     {
         var bookings = new FakeBookingStore();
-        await Run(Request(dayparts: ["avond", "ochtend"]), bookings: bookings);
+        await Run(Request(dayparts: ["avond", "middag"]), bookings: bookings);
 
-        CollectionAssert.AreEqual(new[] { "ochtend", "avond" }, bookings.Bookings[SubmissionId].Booking.Dayparts.ToArray());
+        CollectionAssert.AreEqual(new[] { "middag", "avond" }, bookings.Bookings[SubmissionId].Booking.Dayparts.ToArray());
     }
 
     [TestMethod]

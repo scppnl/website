@@ -38,6 +38,7 @@ export function quote(
   return { option, commercial, base, surcharge, rent: base + surcharge };
 }
 
+// A reservation stored before the no-gap rule can have a gap; its ranges then stay separate (ochtend + avond).
 export function daypartRanges(selected: readonly DaypartId[]): string {
   const ranges: { from: string; to: string }[] = [];
   for (const daypart of dayparts.filter((item) => selected.includes(item.id))) {

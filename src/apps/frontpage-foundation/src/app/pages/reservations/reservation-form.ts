@@ -20,6 +20,7 @@ import {
 } from '@angular/forms';
 import { amsterdamDay } from '../../access-requests/amsterdam-time';
 import { DaypartId, GroupType } from '../../booking/booking-request';
+import { hasDaypartGap } from '../../booking/dayparts';
 import { StoredBuilding } from '../../reservations/reservation';
 import {
   bookingPage,
@@ -45,9 +46,13 @@ function notBlank(control: AbstractControl): ValidationErrors | null {
   return typeof control.value === 'string' && control.value.trim() === '' ? { required: true } : null;
 }
 
+/** A rental is one unbroken stretch of time. */
 function atLeastOneDaypart(group: AbstractControl): ValidationErrors | null {
   const value = group.value as Record<string, boolean>;
-  return Object.values(value).some(Boolean) ? null : { dayparts: true };
+  if (!Object.values(value).some(Boolean)) {
+    return { dayparts: true };
+  }
+  return hasDaypartGap(value) ? { daypartGap: true } : null;
 }
 
 @Component({
@@ -309,6 +314,7 @@ export class ReservationForm implements OnInit, AfterViewInit {
 
   private errorKey(name: string, errors: ValidationErrors): keyof typeof reservationsPage.form.errors {
     if (errors['pastDate']) return 'pastDate';
+    if (errors['daypartGap']) return 'daypartsGap';
     return name as keyof typeof reservationsPage.form.errors;
   }
 

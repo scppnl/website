@@ -563,6 +563,8 @@ export const bookingPage = {
   daypartsLabel: 'Dagdelen *',
   daypartsHint: 'De prijs is per dag. Kies de dagdelen waarin u er bent.',
   daypartsError: 'Kies minstens één dagdeel.',
+  daypartsGapError:
+    'Kies dagdelen die op elkaar aansluiten: ochtend en avond zonder middag kan niet.',
   daypartTaken: 'Niet beschikbaar',
   daypartsTakenNotice:
     'Een of meer dagdelen zijn al verhuurd op deze datum. Kies een ander dagdeel of een andere datum.',
@@ -1031,6 +1033,8 @@ export const reservationsPage = {
       date: 'Kies een datum.',
       pastDate: 'Kies vandaag of een datum in de toekomst.',
       dayparts: 'Kies minstens één dagdeel.',
+      daypartsGap:
+        'Kies dagdelen die op elkaar aansluiten: ochtend en avond zonder middag kan niet.',
       guests: 'Vul een aantal tussen 1 en 45 in.',
     },
   },

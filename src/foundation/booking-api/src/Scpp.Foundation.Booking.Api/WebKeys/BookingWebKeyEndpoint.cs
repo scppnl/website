@@ -42,7 +42,7 @@ internal sealed class BookingWebKeyEndpoint(BookingLoader loader, WebKeyWorkflow
             return ManagementResults.Stale();
         }
 
-        var updated = await webKeys.ProcessAsync(scheduled, CancellationToken.None);
+        var updated = await webKeys.ProcessAsync(scheduled);
         return ApiResults.Ok(await dtos.CreateAsync(updated, cancellationToken), BookingJsonContext.Default.ApiResponseBookingDto);
     }
 
@@ -50,17 +50,14 @@ internal sealed class BookingWebKeyEndpoint(BookingLoader loader, WebKeyWorkflow
     {
         var key = booking.WebKey;
         if (action == WebKeyAction.Email && key is not null) {
-            return key with { EmailStatus = "pending", RetryAfter = null };
+            return key with { EmailStatus = "pending" };
         }
 
         if (!webKeys.Enabled || !webKeys.NeedsKey(booking)) {
             return null;
         }
 
-        if (key?.DesiredReference is null) {
-            return webKeys.Schedule(booking).WebKey;
-        }
-
-        return key.Status == "review" ? key with { Status = "pending", RetryAfter = null } : null;
+        // A key that has one is processed as it is: a failed one is tried again, a revocation that failed is revoked again.
+        return key?.DesiredReference is null ? webKeys.Schedule(booking).WebKey : null;
     }
 }

@@ -66,17 +66,78 @@ know about.
 
 ## Booking WebKeys
 
-The booking API uses a separate `booking-bold-api-key` Secret Manager secret, a regional Cloud KMS key for URLs,
-and a Cloud Run job triggered every five minutes. Terraform creates the secret container and KMS key first.
-Keep `booking_web_key_job_image` unset until the native Bold provider has been verified and the secret has a version.
-Deploy the verified booking API revision with WebKeys disabled, then set the variable to that image digest to enable issuance and scheduled recovery.
-The worker uses the booking API runtime identity and requires access to the booking API's existing credentials.
-The scheduler identity can invoke only the WebKey job. The venue configuration includes the two front door device IDs.
+Reservation WebKeys are one Bold share with a WebKey link per completed reservation, made and mailed inside the booking
+API's own request. There is no job, no scheduler and no extra image: if making or mailing a key fails, the reservation page
+shows it as failed and a manager handles the rental by hand. See the
+[booking API README](../src/foundation/booking-api/README.md#reservation-webkeys) for how it works.
 
-Check issuance for both doors using a single test URL, check its booked hours and email, then revoke it. Use a test
-configuration and designated test locks. Watch booking API and worker logs for WebKey issuance, email review and
-revocation failures. Logs use reservation IDs and status categories. Keep the worker and its Bold access available
-while resolving outstanding revocations.
+`booking-web-keys.tf` owns what the feature needs, and it exists whether or not the feature is on:
+
+| What | Notes |
+| --- | --- |
+| The `booking-bold-api-key` secret container | Upload the Bold API key as a version, outside Terraform: `{"key_id": "...", "secret": "..."}` (the same form as the access API's). |
+| The Cloud KMS key ring `booking-web-keys` and key `reservation-web-key-urls`, and the booking API's access to it | The links are stored encrypted with this key. |
+| `local.booking_web_keys_enabled` | The switch, `false` in the repository. When `true`, `apis.tf` adds `local.booking_web_key_env` and the secret to the booking API. |
+
+The environment holds the Bold organization (`142540`), the front doors of the two buildings (`162489` large, `162680` small),
+and the device group with both front doors (`18913`). Renters have no Bold account: Bold needs a user to receive each share,
+so each reservation gets a temporary Bold user named after the renter (set to be removed by Bold automatically),
+and the renter gets only the link. The production host of the links is not documented; the API accepts any
+`https://*.boldsmartlock.com` link.
+
+### Switching on
+
+Deploy booking API 1.3.4 or later first (the API reads the settings only when the switch is on), then:
+
+1. **Check the secret.** `booking-bold-api-key` has a version, and the key may create and delete shares in organization
+   `142540`.
+2. **Test on the test locks, before the real ones.** In a commit, set `booking_web_keys_enabled = true` and replace
+   `LargeFrontDoor`, `SmallFrontDoor` and `BothFrontDoors` in `booking_web_key_env` with the Bold devices of the test locks
+   and a device group of two of them. Apply it. Use your own email address as the renter and dates in the near future (a
+   reservation for the daypart you are in lets you open the link right away). Reservations: request, approve and complete
+   one each for `groot`, `klein` and `beide`. For each, check:
+   - In the Bold portal there is one temporary user with the renter's name (first name, then the rest as last name), the
+     remark `Reservering {reservation id}`, an external id `scpp-booking:{reservation id}:{guid}` and an auto-remove date, and
+     **Bold sent no invitation** (the user has no e-mail address or phone number).
+   - That user's auto-remove date is after the end of the rental. Check it for a reservation a few weeks ahead too (the user
+     is set to `MONTH` up to 28 days and `YEAR` beyond), and read the date again after the share is added: if Bold counts it
+     from the end of the share, the longer value only delays the clean-up. A rental more than a year ahead would outlive its
+     user; that is the risk that remains.
+   - That user has one share on the right device (the group for `beide`), starting and ending at the hours of the dayparts
+     in Dutch time, with the same external id, and Bold sent no mail about it.
+   - Making these users does not run into the **organization's user limit**: check that the organization has the
+     `unlimitedUsers` permission, or that its plan has room for the users of the reservations of a week.
+   - The mail arrives, with a link on a `boldsmartlock.com` host, and the reservation page (details) shows the same link
+     and the mail as sent. The logs hold the reservation id and a status, never the link.
+   - Outside the hours the link does not open the lock; inside them it does.
+   - **Delete:** cancel the reservation. The share and the temporary user are gone in the portal, and the link no longer works: opening it shows
+     that it is not valid, and `GET /v1/web-keys/{uuid}` in Bold's API (the uuid is the last part of the link) answers
+     `404`. If the link still works after the share is deleted, do not switch the feature on: report it, as the
+     decision on revoking rests on this.
+   - **Edit:** complete another one, then edit its renter or dayparts: the old share is deleted before a new one is made, and
+     the new link is mailed.
+   - **Failure:** temporarily set `Booking__WebKeys__BothFrontDoors` to a number that is not a device group, complete a
+     reservation of `beide`, and check that it completes but shows "Aanmaken mislukt" with a retry button and nothing mailed.
+     Put the right number back and use the button: the existing user is reused, and the key is made and mailed.
+3. **Switch on for real.** Restore the real device ids (as in the repository above), keep `booking_web_keys_enabled = true`,
+   merge and apply. Delete the test reservations in the Bold portal if any are left.
+
+Reservations that were completed before the switch show no key (`missing`); a manager can make the key on the reservation.
+
+### Operating it
+
+- A key that shows as failed (or revocation failed) is the manager's to handle: try again with the button, or arrange access
+  in the Bold portal and revoke the share there. A mail that shows as needing review may or may not have arrived: ask the
+  renter before sending it again.
+- A key whose revocation has no share id on record (an issue whose answer was lost) is looked up through its saved temporary
+  user. When Bold has no share under that user, or no user and no share under the reference, nothing is left to delete and the
+  key counts as revoked. Several users under the reference, or a lookup that cannot be answered, stay failed, for a manager to
+  check in the Bold portal; the API deletes no user it cannot tell is the right one.
+- A booking call answers within 30 seconds. A slow Bold shows as a failed key, never as a failed reservation.
+- Watch the booking API logs for `Bold call was not successful` (the request and Bold's answer, no key) and for
+  `WebKey processing for reservation`.
+- **Switching off** (`false`) stops making and revoking keys. Shares that exist stay in Bold until they end and Bold removes them
+  a week later, or until someone deletes them in the portal; revoke the shares of cancelled reservations first.
 
 ## Firestore
 

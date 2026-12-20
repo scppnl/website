@@ -8,9 +8,15 @@ internal sealed class RenterEmailStub : IRenterEmailSender
 
     internal bool Accepted { get; set; } = true;
 
-    public Task<bool> SendAsync(RenterEmail email, CancellationToken cancellationToken)
+    internal Func<Task>? WaitBeforeSending { get; set; }
+
+    public async Task<bool> SendAsync(RenterEmail email, CancellationToken cancellationToken)
     {
         Sent.Add(email);
-        return Task.FromResult(Accepted);
+        if (WaitBeforeSending is { } wait) {
+            await wait().WaitAsync(cancellationToken);
+        }
+
+        return Accepted;
     }
 }

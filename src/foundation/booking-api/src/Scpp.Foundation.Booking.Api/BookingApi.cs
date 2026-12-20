@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Scpp.Foundation.Booking.Api.AccessConflicts;
 using Scpp.Foundation.Booking.Api.Management;
 using Scpp.Foundation.Booking.Contracts;
@@ -18,6 +19,7 @@ using Scpp.Foundation.Booking.Api.Validation;
 using Scpp.Foundation.Booking.Api.Verification;
 using Scpp.Shared.Firestore;
 using Scpp.Foundation.Booking.Api.WebKeys;
+using Scpp.Foundation.Booking.Api.WebKeys.Bold;
 using Scpp.Shared.Gmail;
 
 namespace Scpp.Foundation.Booking.Api;
@@ -36,14 +38,28 @@ internal static class BookingApi
         AddCors(builder);
 
         var app = builder.Build();
+        UsePipeline(app);
+        MapEndpoints(app);
+        return app;
+    }
+
+    private static void UsePipeline(WebApplication app)
+    {
+        UseRequestStart(app);
         app.UseApiRequestLogging();
         app.UseApiHosting();
         app.UseCors();
         app.UseAuthentication();
         app.UseAuthorization();
-        MapEndpoints(app);
-        return app;
     }
+
+    /// <summary>First, so that the budget of the WebKey work counts from the start of the request.</summary>
+    private static void UseRequestStart(WebApplication app) =>
+        app.Use((context, next) =>
+        {
+            context.RequestServices.GetRequiredService<RequestStart>().Begin();
+            return next(context);
+        });
 
     private static void MapEndpoints(WebApplication app)
     {
@@ -84,6 +100,24 @@ internal static class BookingApi
         builder.Services.AddSingleton(BookingEmailSettings.Load(builder.Configuration));
         builder.AddBearerAuthentication(BookingPolicies.AuthSection);
         builder.AddPermissionPolicy(BookingPolicies.Manage, BookingPolicies.PermissionSetting, BookingPolicies.DefaultPermission);
+        AddBoldWebKeys(builder);
+    }
+
+    /// <summary>A provider registered before (by a test) is kept.</summary>
+    private static void AddBoldWebKeys(WebApplicationBuilder builder)
+    {
+        if (!bool.TryParse(builder.Configuration["Booking:WebKeys:Enabled"], out var enabled) || !enabled) {
+            return;
+        }
+
+        if (CloudKmsWebKeyProtection.ValidKey(builder.Configuration["Booking:WebKeys:KmsKey"]) is null) {
+            throw new InvalidOperationException(
+                "Configure Booking:WebKeys:KmsKey as a Cloud KMS CryptoKey: projects/{project}/locations/{location}/keyRings/{ring}/cryptoKeys/{key}.");
+        }
+
+        builder.Services.AddSingleton(BoldWebKeySettings.Load(builder.Configuration));
+        builder.Services.AddSingleton<BoldClient>();
+        builder.Services.TryAddSingleton<IBookingWebKeyProvider, BoldWebKeyProvider>();
     }
 
     private static void AddServices(WebApplicationBuilder builder)
@@ -117,6 +151,7 @@ internal static class BookingApi
         builder.Services.AddScoped<ManagerBookingEndpoint>();
         builder.Services.AddScoped<BookingReadEndpoint>();
         builder.Services.AddScoped<BookingStatusEndpoint>();
+        builder.Services.AddScoped<StatusMailer>();
         builder.Services.AddScoped<BookingEditEndpoint>();
         builder.Services.AddTransient<IRenterEmailSender, GmailRenterEmailSender>();
     }
@@ -125,11 +160,19 @@ internal static class BookingApi
     {
         services.AddScoped<WebKeyWorkflow>();
         services.AddScoped<BookingWebKeyEndpoint>();
-        services.AddScoped<WebKeyBatch>();
+        services.AddSingleton(WebKeyBudgets.Default);
+        services.AddScoped<RequestStart>();
+        services.AddScoped<WebKeyDeadlines>();
         services.AddSingleton<IWebKeyProtection, CloudKmsWebKeyProtection>();
         services.AddHttpClient(CloudKmsWebKeyProtection.MetadataClient, client => client.Timeout = TimeSpan.FromSeconds(5))
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddHttpClient(CloudKmsWebKeyProtection.RestClient, client => client.Timeout = TimeSpan.FromSeconds(10))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        // Registered whether or not WebKeys are enabled, so tests can replace Bold; only the Bold provider uses it.
+        services.AddHttpClient(BoldWebKeyEndpoints.Client, client => {
+                client.BaseAddress = BoldWebKeyEndpoints.BaseAddress;
+                client.Timeout = TimeSpan.FromSeconds(10);
+            })
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
     }
 

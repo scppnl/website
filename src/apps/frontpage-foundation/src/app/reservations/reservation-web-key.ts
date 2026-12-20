@@ -14,7 +14,6 @@ export const webKeyLabels = {
   pending: 'Sleutel wordt aangemaakt…',
   ready: 'Klaar om te delen',
   failed: 'Aanmaken mislukt',
-  review: 'Controle nodig in Bold',
   revoking: 'Sleutel wordt ingetrokken…',
   'revocation-failed': 'Intrekken mislukt',
   revoked: 'Ingetrokken',

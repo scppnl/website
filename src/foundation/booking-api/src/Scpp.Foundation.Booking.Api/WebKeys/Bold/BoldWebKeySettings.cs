@@ -1,0 +1,38 @@
+using System.Globalization;
+
+namespace Scpp.Foundation.Booking.Api.WebKeys.Bold;
+
+/// <summary>A class, not a record, so that a stray log of it cannot print the key.</summary>
+internal sealed class BoldWebKeySettings(
+    long organizationId, long largeFrontDoor, long smallFrontDoor, long bothFrontDoors, BoldCredentials credentials)
+{
+    private const string ConfigurationError =
+        "Configure Booking:WebKeys:OrganizationId, LargeFrontDoor, SmallFrontDoor and BothFrontDoors as positive whole numbers, " +
+        "and BOOKING_BOLD_API_KEY_JSON (key_id, secret).";
+
+    internal long OrganizationId { get; } = organizationId;
+
+    internal long LargeFrontDoor { get; } = largeFrontDoor;
+
+    internal long SmallFrontDoor { get; } = smallFrontDoor;
+
+    internal long BothFrontDoors { get; } = bothFrontDoors;
+
+    internal BoldCredentials Credentials { get; } = credentials;
+
+    internal static BoldWebKeySettings Load(IConfiguration configuration)
+    {
+        // Never includes the secret JSON or a parsing exception in startup logs.
+        var credentials = BoldCredentials.Load(configuration["BOOKING_BOLD_API_KEY_JSON"], ConfigurationError);
+        var organizationId = Positive(configuration["Booking:WebKeys:OrganizationId"]);
+        var large = Positive(configuration["Booking:WebKeys:LargeFrontDoor"]);
+        var small = Positive(configuration["Booking:WebKeys:SmallFrontDoor"]);
+        var both = Positive(configuration["Booking:WebKeys:BothFrontDoors"]);
+        return organizationId is null || large is null || small is null || both is null
+            ? throw new InvalidOperationException(ConfigurationError)
+            : new(organizationId.Value, large.Value, small.Value, both.Value, credentials);
+    }
+
+    private static long? Positive(string? value) =>
+        long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number > 0 ? number : null;
+}
