@@ -1,4 +1,3 @@
-# Version control
 **/.git
 **/.gitignore
 **/.gitattributes
@@ -14,7 +13,6 @@
 # Dockerfiles are read by the daemon directly, so they can be excluded from the context:
 # **/Dockerfile*
 
-# IDEs / editors
 **/.vs
 **/.vscode
 **/.idea
@@ -43,7 +41,6 @@
 **/*.pdb
 **/*.dbg
 
-# Tests / coverage
 **/TestResults
 **/coverage
 **/*.trx
@@ -51,7 +48,6 @@
 **/BenchmarkDotNet.Artifacts
 **/StrykerOutput
 
-# Logs and temp
 **/*.log
 **/*.tmp
 

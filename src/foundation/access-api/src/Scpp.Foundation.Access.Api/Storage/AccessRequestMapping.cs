@@ -4,10 +4,8 @@ namespace Scpp.Foundation.Access.Api.Storage;
 
 internal static class AccessRequestMapping
 {
-    /// <summary>The request with the version it was read or written at, which the manager sends back when changing it.</summary>
     internal static AccessRequestDto ToDto(this StoredAccessRequest stored) => stored.WithReservations(ReservationWarning.None);
 
-    /// <summary>The request with the warning about the reservations that overlap it: the periods, or that they could not be read.</summary>
     internal static AccessRequestDto WithReservations(this StoredAccessRequest stored, ReservationWarning warning) =>
         stored.Request.WithRevision(stored.UpdateTime, warning);
 

@@ -2,7 +2,6 @@ using System.Text.Json.Serialization;
 
 namespace Scpp.Foundation.Access.Contracts;
 
-/// <summary>The category the member chooses for an access request.</summary>
 [JsonConverter(typeof(StrictStringEnumConverter<AccessRequestCategory>))]
 public enum AccessRequestCategory
 {

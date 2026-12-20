@@ -5,7 +5,6 @@ using Scpp.Shared.Api.Authentication;
 
 namespace Scpp.Foundation.Booking.Api.UnitTests;
 
-/// <summary>The settings every test host of the booking API needs, and the names the test tokens carry.</summary>
 internal static class ManagementHost
 {
     internal const string Issuer = "https://auth.example.org";
@@ -13,7 +12,6 @@ internal static class ManagementHost
     internal const string ManagePermission = "bookings.manage";
     internal const string ManageUrl = "https://example.org/beheer/reserveringen";
 
-    /// <summary>Configures what the API needs to start: Turnstile, Firestore, mail and authentication, with the key set of the auth API replaced.</summary>
     internal static void Configure(WebApplicationBuilder builder, JwksStub? jwks = null)
     {
         builder.Configuration["BOOKING_TURNSTILE_SECRET_KEY"] = "test-secret";

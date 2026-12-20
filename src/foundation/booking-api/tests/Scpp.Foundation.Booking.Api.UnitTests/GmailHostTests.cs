@@ -46,7 +46,6 @@ public sealed class GmailHostTests
         Assert.IsTrue(gmail.Requests.All(request => request.Url == "https://gmail.googleapis.com/gmail/v1/users/me/messages/send" && request.Authorization == "Bearer access"));
         Assert.AreEqual(2, verification.Calls);
 
-        // Each mail links to its own reservation, through the production sender and template.
         var sent = gmail.Requests.ToArray();
         for (var index = 0; index < submissions.Length; index++)
         {

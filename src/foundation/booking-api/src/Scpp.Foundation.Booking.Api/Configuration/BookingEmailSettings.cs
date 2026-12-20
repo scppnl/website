@@ -4,16 +4,14 @@ namespace Scpp.Foundation.Booking.Api.Configuration;
 
 internal sealed class BookingEmailSettings(string from, string to, Uri manageUrl, GmailCredentials credentials)
 {
-    /// <summary>The name mail programs show for the sender, so a mail from the noreply address does not show as "noreply".</summary>
+    /// <summary>So a mail from the noreply address does not show as "noreply".</summary>
     internal const string FromName = "Blokhut De Wildert";
 
     internal string From { get; } = from;
     internal string To { get; } = to;
 
-    /// <summary>The page where the rental team manages reservations: mails to the team link to one reservation below it.</summary>
     internal Uri ManageUrl { get; } = manageUrl;
 
-    /// <summary>The page of one reservation on the manager page: <see cref="ManageUrl"/> and the id as one more path segment.</summary>
     internal Uri ReservationUrl(string id) =>
         new UriBuilder(ManageUrl) { Path = $"{ManageUrl.AbsolutePath.TrimEnd('/')}/{Uri.EscapeDataString(id)}", Query = string.Empty }.Uri;
 

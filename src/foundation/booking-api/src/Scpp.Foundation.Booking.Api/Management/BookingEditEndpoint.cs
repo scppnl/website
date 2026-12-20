@@ -11,17 +11,10 @@ using Scpp.Shared.Firestore;
 
 namespace Scpp.Foundation.Booking.Api.Management;
 
-/// <summary>The details of one reservation. Managers only.</summary>
 internal sealed class BookingEditEndpoint(BookingLoader loader, BookingChanger changer, BookingRequestValidator validator, BookingDtoFactory dtos, TimeProvider clock, WebKeyWorkflow webKeys,
     ILogger<BookingEditEndpoint> logger)
 {
-    /// <summary>
-    /// <c>PUT /bookings/{id}</c>: replaces all details of the reservation (renter, building, group type, date, dayparts, guests and
-    /// remarks; not the status), validated like a new reservation except that a date in the past is fine when it is not changed.
-    /// Dayparts of a reservation that holds them move with it: 409 <c>slot-taken</c> when another reservation holds one of the new
-    /// ones. The history records that it was edited, and by whom, without the values. The same details again change nothing.
-    /// 200 with the reservation and its new revision; 400, 404, 412, 428 or 503.
-    /// </summary>
+    /// <summary>The history records that it was edited, and by whom, without the values.</summary>
     internal async Task<Results<ApiResult<BookingDto>, ApiErrorResult>> PutAsync(
         string id, BookingEditDto edit, string? ifMatch, ClaimsPrincipal user, CancellationToken cancellationToken)
     {

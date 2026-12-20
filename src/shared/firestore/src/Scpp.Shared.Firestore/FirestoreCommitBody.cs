@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Scpp.Shared.Firestore;
 
-/// <summary>Builds the body of a <c>documents:commit</c> call, by hand, because reflection-based serialization is not available in Native AOT.</summary>
+/// <summary>Built by hand because reflection-based serialization is not available in Native AOT.</summary>
 internal static class FirestoreCommitBody
 {
     internal static async Task<HttpContent> BuildAsync(string documentsPath, IReadOnlyList<FirestoreWrite> writes, FirestoreTransaction? transaction, CancellationToken cancellationToken)
@@ -82,7 +82,6 @@ internal static class FirestoreCommitBody
         writer.WriteEndObject();
     }
 
-    /// <summary>Copies the <c>fields</c> of a body made with <see cref="FirestoreContent.Fields"/>.</summary>
     private static async Task CopyFieldsAsync(Utf8JsonWriter writer, HttpContent content, CancellationToken cancellationToken)
     {
         // Bytes, not the stream: the content is read again when the same writes are committed again after a failure.

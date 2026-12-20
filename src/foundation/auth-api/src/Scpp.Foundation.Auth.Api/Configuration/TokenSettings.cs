@@ -1,9 +1,5 @@
 namespace Scpp.Foundation.Auth.Api.Configuration;
 
-/// <summary>Validated settings of the access tokens the API issues for the APIs behind the gateway.</summary>
-/// <param name="Audience">
-/// The origin the tokens are meant for (<c>aud</c>): the gateway's public origin, one audience for every API behind it.
-/// </param>
 internal sealed record TokenSettings(Uri Audience)
 {
     private const string ConfigurationError =

@@ -7,7 +7,6 @@ namespace Scpp.Foundation.Auth.Api.Google;
 
 internal sealed class GoogleOidcClient(HttpClient client, AuthSettings settings)
 {
-    /// <summary>Exchanges the authorization code. Returns null when Google rejects the code.</summary>
     internal async Task<string?> ExchangeCodeAsync(string code, string codeVerifier, CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, GoogleEndpoints.Token)

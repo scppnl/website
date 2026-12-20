@@ -3,19 +3,12 @@ using Scpp.Foundation.Access.Contracts;
 
 namespace Scpp.Foundation.Access.Api.Decisions;
 
-/// <summary>
-/// What a manager's decision does to a request: the status, the latest decision and the history. Pure, so the rules are
-/// the same wherever they are applied.
-/// </summary>
+/// <summary>Pure, so the rules are the same wherever they are applied.</summary>
 internal static class AccessRequestDecisions
 {
     internal const int MaxCommentLength = 1000;
 
-    /// <summary>
-    /// Sets or replaces the decision. A decision that is already in place (same outcome and comment) changes nothing, so the
-    /// same <c>PUT</c> can be repeated. Deciding on a request that was decided before is a revision. Nobody is e-mailed yet,
-    /// so <c>notified</c> is false whatever was asked.
-    /// </summary>
+    /// <summary>A decision that is already in place (same outcome and comment) changes nothing, so the same <c>PUT</c> can be repeated. Nobody is e-mailed yet, so <c>notified</c> is false whatever was asked.</summary>
     internal static AccessRequestChange Decide(
         AccessRequestRecord request, AccessDecisionOutcome outcome, string comment, AccessRequestPerson by, DateTimeOffset now)
     {
@@ -45,7 +38,6 @@ internal static class AccessRequestDecisions
         return new() { Request = decided, Changed = true };
     }
 
-    /// <summary>Updates a decision's delivery history, and the current decision when it is the same revision.</summary>
     internal static AccessRequestRecord SetNotification(
         AccessRequestRecord request, int revision, AccessRequestHistoryRecord entry)
     {
@@ -59,7 +51,6 @@ internal static class AccessRequestDecisions
         return request with { Decision = decision, History = history };
     }
 
-    /// <summary>Takes the decision back, so the request is pending again. Null when there is no decision to withdraw.</summary>
     internal static AccessRequestRecord? Withdraw(AccessRequestRecord request, AccessRequestPerson by, DateTimeOffset now)
     {
         if (request.Decision is null) {

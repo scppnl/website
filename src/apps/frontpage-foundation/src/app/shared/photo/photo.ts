@@ -4,12 +4,6 @@ import { booleanAttribute, Component, computed, input } from '@angular/core';
 const SMALL = 800;
 const LARGE = 1600;
 
-/**
- * Renders a real photo when `src` is set, and a labelled placeholder until the photo exists.
- *
- * `src` is the path below `public/` without size suffix or extension (e.g. `images/groot-gebouw`);
- * the `-800.jpg` and `-1600.jpg` variants are offered to the browser as a `srcset`.
- */
 @Component({
   selector: 'app-photo',
   host: {
@@ -48,15 +42,11 @@ export class Photo {
 
   readonly src = input<string | null>(null);
   readonly alt = input.required<string>();
-  /** Layout width of the photo, so the browser can pick the right file. */
   readonly sizes = input(
     '(min-width: 76rem) 363px, (min-width: 64rem) calc((100vw - 128px) / 3), (min-width: 53rem) calc((100vw - 80px) / 3), (min-width: 35.5rem) calc(50vw - 28px), calc(100vw - 32px)',
   );
-  /** Stretch to the parent's height instead of keeping an aspect ratio. */
   readonly fill = input(false, { transform: booleanAttribute });
-  /** CSS aspect-ratio when not `fill`, e.g. `16 / 9`. */
   readonly ratio = input('4 / 3');
-  /** Load immediately instead of lazily; use for the photo at the top of the page. */
   readonly priority = input(false, { transform: booleanAttribute });
 
   protected readonly srcset = computed(() => {

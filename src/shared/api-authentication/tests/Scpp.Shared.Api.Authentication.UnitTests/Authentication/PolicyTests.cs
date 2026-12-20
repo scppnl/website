@@ -3,7 +3,6 @@ using Scpp.Shared.Api.Authentication.UnitTests.Testing;
 
 namespace Scpp.Shared.Api.Authentication.UnitTests.Authentication;
 
-/// <summary>What a valid token still has to be: a signed-in user with an e-mail address, and a holder of the permission for managing.</summary>
 [TestClass]
 public sealed class PolicyTests
 {

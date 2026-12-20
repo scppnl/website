@@ -614,7 +614,6 @@ describe('LockAccess', () => {
     expect(submit).not.toHaveBeenCalled();
   });
   describe('blocked periods', () => {
-    /** 07:00 – 18:00 on 4 June 2099 at the clubhouse (summer time, UTC+2). */
     const rented = {
       start: new Date('2099-06-04T05:00:00Z'),
       end: new Date('2099-06-04T16:00:00Z'),

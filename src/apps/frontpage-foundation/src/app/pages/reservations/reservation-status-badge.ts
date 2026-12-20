@@ -11,7 +11,7 @@ const ICONS: Record<ReservationStatus, IconName> = {
   cancelled: 'close',
 };
 
-/** The status as a coloured label. The icon repeats the word, so colour is never the only cue. */
+/** The icon repeats the word, so colour is never the only cue. */
 @Component({
   selector: 'app-reservation-status-badge',
   imports: [Icon],

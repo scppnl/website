@@ -4,7 +4,6 @@
   color: var(--color-muted);
 }
 
-/* Price cards: two side by side on phones, with the last one across the full width. */
 .prices {
   list-style: none;
   margin: 0;
@@ -59,7 +58,6 @@
   margin-top: 1rem !important;
 }
 
-/* What a school or company pays for the same building. */
 .price-card__commercial {
   display: flex;
   flex-wrap: wrap;
@@ -107,7 +105,6 @@
   }
 }
 
-/* Voorwaarden + Inbegrepen: one card on phones, two on desktop. */
 .panels {
   display: grid;
   gap: 1.25rem;
@@ -126,7 +123,6 @@
   }
 }
 
-/* Huisregels + FAQ */
 .info-grid {
   display: grid;
   gap: 0.625rem;

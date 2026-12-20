@@ -7,10 +7,7 @@ using Scpp.Foundation.Auth.Api.Configuration;
 
 namespace Scpp.Foundation.Auth.Api.Tokens;
 
-/// <summary>
-/// Signs short-lived JWT access tokens (RFC 9068 shape, ES256) and describes the public keys. The token is
-/// assembled by hand with <see cref="Utf8JsonWriter"/>, so it needs no reflection and stays Native AOT compatible.
-/// </summary>
+/// <summary>The token is assembled by hand with <see cref="Utf8JsonWriter"/>, so it needs no reflection and stays Native AOT compatible.</summary>
 internal sealed class AccessTokenIssuer(TokenSigningKeyRing keys, AuthSettings settings, TokenSettings tokenSettings)
 {
     internal const string Type = "at+jwt";

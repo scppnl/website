@@ -8,8 +8,7 @@ export function bookingApiUrl(env = process.env) {
 export function contactApiUrl(env = process.env) {
   return apiUrl(env, 'CONTACT_API_BASE_URL');
 }
-// The origin of the access API as the browser reaches it: the API gateway (https://api.blokhutdewildert.nl),
-// which sends no cookies, so any HTTPS origin is fine. Empty until the API is deployed and verified.
+// The API gateway sends no cookies, so any HTTPS origin is fine. Empty until the API is deployed and verified.
 export function accessApiUrl(env = process.env) {
   return apiUrl(env, 'ACCESS_API_BASE_URL');
 }

@@ -8,11 +8,6 @@ using Scpp.Foundation.Access.Api.Storage;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Testing;
 
-/// <summary>
-/// Stands in for the metadata server and Firestore's REST API: an in-memory <c>access-requests</c> collection that creates,
-/// reads, queries on <c>status</c> and updates with an update mask and an <c>updateTime</c> precondition like the real
-/// service. Nothing leaves the process.
-/// </summary>
 internal sealed class GoogleCloudStub : HttpMessageHandler
 {
     private const string DocumentsMarker = "/documents";
@@ -30,24 +25,20 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
     private int deleteBeforeUpdate;
     private int updatesToSkip;
 
-    /// <summary>The booking API's slot documents, which the access API reads.</summary>
     internal BookingSlotStub Slots { get; } = new();
 
     internal ConcurrentQueue<FirestoreCall> FirestoreCalls { get; } = new();
 
     internal int MetadataRequests => Volatile.Read(ref metadataRequests);
 
-    /// <summary>The scopes the metadata server was asked for.</summary>
     internal ConcurrentQueue<string?> MetadataScopes { get; } = new();
 
     internal HttpStatusCode MetadataStatus { get; set; } = HttpStatusCode.OK;
 
     internal HttpStatusCode BoardNotificationStatus { get; set; } = HttpStatusCode.OK;
 
-    /// <summary>When set, Firestore cannot be reached at all.</summary>
     internal Exception? FirestoreFailure { get; set; }
 
-    /// <summary>The statuses of the next Firestore answers, in order, instead of doing what was asked; after that it works normally.</summary>
     internal void FirestoreAnswers(params HttpStatusCode[] statuses)
     {
         foreach (var status in statuses) {
@@ -55,16 +46,10 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
         }
     }
 
-    /// <summary>Another writer changes the document just before each of the next <paramref name="count"/> updates, so they fail their precondition.</summary>
     internal void ChangeBehindTheApi(int count) => Volatile.Write(ref conflictsToCause, count);
 
-    /// <summary>
-    /// The next <paramref name="count"/> updates go through untouched, whatever else is set up to make updates conflict or fail: the
-    /// trouble starts with the one after them.
-    /// </summary>
     internal void AfterUpdates(int count) => Volatile.Write(ref updatesToSkip, count);
 
-    /// <summary>Puts a request in the collection as the API would have stored it.</summary>
     internal void Seed(AccessRequestRecord request)
     {
         var fields = JsonNode.Parse(FirestoreAccessRequestDocument.ToContent(request).ReadAsStringAsync().GetAwaiter().GetResult())!["fields"]!.AsObject();
@@ -73,7 +58,6 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
         }
     }
 
-    /// <summary>The stored request, as the API reads it back; null when there is none.</summary>
     internal AccessRequestRecord? Stored(string id)
     {
         lock (gate) {
@@ -86,7 +70,6 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
         }
     }
 
-    /// <summary>The version (Firestore's <c>updateTime</c>) of the stored request, as a manager who just loaded it would have it; null when there is none.</summary>
     internal string? Revision(string id)
     {
         lock (gate) {
@@ -94,7 +77,6 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
         }
     }
 
-    /// <summary>The fields of a stored document as the REST API shows them, for tests of the stored shape.</summary>
     internal JsonObject? StoredFields(string id)
     {
         lock (gate) {
@@ -102,13 +84,10 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
         }
     }
 
-    /// <summary>The document is deleted (its retention ended) just before the next update arrives.</summary>
     internal void DeleteBehindTheApi() => Volatile.Write(ref deleteBeforeUpdate, 1);
 
-    /// <summary>The next update fails with this status, whatever it asked for.</summary>
     internal void FailNextUpdate(HttpStatusCode status) => Volatile.Write(ref failNextUpdate, (int)status);
 
-    /// <summary>Replaces one value of a stored field with something the API never writes, as a damaged document would have.</summary>
     internal void CorruptStored(string id, string field, string valueType, string value)
     {
         lock (gate) {
@@ -116,18 +95,14 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
         }
     }
 
-    /// <summary>How many transactions were begun, and how many of them were given up with a rollback.</summary>
     internal int TransactionsBegun => Volatile.Read(ref transactionsBegun);
 
     internal int TransactionsRolledBack => Volatile.Read(ref transactionsRolledBack);
 
-    /// <summary>When set, a transaction cannot be begun: Firestore answers with this status.</summary>
     internal HttpStatusCode? BeginTransactionStatus { get; set; }
 
-    /// <summary>When set, giving a transaction up fails: Firestore answers with this status.</summary>
     internal HttpStatusCode? RollbackStatus { get; set; }
 
-    /// <summary>How many writes (creates and updates) reached the stored documents.</summary>
     internal int Writes => Volatile.Read(ref writes);
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -205,7 +180,7 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
         }
     }
 
-    /// <summary>A transaction is begun, or given up; nothing is locked, because the stub is answering one request at a time.</summary>
+    /// <summary>Nothing is locked, because the stub is answering one request at a time.</summary>
     private HttpResponseMessage Transaction(string target)
     {
         if (target == ":rollback") {
@@ -220,10 +195,6 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
         return Json(HttpStatusCode.OK, $$"""{"transaction":"dHJhbnNhY3Rpb24{{Interlocked.Increment(ref transactionsBegun)}}="}""");
     }
 
-    /// <summary>
-    /// A commit of one create, as the call the create used to be: the id, the collection's path and the document's fields, which is
-    /// what the tests of what is stored look at.
-    /// </summary>
     private static FirestoreCall CommittedCreate(Uri uri, HttpRequestMessage request, string body)
     {
         var update = JsonNode.Parse(body)!["writes"]![0]!["update"]!;
@@ -233,7 +204,6 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
             new JsonObject { ["fields"] = JsonNode.Parse(update["fields"]!.ToJsonString()) }.ToJsonString(), "POST", $"?documentId={id}");
     }
 
-    /// <summary>A commit of one create that must not exist yet, as Firestore applies it: all or nothing.</summary>
     private HttpResponseMessage Commit(string body)
     {
         var write = JsonNode.Parse(body)!["writes"]![0]!;
@@ -267,7 +237,6 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
             ? Json(HttpStatusCode.OK, Wire(id, document).ToJsonString())
             : Json(HttpStatusCode.NotFound, """{"error":{"code":404,"status":"NOT_FOUND"}}""");
 
-    /// <summary>A query on the collection with at most one equality filter, answered as Firestore does: one element per document, or one without a document.</summary>
     private HttpResponseMessage RunQuery(string body)
     {
         var filter = JsonNode.Parse(body)!["structuredQuery"]!["where"]?["fieldFilter"];
@@ -285,7 +254,6 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
         return Json(HttpStatusCode.OK, results.ToJsonString());
     }
 
-    /// <summary>A patch with an update mask: the fields named in the mask are replaced by the body's, or removed when the body has none.</summary>
     private HttpResponseMessage Update(string id, Dictionary<string, Microsoft.Extensions.Primitives.StringValues> query, string body)
     {
         var skipped = Volatile.Read(ref updatesToSkip) > 0;

@@ -11,14 +11,7 @@ public static class TelemetrySetup
 {
     private const string CloudPlatformScope = "https://www.googleapis.com/auth/cloud-platform";
 
-    /// <summary>
-    /// Records a span for every request and every outgoing HTTP call and, when <c>Telemetry:Enabled</c> is true, sends them to Cloud
-    /// Trace over OTLP. Call it after the host's configuration is complete. Tracing itself is always on, because the trace id of a
-    /// response and of the log events comes from the request's activity.
-    /// </summary>
-    /// <param name="builder">The host builder.</param>
-    /// <param name="serviceName">The name the traces show, such as <c>contact-api</c>.</param>
-    /// <param name="apiAssembly">The assembly of the API; its version is the service version.</param>
+    /// <summary>Tracing itself is always on, because the trace id of a response and of the log events comes from the request's activity.</summary>
     public static WebApplicationBuilder AddApiTelemetry(this WebApplicationBuilder builder, string serviceName, Assembly apiAssembly) =>
         builder.AddApiTelemetry(serviceName, apiAssembly, null);
 

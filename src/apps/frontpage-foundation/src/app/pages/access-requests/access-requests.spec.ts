@@ -33,7 +33,6 @@ import { managerSession, provideSessionStatus, testSession } from '../../auth/au
 import { SessionExpiredError } from '../../lock-access/lock-access-request.service';
 import { SeoTitleStrategy } from '../../seo-title-strategy';
 
-/** The real routes, with the in-memory service where the page asks for the access API. */
 function routesWith(service: () => AccessRequestService): Routes {
   const beheer = routes.find((route) => route.path === 'beheer')!;
   return [
@@ -48,7 +47,6 @@ function routesWith(service: () => AccessRequestService): Routes {
   ];
 }
 
-/** Lets the service's promises finish, then renders what they changed. */
 async function settle(harness: RouterTestingHarness) {
   await new Promise((resolve) => setTimeout(resolve));
   await harness.fixture.whenStable();
@@ -61,9 +59,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
   let service: FakeAccessRequestService;
 
   interface RenderOptions {
-    /** Runs before the page asks for the requests: make something fail, or change the data. */
     readonly configure?: (service: FakeAccessRequestService) => void;
-    /** Who is signed in. The manager `jan@scpp.nl` by default. */
     readonly session?: AuthSession;
   }
 
@@ -1163,7 +1159,6 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       await click(button('Goedkeuren'));
       await submit();
     };
-    /** What the API stored when the decision was saved but a lock could not be set. */
     const approvedWithFailedLock = (fake: FakeAccessRequestService) =>
       fake.replace(
         fake.stored.map((request) =>
@@ -1353,7 +1348,6 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       expect(retryButton()).toBeUndefined();
     });
 
-    /** Another request as the API would have stored it after a decision that left Bold out of line. */
     const storeAs = (
       fake: FakeAccessRequestService,
       id: string,
@@ -1440,7 +1434,6 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       expect($('.lockaccess--failed')).toBeNull();
     });
 
-    /** An approval of one lock that ends at the given moment, whose stored result still says granted. */
     const approvalEndingAt = (end: string) => ({
       id: 'live1',
       revision: 'live1-r1',

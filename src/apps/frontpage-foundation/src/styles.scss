@@ -159,7 +159,6 @@ img {
   padding: 0;
 }
 
-/* Buttons */
 
 .btn {
   display: inline-flex;
@@ -241,7 +240,6 @@ img {
   font-weight: 700;
 }
 
-/* Layout helpers */
 
 .grid {
   display: grid;
@@ -274,7 +272,6 @@ img {
   }
 }
 
-/* Lists */
 
 .dot-list,
 .check-list {
@@ -322,7 +319,6 @@ img {
   white-space: nowrap;
 }
 
-/* Long copy on desktop, short copy on phones. */
 .short {
   display: none;
 }
@@ -336,7 +332,6 @@ img {
   }
 }
 
-/* Forms (booking and contact) */
 
 .form {
   display: grid;

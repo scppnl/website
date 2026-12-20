@@ -4,11 +4,7 @@ using System.Text.Json.Serialization;
 
 namespace Scpp.Foundation.Booking.Contracts;
 
-/// <summary>
-/// Reads an instant only as an RFC 3339 timestamp that states its offset (<c>2026-12-28T16:00:00Z</c> or
-/// <c>2026-12-28T17:00:00+01:00</c>) and writes it as UTC with a <c>Z</c>. The default converter would also accept a time
-/// without an offset and read it in the server's zone, which would silently move a request by an hour or two.
-/// </summary>
+/// <summary>The default converter would also accept a time without an offset and read it in the server's zone, which would silently move a request by an hour or two.</summary>
 public sealed class UtcInstantConverter : JsonConverter<DateTimeOffset>
 {
     private static readonly string[] Formats =

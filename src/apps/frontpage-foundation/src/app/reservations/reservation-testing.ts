@@ -14,7 +14,6 @@ import {
 } from './reservation-errors';
 import { ReservationService } from './reservation.service';
 
-/** A reservation of the sample renter, with the details of the test. */
 export function sampleReservation(overrides: Partial<Reservation> = {}): Reservation {
   return {
     id: '3f2a6c0e-9f64-4d1e-8b0a-0d6f1f5b7a10',
@@ -39,7 +38,6 @@ export function sampleReservation(overrides: Partial<Reservation> = {}): Reserva
   };
 }
 
-/** The details an edit sends for a reservation. */
 export function detailsOf(reservation: Reservation): ReservationDetails {
   return {
     name: reservation.renter.name,
@@ -55,21 +53,15 @@ export function detailsOf(reservation: Reservation): ReservationDetails {
   };
 }
 
-/**
- * A booking API in memory: it keeps the reservations, follows the revisions like the real one (a change that names an older
- * revision is stale) and records every call. A test makes the next call fail with `failNext`.
- */
 export class FakeReservationService extends ReservationService {
   readonly statusCalls: { id: string; change: StatusChange; revision: string }[] = [];
   readonly editCalls: { id: string; details: ReservationDetails; revision: string }[] = [];
   readonly addCalls: NewReservation[] = [];
   listCalls = 0;
-  /** What `list` answers with; `failList` makes it reject once instead. */
   items: Reservation[];
   private failures: Error[] = [];
   private failuresOfList: Error[] = [];
   private sequence = 1;
-  /** Runs before a change is applied, to let someone else get in first. */
   beforeChange: (() => void) | null = null;
 
   constructor(items: Reservation[] = []) {
@@ -77,12 +69,10 @@ export class FakeReservationService extends ReservationService {
     this.items = items;
   }
 
-  /** The next change (not the next list) rejects with this error. */
   failNext(error: Error): void {
     this.failures.push(error);
   }
 
-  /** The next list rejects with this error. */
   failList(error: Error): void {
     this.failuresOfList.push(error);
   }
@@ -206,7 +196,6 @@ export class FakeReservationService extends ReservationService {
   }
 }
 
-/** Provides the fake in place of the HTTP service. */
 export function provideReservations(service: FakeReservationService): Provider {
   return { provide: ReservationService, useValue: service };
 }

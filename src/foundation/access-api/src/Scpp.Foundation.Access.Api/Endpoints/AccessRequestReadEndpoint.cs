@@ -8,13 +8,8 @@ using Scpp.Shared.Api.Hosting.Results;
 
 namespace Scpp.Foundation.Access.Api.Endpoints;
 
-/// <summary>The reads of the collection of access requests: the list and one request. Managers only, with the warnings about reservations.</summary>
 internal sealed class AccessRequestReadEndpoint(IAccessRequestStore store, AccessRequestDtoFactory dtos, ILogger<AccessRequestReadEndpoint> logger)
 {
-    /// <summary>
-    /// <c>GET /access/requests?status=</c>: 200 with the requests, the ones that start first first, optionally only those of
-    /// one status; 400 for any other status; or 503 when they could not be read.
-    /// </summary>
     internal async Task<Results<ApiResult<AccessRequestDto[]>, ApiErrorResult>> ListAsync(
         string? status, CancellationToken cancellationToken)
     {
@@ -42,7 +37,6 @@ internal sealed class AccessRequestReadEndpoint(IAccessRequestStore store, Acces
         }
     }
 
-    /// <summary><c>GET /access/requests/{id}</c>: 200 with the request, 404, or 503 when it could not be read.</summary>
     internal async Task<Results<ApiResult<AccessRequestDto>, ApiErrorResult>> GetAsync(string id, CancellationToken cancellationToken)
     {
         try {

@@ -16,10 +16,7 @@ import { AccessRequestService } from './access-request.service';
 
 const SPEC = /^(-?\d+) (\d{2}):(\d{2})$/;
 
-/**
- * Example requests for tests. Every moment is a day offset from today plus an Amsterdam
- * clock time ("5 19:00"), so the examples never end up in the past.
- */
+/** Every moment is a day offset from today plus an Amsterdam clock time ("5 19:00"), so the examples never end up in the past. */
 export function sampleAccessRequests(now: Date = new Date()): AccessRequest[] {
   const today = amsterdamDay(now);
 
@@ -206,16 +203,7 @@ export function sampleAccessRequests(now: Date = new Date()): AccessRequest[] {
   ];
 }
 
-/**
- * An in-memory `AccessRequestService` for tests, which answers like the API: a decision is
- * recorded with who made it, a different decision on a decided request is a revision, and nobody
- * decides their own request. Every change gives the
- * request a new `revision`, and a change that names another one than the stored one is refused
- * with a `ConflictError`, as the API's `412` is. `fail()` makes a call fail once, to test what the
- * page does with an error.
- */
 export class FakeAccessRequestService extends AccessRequestService {
-  /** Every call, as `list`, `decide:<id>` or `sync:<id>`. */
   readonly calls: string[] = [];
   private readonly failures = new Map<string, { error: Error; before?: () => void }[]>();
   private revisions = 0;
@@ -224,30 +212,21 @@ export class FakeAccessRequestService extends AccessRequestService {
 
   constructor(
     private requests: readonly AccessRequest[] = sampleAccessRequests(),
-    /** The manager who decides. */
     private readonly manager = { name: 'Jan Jansen', email: 'jan@scpp.nl' },
   ) {
     super();
   }
 
-  /** The next call with this key (`list`, `decide:<id>` or `sync:<id>`) rejects with `error`. */
   fail(key: string, error: Error, before?: () => void): void {
     this.failures.set(key, [...(this.failures.get(key) ?? []), { error, before }]);
   }
 
-  /** The mail of the next decision on this request fails, as when Gmail is down: the decision stands. */
   failMail(id: string): void {
     this.mailFailures.add(id);
   }
 
-  /** The `notify` of every decision that was sent, in order. */
   readonly notifies: boolean[] = [];
 
-  /**
-   * Changes the stored requests, as somebody else would: a request that is not the object it was
-   * (and has not been given a revision of its own) gets a new revision, so a screen that still has
-   * the old one is stale.
-   */
   replace(requests: readonly AccessRequest[]): void {
     const before = new Map(this.requests.map((request) => [request.id, request]));
     this.requests = requests.map((request) => {
@@ -306,7 +285,6 @@ export class FakeAccessRequestService extends AccessRequestService {
     });
   }
 
-  /** Brings the access in Bold in line with the decision: every lock granted for an approval, removed otherwise. */
   async syncLockAccess(id: string, revision: string): Promise<AccessRequest> {
     this.begin(`sync:${id}`);
     const request = this.find(id, revision);

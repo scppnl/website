@@ -4,24 +4,20 @@ using System.Text.Json;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Testing;
 
-/// <summary>Stands in for Google's OAuth and Gmail endpoints: it accepts messages and keeps them, as long as it is told to.</summary>
 internal sealed class GmailStub : HttpMessageHandler
 {
     private readonly ConcurrentQueue<SentMail> mail = new();
     private int messages;
     private int tokenRequests;
 
-    /// <summary>Every message Gmail accepted, in order.</summary>
     internal IReadOnlyList<SentMail> Mail => [.. mail];
 
     internal int TokenRequests => Volatile.Read(ref tokenRequests);
 
-    /// <summary>Runs while a message is on its way, to let something else happen in between, such as another manager deciding.</summary>
     internal Action? OnSend { get; set; }
 
     internal Func<CancellationToken, Task>? BeforeSendAsync { get; set; }
 
-    /// <summary>The answers of the next Gmail sends, in order, instead of accepting; after that it accepts again.</summary>
     internal ConcurrentQueue<HttpStatusCode> SendAnswers { get; } = new();
 
     internal void RejectNext(int count = 1)

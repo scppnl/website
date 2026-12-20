@@ -10,9 +10,7 @@ const some = (files, count = listed) => `${code(files.slice(0, count))}${files.l
 const files = (count) => `${count} ${count === 1 ? 'file' : 'files'}`;
 const isDocumentation = (file) => file.endsWith('.md');
 
-// Explains why each API with a docker target was selected, so a surprising selection can
-// be traced from the run summary. `roots` maps every affected project to its root and
-// `affectedBy(file)` returns the projects one changed file selects.
+// So a surprising selection can be traced from the run summary.
 export function describeSelection({ selection, containers, roots, affectedBy }) {
   const lines = ['## Project selection', ''];
   if (selection.all || !selection.base) {

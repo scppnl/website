@@ -5,11 +5,6 @@ using Scpp.Shared.Gmail;
 
 namespace Scpp.Foundation.Booking.Api.Email;
 
-/// <summary>
-/// The mail to a renter about a change of status: plain Dutch text that addresses the renter as <i>u</i>, one text per status.
-/// An undo uses the text of the status the reservation returns to, under a subject that says it was changed. It is sent from
-/// <c>BookingEmail:From</c> under the name <i>Blokhut De Wildert</i>; a reply goes to the rental team (<c>BookingEmail:To</c>).
-/// </summary>
 internal static class RenterEmailMessage
 {
     internal const string Signature = "Met vriendelijke groet,\nStichting Blokhut De Wildert";

@@ -28,7 +28,6 @@ import {
 import { toAccessRequest } from './access-request-mapping';
 import { AccessRequestService } from './access-request.service';
 
-/** What an HTTP failure means for the page. */
 function toAccessError(error: unknown): Error {
   if (error instanceof HttpErrorResponse) {
     switch (error.status) {
@@ -53,7 +52,6 @@ function toAccessError(error: unknown): Error {
   return new UnavailableError(apiTraceId(error));
 }
 
-/** A `409`: Bold does not know the requester (nothing was saved), or the request changed. */
 function conflictError(code: string | null): Error {
   switch (code) {
     case 'bold-user-not-found':
@@ -69,7 +67,6 @@ function conflictError(code: string | null): Error {
   }
 }
 
-/** A `502`: Bold is down (nothing was saved), or the decision was saved but Bold is not in line yet. */
 function badGatewayError(error: HttpErrorResponse): Error {
   switch (apiErrorCode(error)) {
     case 'bold-unavailable':
@@ -81,17 +78,11 @@ function badGatewayError(error: HttpErrorResponse): Error {
   }
 }
 
-/** The revision as the API wants it in `If-Match`: one quoted strong entity tag. */
 function ifMatch(revision: string): HttpHeaders {
   return new HttpHeaders({ 'If-Match': `"${revision}"` });
 }
 
-/**
- * Reads and decides requests at the access API's `/access/requests`. The bearer token is added by
- * `accessTokenInterceptor`, and the API takes who decides from it, so no body holds a name. A
- * decision names the revision it was based on in `If-Match`, so the API can refuse it when the
- * request changed since.
- */
+/** The bearer token is added by `accessTokenInterceptor`, and the API takes who decides from it, so no body holds a name. A decision names the revision it was based on in `If-Match`, so the API can refuse it when the request changed since. */
 @Injectable()
 export class HttpAccessRequestService extends AccessRequestService {
   private readonly http = inject(HttpClient);

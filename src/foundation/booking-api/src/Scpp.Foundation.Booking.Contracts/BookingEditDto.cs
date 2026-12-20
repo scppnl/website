@@ -1,9 +1,5 @@
 namespace Scpp.Foundation.Booking.Contracts;
 
-/// <summary>
-/// What <c>PUT /bookings/{id}</c> asks for: all details of the booking, which are replaced. The status is not part of it. The same
-/// fields as the booking form, validated the same way.
-/// </summary>
 public sealed class BookingEditDto
 {
     public string? Name { get; init; }

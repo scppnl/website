@@ -8,13 +8,9 @@ using Scpp.Shared.Firestore;
 
 namespace Scpp.Foundation.Booking.Api.Management;
 
-/// <summary>The reads of the management page: the list of reservations and one reservation. Managers only.</summary>
 internal sealed class BookingReadEndpoint(IBookingStore store, BookingDtoFactory dtos, ILogger<BookingReadEndpoint> logger)
 {
-    /// <summary>
-    /// <c>GET /bookings</c>: the reservations, optionally of one <c>status</c>, by date, then first daypart, then submission time and
-    /// id. An unknown status is 400. Not paged: the venue has a few hundred reservations at most, and they expire.
-    /// </summary>
+    /// <summary>Not paged: the venue has a few hundred reservations at most, and they expire.</summary>
     internal async Task<Results<ApiResult<BookingDto[]>, ApiErrorResult>> ListAsync(string? status, CancellationToken cancellationToken)
     {
         BookingStatus? wanted = null;
@@ -36,7 +32,6 @@ internal sealed class BookingReadEndpoint(IBookingStore store, BookingDtoFactory
         }
     }
 
-    /// <summary><c>GET /bookings/{id}</c>: one reservation with its history and revision, 404 when there is none.</summary>
     internal async Task<Results<ApiResult<BookingDto>, ApiErrorResult>> GetAsync(string id, CancellationToken cancellationToken)
     {
         try {

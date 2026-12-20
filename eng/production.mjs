@@ -35,7 +35,6 @@ export function validateDeployment(site, env = process.env) {
   }
 }
 
-// One preflight as a manager's browser sends it. Returns what is wrong with the answer, or nothing when it is fine.
 async function preflightProblem(url, origin, method, fetchImpl) {
   const headers = ['authorization', 'content-type', 'if-match'];
   const response = await fetchImpl(url, {

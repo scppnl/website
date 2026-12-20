@@ -5,20 +5,11 @@ using Scpp.Shared.Api.Hosting.Google;
 
 namespace Scpp.Shared.Firestore;
 
-/// <summary>
-/// The few calls of Firestore's REST API the APIs need, made with the Cloud Run service account's token. A failure on the way
-/// or an unusable answer is a <see cref="FirestoreException"/>; what a precondition decided is a <see cref="FirestoreWriteResult"/>.
-/// Nothing from a request or an answer is put in an exception.
-/// </summary>
+/// <summary>Nothing from a request or an answer is put in an exception.</summary>
 public sealed class FirestoreClient(IHttpClientFactory clients, MetadataAccessTokenSource tokens, FirestoreSettings settings)
 {
-    /// <summary>The only scope the service account asks for: reading and writing Firestore documents.</summary>
     public const string DatastoreScope = "https://www.googleapis.com/auth/datastore";
 
-    /// <summary>
-    /// Starts a read-write transaction. End it with <see cref="CommitAsync(IReadOnlyList{FirestoreWrite}, FirestoreTransaction?, CancellationToken)"/>
-    /// or give it up with <see cref="RollbackAsync"/>, which also releases what it has locked.
-    /// </summary>
     public async Task<FirestoreTransaction> BeginTransactionAsync(CancellationToken cancellationToken)
     {
         using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(settings.BaseUri, $"{settings.DocumentsPath}:beginTransaction"))
@@ -35,7 +26,7 @@ public sealed class FirestoreClient(IHttpClientFactory clients, MetadataAccessTo
         throw new FirestoreException("invalid-response");
     }
 
-    /// <summary>Gives up a transaction that will not be committed, so that nothing it read stays locked until it times out.</summary>
+    /// <summary>Exists so that nothing the transaction read stays locked until it times out.</summary>
     public async Task RollbackAsync(FirestoreTransaction transaction, CancellationToken cancellationToken)
     {
         using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(settings.BaseUri, $"{settings.DocumentsPath}:rollback"))
@@ -48,7 +39,6 @@ public sealed class FirestoreClient(IHttpClientFactory clients, MetadataAccessTo
         }
     }
 
-    /// <summary>Gets a document; null when there is none.</summary>
     public async Task<FirestoreDocument?> GetAsync(string collection, string id, CancellationToken cancellationToken)
     {
         using var message = new HttpRequestMessage(HttpMethod.Get, DocumentUri(collection, id));
@@ -61,14 +51,10 @@ public sealed class FirestoreClient(IHttpClientFactory clients, MetadataAccessTo
         return FirestoreDocument.Parse(document.RootElement);
     }
 
-    /// <summary>Runs a structured query, such as one made with <see cref="FirestoreQuery"/>, and returns the documents it found.</summary>
     public Task<IReadOnlyList<FirestoreDocument>> QueryAsync(HttpContent query, CancellationToken cancellationToken) =>
         QueryAsync(query, null, cancellationToken);
 
-    /// <summary>
-    /// Runs the query as part of the transaction, so that the commit that ends it does not apply when a document the query would
-    /// return has appeared or changed since. Without a transaction it is an ordinary query.
-    /// </summary>
+    /// <summary>The commit that ends the transaction does not apply when a document the query would return has appeared or changed since.</summary>
     public async Task<IReadOnlyList<FirestoreDocument>> QueryAsync(HttpContent query, FirestoreTransaction? transaction, CancellationToken cancellationToken)
     {
         using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(settings.BaseUri, $"{settings.DocumentsPath}:runQuery"))
@@ -101,10 +87,6 @@ public sealed class FirestoreClient(IHttpClientFactory clients, MetadataAccessTo
         return documents;
     }
 
-    /// <summary>
-    /// Creates the document with <c>currentDocument.exists=false</c>, so an id that is taken is never overwritten:
-    /// <see cref="FirestoreWriteOutcome.AlreadyExists"/> then.
-    /// </summary>
     public async Task<FirestoreWriteResult> CreateAsync(string collection, string id, HttpContent fields, CancellationToken cancellationToken)
     {
         var uri = new Uri($"{DocumentUri(collection, id)}?currentDocument.exists=false");
@@ -119,11 +101,6 @@ public sealed class FirestoreClient(IHttpClientFactory clients, MetadataAccessTo
             : throw new FirestoreException("provider-error");
     }
 
-    /// <summary>
-    /// Writes only the named fields, and only when the document still has the <c>updateTime</c> that was read:
-    /// <see cref="FirestoreWriteOutcome.Changed"/> when it does not, <see cref="FirestoreWriteOutcome.NotFound"/> when it is gone.
-    /// A named field that the update's fields leave out is removed.
-    /// </summary>
     public async Task<FirestoreWriteResult> UpdateAsync(string collection, string id, FirestoreUpdate update, CancellationToken cancellationToken)
     {
         var mask = string.Join('&', update.FieldPaths.Select(path => $"updateMask.fieldPaths={Uri.EscapeDataString(path)}"));
@@ -143,17 +120,9 @@ public sealed class FirestoreClient(IHttpClientFactory clients, MetadataAccessTo
         };
     }
 
-    /// <summary>
-    /// Applies the writes together, all or nothing, each with its precondition: <see cref="FirestoreCommitOutcome.NotApplied"/> when
-    /// one is not met (and nothing is written). A failure on the way, or an answer that is unusable, is a <see cref="FirestoreException"/>.
-    /// </summary>
     public Task<FirestoreCommitResult> CommitAsync(IReadOnlyList<FirestoreWrite> writes, CancellationToken cancellationToken) =>
         CommitAsync(writes, null, cancellationToken);
 
-    /// <summary>
-    /// Commits the writes, as the end of the transaction when there is one: <see cref="FirestoreCommitOutcome.NotApplied"/> also when Firestore aborted
-    /// it because what the transaction read has changed since. Nothing is written then, and the transaction is over.
-    /// </summary>
     public async Task<FirestoreCommitResult> CommitAsync(IReadOnlyList<FirestoreWrite> writes, FirestoreTransaction? transaction, CancellationToken cancellationToken)
     {
         using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(settings.BaseUri, $"{settings.DocumentsPath}:commit"))
@@ -199,10 +168,6 @@ public sealed class FirestoreClient(IHttpClientFactory clients, MetadataAccessTo
     private Uri DocumentUri(string collection, string id) =>
         new(settings.BaseUri, $"{settings.DocumentsPath}/{Uri.EscapeDataString(collection)}/{Uri.EscapeDataString(id)}");
 
-    /// <summary>
-    /// Sends the request as the service account and returns every answer that is not a transport failure. Callers decide what a
-    /// status means; only what went wrong on the way (never a payload) is reported.
-    /// </summary>
     private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage message, CancellationToken cancellationToken)
     {
         try {
@@ -220,7 +185,6 @@ public sealed class FirestoreClient(IHttpClientFactory clients, MetadataAccessTo
         }
     }
 
-    /// <summary>The body of a successful answer as JSON; anything else (an error status, a body that is not JSON) is unusable.</summary>
     private static async Task<JsonDocument> ReadJsonAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         if (!response.IsSuccessStatusCode) {
@@ -234,7 +198,6 @@ public sealed class FirestoreClient(IHttpClientFactory clients, MetadataAccessTo
         }
     }
 
-    /// <summary>The <c>updateTime</c> of the document a successful write answers with: the version the next change has to name.</summary>
     private static async Task<string> ReadUpdateTimeAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         using var document = await ReadJsonAsync(response, cancellationToken);

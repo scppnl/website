@@ -2,7 +2,7 @@ using System.Collections.Frozen;
 
 namespace Scpp.Foundation.Auth.Api.Configuration;
 
-/// <summary>Validated sign-in settings. Every redirect target is derived from these values only.</summary>
+/// <summary>Every redirect target is derived from these values only.</summary>
 internal sealed record AuthSettings(
     Uri ApiOrigin,
     Uri FrontendOrigin,
@@ -19,10 +19,8 @@ internal sealed record AuthSettings(
     internal const string CallbackPath = "/auth/google/callback";
 
     /// <summary>
-    /// The pages of the foundation site that may be the landing page after sign-in: every page a visitor can
-    /// reach, except the sign-in pages (returning to them would only loop) and the 404 page. Matched exactly and
-    /// case-sensitively. A new page is added here together with the frontend's <c>RETURN_PATHS</c>; CI checks that
-    /// the two lists and the frontend's routes agree.
+    /// Not the sign-in pages (returning to them would only loop) or the 404 page. A new page is added here together with the
+    /// frontend's <c>RETURN_PATHS</c>; CI checks that the two lists and the frontend's routes agree.
     /// </summary>
     internal static readonly FrozenSet<string> ReturnPages = new[]
     {
@@ -38,19 +36,12 @@ internal sealed record AuthSettings(
         "/beheer/reserveringen",
     }.ToFrozenSet(StringComparer.Ordinal);
 
-    /// <summary>
-    /// A single access request of the manager page is also a valid landing page: this prefix, directly followed by the 20 letters and digits
-    /// of an access request id. A frontend test and <c>eng/return-pages.test.mjs</c> check that the frontend uses the same prefix.
-    /// </summary>
+    /// <summary>A frontend test and <c>eng/return-pages.test.mjs</c> check that the frontend uses the same prefix.</summary>
     internal const string AccessRequestReturnPrefix = "/beheer/toegangsaanvragen/";
 
     private const int AccessRequestIdLength = 20;
 
-    /// <summary>
-    /// A single reservation of the manager page is also a valid landing page: this prefix, directly followed by the id of a reservation, a
-    /// lowercase UUID (<c>8-4-4-4-12</c> hexadecimal digits, the form the booking API accepts). A frontend test and
-    /// <c>eng/return-pages.test.mjs</c> check that the frontend uses the same prefix and id shape.
-    /// </summary>
+    /// <summary>A frontend test and <c>eng/return-pages.test.mjs</c> check that the frontend uses the same prefix and id shape.</summary>
     internal const string ReservationReturnPrefix = "/beheer/reserveringen/";
 
     private const int ReservationIdLength = 36;
@@ -64,11 +55,7 @@ internal sealed record AuthSettings(
 
     internal Uri FrontendUri(string path) => new(FrontendOrigin, path);
 
-    /// <summary>
-    /// The value when it is one of <see cref="ReturnPages"/>, one access request page (<see cref="AccessRequestReturnPrefix"/> and an id) or one
-    /// reservation page (<see cref="ReservationReturnPrefix"/> and an id), otherwise <c>null</c>. Nothing else is ever echoed or followed: an id is
-    /// matched character by character, so no query, fragment, slash, dot or escape sequence can pass.
-    /// </summary>
+    /// <summary>Nothing else is ever echoed or followed: an id is matched character by character, so no query, fragment, slash, dot or escape sequence can pass.</summary>
     internal static string? AllowedReturnPath(string? value) =>
         value is not null && (ReturnPages.Contains(value) || IsAccessRequestPage(value) || IsReservationPage(value)) ? value : null;
 
@@ -127,7 +114,6 @@ internal sealed record AuthSettings(
         return new(apiOrigin, frontendOrigin, postSignIn, domains, emails, permissions, clientId, secret);
     }
 
-    /// <summary>Null when any entry is invalid. Names are unique, and every group is an address on an allowed domain.</summary>
     private static List<PermissionRule>? ReadPermissions(IConfiguration configuration, IReadOnlySet<string> domains)
     {
         var rules = new List<PermissionRule>();
@@ -146,11 +132,10 @@ internal sealed record AuthSettings(
         return rules;
     }
 
-    /// <summary>Dot-separated lowercase segments of ASCII letters, digits and hyphens, such as <c>bookings.manage</c>.</summary>
     private static bool IsPermissionName(string name) =>
         name.Split('.').All(segment => segment.Length > 0 && segment.All(character => char.IsAsciiLetterLower(character) || char.IsAsciiDigit(character) || character == '-'));
 
-    /// <summary>One local part and an allowed domain, in a deliberately small character set: it ends up in a query string literal.</summary>
+    /// <summary>A deliberately small character set: it ends up in a query string literal.</summary>
     private static bool IsGroupAddress(string address, IReadOnlySet<string> domains)
     {
         var at = address.IndexOf('@', StringComparison.Ordinal);

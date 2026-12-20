@@ -4,13 +4,11 @@ using Scpp.Foundation.Auth.Api.Sessions;
 
 namespace Scpp.Foundation.Auth.Api.UnitTests.Testing;
 
-/// <summary>A test host with two configured permissions, and helpers to sign in and read the permissions back.</summary>
 internal static class PermissionHost
 {
     internal const string BookingsGroup = "website-bookings@scpp.nl";
     internal const string ContactGroup = "website-contact@scpp.nl";
 
-    /// <summary><c>bookings.manage</c> comes from the bookings group; <c>contact.read</c> from either group.</summary>
     internal static async Task<AuthTestHost> StartAsync(params string[] groups)
     {
         var host = await AuthTestHost.StartAsync(Configure);

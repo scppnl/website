@@ -11,8 +11,6 @@ internal static class AccessRequestId
     /// <summary>An unguessable 20-character id (about 119 bits), which is also a valid Firestore document id.</summary>
     internal static string New() => new(RandomNumberGenerator.GetItems<char>(Alphabet, Length));
 
-    /// <summary>
-    /// Whether the text has the shape of an id this API generates. Anything else cannot exist, so it never reaches Firestore.
-    /// </summary>
+    /// <summary>Anything else cannot exist, so it never reaches Firestore.</summary>
     internal static bool IsValid(string? id) => id is { Length: Length } && id.All(character => Alphabet.Contains(character));
 }

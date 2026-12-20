@@ -1,7 +1,6 @@
 import { Component, input } from '@angular/core';
 import { bookingPage, formatEuro } from '../../content/site-content';
 
-/** What the renter pays when, and until when cancelling is free. */
 @Component({
   selector: 'app-payment-timeline',
   styleUrl: './payment-timeline.scss',
@@ -43,9 +42,7 @@ import { bookingPage, formatEuro } from '../../content/site-content';
   `,
 })
 export class PaymentTimeline {
-  /** The rent in euros, once there is a price. */
   readonly rent = input<number | null>(null);
-  /** The last day of free cancellation, written out. */
   readonly cancelBy = input<string | null>(null);
 
   protected readonly content = bookingPage.payment;

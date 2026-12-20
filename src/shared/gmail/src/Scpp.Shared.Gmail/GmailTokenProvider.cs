@@ -3,10 +3,7 @@ using System.Text.Json;
 
 namespace Scpp.Shared.Gmail;
 
-/// <summary>
-/// Exchanges the refresh token for an access token and keeps that token until shortly before it expires. One instance serves
-/// every sender in the process, so concurrent messages cause one refresh.
-/// </summary>
+/// <summary>One instance serves every sender in the process, so concurrent messages cause one refresh.</summary>
 public sealed class GmailTokenProvider(IHttpClientFactory clients, GmailCredentials credentials, TimeProvider clock) : IDisposable
 {
     private readonly SemaphoreSlim refreshLock = new(1, 1);

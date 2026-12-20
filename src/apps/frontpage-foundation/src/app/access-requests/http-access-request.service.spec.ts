@@ -145,7 +145,6 @@ describe('HttpAccessRequestService', () => {
     [403, ForbiddenError],
     [404, NotFoundError],
     [409, ConflictError],
-    // The request changed since the manager loaded it.
     [412, ConflictError],
   ])('turns a %i into %p', async (status, error) => {
     const { service, http } = setup();

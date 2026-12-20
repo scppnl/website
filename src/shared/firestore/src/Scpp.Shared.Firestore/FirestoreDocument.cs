@@ -2,16 +2,9 @@ using System.Text.Json;
 
 namespace Scpp.Shared.Firestore;
 
-/// <summary>A document as Firestore's REST API answers with it.</summary>
-/// <param name="Id">The last segment of the document's name.</param>
-/// <param name="UpdateTime">Firestore's <c>updateTime</c>: the version a later change names as its precondition.</param>
-/// <param name="Fields">The <c>fields</c> object, with every value wrapped in its type (<c>stringValue</c>, ...).</param>
 public sealed record FirestoreDocument(string Id, string UpdateTime, JsonElement Fields)
 {
-    /// <summary>
-    /// Reads the document into your own type. A document that does not have the shape the reader expects is not trusted:
-    /// it is reported as an unusable answer, not guessed at.
-    /// </summary>
+    /// <summary>A document that does not have the shape the reader expects is not trusted: it is reported as an unusable answer, not guessed at.</summary>
     public T Read<T>(Func<FirestoreDocument, T> reader)
     {
         try {

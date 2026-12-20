@@ -19,7 +19,6 @@ export interface PolicySimulationRequest {
   readonly startDay: number;
   readonly start: number;
   readonly end: number;
-  /** Days elapsed between the arrival and departure dates. */
   readonly departureOffset: number;
   readonly locks: readonly LockId[];
   readonly overlapsRental: boolean;
@@ -96,7 +95,7 @@ export function requestDuration(request: PolicySimulationRequest): number {
   return request.departureOffset * minutesPerDay + request.end - request.start;
 }
 
-/** Evaluates example inputs only. No live request or provider calls are made. */
+/** No live request or provider calls are made. */
 export function evaluateAccessPolicy(
   category: AccessRequestCategory,
   policy: AccessPolicy,

@@ -7,10 +7,6 @@ using Microsoft.Extensions.Logging;
 
 namespace Scpp.Shared.Api.Authentication.UnitTests.Testing;
 
-/// <summary>
-/// A small host that uses the library the way an API does: a public route, a route for any signed-in user and a route for
-/// holders of a permission, listening on loopback with the auth API's key set replaced.
-/// </summary>
 internal sealed class AuthTestHost : IAsyncDisposable
 {
     internal const string Issuer = "https://auth.example.org";
@@ -72,7 +68,6 @@ internal sealed class AuthTestHost : IAsyncDisposable
         await app.DisposeAsync();
     }
 
-    /// <summary>Sends a request; <paramref name="authorization"/> is the whole header value.</summary>
     internal async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, string? authorization = null)
     {
         using var request = new HttpRequestMessage(method, path);

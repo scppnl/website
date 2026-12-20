@@ -9,7 +9,6 @@ import {
   historyLabel,
 } from './access-request-format';
 
-/** An Amsterdam wall-clock time as the ISO instant the API would send. */
 const at = (month: number, day: number, hour: number, minute = 0) =>
   amsterdamInstant(2026, month, day, hour, minute).toISOString();
 

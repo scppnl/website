@@ -12,7 +12,6 @@ import {
 import { webKeyLabels } from '../../reservations/reservation-web-key';
 import { ReservationStatusBadge } from './reservation-status-badge';
 
-/** One reservation in the list. A button: the page shows which one is open. */
 @Component({
   selector: 'app-reservation-row',
   imports: [Icon, ReservationStatusBadge],

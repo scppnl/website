@@ -1,13 +1,8 @@
 namespace Scpp.Foundation.Access.Api.Bold;
 
-/// <summary>
-/// The read-only question the request form asks before a request is stored: does Bold know the requester? It only looks users up
-/// and never creates anything, and it answers "no user" only when Bold clearly says so. Bold being unreachable or giving an odd
-/// answer lets the request through, because the check at approval still catches a requester Bold does not know.
-/// </summary>
+/// <summary>It only looks users up and never creates anything, and it answers "no user" only when Bold clearly says so. Bold being unreachable or giving an odd answer lets the request through, because the check at approval still catches a requester Bold does not know.</summary>
 internal sealed class BoldRequesterCheck(BoldClient bold, ILogger<BoldRequesterCheck> logger)
 {
-    /// <summary>True when Bold has no user in the organization with this e-mail address.</summary>
     internal async Task<bool> HasNoUserAsync(string email, CancellationToken cancellationToken)
     {
         try {

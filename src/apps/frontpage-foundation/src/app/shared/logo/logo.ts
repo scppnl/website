@@ -1,6 +1,5 @@
 import { booleanAttribute, Component, input } from '@angular/core';
 
-/** The pine mark. `reversed` swaps it for use on dark backgrounds. */
 @Component({
   selector: 'app-logo',
   host: { 'aria-hidden': 'true' },

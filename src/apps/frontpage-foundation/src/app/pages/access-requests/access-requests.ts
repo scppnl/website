@@ -60,16 +60,10 @@ import { AccessRequestPanel } from './access-request-panel';
 import { AccessRequestRow } from './access-request-row';
 import { openedFromList } from './list-navigation';
 
-/** `forbidden`: the signed-in user may not manage access requests. `failed`: the API did not answer. */
 type LoadState = 'loading' | 'ready' | 'failed' | 'forbidden';
 
-/**
- * Shown above the list: somebody else changed things first, a decision is saved but Bold is not in line with it yet, or
- * a change that is not made from the decision form (asking Bold again) could not be done.
- */
 type PageAlert = 'conflict' | 'not-found' | 'lock-access' | Exclude<DecisionError, 'comment'>;
 
-/** Why a decision could not be saved, for the form to say. */
 function toDecisionError(error: unknown): DecisionError {
   if (error instanceof SessionExpiredError) return 'session-expired';
   if (error instanceof ForbiddenError) return 'forbidden';
@@ -82,50 +76,36 @@ function toDecisionError(error: unknown): DecisionError {
   return 'unavailable';
 }
 
-/** One request a decision was saved for, to undo it. */
 interface UndoEntry {
-  /** The request as it was before the decision: undoing puts this back. */
   readonly before: AccessRequest;
-  /** The request as the decision left it. Undoing names its revision, so it only ever undoes this decision. */
   readonly after: AccessRequest;
 }
 
-/** A request of a series that is named in a message: still there to open, or gone. */
 interface MemberOfMessage {
   readonly request: AccessRequest;
-  /** The request no longer exists: there is nothing to open. */
   readonly removed: boolean;
 }
 
 interface Toast {
-  /** `partial`: part of a series was saved, or Bold is not in line yet. */
   readonly kind: 'success' | 'partial';
-  /** What "Ongedaan maken" takes back. Empty when there is nothing to take back. */
   readonly entries: readonly UndoEntry[];
   readonly text: string;
   readonly detail: string;
-  /** Introduces `failed`. */
   readonly failedLabel: string;
-  /** The requests of a series that were not saved (or not undone). */
   readonly failed: readonly MemberOfMessage[];
-  /** Introduces `lockAccess`. */
   readonly lockAccessLabel?: string;
-  /** The requests that were saved, but whose access in Bold is not in line yet: open one to try again. */
   readonly lockAccess?: readonly MemberOfMessage[];
 }
 
-/** The decision that "Ongedaan maken" is taking back while its form is open; cancelling brings the banner back. */
 interface Reversal {
   readonly entries: readonly UndoEntry[];
   readonly toast: Toast;
 }
 
-/** An open request with the same details, to ask which access an approval of it would overlap. */
 function asOpen(request: AccessRequest): AccessRequest {
   return { ...request, status: 'pending' };
 }
 
-/** Review the access requests from the form: filter the list, open one, approve or reject it. */
 @Component({
   selector: 'app-access-requests',
   imports: [AccessRequestRow, AccessRequestPanel, Icon, RouterLink],
@@ -149,7 +129,6 @@ export class AccessRequests {
   private readonly alertElement = viewChild<ElementRef<HTMLElement>>('alertElement');
   private readonly staleElement = viewChild<ElementRef<HTMLElement>>('staleElement');
 
-  /** The id of the open request, from the address (`/beheer/toegangsaanvragen/{id}`). */
   protected readonly aanvraag = toSignal(
     this.router.events.pipe(
       filter((event): event is NavigationEnd => event instanceof NavigationEnd),
@@ -159,28 +138,20 @@ export class AccessRequests {
   );
 
   protected readonly loadState = signal<LoadState>('loading');
-  /** The API's trace id of the failed load, to quote when reporting a problem. */
   protected readonly traceId = signal<string | null>(null);
-  /** Null until the requests are loaded: the page is prerendered, so it starts without them. */
+  /** The page is prerendered, so it starts without them. */
   protected readonly requests = signal<readonly AccessRequest[] | null>(null);
   protected readonly now = signal(new Date());
   protected readonly tab = signal<StatusTab>('pending');
   protected readonly query = signal('');
   protected readonly lock = signal<AccessLock | 'all'>('all');
-  /** The decided request that is being reconsidered. */
   protected readonly editingId = signal<string | null>(null);
   protected readonly toast = signal<Toast | null>(null);
-  /** "Ongedaan maken" was pressed: the form holds the opposite decision, and nothing is saved until it is. */
   protected readonly reversal = signal<Reversal | null>(null);
-  /** A decision (or an undo) is being sent. */
   protected readonly saving = signal(false);
-  /** Why the last decision could not be saved: the form stays, with this above its button. */
   protected readonly decisionError = signal<DecisionError | null>(null);
   protected readonly alert = signal<PageAlert | null>(null);
-  /**
-   * The list could not be read again after somebody else changed something, so what is on screen
-   * may be out of date. Nothing new is decided on it until it was read again.
-   */
+  /** Nothing new is decided on it until it was read again. */
   protected readonly listStale = signal(false);
 
   protected readonly email = computed(() => this.authSession.session()?.email);
@@ -233,7 +204,6 @@ export class AccessRequests {
     const id = this.aanvraag();
     return id ? this.all().find((request) => request.id === id) : undefined;
   });
-  /** The address names a request that is not in the list: mistyped, or it is gone. */
   protected readonly notFound = computed(
     () => this.loadState() === 'ready' && !!this.aanvraag() && !this.selected(),
   );
@@ -244,7 +214,6 @@ export class AccessRequests {
     const request = this.selected();
     return !!request && isOwnRequest(request, this.email());
   });
-  /** The person's other open requests, each with the access it overlaps. Never for your own. */
   protected readonly siblings = computed(() => {
     const request = this.selected();
     return request && !this.selectedIsOwn() ? seriesMembers(request, this.all()) : [];
@@ -256,7 +225,6 @@ export class AccessRequests {
     const approving = this.reversalPrefill()?.outcome === 'approved';
     return overlapsOf(approving ? asOpen(request) : request, this.all());
   });
-  /** The form for "Ongedaan maken": the opposite of the decision just saved, with the rest of its series. */
   protected readonly reversalPrefill = computed<ReversalPrefill | null>(() => {
     const reversal = this.reversal();
     if (!reversal) return null;
@@ -329,12 +297,10 @@ export class AccessRequests {
     });
   }
 
-  /** The request the address names, if any. */
   private openId(): string | undefined {
     return this.route.snapshot.firstChild?.paramMap.get('aanvraag') ?? undefined;
   }
 
-  /** Loads the requests, unless the signed-in user may not manage them. */
   protected async load(): Promise<void> {
     if (!canManageAccessRequests(this.authSession.session())) {
       this.loadState.set('forbidden');
@@ -371,11 +337,7 @@ export class AccessRequests {
     this.lock.set((event.target as HTMLSelectElement).value as AccessLock | 'all');
   }
 
-  /**
-   * Saves the decision for the request and, when asked, for the rest of its series: one request
-   * to the API each, one after the other, each naming the revision on screen. What was saved
-   * stays saved, so a series can come out partly done.
-   */
+  /** What was saved stays saved, so a series can come out partly done. */
   protected async decide(shown: AccessRequest, draft: AccessDecisionDraft): Promise<void> {
     if (this.saving() || this.listStale()) return;
     // Taking a decision back saves on the revision that decision left, so it never overwrites a later change.
@@ -506,7 +468,6 @@ export class AccessRequests {
     }
   }
 
-  /** Adds the requests that are saved but not in line in Bold to what can be undone, as the reloaded list has them. */
   private keepSaved(notInLine: readonly AccessRequest[], saved: UndoEntry[]): AccessRequest[] {
     const lockAccess: AccessRequest[] = [];
     for (const target of notInLine) {
@@ -519,7 +480,6 @@ export class AccessRequests {
     return lockAccess;
   }
 
-  /** The message about a series that was decided: what is saved (with Undo), what is not, and what needs another try in Bold. */
   private reportDecision(outcome: {
     readonly request: AccessRequest;
     readonly draft: AccessDecisionDraft;
@@ -580,10 +540,6 @@ export class AccessRequests {
     }
   }
 
-  /**
-   * Asks for the access in Bold to be brought in line with the decision again, after an attempt that
-   * could not finish. The decision itself stays as it is.
-   */
   protected async syncLockAccess(request: AccessRequest): Promise<void> {
     if (this.saving() || this.listStale()) return;
     this.toast.set(null);
@@ -632,7 +588,6 @@ export class AccessRequests {
     }
   }
 
-  /** Hides the banner. Focus goes to the open request, or to the list when none is open. */
   protected closeToast(): void {
     this.toast.set(null);
     afterNextRender(
@@ -647,10 +602,7 @@ export class AccessRequests {
     );
   }
 
-  /**
-   * "Ongedaan maken": opens the decision that was just saved with its opposite filled in, to check and save. Nothing
-   * is changed until then, and cancelling brings the banner back.
-   */
+  /** Nothing is changed until then, and cancelling brings the banner back. */
   protected async startReversal(): Promise<void> {
     const toast = this.toast();
     if (!toast || toast.entries.length === 0 || this.saving() || this.listStale()) return;
@@ -669,7 +621,6 @@ export class AccessRequests {
     this.toast.set(null);
   }
 
-  /** Leaves the decision form of a request: for a reversal, the banner it came from comes back. */
   protected cancelEditing(): void {
     // While a decision is being sent, its answer decides what is shown: leaving now would bring back a banner it replaces.
     if (this.saving()) return;
@@ -681,20 +632,17 @@ export class AccessRequests {
     }
   }
 
-  /** Forgets a reversal that is no longer there to make: the request moved on, or somebody else changed it. */
   private dropReversal(): void {
     this.reversal.set(null);
     this.editingId.set(null);
   }
 
-  /** Whether the banner names this request as one to open: following it is not leaving the banner behind. */
   private linksTo(toast: Toast, id: string | undefined): boolean {
     const named = (members: readonly MemberOfMessage[] | undefined) =>
       !!members?.some((member) => !member.removed && member.request.id === id);
     return !!id && (named(toast.failed) || named(toast.lockAccess));
   }
 
-  /** Reads the list again, after it could not be read when somebody else had changed something. */
   protected async refreshList(): Promise<void> {
     if (this.saving()) return;
     this.saving.set(true);
@@ -705,10 +653,6 @@ export class AccessRequests {
     }
   }
 
-  /**
-   * The requests as they are named in a message. A request that is not in the list any more is gone
-   * (or, when the list could not be read, shown as it was). `gone` names the ones the API said so of.
-   */
   private membersOf(
     requests: readonly AccessRequest[],
     refreshed: boolean,
@@ -723,9 +667,6 @@ export class AccessRequests {
     });
   }
 
-  /**
-   * Report delivery from the saved decisions, including earlier mail when the checkbox was off.
-   */
   private mailDetail(asked: boolean, mailed: readonly boolean[], first: string): string {
     const { mail, noMail } = this.content;
     const tellThem = mail.tellThem.replace('{name}', first);
@@ -749,10 +690,6 @@ export class AccessRequests {
     );
   }
 
-  /**
-   * The list as it is now. Whether it could be read: when it could not, what is on screen is kept
-   * but marked as possibly out of date, and nothing is decided on it until it was read again.
-   */
   private async reload(): Promise<boolean> {
     try {
       const requests = await this.service.list();

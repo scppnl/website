@@ -18,12 +18,7 @@ import { AuthSessionService } from '../../auth/auth-session.service';
 import { canManageSomething } from '../../auth/permissions';
 import { Icon } from '../../shared/icon/icon';
 
-/**
- * Who is signed in, with a way to the management pages and a way out. Renders nothing for visitors
- * who are not signed in, and nothing while the session is unknown: the pages are prerendered, so
- * only the browser knows. `chip` is a button with a dropdown for the desktop bar. `card` sits in the
- * open menu on phones and tablets. The header shows one of them, through CSS.
- */
+/** Renders nothing for visitors who are not signed in, and nothing while the session is unknown: the pages are prerendered, so only the browser knows. */
 @Component({
   selector: 'app-header-account',
   imports: [NgTemplateOutlet, RouterLink, Icon],
@@ -113,14 +108,12 @@ import { Icon } from '../../shared/icon/icon';
 })
 export class HeaderAccount {
   readonly variant = input<'chip' | 'card'>('chip');
-  /** Emitted after signing out, so the open menu can close. */
   readonly signedOut = output<void>();
 
   protected readonly authSession = inject(AuthSessionService);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly trigger = viewChild<ElementRef<HTMLButtonElement>>('trigger');
 
-  /** Only managers have anything to see at `/beheer`. */
   protected readonly canManage = computed(() =>
     canManageSomething(this.authSession.session()),
   );

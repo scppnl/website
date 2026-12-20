@@ -3,10 +3,7 @@ using Scpp.Foundation.Access.Contracts;
 
 namespace Scpp.Foundation.Access.Api.Bold;
 
-/// <summary>
-/// How the API reaches Bold: the organization the locks belong to, the Bold device of every lock and the API key. Required at
-/// startup in every environment. A class, not a record, so that a stray log of it cannot print the key.
-/// </summary>
+/// <summary>A class, not a record, so that a stray log of it cannot print the key.</summary>
 internal sealed class BoldSettings(long organizationId, IReadOnlyDictionary<AccessLockId, long> devices, BoldCredentials credentials)
 {
     private const string ConfigurationError =
@@ -14,7 +11,6 @@ internal sealed class BoldSettings(long organizationId, IReadOnlyDictionary<Acce
 
     internal long OrganizationId { get; } = organizationId;
 
-    /// <summary>The Bold device id of each lock.</summary>
     internal IReadOnlyDictionary<AccessLockId, long> Devices { get; } = devices;
 
     internal BoldCredentials Credentials { get; } = credentials;
