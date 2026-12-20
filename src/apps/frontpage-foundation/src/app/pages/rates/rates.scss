@@ -35,6 +35,7 @@
   line-height: 1.3;
 
   thead {
+    white-space: nowrap;
     color: #fff;
     background: var(--color-primary);
     font-size: clamp(0.875rem, 3.9vw, 1rem);
@@ -61,24 +62,38 @@
   }
 }
 
+.rate-table small {
+  display: none;
+
+  @media (min-width: 37.5rem) {
+    display: block;
+    margin-top: 0.25rem;
+    color: var(--color-muted);
+    font-size: 0.9375rem;
+    font-weight: 400;
+  }
+}
+
 .info-box {
   display: flex;
-  gap: 0.75rem;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 0.75rem 2rem;
   padding: 1rem;
-  margin-top: 1rem;
+  margin: 1rem 0 0;
   background: var(--color-tint);
   border-radius: var(--radius-sm);
   font-size: 1rem;
   color: var(--color-text);
 
-  app-icon {
-    color: var(--color-primary);
+  li {
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-start;
   }
 
-  strong {
-    display: block;
-    color: var(--color-primary-dark);
+  app-icon {
+    margin-top: 0.125rem;
+    color: var(--color-primary);
   }
 }
 
@@ -88,112 +103,128 @@
   display: none;
 }
 
-@media (min-width: 64rem) and (scripting: enabled) {
-  .pricing {
-    padding-block: 2.75rem;
+@supports selector(:has(*)) {
+  @media (min-width: 64rem) and (scripting: enabled) {
+    .pricing {
+      padding-block: 2.75rem;
 
-    .container {
-      max-width: var(--max-width);
-    }
-  }
-
-  .pricing__header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 1.5rem;
-
-    p {
-      font-size: inherit;
-    }
-  }
-
-  .rate-table {
-    display: none;
-  }
-
-  .tariffs {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    flex-shrink: 0;
-    margin: 0;
-    padding: 0.25rem;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    background: var(--color-surface);
-
-    span {
-      display: block;
-      padding: 0.625rem 1.5rem;
-      border-radius: 0.625rem;
-      cursor: pointer;
-      text-align: center;
-      font-weight: 700;
-      font-size: 1rem;
-    }
-
-    label:hover span {
-      background: var(--color-tint);
-    }
-
-    input:checked + span {
-      color: #fff;
-      background: var(--color-primary);
-
-      @media (forced-colors: active) {
-        outline: 2px solid Highlight;
-        outline-offset: -3px;
+      .container {
+        max-width: var(--max-width);
       }
     }
 
-    input:focus-visible + span {
-      outline: 3px solid var(--color-primary-dark);
-      outline-offset: 2px;
-    }
-  }
+    .pricing__header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
 
-  .prices {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 1.5rem;
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-
-  .price-card {
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    border-radius: var(--radius);
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    --photo-radius: 0;
-
-    h3 {
-      margin: 1.25rem 1.375rem 0.25rem;
-      font: 700 1.3125rem / 1.3 var(--font-body);
+      p {
+        font-size: inherit;
+      }
     }
 
-    p {
-      margin: 0 1.375rem 1rem;
-      color: var(--color-muted);
-      font-size: 0.9375rem;
+    .rate-table {
+      display: none;
     }
 
-    strong {
-      margin: auto 1.375rem 1.375rem;
-      font: 700 2.375rem / 1.1 var(--font-heading);
+    .tariffs {
+      display: block;
+      flex-shrink: 0;
+      margin: 0;
+      padding: 0;
+      border: 0;
+
+      legend {
+        margin-bottom: 0.25rem;
+        font-size: 1rem;
+        font-weight: 700;
+      }
     }
-  }
 
-  .info-box {
-    margin-top: 1.5rem;
-    padding: 1.125rem 1.5rem;
+    .switch {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      padding: 0.25rem;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-sm);
+      background: var(--color-surface);
 
-    strong {
-      display: inline;
+      span {
+        display: block;
+        padding: 0.625rem 1.5rem;
+        border-radius: 0.625rem;
+        cursor: pointer;
+        text-align: center;
+        font-weight: 700;
+        font-size: 1rem;
+      }
+
+      label:hover span {
+        background: var(--color-tint);
+      }
+
+      input:checked + span {
+        color: #fff;
+        background: var(--color-primary);
+
+        @media (forced-colors: active) {
+          outline: 2px solid Highlight;
+          outline-offset: -3px;
+        }
+      }
+
+      input:focus-visible + span {
+        outline: 3px solid var(--color-primary-dark);
+        outline-offset: 2px;
+      }
+    }
+
+    .prices {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1.5rem;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .price-card {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border-radius: var(--radius);
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      --photo-radius: 0;
+
+      h3 {
+        margin: 1.25rem 1.375rem 0.25rem;
+        font: 700 1.3125rem / 1.3 var(--font-body);
+      }
+
+      p {
+        margin: 0 1.375rem 1rem;
+        color: var(--color-muted);
+        font-size: 0.9375rem;
+      }
+
+      strong {
+        margin: auto 1.375rem 1.375rem;
+        font: 700 2.375rem / 1.1 var(--font-heading);
+      }
+    }
+
+    /* The selected tariff must match the amounts even before hydration. */
+    .pricing:has(input[value='business']:checked) .standard,
+    .pricing:has(input[value='standard']:checked) .business {
+      display: none;
+    }
+
+    .info-box {
+      margin-top: 1.5rem;
+      padding: 1.125rem 1.5rem;
     }
   }
 }

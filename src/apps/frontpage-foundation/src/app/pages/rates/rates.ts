@@ -15,11 +15,15 @@ import { Photo } from '../../shared/photo/photo';
 })
 export class Rates {
   protected readonly content = ratesPage;
-  protected readonly tariffs = ['standard', 'business'] as const;
-  protected readonly tariff = signal<keyof typeof ratesPage.tariffs>('standard');
+  protected readonly announcement = signal('');
   protected readonly options = rentalOptions.map((option) => ({
     ...option,
     standard: formatEuro(option.amount),
     business: formatEuro(commercialRate(option.amount)),
   }));
+
+  protected announce(tariff: keyof typeof ratesPage.tariffs): void {
+    const prices = this.options.map((option) => `${option.label} ${option[tariff]}`);
+    this.announcement.set(`${this.content.tariffs[tariff]} geselecteerd. ${prices.join('. ')}.`);
+  }
 }

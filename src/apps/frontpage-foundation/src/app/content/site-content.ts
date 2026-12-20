@@ -453,7 +453,7 @@ export const ratesPage = {
   ratesTitle: 'Huurprijzen per dag',
   ratesIntro: 'U betaalt dezelfde prijs voor één dagdeel als voor een hele dag.',
   tariffs: { standard: 'Standaard', business: 'Bedrijven' },
-  noticeTitle: 'Geen borg.',
+  noBond: 'Geen borg.',
   cancellation: `U kunt tot ${freeCancellationWeeks} weken voor aanvang gratis annuleren.`,
   conditionsTitle: 'Voorwaarden',
   conditions: <readonly Copy[]>[

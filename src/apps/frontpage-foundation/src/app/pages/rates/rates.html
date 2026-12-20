@@ -12,20 +12,31 @@
         <p>{{ content.ratesIntro }}</p>
       </div>
       <fieldset class="tariffs">
-        <legend class="visually-hidden">Kies uw tarief</legend>
-        @for (key of tariffs; track key) {
+        <legend>Kies uw tarief</legend>
+        <div class="switch">
           <label>
             <input
               type="radio"
               name="tariff"
               class="visually-hidden"
-              [value]="key"
-              [checked]="tariff() === key"
-              (change)="tariff.set(key)"
+              value="standard"
+              checked
+              (change)="announce('standard')"
             />
-            <span>{{ content.tariffs[key] }}</span>
+            <span>{{ content.tariffs.standard }}</span>
           </label>
-        }
+          <label>
+            <input
+              type="radio"
+              name="tariff"
+              class="visually-hidden"
+              value="business"
+              (change)="announce('business')"
+            />
+            <span>{{ content.tariffs.business }}</span>
+          </label>
+        </div>
+        <p class="visually-hidden" role="status" aria-atomic="true">{{ announcement() }}</p>
       </fieldset>
     </div>
 
@@ -45,7 +56,10 @@
       <tbody>
         @for (option of options; track option.id) {
           <tr>
-            <th scope="row">{{ option.shortLabel }}</th>
+            <th scope="row">
+              <span>{{ option.shortLabel }}</span>
+              <small>{{ option.description }}</small>
+            </th>
             <td>{{ option.standard }}</td>
             <td>{{ option.business }}</td>
           </tr>
@@ -53,7 +67,7 @@
       </tbody>
     </table>
 
-    <ul class="prices" aria-live="polite">
+    <ul class="prices">
       @for (option of options; track option.id) {
         <li class="price-card">
           <app-photo
@@ -64,17 +78,16 @@
           />
           <h3>{{ option.label }}</h3>
           <p>{{ option.description }}</p>
-          <strong>{{ option[tariff()] }}</strong>
+          <strong class="standard">{{ option.standard }}</strong>
+          <strong class="business">{{ option.business }}</strong>
         </li>
       }
     </ul>
 
-    <div class="info-box">
-      <app-icon name="shield" [size]="24" />
-      <p>
-        <strong>{{ content.noticeTitle }}</strong> {{ content.cancellation }}
-      </p>
-    </div>
+    <ul class="info-box">
+      <li><app-icon name="shield" [size]="22" />{{ content.noBond }}</li>
+      <li><app-icon name="calendar" [size]="22" />{{ content.cancellation }}</li>
+    </ul>
   </div>
 </section>
 

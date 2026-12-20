@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Compare Standaard and Bedrijven day rates in a table on phones and tablets. On desktop, switch between the two rates on building photo cards. Reservation categories and prices stay the same.
+- Compare Standaard and Bedrijven day rates in a table on phones and tablets. On desktop, switch between the two rates on building photo cards. Prices respond immediately while the page loads and screen readers announce the selected rates together. Reservation categories and prices stay the same.
 
 ## [1.2.10] - 2026-12-20
 

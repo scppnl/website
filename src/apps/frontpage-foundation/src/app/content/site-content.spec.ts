@@ -80,7 +80,7 @@ describe('site content', () => {
 
   it('keeps the cancellation notice and rental hours in sync with the booking rules', () => {
     expect(ratesPage.cancellation).toContain(`${freeCancellationWeeks} weken`);
-    expect(ratesPage.noticeTitle).toBe('Geen borg.');
+    expect(ratesPage.noBond).toBe('Geen borg.');
     for (const hour of [building.earliestStart, building.latestEnd]) {
       expect(
         ratesPage.conditions.some((item) => item.long.includes(hour) && item.short?.includes(hour)),
