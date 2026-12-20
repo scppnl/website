@@ -288,7 +288,10 @@ stored decision, with Bold's own API and shares.
   (`409` `period-not-supported`, nothing saved) but can be rejected. Periods that only span the hour are fine.
 - **Anything else** (rejected, withdrawn, or an approved request whose period has ended) removes the shares.
   Every share is created with `autoRemoveAfter: "WEEK"`, so Bold deletes it by itself about a week after it has
-  ended; the API runs no clean-up of its own. Shares made before version 1.1.4 have no auto-removal and are not changed.
+  ended. The API runs no scheduled clean-up, but when a manager calls `PUT /access/requests/{id}/lock-access` after the
+  period has ended, `LockAccessSynchronizer` deletes any shares it still owns straight away, including ones made before
+  version 1.1.4 (which have no auto-removal), so a share can disappear before the week is up. Shares made before 1.1.4
+  keep their auto-removal settings unchanged.
 - **Ownership.** Every share carries `externalId = scpp-access:{requestId}:{n}:{lock}`. The API only ever
   deletes shares it recognises by that id (or whose id it stored), never a share somebody made in the Bold
   portal, and a lost answer to a create is recovered by adopting the share Bold reports as a duplicate.

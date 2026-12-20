@@ -246,9 +246,9 @@ internal sealed class BoldStub : HttpMessageHandler
         }
 
         if (share.Body is { } body && body.TryGetProperty("autoRemoveAfter", out var autoRemoveAfter)) {
-            // Bold lists the field with the date it works out from it; the API only has to ignore both.
+            // Bold lists the field with the moment it works out from it, an ISO 8601 date-time with a time zone; the API only has to ignore both.
             item["autoRemoveAfter"] = autoRemoveAfter.GetString();
-            item["autoRemoveDate"] = "2030-07-17";
+            item["autoRemoveDate"] = "2030-07-17T15:00:00+02:00";
         }
 
         item["source"] = new JsonObject { ["device"] = new JsonObject { ["id"] = share.DeviceId } };
