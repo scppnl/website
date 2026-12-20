@@ -245,6 +245,12 @@ internal sealed class BoldStub : HttpMessageHandler
             item["externalId"] = share.ExternalId;
         }
 
+        if (share.Body is { } body && body.TryGetProperty("autoRemoveAfter", out var autoRemoveAfter)) {
+            // Bold lists the field with the date it works out from it; the API only has to ignore both.
+            item["autoRemoveAfter"] = autoRemoveAfter.GetString();
+            item["autoRemoveDate"] = "2030-07-17";
+        }
+
         item["source"] = new JsonObject { ["device"] = new JsonObject { ["id"] = share.DeviceId } };
         item["receiver"] = new JsonObject { ["user"] = new JsonObject { ["id"] = share.UserId } };
         return item.ToJsonString();
@@ -292,7 +298,13 @@ internal sealed class BoldStub : HttpMessageHandler
         && Has(root, "permissions", "administrate", "remoteActivate", "assignKeyfob", "setPinCode")
         && (Has(root, "source", "deviceId") || Has(root, "source", "deviceGroupId"))
         && (Has(root, "receiver", "userId") || Has(root, "receiver", "userGroupId"))
-        && Has(root, "personalSettings", "notifications");
+        && Has(root, "personalSettings", "notifications")
+        && HasValidAutoRemoveAfter(root);
+
+    /// <summary>Bold accepts <c>autoRemoveAfter</c> as <c>WEEK</c>, <c>MONTH</c> or <c>YEAR</c> and refuses anything else.</summary>
+    private static bool HasValidAutoRemoveAfter(JsonElement root) =>
+        !root.TryGetProperty("autoRemoveAfter", out var value)
+        || value is { ValueKind: JsonValueKind.String } && value.GetString() is "WEEK" or "MONTH" or "YEAR";
 
     /// <summary>Whether <paramref name="name"/> is an object that holds every one of <paramref name="members"/>.</summary>
     private static bool Has(JsonElement root, string name, params string[] members) =>
