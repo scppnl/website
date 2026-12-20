@@ -3,7 +3,6 @@ using System.Text;
 
 namespace Scpp.Shared.Gmail;
 
-/// <summary>Builds the <c>raw</c> value of Gmail's send call: a plain-text UTF-8 message, base64url encoded.</summary>
 public static class GmailRawMessage
 {
     /// <summary>
@@ -19,12 +18,7 @@ public static class GmailRawMessage
     /// </summary>
     private const int SubjectBytesPerWord = 45;
 
-    /// <summary>
-    /// Only validated single addresses enter a header; the subject and the text are encoded, so nothing in them can add a header.
-    /// A subject that does not fit one encoded word continues on folded lines. The Message-ID takes the domain of
-    /// <see cref="GmailMessage.From"/>, so it matches the sender. A sender name is written as <c>"Name" &lt;address&gt;</c>.
-    /// </summary>
-    /// <exception cref="ArgumentException">An address is not a single plain mailbox, or the sender name is not a plain name.</exception>
+    /// <summary>Only validated single addresses enter a header; the subject and the text are encoded, so nothing in them can add a header.</summary>
     public static string Create(GmailMessage message, DateTimeOffset now)
     {
         if (!MailboxAddress.IsValid(message.From) || !MailboxAddress.IsValid(message.To) ||

@@ -3,7 +3,6 @@ using System.Net;
 
 namespace Scpp.Shared.Gmail.UnitTests.Testing;
 
-/// <summary>Stands in for Google's OAuth and Gmail endpoints, and as the client factory, and records every request.</summary>
 internal sealed class GmailHttpStub : HttpMessageHandler, IHttpClientFactory
 {
     internal ConcurrentQueue<(string Url, string Body, string? Authorization)> Requests { get; } = new();
