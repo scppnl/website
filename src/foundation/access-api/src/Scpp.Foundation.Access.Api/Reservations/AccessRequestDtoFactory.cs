@@ -5,18 +5,15 @@ using Scpp.Foundation.Access.Contracts;
 namespace Scpp.Foundation.Access.Api.Reservations;
 
 /// <summary>
-/// Makes what a manager sees of stored access requests, with the warning about the reservations that overlap them: a pending or approved
-/// request that has not ended, for a time in which the clubhouse is rented. The slot documents are read once for all the requests of an
-/// answer, over the days they cover. Nothing is changed by what is found. When the slots cannot be read the requests are still
-/// answered, marked as unchecked, so a failed check never looks like "no conflicts".
+/// The slot documents are read once for all the requests of an answer, over the days they cover. Nothing is changed by what is
+/// found. When the slots cannot be read the requests are still answered, marked as unchecked, so a failed check never looks like
+/// "no conflicts".
 /// </summary>
 internal sealed class AccessRequestDtoFactory(BlockedPeriodReader reader, TimeProvider clock, ILogger<AccessRequestDtoFactory> logger)
 {
-    /// <summary>One request, with its warning.</summary>
     internal async Task<AccessRequestDto> CreateAsync(StoredAccessRequest stored, CancellationToken cancellationToken) =>
         (await CreateAllAsync([stored], cancellationToken))[0];
 
-    /// <summary>The requests, in the order given, with their warnings.</summary>
     internal async Task<AccessRequestDto[]> CreateAllAsync(IReadOnlyList<StoredAccessRequest> requests, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();

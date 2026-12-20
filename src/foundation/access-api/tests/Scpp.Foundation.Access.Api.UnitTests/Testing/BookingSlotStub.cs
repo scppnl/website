@@ -2,17 +2,12 @@ using System.Text.Json.Nodes;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Testing;
 
-/// <summary>
-/// The booking API's <c>booking-slots</c> collection in the stub Firestore, in the shape the booking API's README documents. It
-/// answers a query with a range on the document id as Firestore does, and remembers nothing else.
-/// </summary>
 internal sealed class BookingSlotStub
 {
     internal const string Collection = "booking-slots";
 
     private readonly Dictionary<string, JsonObject> documents = [];
 
-    /// <summary>Holds a daypart, as the booking API writes it. The id is <c>{date}-{daypart}</c>.</summary>
     internal void Add(string date, string daypart, DateTimeOffset start, DateTimeOffset end, DateTimeOffset? expiresAt = null)
     {
         var fields = new JsonObject
@@ -27,21 +22,17 @@ internal sealed class BookingSlotStub
         documents[$"{date}-{daypart}"] = fields;
     }
 
-    /// <summary>Holds a daypart on a day at the venue by its hours, as the booking API does.</summary>
     internal void Add(DateOnly day, string daypart, int startHour, int endHour) =>
         Add(day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), daypart,
             FakeBookedSlots.At(day.Year, day.Month, day.Day, startHour), FakeBookedSlots.At(day.Year, day.Month, day.Day, endHour));
 
-    /// <summary>The stored fields of a slot, to damage them.</summary>
     internal JsonObject Fields(string id) => documents[id];
 
-    /// <summary>Stores a document as it is, under this id.</summary>
     internal void Put(string id, JsonObject fields) => documents[id] = fields;
 
     internal bool Handles(string queryBody) =>
         JsonNode.Parse(queryBody)?["structuredQuery"]?["from"]?[0]?["collectionId"]?.GetValue<string>() == Collection;
 
-    /// <summary>The answer to a query with a range on the document id: one element per slot in it, or one without a document.</summary>
     internal string Query(string body)
     {
         var filters = JsonNode.Parse(body)!["structuredQuery"]!["where"]!["compositeFilter"]!["filters"]!.AsArray();
@@ -71,7 +62,6 @@ internal sealed class BookingSlotStub
         return results.ToJsonString();
     }
 
-    /// <summary>The id a bound names: the last segment of the document name it holds as a reference.</summary>
     private static string Bound(JsonArray filters, string op)
     {
         var filter = filters.Single(filter => filter!["fieldFilter"]!["op"]!.GetValue<string>() == op)!["fieldFilter"]!;

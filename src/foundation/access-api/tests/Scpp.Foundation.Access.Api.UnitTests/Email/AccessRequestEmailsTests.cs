@@ -14,7 +14,6 @@ public sealed class AccessRequestEmailsTests
     private static readonly AccessEmailSettings Settings = new(AccessTestHost.From, AccessTestHost.ReplyTo, AccessTestHost.BoardTo,
         new(AccessTestHost.ManageUrl), new() { ClientId = "id", ClientSecret = "secret", RefreshToken = "refresh" });
 
-    /// <summary>Monday 28 December 2026, 17:00 to 23:00 in Amsterdam.</summary>
     private static readonly DateTimeOffset Start = new(2026, 12, 28, 16, 0, 0, TimeSpan.Zero);
 
     private static AccessRequestRecord Decided(AccessDecisionOutcome outcome, string comment = "Akkoord.", bool revised = false)

@@ -83,10 +83,8 @@ interface SentRequest {
   readonly submittedAt: string;
 }
 
-/** The error summary lists problems in the order the fields appear on the page. */
 const FIELD_ORDER: readonly FieldKey[] = ['category', 'start', 'end', 'period', 'locks', 'reason'];
 
-/** How far ahead the blocked periods are loaded before the member has picked a period. */
 const BLOCKED_MONTHS_AHEAD = 3;
 const MAX_AHEAD_MS = 730 * 86_400_000;
 
@@ -104,10 +102,7 @@ export class LockAccess {
 
   protected readonly content = lockAccessPage;
   protected readonly categories = Object.entries(ACCESS_REQUEST_CATEGORIES);
-  /**
-   * Signing in again is a full page load, which would empty the form, so the link opens a new tab and
-   * the visitor presses the button again here. `null` while no auth API is configured.
-   */
+  /** Signing in again is a full page load, which would empty the form, so the link opens a new tab and the visitor presses the button again here. */
   protected readonly signInHref = signInUrl(inject(AUTH_API_BASE_URL), {
     returnTo: '/toegang-aanvragen',
   });
@@ -136,22 +131,16 @@ export class LockAccess {
    */
   protected readonly ready = signal(false);
   protected readonly status = signal<SubmitStatus>('idle');
-  /** The address the rejected request was made with, when that is known: the account Bold has no user for. */
   private readonly rejectedEmail = signal<string | null>(null);
-  /** Shown when Bold does not know the visitor, with the address that was looked up, or without one when that cannot be told. */
   protected readonly boldUserNotFound = computed(() => {
     const { boldUserNotFound, boldUserNotFoundFor } = this.content.errors;
     const email = this.rejectedEmail();
     return email ? boldUserNotFoundFor.replace('{email}', email) : boldUserNotFound;
   });
   protected readonly sent = signal<SentRequest | null>(null);
-  /** The times in which the clubhouse is rented, from today to `loadedTo`. */
   protected readonly blocked = signal<readonly BlockedPeriod[]>([]);
   protected readonly blockedState = signal<BlockedState>('loading');
-  /**
-   * Shown while the chosen period shares time with a rental, or the access API refused it as rented: only the rented times that
-   * overlap it, never the whole schedule. `null` while the period is free, not yet filled in, or the clubhouse is not rented in it.
-   */
+  /** Only the rented times that overlap it, never the whole schedule. */
   protected readonly reservedWarning = computed(() => {
     const period = LockAccess.effectivePeriod(this.value());
     const start = clubhouseInstant(period.startDate, period.startTime);
@@ -167,7 +156,6 @@ export class LockAccess {
       ? { lines }
       : null;
   });
-  /** The short sentence that is announced with the warning: how many rented times the period overlaps. `''` when none is known. */
   protected readonly overlapCount = computed(() => {
     const count = this.reservedWarning()?.lines.length ?? 0;
     const { overlapsOne, overlapsMany } = this.content.blocked;
@@ -177,23 +165,19 @@ export class LockAccess {
         ? overlapsOne
         : overlapsMany.replace('{count}', String(count));
   });
-  /** The last clubhouse day the blocked periods cover, or the one being loaded; `''` before the first load. */
   private loadedTo = '';
-  /** Counts the loads, so only the latest one counts when they overtake each other. */
   private loads = 0;
   /**
    * The period the access API refused as rented, as {@link periodKey} reads it, for as long as the
    * form still holds it: the API has the last word, even when the list on the page was out of date.
    */
   private readonly refusedPeriod = signal<string | null>(null);
-  /** Errors only show once the visitor tried to submit. */
   private readonly submitted = signal(false);
   /** Bumped on every submit, so the shown errors are re-checked against the clock each time. */
   private readonly attempt = signal(0);
 
   private readonly summary = viewChild<ElementRef<HTMLElement>>('summary');
   private readonly sentHeading = viewChild<ElementRef<HTMLElement>>('sentHeading');
-  /** The alert about a submit that failed; only one of them is shown at a time. */
   private readonly failure = viewChild<ElementRef<HTMLElement>>('failure');
 
   private readonly serverErrors = signal<Errors>({});
@@ -226,7 +210,6 @@ export class LockAccess {
     () => this.chosenLocks().length === this.content.locks.length,
   );
 
-  /** Shown once both ends are valid and in the right order. */
   protected readonly summaryLine = computed(() => {
     const { startDate, startTime, endDate, endTime } = LockAccess.effectivePeriod(this.value());
     const [start, end] = [
@@ -310,10 +293,7 @@ export class LockAccess {
     });
   }
 
-  /**
-   * Loads the blocked periods from today to `to`, as far as the access API allows. Quiet when it
-   * fails: the form works without them, and the API refuses a period that is rented anyway.
-   */
+  /** Quiet when it fails: the form works without them, and the API refuses a period that is rented anyway. */
   private async loadBlocked(to: string): Promise<void> {
     const today = clubhouseNow().date;
     const last = LockAccess.reachableDay(to);
@@ -345,7 +325,6 @@ export class LockAccess {
     }
   }
 
-  /** Extends the blocked periods when the chosen period ends after the last day they cover. */
   private loadBlockedFor(): void {
     const { endDate, endTime } = LockAccess.effectivePeriod(this.form.getRawValue());
     if (
@@ -359,7 +338,6 @@ export class LockAccess {
     void this.loadBlocked(endDate);
   }
 
-  /** The day itself, or the last day the access API gives blocked periods for when it is further away. */
   private static reachableDay(day: string): string {
     const last = addDays(clubhouseNow().date, MAX_BLOCKED_RANGE_DAYS);
     return day < last ? day : last;
@@ -447,7 +425,6 @@ export class LockAccess {
     );
   }
 
-  /** The summary links point at a field's group; focus its first control. */
   protected focusField(event: Event, id: string): void {
     event.preventDefault();
     const group = document.getElementById(id);
@@ -489,10 +466,6 @@ export class LockAccess {
     afterNextRender(() => this.sentHeading()?.nativeElement.focus(), { injector: this.injector });
   }
 
-  /**
-   * The clubhouse is rented in the period, which the list on the page did not show (yet). Shows the
-   * same error as for a period the list shows, and loads the rented times again.
-   */
   private refuse(period: string, request: LockAccessRequest): void {
     this.refusedPeriod.set(period);
     this.status.set('idle');
@@ -533,13 +506,11 @@ export class LockAccess {
     afterNextRender(() => this.failure()?.nativeElement.focus(), { injector: this.injector });
   }
 
-  /** Start over with nothing filled in. */
   protected again(): void {
     this.form.reset();
     this.back();
   }
 
-  /** Keep the chosen locks, ask for another period. */
   protected sameLocks(): void {
     this.form.controls.period.reset();
     this.form.controls.reason.reset();
@@ -552,10 +523,7 @@ export class LockAccess {
     this.status.set('idle');
   }
 
-  /**
-   * What is sent (UTC instants, which the API stores) and the clubhouse wall-clock times the visitor
-   * typed, which the confirmation shows. The form was validated, so both ends are real times.
-   */
+  /** The form was validated, so both ends are real times. */
   private toRequest(): { request: LockAccessRequest; local: { start: string; end: string } } {
     const value = this.form.getRawValue();
     const { category, reason } = value;

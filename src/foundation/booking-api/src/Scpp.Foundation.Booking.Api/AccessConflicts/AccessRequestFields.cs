@@ -6,7 +6,6 @@ namespace Scpp.Foundation.Booking.Api.AccessConflicts;
 /// </summary>
 internal static class AccessRequestFields
 {
-    /// <summary>The Firestore collection of access requests. The document id is the request's id.</summary>
     internal const string Collection = "access-requests";
 
     internal const string Status = "status";
@@ -15,6 +14,6 @@ internal static class AccessRequestFields
 
     internal const string End = "end";
 
-    /// <summary>The field mask of the query: the only fields of an access request this API receives.</summary>
+    /// <summary>The only fields of an access request this API receives.</summary>
     internal static readonly IReadOnlyList<string> Mask = [Status, Start, End];
 }

@@ -2,7 +2,7 @@ using System.Net.Mail;
 
 namespace Scpp.Shared.Gmail;
 
-/// <summary>A single plain mailbox address, the only kind that is allowed into a header.</summary>
+/// <summary>The only kind of mailbox address that is allowed into a header.</summary>
 public static class MailboxAddress
 {
     public static bool IsValid(string? value) =>

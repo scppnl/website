@@ -2,10 +2,8 @@
 // out of (its dayparts with an hour on each side, joined where they meet), the access API from slot documents and the booking API
 // from the dayparts of a reservation, and both must agree on these cases. Change both copies together.
 
-/// <summary>The blocked periods that the dayparts of one day give, as local times in Amsterdam (<c>yyyy-MM-ddTHH:mm</c>).</summary>
 internal sealed record BlockedPeriodCase(string Name, string Date, string[] Dayparts, (string Start, string End)[] Expected);
 
-/// <summary>Whether a period of access shares time with what the dayparts of one day keep members out of.</summary>
 internal sealed record OverlapCase(string Name, string Date, string[] Dayparts, string Start, string End, bool Overlaps);
 
 internal static class BlockedPeriodCases
@@ -29,7 +27,6 @@ internal static class BlockedPeriodCases
         new("nothing is rented", "2026-12-28", [], []),
     ];
 
-    /// <summary>The blocked period of <c>ochtend</c> on 2026-12-28 is 07:00 to 13:00; of <c>ochtend</c> and <c>avond</c>, 07:00 to 13:00 and 16:00 to 23:00.</summary>
     internal static readonly OverlapCase[] Overlaps =
     [
         new("inside", "2026-12-28", ["ochtend"], "2026-12-28T08:00", "2026-12-28T09:00", true),
@@ -44,7 +41,6 @@ internal static class BlockedPeriodCases
         new("nothing rented", "2026-12-28", [], "2026-12-28T08:00", "2026-12-28T09:00", false),
     ];
 
-    /// <summary>The instant a local time in Amsterdam is reached.</summary>
     internal static DateTimeOffset Instant(string local) =>
         new(TimeZoneInfo.ConvertTimeToUtc(DateTime.ParseExact(local, "yyyy-MM-dd'T'HH:mm", System.Globalization.CultureInfo.InvariantCulture), TimeZoneInfo.FindSystemTimeZoneById("Europe/Amsterdam")), TimeSpan.Zero);
 }

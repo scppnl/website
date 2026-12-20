@@ -7,7 +7,6 @@ import { GoogleSignInButton } from '../../shared/google-sign-in-button/google-si
 import { Icon } from '../../shared/icon/icon';
 import { Logo } from '../../shared/logo/logo';
 
-/** Shown after Google sign-in with an account outside the foundation's Workspace. */
 @Component({
   selector: 'app-login-denied',
   imports: [RouterLink, GoogleSignInButton, Icon, Logo],

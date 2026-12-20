@@ -6,10 +6,7 @@ using Scpp.Shared.Firestore;
 
 namespace Scpp.Foundation.Booking.Api.UnitTests;
 
-/// <summary>
-/// The slot documents are a contract: pull request 2 writes them and the access API reads them from pull request 3 on. These
-/// tests fail when the shape changes, so a change has to be made on purpose and in the README as well.
-/// </summary>
+/// <summary>These tests fail when the shape changes, so a change has to be made on purpose and in the README as well.</summary>
 [TestClass]
 public sealed class SlotDocumentTests
 {

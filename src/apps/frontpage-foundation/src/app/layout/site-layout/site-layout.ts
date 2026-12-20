@@ -3,7 +3,6 @@ import { RouterOutlet } from '@angular/router';
 import { Footer } from '../footer/footer';
 import { Header } from '../header/header';
 
-/** Header, main content and footer around the public pages. The sign-in pages sit outside it. */
 @Component({
   selector: 'app-site-layout',
   imports: [RouterOutlet, Header, Footer],

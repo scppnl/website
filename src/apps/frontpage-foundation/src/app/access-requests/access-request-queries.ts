@@ -20,7 +20,6 @@ export function displayName(request: AccessRequest): string {
   return request.name ?? request.email;
 }
 
-/** Used in sentences such as "Stuur Mila een e-mail". */
 export function firstName(request: AccessRequest): string {
   return request.name ? request.name.split(' ')[0] : 'de aanvrager';
 }
@@ -30,7 +29,6 @@ export function hasAllLocks(request: AccessRequest): boolean {
 }
 
 /**
- * Whether the access in Bold may differ from the decision, so the manager should be able to ask for it to be brought in line.
  * A lock that failed always is. For an approval that is still running, every requested lock must be set up: a lock without a row
  * (the record of it could not be written, or the request was approved before Bold) is not. A rejected or open request must have
  * nothing set up: a lock that still shows access means its removal was not recorded. Nothing is synchronized when a period
@@ -52,13 +50,9 @@ export function lockAccessOutOfLine(request: AccessRequest, now: Date): boolean 
   );
 }
 
-/** What a lock's access is shown as: the recorded state, a lock without a record, or access that has run out. */
 export type LockAccessDisplayState = LockAccessState | 'missing' | 'expired';
 
-/**
- * The state of one lock as the manager should read it. Bold lets a share expire when the period ends and nothing updates the stored
- * result then, so a recorded `granted` of an approval that has ended is shown as expired, not as access that stands ready.
- */
+/** Bold lets a share expire when the period ends and nothing updates the stored result then, so a recorded `granted` of an approval that has ended is shown as expired, not as access that stands ready. */
 export function lockAccessDisplayState(
   request: AccessRequest,
   state: LockAccessState | 'missing',
@@ -69,7 +63,6 @@ export function lockAccessDisplayState(
     : state;
 }
 
-/** Status tab, search text (name, e-mail address, category and reason) and lock, sorted for the list. */
 export function filterRequests(
   requests: readonly AccessRequest[],
   { tab, query, lock }: AccessRequestFilter,
@@ -85,7 +78,6 @@ export function filterRequests(
   return sortRequests(requests.filter(matches), tab);
 }
 
-/** Open requests by the soonest start; decided requests, most recent start first. */
 export function sortRequests(requests: readonly AccessRequest[], tab: StatusTab): AccessRequest[] {
   const direction = tab === 'pending' || tab === 'all' ? 1 : -1;
   return [...requests].sort((a, b) => direction * (time(a.start) - time(b.start)));
@@ -101,7 +93,6 @@ export function countByStatus(requests: readonly AccessRequest[]): Record<Status
   };
 }
 
-/** The other open requests from the same e-mail address, soonest first. Empty once decided. */
 export function seriesOf(
   request: AccessRequest,
   requests: readonly AccessRequest[],
@@ -117,11 +108,9 @@ export function seriesOf(
 
 export interface AccessOverlap {
   readonly request: AccessRequest;
-  /** The locks both requests share. */
   readonly locks: readonly AccessLock[];
 }
 
-/** Approved requests from other people that overlap in time and share a lock with an open one. */
 export function overlapsOf(
   request: AccessRequest,
   requests: readonly AccessRequest[],
@@ -146,16 +135,12 @@ export function overlapsOf(
     .sort((a, b) => time(a.request.start) - time(b.request.start));
 }
 
-/** A request a series decision would also apply to, with the access it overlaps. */
 export interface SeriesMember {
   readonly request: AccessRequest;
   readonly overlaps: readonly AccessOverlap[];
 }
 
-/**
- * The other open requests of the same person, each with its own overlaps, so that deciding the
- * whole series never approves an overlap the admin has not seen.
- */
+/** So that deciding the whole series never approves an overlap the admin has not seen. */
 export function seriesMembers(
   request: AccessRequest,
   requests: readonly AccessRequest[],
@@ -166,12 +151,10 @@ export function seriesMembers(
   }));
 }
 
-/** Whether this is the signed-in manager's own request: nobody decides on their own. */
 export function isOwnRequest(request: AccessRequest, ownEmail: string | undefined): boolean {
   return !!ownEmail && request.email.toLowerCase() === ownEmail.toLowerCase();
 }
 
-/** The open request that starts first, leaving out the one being looked at and the manager's own. */
 export function nextPending(
   requests: readonly AccessRequest[],
   exceptId?: string,

@@ -5,10 +5,6 @@ using System.Web;
 
 namespace Scpp.Foundation.Booking.Api.UnitTests;
 
-/// <summary>
-/// An in-memory stand-in for Firestore's REST API, with the preconditions the booking API relies on: creates with
-/// <c>currentDocument.exists=false</c>, updates with <c>currentDocument.updateTime</c> and string range queries.
-/// </summary>
 internal sealed class FakeFirestore : HttpMessageHandler
 {
     private readonly Dictionary<string, (JsonObject Fields, string UpdateTime)> documents = [];
@@ -16,22 +12,16 @@ internal sealed class FakeFirestore : HttpMessageHandler
 
     internal List<(HttpMethod Method, Uri Uri, string? Body)> Requests { get; } = [];
 
-    /// <summary>When set, every request answers with this status and no document.</summary>
     internal HttpStatusCode? Fail { get; set; }
 
-    /// <summary>When set, a request for which it returns true answers with a 500.</summary>
     internal Func<HttpMethod, Uri, bool>? FailWhen { get; set; }
 
-    /// <summary>When set, a query of a collection for which it returns true answers with a 500.</summary>
     internal Func<string, bool>? FailQueryWhen { get; set; }
 
-    /// <summary>The structured queries that were sent, as Firestore's REST API receives them.</summary>
     internal List<JsonNode> Queries { get; } = [];
 
-    /// <summary>Runs once, just before the next commit is looked at: another request getting there first.</summary>
     internal Action? BeforeNextCommit { get; set; }
 
-    /// <summary>How many commits were sent.</summary>
     internal int Commits { get; private set; }
 
     internal IReadOnlyList<string> Ids(string collection) =>
@@ -47,10 +37,7 @@ internal sealed class FakeFirestore : HttpMessageHandler
 
     internal void Remove(string collection, string id) => documents.Remove($"{collection}/{id}");
 
-    /// <summary>
-    /// An access request as the access API stores it, whole: the requester and the reason are in it too, so a test can show that the
-    /// booking API never receives them.
-    /// </summary>
+    /// <summary>The requester and the reason are in it too, so a test can show that the booking API never receives them.</summary>
     internal void SeedAccessRequest(string id, string status, string start, string end, bool withPeriod = true)
     {
         var fields = new JsonObject
@@ -79,7 +66,6 @@ internal sealed class FakeFirestore : HttpMessageHandler
         Seed("access-requests", id, fields);
     }
 
-    /// <summary>Holds a daypart the way pull request 2 will: a slot document with the shape of the README.</summary>
     internal void SeedSlot(string date, string daypart, string expiresAt = "2099-01-01T00:00:00Z") =>
         Seed("booking-slots", $"{date}-{daypart}", new JsonObject
         {
@@ -117,7 +103,6 @@ internal sealed class FakeFirestore : HttpMessageHandler
         return query["currentDocument.exists"] == "false" ? Create(key, body!) : Update(key, query, body!);
     }
 
-    /// <summary>All or nothing: every precondition is checked before anything is written.</summary>
     private HttpResponseMessage Commit(JsonArray writes)
     {
         Commits++;

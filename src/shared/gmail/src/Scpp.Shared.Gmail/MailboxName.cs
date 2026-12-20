@@ -1,8 +1,8 @@
 namespace Scpp.Shared.Gmail;
 
 /// <summary>
-/// The name mail programs show for a sender. Only plain printable ASCII without quotes or backslashes is allowed, so the name is
-/// written as a quoted string with no escaping and no encoding, and nothing in it can end or add a header.
+/// Only plain printable ASCII without quotes or backslashes is allowed, so the name is written as a quoted string with no
+/// escaping and no encoding, and nothing in it can end or add a header.
 /// </summary>
 public static class MailboxName
 {

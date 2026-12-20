@@ -11,25 +11,12 @@ using Scpp.Shared.Firestore;
 
 namespace Scpp.Foundation.Booking.Api.Management;
 
-/// <summary>
-/// The status of one reservation. Managers only. The manager recorded with a change is the signed-in user, never something from the
-/// body. Every change names, in <c>If-Match</c>, the version of the reservation the manager saw.
-/// </summary>
+/// <summary>The manager recorded with a change is the signed-in user, never something from the body.</summary>
 internal sealed class BookingStatusEndpoint(BookingLoader loader, BookingChanger changer, IRenterEmailSender mail, IBookingStore store,
     BookingDtoFactory dtos, TimeProvider clock, WebKeyWorkflow webKeys, ILogger<BookingStatusEndpoint> logger)
 {
     internal const int MaxCommentLength = 1000;
 
-    /// <summary>
-    /// <c>PUT /bookings/{id}/status</c>: moves the reservation to the status in the body. Forward moves are the usual ones
-    /// (requested to approved, rejected or cancelled; approved to completed or cancelled; completed to cancelled); a move back is
-    /// allowed only to the status the latest change came from, as an undo, and not after an edit. Approving, completing or undoing
-    /// into one of those takes the dayparts: 409 <c>slot-taken</c> when another reservation holds one. 409
-    /// <c>transition-not-allowed</c> for any other move. 200 with the reservation and its new revision; 400, 404, 412 or 428;
-    /// 503 when the store or the mail service cannot be used. Repeating the change that was just made changes nothing, which with
-    /// <c>notify</c> mails the renter if that mail has not been accepted yet. With <c>notify</c>, the renter is mailed once about a
-    /// stored change; a mail that fails leaves the change stored with <c>notified</c> false.
-    /// </summary>
     internal async Task<Results<ApiResult<BookingDto>, ApiErrorResult>> PutAsync(
         string id, BookingStatusUpdateDto update, string? ifMatch, ClaimsPrincipal user, CancellationToken cancellationToken)
     {
@@ -46,7 +33,6 @@ internal sealed class BookingStatusEndpoint(BookingLoader loader, BookingChanger
         }
     }
 
-    /// <summary>The change a manager asks for: the status it goes to, whether it takes the latest change back, and what to record.</summary>
     private sealed record StatusChange(BookingStatus Target, bool Undo, string Comment, string By, bool Notify);
 
     private static ApiErrorResult? Validate(BookingStatusUpdateDto update)
@@ -97,7 +83,6 @@ internal sealed class BookingStatusEndpoint(BookingLoader loader, BookingChanger
         return await FinishAsync(current, notify, cancellationToken);
     }
 
-    /// <summary>The same status again: nothing changes when it is the change that was just made, and anything else is not a move.</summary>
     private async Task<Results<ApiResult<BookingDto>, ApiErrorResult>> RepeatAsync(
         StoredBooking stored, BookingStatus target, string comment, bool notify, CancellationToken cancellationToken)
     {
@@ -124,10 +109,6 @@ internal sealed class BookingStatusEndpoint(BookingLoader loader, BookingChanger
         return booking with { Status = target, History = [.. booking.History, entry], ExpiresAt = ExpiryAfter(booking, target, now) };
     }
 
-    /// <summary>
-    /// Rejected and cancelled reservations are kept three months after the decision; a reservation that comes back from one of them
-    /// is kept until three months after its date again. Any other move keeps what it had.
-    /// </summary>
     private static DateTimeOffset ExpiryAfter(BookingRecord booking, BookingStatus target, DateTimeOffset now)
     {
         if (BookingTransitions.IsFinalDecision(target)) {
@@ -137,7 +118,6 @@ internal sealed class BookingStatusEndpoint(BookingLoader loader, BookingChanger
         return BookingTransitions.IsFinalDecision(booking.Status) ? BookingRetention.ExpiresAt(booking.Date) : booking.ExpiresAt;
     }
 
-    /// <summary>The mail to the renter, when it is asked for, then the answer: the reservation as stored.</summary>
     private async Task<Results<ApiResult<BookingDto>, ApiErrorResult>> FinishAsync(StoredBooking stored, bool notify, CancellationToken cancellationToken)
     {
         var current = notify ? await NotifyAsync(stored) : stored;
@@ -145,7 +125,7 @@ internal sealed class BookingStatusEndpoint(BookingLoader loader, BookingChanger
     }
 
     /// <summary>
-    /// One attempt. The change is stored already, so a mail that fails is not an error of the request: <c>notified</c> stays false,
+    /// The change is stored already, so a mail that fails is not an error of the request: <c>notified</c> stays false,
     /// and the same change sent again mails again. A concurrent repeat can mail twice. Neither the mail nor the mark of its
     /// acceptance is cancelled by the caller leaving. Once the mail is accepted, the answer says so whatever happens to the mark
     /// in the history, so the page never offers to send an accepted mail again.
@@ -160,10 +140,7 @@ internal sealed class BookingStatusEndpoint(BookingLoader loader, BookingChanger
         return await RecordAcceptedAsync(stored, latest) ?? Accepted(stored, latest);
     }
 
-    /// <summary>
-    /// Records in the history that the mail was accepted, with one more try on a fresh read when the first write failed or the
-    /// version had moved. Null when it could not be recorded: the caller still has an accepted mail to report.
-    /// </summary>
+    /// <summary>Null when it could not be recorded: the caller still has an accepted mail to report.</summary>
     private async Task<StoredBooking?> RecordAcceptedAsync(StoredBooking stored, BookingHistoryRecord latest)
     {
         if (await TryRecordAsync(stored, latest) is { } written) {
@@ -196,7 +173,6 @@ internal sealed class BookingStatusEndpoint(BookingLoader loader, BookingChanger
         }
     }
 
-    /// <summary>The booking with the mail marked as accepted on its latest change, as stored or only in the answer.</summary>
     private static StoredBooking Accepted(StoredBooking stored, BookingHistoryRecord latest)
     {
         var history = stored.Booking.History.ToArray();

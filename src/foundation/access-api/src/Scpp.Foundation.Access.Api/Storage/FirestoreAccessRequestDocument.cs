@@ -6,22 +6,14 @@ using Scpp.Foundation.Access.Api.Serialization;
 
 namespace Scpp.Foundation.Access.Api.Storage;
 
-/// <summary>
-/// Writes a request as a Firestore REST document: every value is wrapped in its type (<c>stringValue</c>, <c>timestampValue</c>,
-/// <c>mapValue</c>, ...). It is written by hand, because reflection-based serialization is not available in a Native AOT build.
-/// </summary>
+/// <summary>It is written by hand, because reflection-based serialization is not available in a Native AOT build.</summary>
 internal static class FirestoreAccessRequestDocument
 {
-    /// <summary>The names of the fields a decision changes, which is what an update writes and nothing else.</summary>
     internal static readonly string[] DecisionFields = ["status", "decision", "lockAccess", "history"];
 
-    /// <summary>The whole document, for a new request.</summary>
     internal static HttpContent ToContent(AccessRequestRecord request) => Content(writer => WriteFields(writer, request));
 
-    /// <summary>
-    /// Only the <see cref="DecisionFields"/>. Sent with an update mask naming all of them, so a pending request (which has no
-    /// <c>decision</c>) removes the field.
-    /// </summary>
+    /// <summary>Sent with an update mask naming all of them, so a pending request (which has no <c>decision</c>) removes the field.</summary>
     internal static HttpContent ToDecisionContent(AccessRequestRecord request) => Content(writer => WriteDecisionFields(writer, request));
 
     internal static HttpContent ToExpirationContent(DateTimeOffset expiresAt) => Content(writer => Instant(writer, "expiresAt", expiresAt));
@@ -150,7 +142,6 @@ internal static class FirestoreAccessRequestDocument
         writer.WriteEndObject();
     }
 
-    /// <summary>An array element: <c>{ "stringValue": ... }</c>.</summary>
     private static void Wrapped(Utf8JsonWriter writer, string type, string value)
     {
         writer.WriteStartObject();
@@ -172,7 +163,6 @@ internal static class FirestoreAccessRequestDocument
         writer.WriteEndObject();
     }
 
-    /// <summary>A timestamp in UTC; Firestore keeps it as an instant.</summary>
     private static void Instant(Utf8JsonWriter writer, string name, DateTimeOffset value)
     {
         writer.WriteStartObject(name);
@@ -180,7 +170,6 @@ internal static class FirestoreAccessRequestDocument
         writer.WriteEndObject();
     }
 
-    /// <summary>A map field: <c>{ "name": { "mapValue": { "fields": ... } } }</c>.</summary>
     private static void Map(Utf8JsonWriter writer, string name, Action<Utf8JsonWriter> fields)
     {
         writer.WriteStartObject(name);
@@ -188,7 +177,6 @@ internal static class FirestoreAccessRequestDocument
         writer.WriteEndObject();
     }
 
-    /// <summary>A map as an array element: <c>{ "mapValue": { "fields": ... } }</c>.</summary>
     private static void MapElement(Utf8JsonWriter writer, Action<Utf8JsonWriter> fields)
     {
         writer.WriteStartObject();

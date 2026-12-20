@@ -8,7 +8,6 @@
   gap: 1rem;
 }
 
-/* "Ongedaan maken": what is being taken back, above the form that holds the opposite decision. */
 .reversal {
   padding: 0.75rem 1rem;
   border: 1px solid var(--color-border);
@@ -84,7 +83,6 @@
   margin: 0;
 }
 
-/* How much of the explanation is used. Over the maximum it turns into the error colour. */
 .count {
   text-align: right;
 }
@@ -124,7 +122,6 @@
     font-size: 0.9375rem;
   }
 
-  /* Not available yet: the label stays readable, the box and the pointer say so. */
   &--disabled {
     color: var(--color-muted);
     cursor: not-allowed;
@@ -188,7 +185,6 @@
   }
 }
 
-/* Access this series decision would overlap, in the same tint as the panel's overlap box. */
 .series__overlap {
   margin-top: 0.25rem;
   padding: 0.375rem 0.625rem;
@@ -226,7 +222,6 @@
   }
 }
 
-/* On a phone the save button stays within reach while the form scrolls. */
 @media (max-width: 63.9375rem) {
   .decision__actions {
     position: sticky;

@@ -59,7 +59,6 @@
   margin: 0;
 }
 
-/* Fact bar: one white bar that overlaps the hero. */
 .facts-wrap {
   position: relative;
   z-index: 2;
@@ -123,7 +122,6 @@
   }
 }
 
-/* Welkom */
 .welcome__grid {
   display: grid;
   gap: 2rem;
@@ -145,7 +143,6 @@
   grid-row: 1 / 3;
 }
 
-/* Building cards */
 .section-intro {
   max-width: 40rem;
   margin-bottom: 1.5rem;
@@ -211,7 +208,6 @@
   color: var(--color-muted);
 }
 
-/* Voor wie? */
 .audiences__grid {
   display: grid;
   gap: 1.25rem;
@@ -250,7 +246,6 @@
   }
 }
 
-/* Ligging band */
 .location__grid {
   display: grid;
   gap: 1.75rem;
@@ -274,7 +269,6 @@
   }
 }
 
-/* Phones show the facilities as pills. */
 .facilities__list {
   flex-direction: row;
   flex-wrap: wrap;

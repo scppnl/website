@@ -12,9 +12,6 @@ using Serilog.Core;
 
 namespace Scpp.Shared.Api.Hosting.UnitTests.Testing;
 
-/// <summary>
-/// An API built the way the real ones are: logging, telemetry, request logging, the hosting middleware, then the endpoints.
-/// </summary>
 public static class TestHost
 {
     public static async Task<RunningHost> StartAsync(

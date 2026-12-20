@@ -1,6 +1,5 @@
 namespace Scpp.Shared.Api.Hosting.Responses;
 
-/// <summary>The codes in <see cref="ApiError.Code"/>.</summary>
 public static class ApiErrorCodes
 {
     public const string ValidationFailed = "validation-failed";

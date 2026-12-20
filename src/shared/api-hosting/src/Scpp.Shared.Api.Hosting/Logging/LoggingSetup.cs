@@ -3,10 +3,7 @@ using Serilog.Events;
 
 namespace Scpp.Shared.Api.Hosting.Logging;
 
-/// <summary>
-/// Serilog behind Microsoft.Extensions.Logging for every API: application code uses <c>ILogger&lt;T&gt;</c> and structured message
-/// templates. Every event carries the trace and span id of the request, so a log line can be found from a trace and the other way round.
-/// </summary>
+/// <summary>Every event carries the trace and span id of the request, so a log line can be found from a trace and the other way round.</summary>
 public static class LoggingSetup
 {
     public static void AddApiLogging(this WebApplicationBuilder builder)
@@ -25,7 +22,6 @@ public static class LoggingSetup
             preserveStaticLogger: true);
     }
 
-    /// <summary>One event per request with its method, path, status and duration, from the host's own logger.</summary>
     public static void UseApiRequestLogging(this WebApplication app) =>
         app.UseSerilogRequestLogging(options =>
             options.Logger = app.Services.GetRequiredService<Serilog.ILogger>());

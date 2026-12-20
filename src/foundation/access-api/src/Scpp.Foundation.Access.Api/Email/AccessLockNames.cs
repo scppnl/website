@@ -2,7 +2,6 @@ using Scpp.Foundation.Access.Contracts;
 
 namespace Scpp.Foundation.Access.Api.Email;
 
-/// <summary>The locks as people know them, the names the foundation site shows.</summary>
 internal static class AccessLockNames
 {
     internal static string Of(AccessLockId id) => id switch

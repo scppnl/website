@@ -4,7 +4,6 @@ import { readFileSync } from 'node:fs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
-/** The quoted strings of the first list that follows `name = ` in the source. */
 function listAfter(source, name, open, close, quote) {
   const start = source.indexOf(name);
   assert.notEqual(start, -1, `${name} not found`);

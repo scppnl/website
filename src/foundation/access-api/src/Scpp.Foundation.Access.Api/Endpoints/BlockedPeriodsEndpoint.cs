@@ -8,28 +8,20 @@ using Scpp.Shared.Api.Hosting.Results;
 
 namespace Scpp.Foundation.Access.Api.Endpoints;
 
-/// <summary>The times in which the clubhouse is rented. Every signed-in member may read them, because they need them to pick a period.</summary>
+/// <summary>Every signed-in member may read them, because they need them to pick a period.</summary>
 internal sealed class BlockedPeriodsEndpoint(BlockedPeriodReader reader, ILogger<BlockedPeriodsEndpoint> logger)
 {
     /// <summary>The most days from the first day of a range to its last: two years and one day, the furthest end an access request may have.</summary>
     internal const int MaxDays = 2 * 365 + 1;
 
-    /// <summary>
-    /// The first and the last day that can be asked for. Whatever lies outside is no time anyone rents or asks access for, and a day
-    /// near the end of what a date can hold has no day (or hour of margin) beyond it for the query to widen to.
-    /// </summary>
+    /// <summary>Whatever lies outside is no time anyone rents or asks access for, and a day near the end of what a date can hold has no day (or hour of margin) beyond it for the query to widen to.</summary>
     internal static readonly DateOnly Earliest = new(2000, 1, 1);
 
     internal static readonly DateOnly Latest = new(2999, 12, 31);
 
     private const string DateFormat = "yyyy-MM-dd";
 
-    /// <summary>
-    /// <c>GET /access/blocked-periods?from=yyyy-MM-dd&amp;to=yyyy-MM-dd</c>: 200 with the blocked periods that overlap those days
-    /// (both included, as days in Amsterdam), 400 for dates that are missing, not dates, outside 2000-01-01 to 2999-12-31, in the wrong
-    /// order or too far apart, or
-    /// 503 when the reservations could not be read. The periods carry only their start and end.
-    /// </summary>
+    /// <summary>The periods carry only their start and end.</summary>
     internal async Task<Results<ApiResult<BlockedPeriodsDto>, ApiErrorResult>> GetAsync(string? from, string? to, CancellationToken cancellationToken)
     {
         var (range, errors) = ReadRange(from, to);
@@ -49,7 +41,6 @@ internal sealed class BlockedPeriodsEndpoint(BlockedPeriodReader reader, ILogger
         }
     }
 
-    /// <summary>The range the query names, or what is wrong with it per field.</summary>
     private static (DayRange? Range, Dictionary<string, string[]> Errors) ReadRange(string? from, string? to)
     {
         var errors = new Dictionary<string, string[]>();

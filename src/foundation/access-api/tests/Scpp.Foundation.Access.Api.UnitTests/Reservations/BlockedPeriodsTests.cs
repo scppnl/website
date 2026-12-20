@@ -3,7 +3,6 @@ using Scpp.Foundation.Access.Api.UnitTests.Testing;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Reservations;
 
-/// <summary>What a held daypart blocks: an hour before and after, joined where the windows meet.</summary>
 [TestClass]
 public sealed class BlockedPeriodsTests
 {
@@ -71,7 +70,6 @@ public sealed class BlockedPeriodsTests
     [TestMethod]
     public void WindowsThatOnlyTouchAreJoined()
     {
-        // Ends at 13:00 and starts at 13:00: no time in between to let through.
         var periods = BlockedPeriods.From([Daypart(Saturday, 8, 12), Daypart(Saturday, 14, 17)]);
 
         CollectionAssert.AreEqual(new[] { Period(Saturday, 7, 18) }, periods.ToArray());
@@ -80,7 +78,6 @@ public sealed class BlockedPeriodsTests
     [TestMethod]
     public void BackToBackRentersAreOnePeriodAndNotTwo()
     {
-        // The same dayparts, whoever rents them: one renter in the morning and another in the afternoon.
         var periods = BlockedPeriods.From([Daypart(Saturday, 12, 17), Daypart(Saturday, 8, 12)]);
 
         Assert.HasCount(1, periods);

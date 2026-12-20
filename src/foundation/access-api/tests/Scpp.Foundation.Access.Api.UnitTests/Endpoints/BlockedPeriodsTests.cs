@@ -3,7 +3,6 @@ using Scpp.Foundation.Access.Api.UnitTests.Testing;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Endpoints;
 
-/// <summary><c>GET /access/blocked-periods</c>: when the clubhouse is rented, as start and end only, for every signed-in member.</summary>
 [TestClass]
 public sealed class BlockedPeriodsTests
 {

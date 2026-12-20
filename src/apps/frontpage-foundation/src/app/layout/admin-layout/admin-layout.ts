@@ -18,13 +18,7 @@ import { foundation } from '../../content/site-content';
 import { Icon } from '../../shared/icon/icon';
 import { Logo } from '../../shared/logo/logo';
 
-/**
- * Header and main content around the management pages. Like the sign-in pages it has no footer.
- *
- * The pages are prerendered, so the session is only known in the browser. Until it is known, and
- * for anyone who is not signed in, the outlet is not rendered: no management page is created and
- * none of them starts loading data. This only hides the pages: the APIs must enforce access.
- */
+/** The pages are prerendered, so the session is only known in the browser. Until it is known, and for anyone who is not signed in, the outlet is not rendered: no management page is created and none of them starts loading data. This only hides the pages: the APIs must enforce access. */
 @Component({
   selector: 'app-admin-layout',
   imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, Logo],
@@ -136,7 +130,7 @@ export class AdminLayout {
   protected readonly accessRequestsActive = computed(
     () => /^\/beheer\/toegangsaanvragen(?:[/?#]|$)/.test(this.url()) && !this.policyActive(),
   );
-  /** Each page is linked for the people who may use it. This only hides links: the APIs enforce access. */
+  /** This only hides links: the APIs enforce access. */
   protected readonly canManageAccess = computed(() =>
     canManageAccessRequests(this.authSession.session()),
   );

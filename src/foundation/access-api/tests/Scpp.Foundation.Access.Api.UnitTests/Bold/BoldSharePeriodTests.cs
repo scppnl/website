@@ -2,7 +2,6 @@ using Scpp.Foundation.Access.Api.Bold;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Bold;
 
-/// <summary>A request's period as Bold takes it: local dates and times of the venue, whatever the zone of the server.</summary>
 [TestClass]
 public sealed class BoldSharePeriodTests
 {

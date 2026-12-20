@@ -33,7 +33,6 @@ function sameDay(a: string, b: string): boolean {
   return daysBetween(first, second) === 0;
 }
 
-/** "wo 25 nov · 19:00 – 21:30", or "wo 25 nov 19:00 – do 26 nov 08:00" across days. */
 export function formatPeriod(start: string, end: string): string {
   const from = `${shortDay.format(new Date(start))}`;
   if (sameDay(start, end)) {
@@ -42,24 +41,20 @@ export function formatPeriod(start: string, end: string): string {
   return `${from} ${clock.format(new Date(start))} – ${shortDay.format(new Date(end))} ${clock.format(new Date(end))}`;
 }
 
-/** "zaterdag 19 december, 08:00". */
 export function formatDateTime(instant: string): string {
   const date = new Date(instant);
   return `${longDay.format(date)}, ${clock.format(date)}`;
 }
 
-/** "19 nov 2026 om 16:40". */
 export function formatMoment(instant: string): string {
   const date = new Date(instant);
   return `${dateWithYear.format(date)} om ${clock.format(date)}`;
 }
 
-/** "1 uur en 50 minuten", "45 minuten", "1 dag, 3 uur en 15 minuten": the wording of the request form. */
 export function formatDuration(start: string, end: string): string {
   return formatElapsed(new Date(start), new Date(end));
 }
 
-/** "vandaag", "morgen", "over 5 dagen" or "al voorbij", by Amsterdam calendar day. */
 export function formatRelativeStart(start: string, now: Date): string {
   const days = daysBetween(amsterdamDay(now), amsterdamDay(start));
   if (days < 0) return 'al voorbij';
@@ -68,7 +63,6 @@ export function formatRelativeStart(start: string, now: Date): string {
   return `over ${days} dagen`;
 }
 
-/** The duration, plus when an open request begins: "2 uur en 30 minuten · begint over 5 dagen". */
 export function formatLength(
   request: Pick<AccessRequest, 'start' | 'end' | 'status'>,
   now: Date,
@@ -79,10 +73,7 @@ export function formatLength(
     : duration;
 }
 
-/**
- * "Goedgekeurd door Karin Willems · e-mail verstuurd", or the matching line for the other events.
- * "E-mail verstuurd" only when the API says its mail was accepted.
- */
+/** "E-mail verstuurd" only when the API says its mail was accepted. */
 export function historyLabel(entry: AccessRequestHistoryEntry): string {
   if (entry.event === 'submitted') return 'Ingediend via het formulier';
   if (entry.event === 'withdrawn') return `Besluit ingetrokken door ${entry.by}`;

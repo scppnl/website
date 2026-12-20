@@ -56,7 +56,7 @@ internal static class BookingApi
         MapManagement(app);
     }
 
-    /// <summary>The reservations, for managers: a route group so none of them can be added without the permission.</summary>
+    /// <summary>A route group so none of them can be added without the permission.</summary>
     private static void MapManagement(WebApplication app)
     {
         var managed = app.MapGroup("/bookings").RequireAuthorization(BookingPolicies.Manage);
@@ -77,7 +77,7 @@ internal static class BookingApi
             endpoint.PutAsync(id, update, ifMatch, user, cancellationToken));
     }
 
-    /// <summary>Registers what reads the settings, after the configuration is complete: the host does not start without them.</summary>
+    /// <summary>The host does not start without them.</summary>
     private static void AddConfiguredServices(WebApplicationBuilder builder)
     {
         builder.Services.AddSingleton(TurnstileSettings.Load(builder.Configuration, builder.Environment));

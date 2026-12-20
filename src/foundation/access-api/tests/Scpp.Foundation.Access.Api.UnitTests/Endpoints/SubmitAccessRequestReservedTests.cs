@@ -3,10 +3,6 @@ using Scpp.Foundation.Access.Api.UnitTests.Testing;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Endpoints;
 
-/// <summary>
-/// <c>POST /access/requests</c> while the clubhouse is rented: a period that overlaps a held daypart, with an hour on each side, is
-/// refused before anything else happens, and a check that cannot be done refuses too.
-/// </summary>
 [TestClass]
 public sealed class SubmitAccessRequestReservedTests
 {

@@ -1,20 +1,13 @@
-/**
- * All Dutch copy and building facts for the website.
- *
- * Everything marked "TODO: verify" is placeholder data and has to be replaced
- * with the real numbers, rates and rules before the site goes live.
- */
+/** Everything marked "TODO: verify" is placeholder data and has to be replaced with the real numbers, rates and rules before the site goes live. */
 
 import type { LockId } from '../lock-access/lock-access-request';
 import type { IconName } from '../shared/icon/icon';
 
 export interface PhotoSlot {
-  /** Path below `public/`, without size suffix or extension (e.g. `images/groot-gebouw`). `null` renders a placeholder. */
   readonly src: string | null;
   readonly alt: string;
 }
 
-/** Text with an optional shorter variant that phones show instead. */
 export interface Copy {
   readonly long: string;
   readonly short?: string;
@@ -35,7 +28,6 @@ export interface FaqItem {
   readonly answer: Copy;
 }
 
-/** A line with an icon, a bold lead-in and the rest of the sentence. */
 export interface Feature {
   readonly icon: IconName;
   readonly strong: string;
@@ -47,11 +39,8 @@ export interface GalleryPhoto {
   readonly alt: string;
   readonly title: string;
   readonly text: string;
-  /** Used in the "Vergroot foto: …" button label. */
   readonly label: string;
-  /** CSS aspect-ratio. */
   readonly ratio: string;
-  /** Number of grid columns the photo spans on desktop. */
   readonly span?: number;
 }
 
@@ -72,13 +61,11 @@ export const foundation = {
     postalCode: '4624 RG',
     city: 'Bergen op Zoom',
   },
-  /** Google Workspace domains that may sign in to the management area. */
   workspaceDomains: ['scpp.nl', 'blokhutdewildert.nl'],
   mapsUrl:
     'https://www.google.com/maps/place/Huijbergsebaan+415,+4624+RG+Bergen+op+Zoom/@51.4749186,4.3217393,17z/data=!3m1!4b1!4m6!3m5!1s0x47c412df2792939d:0x2488ef6c5c301ba5!8m2!3d51.4749186!4d4.3243142!16s%2Fg%2F11b8v55kgp?entry=ttu&g_ep=EgoyMDI2MTAyNy4wIKXMDSoASAFQAw%3D%3D',
 } as const;
 
-/** "@scpp.nl of @blokhutdewildert.nl", for copy about which accounts may sign in. */
 export const workspaceDomainsText = foundation.workspaceDomains
   .map((domain) => `@${domain}`)
   .join(' of ');
@@ -98,16 +85,10 @@ export const building = {
   latestEnd: '22:00',
 } as const;
 
-/* ---------------------------------------------------------------------------
- * Prices. Every price on the site is read from here, so a change is one edit.
- * ------------------------------------------------------------------------- */
-
 export interface RentalOption {
   readonly id: 'groot' | 'klein' | 'beide';
   readonly label: string;
-  /** Row heading in the compact day rate table. */
   readonly shortLabel: string;
-  /** Euros per day, flat, for non-commercial renters. */
   readonly amount: number;
   readonly description: string;
   readonly photo: PhotoSlot;
@@ -144,16 +125,11 @@ export const rentalOptions = [
   },
 ] as const satisfies readonly RentalOption[];
 
-/** What a renter can choose. */
 export type BuildingChoice = (typeof rentalOptions)[number]['id'];
 
-/** The surcharge for commercial renters (schools and companies), as a fraction of the day rate. */
 export const commercialSurcharge = 0.5;
 
-/**
- * Every building a stored reservation can hold. `terrein` (the outdoor area on its own) can no longer be rented, but
- * reservations made earlier may still say it; management keeps showing and editing them.
- */
+/** `terrein` (the outdoor area on its own) can no longer be rented, but reservations made earlier may still say it; management keeps showing and editing them. */
 export const buildingLabels = {
   groot: 'Groot gebouw',
   klein: 'Klein gebouw',
@@ -163,19 +139,15 @@ export const buildingLabels = {
 
 export type StoredBuilding = keyof typeof buildingLabels;
 
-/** Free cancellation up to this many weeks before the rental day. */
 export const freeCancellationWeeks = 4;
 
 export interface Daypart {
   readonly id: 'ochtend' | 'middag' | 'avond';
   readonly label: string;
-  /** 24-hour time (HH:mm). */
   readonly from: string;
-  /** 24-hour time (HH:mm). */
   readonly to: string;
 }
 
-/** The rental is priced per day. The dagdelen show when the renter is there; consecutive ones join up without a gap. */
 // TODO: verify
 export const dayparts = [
   { id: 'ochtend', label: 'Ochtend', from: '08:00', to: '12:00' },
@@ -185,10 +157,7 @@ export const dayparts = [
 
 export type DaypartId = (typeof dayparts)[number]['id'];
 
-/**
- * `€ 100`, or `€ 100,00` with `cents`. An amount with cents always shows them (`€ 112,50`).
- * Amounts stay below 1.000, so no thousands separator.
- */
+/** Amounts stay below 1.000, so no thousands separator. */
 export function formatEuro(amount: number, cents = false): string {
   const exact = Number.isInteger(amount);
   return `€ ${cents || !exact ? amount.toFixed(2).replace('.', ',') : amount}`;
@@ -202,17 +171,11 @@ export function lowestRate(): number {
   return Math.min(...rentalOptions.map((option) => option.amount));
 }
 
-/** `50`, the surcharge as a percentage. */
 export const commercialPercentage = Math.round(commercialSurcharge * 100);
 
-/** What a commercial renter pays per day for a rate of `amount` euros. */
 export function commercialRate(amount: number): number {
   return amount + amount * commercialSurcharge;
 }
-
-/* ---------------------------------------------------------------------------
- * Pages
- * ------------------------------------------------------------------------- */
 
 export interface Fact {
   readonly icon: IconName;
@@ -296,7 +259,6 @@ export const home = {
       },
     ],
     linkLabel: 'Bekijk alle gebouwen en foto’s →',
-    /** One tall photo on the left, two stacked on the right. */
     mosaic: <readonly PhotoSlot[]>[
       {
         src: 'images/groot-gebouw-grote-ruimte',
@@ -613,7 +575,7 @@ export const bookingPage = {
   commercialTag: `Commercieel · +${commercialPercentage}%`,
   nonCommercialTag: 'Niet-commercieel',
   groupExplainer: 'Scholen en bedrijven betalen het commerciële tarief.',
-  /** Shown beside the day rate on a building card, so the amount is never taken for another tariff. */
+  /** So the amount is never taken for another tariff. */
   rate: { normal: 'normaal tarief', commercial: 'commercieel tarief' },
   price: {
     title: 'Uw prijsberekening',
@@ -848,7 +810,6 @@ export const accessRequestsPage = {
     lockAccessFailed:
       'Het besluit is opgeslagen, maar de toegang in Bold is nog niet bijgewerkt. Open de aanvraag en kies "Opnieuw proberen" bij de toegang in Bold.',
   },
-  /** The access in Bold, as the details of a request show it. */
   lockAccess: {
     title: 'Toegang in Bold',
     states: {
@@ -865,24 +826,20 @@ export const accessRequestsPage = {
     syncedNotMailed:
       'De aanvrager is nog niet gemaild: laat {name} het besluit zelf weten, of keur de aanvraag opnieuw goed met e-mail.',
   },
-  /** A link to a request that is not in the list: mistyped, or the request is gone. */
   requestNotFound: {
     title: 'Aanvraag niet gevonden',
     text: 'Deze aanvraag bestaat niet (meer). Controleer de link, of kies een aanvraag in de lijst.',
     back: 'Naar alle aanvragen',
   },
-  /** Sharing the address of the open request with another manager. */
   copyLink: {
     label: 'Link kopiëren',
     done: 'Link gekopieerd',
     failed: 'Kopiëren lukte niet. Kopieer de link uit de adresbalk.',
   },
-  /** The banner after a decision. */
   banner: {
     close: 'Melding sluiten',
     undo: 'Ongedaan maken',
   },
-  /** "Ongedaan maken": the decision form with the opposite of the decision just saved. */
   reversal: {
     eyebrow: 'Besluit terugdraaien',
     title: 'Je draait het besluit van zojuist terug.',
@@ -892,7 +849,6 @@ export const accessRequestsPage = {
       'Let op: dit legt een afwijzing vast. De aanvraag gaat niet terug naar openstaand.',
   },
   noMail: 'Er is geen e-mail verstuurd',
-  /** What the toast says about the e-mail the manager asked for. */
   mail: {
     sent: 'E-mail verstuurd naar',
     alreadySent: 'E-mail was al verstuurd naar',
@@ -904,7 +860,6 @@ export const accessRequestsPage = {
   },
 };
 
-/** The management page for reservations (`/beheer/reserveringen`). */
 export const reservationsPage = {
   eyebrow: 'Beheer',
   title: 'Reserveringen',
@@ -925,7 +880,6 @@ export const reservationsPage = {
     rejected: 'Afgewezen',
     cancelled: 'Geannuleerd',
   } as const,
-  /** The buttons per status: what a reservation can become. */
   actions: {
     approved: 'Goedkeuren',
     rejected: 'Afwijzen',

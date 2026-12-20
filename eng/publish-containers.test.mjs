@@ -56,7 +56,6 @@ test('exports verified deployment digests on success, empty selection and partia
       const output = join(directory, String(index));
       const { exec } = fixture((command, args) => entry.fail && command === 'docker'
         && args[0] === entry.fail && args.at(-1).includes('contact-api')
-        // Fail manifest verification, after the successful push, rather than preflight.
         && (entry.fail !== 'manifest' || args.includes('--verbose'))
         ? { status: 23, stderr: 'operation failed' } : undefined);
       const action = () => publishContainers({ ...env, CONTAINERS: entry.selection, GITHUB_OUTPUT: output }, exec);
@@ -210,7 +209,6 @@ test('the pull request check reports every selected API whose version tag alread
     assert.doesNotMatch(error.message, /auth-api/);
     return true;
   });
-  // Read-only: version lookups and manifest inspection only; no login, image, tag or push.
   assert.ok(calls.every(call => call[0] === 'dotnet' || (call[1] === 'manifest' && !call.includes('--verbose'))));
 });
 

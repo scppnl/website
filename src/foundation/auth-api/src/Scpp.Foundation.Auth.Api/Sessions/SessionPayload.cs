@@ -1,6 +1,5 @@
 namespace Scpp.Foundation.Auth.Api.Sessions;
 
-/// <summary>The signed-in user, kept in the encrypted session cookie.</summary>
 internal sealed class SessionPayload
 {
     public required int Version { get; init; }

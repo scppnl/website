@@ -15,7 +15,6 @@ export class Footer {
   protected readonly foundation = foundation;
   protected readonly navItems = navItems;
   protected readonly authSession = inject(AuthSessionService);
-  /** Only people who manage something have anything to do in beheer. */
   protected readonly canManage = computed(() =>
     canManageSomething(this.authSession.session()),
   );

@@ -9,9 +9,8 @@ using Scpp.Foundation.Auth.Api.Serialization;
 namespace Scpp.Foundation.Auth.Api.Google;
 
 /// <summary>
-/// Finds out which of the configured Workspace security groups a user belongs to, including through nested groups, with the Cloud
-/// Identity Groups API. It reads each configured group's members (<c>groups:lookup</c>, <c>groups.get</c>, <c>memberships.list</c>),
-/// which every Workspace edition allows, unlike <c>searchTransitiveGroups</c>. Answers it cannot trust are failures, never "no groups".
+/// It reads each configured group's members (<c>groups:lookup</c>, <c>groups.get</c>, <c>memberships.list</c>), which every
+/// Workspace edition allows, unlike <c>searchTransitiveGroups</c>. Answers it cannot trust are failures, never "no groups".
 /// </summary>
 internal sealed class GoogleGroupsClient(IHttpClientFactory clients, MetadataTokenSource tokens)
 {
@@ -26,10 +25,7 @@ internal sealed class GoogleGroupsClient(IHttpClientFactory clients, MetadataTok
     private static readonly SearchValues<char> ResourceIdCharacters =
         SearchValues.Create("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_");
 
-    /// <summary>
-    /// The lower-case addresses of the configured groups the user is a member of. A configured group that does not exist, or that is not
-    /// a security group, never contains anyone: only the configured group itself needs the Security label.
-    /// </summary>
+    /// <summary>A configured group that does not exist, or that is not a security group, never contains anyone: only the configured group itself needs the Security label.</summary>
     internal async Task<IReadOnlySet<string>> GetSecurityGroupsAsync(
         string email, IReadOnlySet<string> configuredGroups, CancellationToken cancellationToken)
     {
@@ -69,7 +65,6 @@ internal sealed class GoogleGroupsClient(IHttpClientFactory clients, MetadataTok
         return false;
     }
 
-    /// <summary>Reads the members of one group, page by page. Returns true on the user; queues the nested groups it has not seen.</summary>
     private async Task<bool> ScanGroupAsync(string groupName, int depth, GroupWalk walk, CancellationToken cancellationToken)
     {
         string? pageToken = null;
@@ -108,7 +103,6 @@ internal sealed class GoogleGroupsClient(IHttpClientFactory clients, MetadataTok
         return false;
     }
 
-    /// <summary>The resource name of a nested group that still has to be read, or null for one that is unknown or already seen.</summary>
     private async Task<string?> NestedGroupAsync(string address, int depth, GroupWalk walk, CancellationToken cancellationToken)
     {
         if (depth + 1 > MaxDepth) {
@@ -119,7 +113,6 @@ internal sealed class GoogleGroupsClient(IHttpClientFactory clients, MetadataTok
         return name is not null && walk.Visited.Add(name) ? name : null;
     }
 
-    /// <summary>The resource name (<c>groups/…</c>) of the group with this address; null when there is no such group.</summary>
     private async Task<string?> LookupAsync(string address, GroupWalk walk, CancellationToken cancellationToken)
     {
         var url = QueryHelpers.AddQueryString(GoogleEndpoints.GroupsLookup, "groupKey.id", address);
@@ -152,7 +145,6 @@ internal sealed class GoogleGroupsClient(IHttpClientFactory clients, MetadataTok
         throw new GoogleUnavailableException(GoogleFailureCategory.InvalidResponse, operation);
     }
 
-    /// <summary>Calls the Cloud Identity API. Returns null for a 404, which means the group is not there.</summary>
     private async Task<T?> GetAsync<T>(
         GoogleOperation operation, string url, GroupWalk walk, JsonTypeInfo<T> typeInfo, CancellationToken cancellationToken)
         where T : class
@@ -183,10 +175,7 @@ internal sealed class GoogleGroupsClient(IHttpClientFactory clients, MetadataTok
         }
     }
 
-    /// <summary>
-    /// Google's status word of an error answer, such as <c>PERMISSION_DENIED</c>, for the log. Anything that is not a plain upper-case
-    /// word is dropped, so the log never carries text from the body.
-    /// </summary>
+    /// <summary>Anything that is not a plain upper-case word is dropped, so the log never carries text from the body.</summary>
     private static async Task<string?> ReadErrorStatusAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         try {

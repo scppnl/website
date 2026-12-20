@@ -2,7 +2,6 @@ using System.Text.Json.Serialization;
 
 namespace Scpp.Foundation.Auth.Api.Tokens;
 
-/// <summary>The public half of one signing key, as a JSON Web Key (RFC 7517, RFC 7518 section 6.2).</summary>
 internal sealed class JwkDto
 {
     public required string Kty { get; init; }

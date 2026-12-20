@@ -8,10 +8,7 @@ using Scpp.Shared.Api.Hosting.Results;
 
 namespace Scpp.Foundation.Auth.Api.Endpoints;
 
-/// <summary>
-/// Reports the signed-in user, re-applying the domain rules and the group-based permissions so
-/// configuration and membership changes take effect.
-/// </summary>
+/// <summary>The domain rules and the group-based permissions are applied again so that configuration and membership changes take effect.</summary>
 internal sealed class SessionEndpoint(
     SessionReader sessions,
     PermissionResolver permissions,

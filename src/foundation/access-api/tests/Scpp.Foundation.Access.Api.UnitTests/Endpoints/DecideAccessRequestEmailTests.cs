@@ -5,7 +5,6 @@ using Scpp.Foundation.Access.Contracts;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Endpoints;
 
-/// <summary>The mail that goes with a decision: <c>notify</c> mails the requester once the decision is stored.</summary>
 [TestClass]
 public sealed class DecideAccessRequestEmailTests
 {

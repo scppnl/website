@@ -2,7 +2,6 @@ using System.Diagnostics;
 
 namespace Scpp.Shared.Api.Hosting.Tracing;
 
-/// <summary>The trace id of the current request.</summary>
 public static class ApiTraceId
 {
     private const string ItemKey = "Scpp.Shared.Api.Hosting.TraceId";

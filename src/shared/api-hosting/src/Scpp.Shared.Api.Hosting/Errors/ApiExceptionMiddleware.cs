@@ -2,10 +2,7 @@ using Scpp.Shared.Api.Hosting.Results;
 
 namespace Scpp.Shared.Api.Hosting.Errors;
 
-/// <summary>
-/// Turns an exception that nothing handled into an error response in the envelope, without a word of the exception in it. The
-/// exception is logged, once, here. Headers already set stay, so a CORS response keeps its CORS headers.
-/// </summary>
+/// <summary>Nothing of the exception is put in the response. Headers already set stay, so a CORS response keeps its CORS headers.</summary>
 internal sealed class ApiExceptionMiddleware(ILogger<ApiExceptionMiddleware> logger)
 {
     internal async Task InvokeAsync(HttpContext context, RequestDelegate next)

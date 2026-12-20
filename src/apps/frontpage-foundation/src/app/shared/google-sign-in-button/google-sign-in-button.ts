@@ -1,10 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, input, signal } from '@angular/core';
 
-/**
- * "Inloggen met Google" button. It is a plain link, so it also works before hydration.
- * Without a `href` (no auth API configured) it renders disabled.
- */
+/** It is a plain link, so it also works before hydration. Without a `href` (no auth API configured) it renders disabled. */
 @Component({
   selector: 'app-google-sign-in-button',
   imports: [NgTemplateOutlet],
@@ -73,7 +70,6 @@ import { Component, input, signal } from '@angular/core';
   `,
 })
 export class GoogleSignInButton {
-  /** Where the sign-in flow starts, or `null` while it is not available. */
   readonly href = input<string | null>(null);
   readonly label = input('Inloggen met Google');
 

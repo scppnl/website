@@ -10,7 +10,6 @@ public sealed class ManagementAuthenticationTests
 {
     private const string Id = ManagementApi.FirstId;
 
-    /// <summary>The only routes a visitor without a token may call.</summary>
     private static readonly string[] AnonymousRoutes = ["GET /", "GET /bookings/availability", "POST /bookings"];
 
     [TestMethod]

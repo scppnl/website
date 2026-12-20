@@ -5,10 +5,7 @@ using Scpp.Foundation.Auth.Api.Serialization;
 
 namespace Scpp.Foundation.Auth.Api.Configuration;
 
-/// <summary>
-/// Rotatable ECDSA P-256 keys that sign access tokens. New tokens use the active key; every listed key is
-/// published in the JWKS, so tokens signed by an older key stay valid until they expire.
-/// </summary>
+/// <summary>Every listed key is published in the JWKS, so tokens signed by an older key stay valid until they expire.</summary>
 internal sealed partial class TokenSigningKeyRing
 {
     private const string CurveOid = "1.2.840.10045.3.1.7";

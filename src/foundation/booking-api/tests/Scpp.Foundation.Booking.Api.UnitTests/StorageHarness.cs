@@ -7,7 +7,6 @@ using Scpp.Shared.Firestore;
 
 namespace Scpp.Foundation.Booking.Api.UnitTests;
 
-/// <summary>The real storage code on the real Firestore client, with Firestore replaced by <see cref="FakeFirestore"/>.</summary>
 internal sealed class StorageHarness : IDisposable
 {
     private readonly ServiceProvider provider;

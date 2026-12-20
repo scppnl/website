@@ -7,27 +7,16 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace Scpp.Shared.Api.Authentication;
 
-/// <summary>
-/// Bearer-token authentication: tokens are issued by the auth API and verified offline against its published keys.
-/// Every endpoint requires a signed-in user who names an e-mail address unless it opts out, and a host adds policies for the
-/// permissions that managing needs.
-/// </summary>
 public static class ApiAuthentication
 {
-    /// <summary>The named HTTP client that fetches the key set, so tests can replace the auth API.</summary>
+    /// <summary>Named so that tests can replace the auth API.</summary>
     public const string JwksClient = "auth-jwks";
 
     private const string Algorithm = SecurityAlgorithms.EcdsaSha256;
     private const string TokenType = "at+jwt";
     private const string LogCategory = "Scpp.Shared.Api.Authentication";
 
-    /// <summary>
-    /// Adds the bearer-token scheme and a fallback policy that requires a signed-in user with an e-mail address. The host still has
-    /// to call <c>UseAuthentication</c> and <c>UseAuthorization</c>, and opt routes out with <c>AllowAnonymous</c>.
-    /// </summary>
-    /// <param name="builder">The host builder, whose configuration already holds the settings.</param>
-    /// <param name="section">The configuration section of the issuer and the audience, such as <c>Booking:Auth</c>.</param>
-    /// <exception cref="InvalidOperationException">The settings are missing or not allowed; the host does not start.</exception>
+    /// <summary>The host still has to call <c>UseAuthentication</c> and <c>UseAuthorization</c>, and opt routes out with <c>AllowAnonymous</c>.</summary>
     public static void AddBearerAuthentication(this WebApplicationBuilder builder, string section)
     {
         var settings = BearerAuthenticationSettings.Load(builder.Configuration, builder.Environment, section);
@@ -43,25 +32,9 @@ public static class ApiAuthentication
             options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().RequireAssertion(BearerPolicies.HasEmail).Build());
     }
 
-    /// <summary>
-    /// Adds a policy for signed-in users whose token holds the permission that the setting at <paramref name="permissionSetting"/> names.
-    /// </summary>
-    /// <param name="builder">The host builder.</param>
-    /// <param name="policy">The name routes use in <c>RequireAuthorization</c>.</param>
-    /// <param name="permissionSetting">The configuration key of the permission, such as <c>Booking:ManagePermission</c>.</param>
-    /// <exception cref="InvalidOperationException">The setting is missing or not a permission name; the host does not start.</exception>
     public static void AddPermissionPolicy(this WebApplicationBuilder builder, string policy, string permissionSetting) =>
         builder.AddPermissionPolicy(policy, permissionSetting, ApiPermission.Required(builder.Configuration, permissionSetting));
 
-    /// <summary>
-    /// Adds a policy for signed-in users whose token holds the permission that the setting at <paramref name="permissionSetting"/>
-    /// names, or <paramref name="defaultPermission"/> when the setting is absent.
-    /// </summary>
-    /// <param name="builder">The host builder.</param>
-    /// <param name="policy">The name routes use in <c>RequireAuthorization</c>.</param>
-    /// <param name="permissionSetting">The configuration key of the permission.</param>
-    /// <param name="defaultPermission">The permission when the setting is absent.</param>
-    /// <exception cref="InvalidOperationException">The setting is not a permission name; the host does not start.</exception>
     public static void AddPermissionPolicy(this WebApplicationBuilder builder, string policy, string permissionSetting, string defaultPermission)
     {
         var permission = ApiPermission.OrDefault(builder.Configuration, permissionSetting, defaultPermission);

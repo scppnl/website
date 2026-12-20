@@ -31,13 +31,11 @@ function wallClock(instant: number): number {
   );
 }
 
-/** The calendar day in Amsterdam at the given instant. */
 export function amsterdamDay(instant: Date | number | string): CalendarDay {
   const wall = new Date(wallClock(new Date(instant).getTime()));
   return { year: wall.getUTCFullYear(), month: wall.getUTCMonth() + 1, day: wall.getUTCDate() };
 }
 
-/** The instant at which Amsterdam's clocks show the given date and time. */
 export function amsterdamInstant(
   year: number,
   month: number,
@@ -50,7 +48,6 @@ export function amsterdamInstant(
   return new Date(guess - (wallClock(first) - first));
 }
 
-/** Whole days from one Amsterdam calendar day to another. */
 export function daysBetween(from: CalendarDay, to: CalendarDay): number {
   const ms = Date.UTC(to.year, to.month - 1, to.day) - Date.UTC(from.year, from.month - 1, from.day);
   return Math.round(ms / 86_400_000);

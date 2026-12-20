@@ -4,7 +4,6 @@ using Scpp.Shared.Firestore;
 
 namespace Scpp.Foundation.Booking.Api.Storage;
 
-/// <summary>Stores bookings in the <c>booking-requests</c> collection of the project's Firestore database.</summary>
 internal sealed class FirestoreBookingStore(FirestoreClient firestore, TimeProvider clock) : IBookingStore
 {
     public async Task<StoredBooking?> GetAsync(string id, CancellationToken cancellationToken)

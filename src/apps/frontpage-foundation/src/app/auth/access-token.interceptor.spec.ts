@@ -33,7 +33,6 @@ describe('accessTokenInterceptor', () => {
   const http = () => TestBed.inject(HttpClient);
   const controller = () => TestBed.inject(HttpTestingController);
 
-  /** Lets the token promise resolve, so the request reaches the (fake) backend. */
   const settle = () => new Promise<void>((resolve) => setTimeout(resolve));
 
   it('adds the bearer token to requests to the access API', async () => {

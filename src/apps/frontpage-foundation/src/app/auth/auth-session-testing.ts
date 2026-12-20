@@ -9,19 +9,16 @@ export const testSession: AuthSession = {
   permissions: [],
 };
 
-/** The same person, in the group that may manage access requests. */
 export const managerSession: AuthSession = {
   ...testSession,
   permissions: ['access-requests.manage'],
 };
 
-/** The same person, in the rental team that may manage reservations. */
 export const bookingManagerSession: AuthSession = {
   ...testSession,
   permissions: ['bookings.manage'],
 };
 
-/** An already answered session, for tests of pages that sit behind the sign-in. */
 export function provideSessionStatus(
   status: AuthStatus = 'signed-in',
   session: AuthSession | null = status === 'signed-in' ? testSession : null,

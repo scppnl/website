@@ -4,13 +4,9 @@ using System.Text.Json;
 
 namespace Scpp.Shared.Firestore;
 
-/// <summary>
-/// Builds the body of a write: <c>{ "fields": { ... } }</c>, by hand, because reflection-based serialization is not available
-/// in a Native AOT build.
-/// </summary>
+/// <summary>Built by hand because reflection-based serialization is not available in a Native AOT build.</summary>
 public static class FirestoreContent
 {
-    /// <summary>The document body with the fields <paramref name="write"/> writes.</summary>
     public static HttpContent Fields(Action<FirestoreFieldWriter> write)
     {
         var buffer = new ArrayBufferWriter<byte>();

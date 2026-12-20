@@ -4,11 +4,7 @@ using Scpp.Shared.Firestore;
 
 namespace Scpp.Foundation.Booking.Api.Storage;
 
-/// <summary>
-/// Reads the <c>booking-slots</c> collection with one query: a range filter on <c>date</c>, which needs only the single-field
-/// index Firestore creates itself. Firestore deletes a document once its <c>expiresAt</c> has passed, which can take a while,
-/// so a slot that is past it counts as gone already.
-/// </summary>
+/// <summary>A range filter on <c>date</c> needs only the single-field index Firestore creates itself. Firestore deletes a document once its <c>expiresAt</c> has passed, which can take a while, so a slot that is past it counts as gone already.</summary>
 internal sealed class FirestoreSlotReader(FirestoreClient firestore, TimeProvider clock) : ISlotReader
 {
     public async Task<IReadOnlyList<TakenDaypart>> TakenAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken)

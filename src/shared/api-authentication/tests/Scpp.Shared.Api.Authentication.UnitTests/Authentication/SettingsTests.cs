@@ -4,7 +4,6 @@ using Scpp.Shared.Api.Authentication.UnitTests.Testing;
 
 namespace Scpp.Shared.Api.Authentication.UnitTests.Authentication;
 
-/// <summary>The settings that decide which tokens are accepted must be exact; anything else stops the host from starting.</summary>
 [TestClass]
 public sealed class SettingsTests
 {

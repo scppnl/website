@@ -35,7 +35,6 @@ import {
 } from './reservation-errors';
 import { ReservationService } from './reservation.service';
 
-/** What an HTTP failure means for the page. */
 function toReservationError(error: unknown): Error {
   if (error instanceof HttpErrorResponse) {
     switch (error.status) {
@@ -59,7 +58,6 @@ function toReservationError(error: unknown): Error {
   return new ReservationUnavailableError(apiTraceId(error));
 }
 
-/** A `409`: a daypart is held, the status cannot move, or the id of an addition is another reservation's. */
 function conflictError(error: HttpErrorResponse): Error {
   switch (apiErrorCode(error)) {
     case 'slot-taken':
@@ -81,7 +79,6 @@ function apiDayparts(error: HttpErrorResponse): readonly string[] {
   return Array.isArray(dayparts) ? dayparts.filter((part) => typeof part === 'string') : [];
 }
 
-/** The revision as the API wants it in `If-Match`: one quoted strong entity tag. */
 function ifMatch(revision: string): HttpHeaders {
   return new HttpHeaders({ 'If-Match': `"${revision}"` });
 }
@@ -89,11 +86,7 @@ function ifMatch(revision: string): HttpHeaders {
 /** The calls opt in to the bearer token: the booking API's other routes are public and never get one. */
 const management = new HttpContext().set(MANAGEMENT_REQUEST, true);
 
-/**
- * Lists, changes and adds reservations at the booking API's `/bookings`. Every call asks `accessTokenInterceptor` for the
- * bearer token (`MANAGEMENT_REQUEST`), and the API takes who changes a reservation from it, so no body holds a name. A
- * change names the revision it was based on in `If-Match`, so the API can refuse it when the reservation changed since.
- */
+/** The API takes who changes a reservation from the bearer token, so no body holds a name. A change names the revision it was based on in `If-Match`, so the API can refuse it when the reservation changed since. */
 @Injectable()
 export class HttpReservationService extends ReservationService {
   private readonly http = inject(HttpClient);

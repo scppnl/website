@@ -6,10 +6,7 @@ using Serilog.Events;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Endpoints;
 
-/// <summary>
-/// A call to Bold that is not successful is logged with the request that was sent and what Bold answered, so a refusal explains
-/// itself. Never a header (so never the key), and never the body of a success, which can hold names or a key that opens a door.
-/// </summary>
+/// <summary>Never a header (so never the key), and never the body of a success, which can hold names or a key that opens a door.</summary>
 [TestClass]
 public sealed class BoldFailureLoggingTests
 {
@@ -34,7 +31,6 @@ public sealed class BoldFailureLoggingTests
     private static Task<HttpResponseMessage> SyncAsync(AccessTestHost host) =>
         host.SendWithTokenAsync(HttpMethod.Put, $"/access/requests/{Id}/lock-access", TestTokens.Karin());
 
-    /// <summary>The log entries about unsuccessful calls to Bold, in order.</summary>
     private static List<LogEvent> Unsuccessful(AccessTestHost host) =>
         [.. host.Sink.Events.Where(logEvent => logEvent.MessageTemplate.Text.StartsWith(UnsuccessfulCall, StringComparison.Ordinal))];
 

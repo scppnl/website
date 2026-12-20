@@ -4,7 +4,6 @@ using Scpp.Foundation.Access.Api.UnitTests.Testing;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Endpoints;
 
-/// <summary><c>POST /access/requests</c>: any signed-in user submits, the requester comes from the token, the request is stored.</summary>
 [TestClass]
 public sealed class SubmitAccessRequestTests
 {

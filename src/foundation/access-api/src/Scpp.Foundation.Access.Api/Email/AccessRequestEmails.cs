@@ -6,15 +6,11 @@ using Scpp.Shared.Gmail;
 
 namespace Scpp.Foundation.Access.Api.Email;
 
-/// <summary>
-/// The messages, in Dutch and plain text. A name or a text from a person only ever lands in the body, or in the encoded subject,
-/// so it cannot add a header; the addresses are checked when the message is built (<see cref="GmailRawMessage"/>).
-/// </summary>
+/// <summary>A name or a text from a person only ever lands in the body, or in the encoded subject, so it cannot add a header; the addresses are checked when the message is built (<see cref="GmailRawMessage"/>).</summary>
 internal static class AccessRequestEmails
 {
     private const string Foundation = "Stichting Clubhuis De Wildert";
 
-    /// <summary>What the requester is told about the latest decision on the request, which must have one.</summary>
     internal static GmailMessage Decision(AccessRequestRecord request, AccessEmailSettings settings)
     {
         var decision = request.Decision ?? throw new ArgumentException("The request has no decision.", nameof(request));
@@ -51,7 +47,6 @@ internal static class AccessRequestEmails
         return text.AppendLine().AppendLine("Met vriendelijke groet,").Append($"Het bestuur van {Foundation}").ToString();
     }
 
-    /// <summary>What the board is told about a new request. A reply goes to the requester, when their address is a usable one.</summary>
     internal static GmailMessage Submitted(AccessRequestRecord request, AccessEmailSettings settings)
     {
         var who = request.Requester.Name ?? request.Requester.Email;

@@ -6,10 +6,7 @@ using Scpp.Shared.Firestore;
 
 namespace Scpp.Foundation.Booking.Api.Storage;
 
-/// <summary>
-/// Reads a Firestore document back into a booking, the counterpart of <see cref="BookingDocumentWriter"/>. A document that does
-/// not have the shape this API writes is not trusted: <see cref="FirestoreDocument.Read{T}"/> reports it as an unusable answer.
-/// </summary>
+/// <summary>A document that does not have the shape this API writes is not trusted: <see cref="FirestoreDocument.Read{T}"/> reports it as an unusable answer.</summary>
 internal static class BookingDocumentReader
 {
     internal static StoredBooking Read(FirestoreDocument document) => document.Read(Booking);
@@ -68,14 +65,10 @@ internal static class BookingDocumentReader
         Notified = OptionalValue(fields, "notified", FirestoreFieldReader.Flag),
     };
 
-    /// <summary>A text field of an entry that only some entries have; null when it is absent, and an error when it is there with another type.</summary>
     private static string? OptionalText(JsonElement fields, string name) =>
         fields.TryGetProperty(name, out _) ? FirestoreFieldReader.Text(fields, name) : null;
 
-    /// <summary>
-    /// A value field of an entry that only some entries have; null when it is absent, never the default of the type: a missing
-    /// <c>notified</c> is not <c>false</c> (a mail that failed), and a missing status is not the first one.
-    /// </summary>
+    /// <summary>Null when absent, never the default of the type: a missing <c>notified</c> is not <c>false</c> (a mail that failed), and a missing status is not the first one.</summary>
     private static T? OptionalValue<T>(JsonElement fields, string name, Func<JsonElement, string, T> read)
         where T : struct =>
         fields.TryGetProperty(name, out _) ? read(fields, name) : null;

@@ -1,6 +1,4 @@
-/* The choices of the booking form: the building cards, the group tiles and the dagdeel cards, on phones and in forced colors too. */
 
-/* Step 1: the buildings are photo cards. Step 2: the group types are tiles. Step 3: the dagdelen are cards. */
 
 .daypart-cards {
   display: grid;
@@ -254,7 +252,6 @@
   }
 }
 
-/* Phones: the building cards stack, with the photo beside the text, and so do the group tiles on the narrowest ones. */
 @media (max-width: 37.4375rem) {
   .building-cards {
     grid-template-columns: minmax(0, 1fr);
@@ -282,7 +279,6 @@
   }
 }
 
-/* The three dagdelen sit side by side on phones. */
 @media (max-width: 37.4375rem) {
   .daypart-cards {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -302,7 +298,6 @@
     }
   }
 
-  /* Long labels such as "Niet beschikbaar" wrap inside the card instead of running over the next one. */
   .daypart-card__text {
     max-width: 100%;
     line-height: 1.3;

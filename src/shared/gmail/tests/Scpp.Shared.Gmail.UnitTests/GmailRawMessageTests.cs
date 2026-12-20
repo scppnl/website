@@ -12,7 +12,6 @@ public sealed class GmailRawMessageTests
         From = "noreply@blokhutdewildert.nl", To = "to@example.org", ReplyTo = replyTo, Subject = subject, Text = text,
     };
 
-    /// <summary>The message as Gmail will parse it: the headers and the decoded body.</summary>
     private static (string Headers, string Body) Decode(string raw)
     {
         var padded = raw.Replace('-', '+').Replace('_', '/');
@@ -21,7 +20,6 @@ public sealed class GmailRawMessageTests
         return (parts[0], Encoding.UTF8.GetString(Convert.FromBase64String(parts[1])));
     }
 
-    /// <summary>The physical lines of the Subject header: the <c>Subject: </c> line and the folded lines after it.</summary>
     private static string[] SubjectLines(string headers)
     {
         var lines = headers.Split("\r\n");
@@ -29,7 +27,6 @@ public sealed class GmailRawMessageTests
         return [lines[start], .. lines[(start + 1)..].TakeWhile(line => line.StartsWith(' '))];
     }
 
-    /// <summary>The subject after unfolding and decoding its encoded words.</summary>
     private static string Subject(string headers)
     {
         var lines = SubjectLines(headers);

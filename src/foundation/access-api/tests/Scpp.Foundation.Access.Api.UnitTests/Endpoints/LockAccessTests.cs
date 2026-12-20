@@ -9,10 +9,6 @@ using Scpp.Foundation.Access.Contracts;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Endpoints;
 
-/// <summary>
-/// What an approval does in Bold: one share per lock for the requested period, made only after a manager approves, removed again
-/// when the decision goes away, and never a user or an invitation.
-/// </summary>
 [TestClass]
 public sealed class LockAccessTests
 {
@@ -54,7 +50,6 @@ public sealed class LockAccessTests
     private static string[] StoredStates(AccessTestHost host) =>
         [.. host.Cloud.Stored(Id)!.LockAccess!.Locks.Select(share => $"{share.Lock}={share.State}")];
 
-    // ---- approving ----
 
     [TestMethod]
     public async Task ApprovingMakesOneShareForEachLockForTheRequestedPeriod()
@@ -177,7 +172,6 @@ public sealed class LockAccessTests
         Assert.AreEqual((await ApiBody.DataAsync(first)).GetProperty("revision").GetString(), (await ApiBody.DataAsync(again)).GetProperty("revision").GetString());
     }
 
-    // ---- the requester in Bold ----
 
     [TestMethod]
     public async Task ARequesterWhoIsNotInBoldCannotBeApprovedAndNothingIsSaved()
@@ -274,7 +268,6 @@ public sealed class LockAccessTests
         Assert.IsEmpty(host.Bold.Calls);
     }
 
-    // ---- when a share cannot be made ----
 
     [TestMethod]
     public async Task AShareThatCannotBeMadeLeavesTheDecisionSavedAndTheLockMarkedFailed()
@@ -557,7 +550,6 @@ public sealed class LockAccessTests
         Assert.HasCount(2, host.Bold.Shares);
     }
 
-    // ---- rejecting and withdrawing ----
 
     [TestMethod]
     public async Task RejectingAnApprovedRequestRemovesItsShares()
@@ -674,7 +666,6 @@ public sealed class LockAccessTests
         CollectionAssert.AreEqual(new[] { "FrontDoorLargeBuilding=Removed", "WarehouseOuterDoor=Removed" }, StoredStates(host));
     }
 
-    // ---- the review of the first version: revoking, claiming, stale results, and time ----
 
     private static string Jan => TestTokens.ManagerNamed("jan@scpp.nl", "Jan de Vries");
 
@@ -912,7 +903,6 @@ public sealed class LockAccessTests
         Assert.AreEqual(AccessRequestStatus.Pending, host.Cloud.Stored(Id)!.Status);
     }
 
-    // ---- PUT /access/requests/{id}/lock-access ----
 
     [TestMethod]
     public async Task AnApprovalFromBeforeBoldWasConnectedGetsItsSharesWhenTheManagerSyncs()
@@ -1001,7 +991,6 @@ public sealed class LockAccessTests
         Assert.AreEqual(HttpStatusCode.NotFound, response.StatusCode);
     }
 
-    // ---- logging ----
 
     [TestMethod]
     public async Task TheLogNeverHoldsTheKeyOrAHeaderOfBold()

@@ -9,12 +9,10 @@ import {
 
 const lockNames = new Map<string, string>(lockAccessPage.locks.map((lock) => [lock.id, lock.name]));
 
-/** The lock as the page shows it. An id this page does not know is shown as it came. */
 export function lockName(id: LockId): AccessLock {
   return (lockNames.get(id) ?? id) as AccessLock;
 }
 
-/** The name, or the e-mail address when there is no name. */
 export function personName(person: AccessRequestPersonDto): string {
   return person.name?.trim() || person.email;
 }

@@ -8,12 +8,7 @@ import { ACCESS_API_BASE_URL } from './access-api-config';
 import { LockAccessRequest } from './lock-access-request';
 import { LockAccessRequestService, SessionExpiredError } from './lock-access-request.service';
 
-/**
- * Sends the request to `POST /access/requests` of the access API. The bearer token is added by
- * `accessTokenInterceptor`, and the API takes who asks from it, so the body holds no requester. A requester
- * Bold has no user for (`409` `bold-user-not-found`, nothing was saved) is a `BoldUserNotFoundError`, and a period in which
- * the clubhouse is rented (`409` `period-reserved`, nothing was saved) a `PeriodReservedError`.
- */
+/** The bearer token is added by `accessTokenInterceptor`, and the API takes who asks from it, so the body holds no requester. */
 @Injectable()
 export class HttpLockAccessRequestService extends LockAccessRequestService {
   private readonly http = inject(HttpClient);

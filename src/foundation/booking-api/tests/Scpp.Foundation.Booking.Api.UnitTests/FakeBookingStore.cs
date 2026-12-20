@@ -3,7 +3,6 @@ using Scpp.Shared.Firestore;
 
 namespace Scpp.Foundation.Booking.Api.UnitTests;
 
-/// <summary>An in-memory booking store with the same rules as Firestore: an id is never overwritten, and a change names the version it read.</summary>
 internal sealed class FakeBookingStore : IBookingStore
 {
     private int version;

@@ -29,14 +29,12 @@ if (args[0] === 'show' && args[1] === 'projects') {
 }
 else if (args[0] === 'show') console.log(JSON.stringify({root: 'app', metadata: {ci: {npm: process.env.FAIL_INSTALL === 'true'}},
   targets: {
-    // .NET projects have a restore target; the APIs among them also have a docker target.
     ...(['booking-api', 'contact-api', 'another-api', 'future-api'].includes(args[2]) ? {restore: {}} : {}),
     ...(['booking-api', 'contact-api', 'another-api'].includes(args[2]) ? {docker: {}} : {}),
   }}));
 else process.exit(Number(process.env.TEST_NX_EXIT ?? 29));
 `);
 
-// The build and test calls the fake Nx recorded, as [projects, parallel] pairs in call order.
 function buildCalls(runLog) {
   return readFileSync(runLog, 'utf8').trim().split('\n').map((line) => {
     const args = JSON.parse(line);

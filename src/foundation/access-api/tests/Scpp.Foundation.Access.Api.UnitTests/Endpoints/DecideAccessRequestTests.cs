@@ -5,7 +5,6 @@ using Scpp.Foundation.Access.Contracts;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Endpoints;
 
-/// <summary><c>PUT /access/requests/{id}/decision</c>: a manager approves or rejects a request.</summary>
 [TestClass]
 public sealed class DecideAccessRequestTests
 {

@@ -5,11 +5,7 @@ using Scpp.Foundation.Access.Api.Serialization;
 
 namespace Scpp.Foundation.Access.Api.Storage;
 
-/// <summary>
-/// Reads a Firestore REST document back into a request: the counterpart of <see cref="FirestoreAccessRequestDocument"/>, by
-/// hand because reflection-based serialization is not available in a Native AOT build. A document that does not have the
-/// shape this API writes is not trusted: it is reported as an unusable answer, not guessed at.
-/// </summary>
+/// <summary>By hand because reflection-based serialization is not available in a Native AOT build. A document that does not have the shape this API writes is not trusted: it is reported as an unusable answer, not guessed at.</summary>
 internal static class FirestoreAccessRequestReader
 {
     internal static StoredAccessRequest Read(JsonElement document)

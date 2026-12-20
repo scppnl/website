@@ -42,7 +42,6 @@ import { AccessDecisionForm, DecisionError, ReversalPrefill } from './access-dec
 import { AccessStatusBadge } from './access-status-badge';
 import { openedFromList } from './list-navigation';
 
-/** The details of one request, with the decision form while it is open, or the decision once made. */
 /** The longest a timer can wait; a period that ends later than this is not waited for. */
 const MAX_TIMER_MS = 2 ** 31 - 1;
 
@@ -299,21 +298,14 @@ const MAX_TIMER_MS = 2 ** 31 - 1;
 export class AccessRequestPanel {
   protected readonly categoryLabel = categoryLabel;
   readonly request = input.required<AccessRequest>();
-  /** The person's other open requests. */
   readonly siblings = input<readonly SeriesMember[]>([]);
   readonly overlaps = input<readonly AccessOverlap[]>([]);
-  /** The open request to continue with, if there is one. */
   readonly nextId = input<string | undefined>();
-  /** The admin is changing a decision that was already made. */
   readonly reconsidering = input(false);
-  /** The admin is taking back the decision that was just saved: the form starts on its opposite. */
   readonly reversal = input<ReversalPrefill | null>(null);
   readonly now = input.required<Date>();
-  /** The signed-in manager made this request, so somebody else has to decide it. */
   readonly own = input(false);
-  /** The decision is being sent. */
   readonly saving = input(false);
-  /** Why the last attempt to save failed. */
   readonly error = input<DecisionError | null>(null);
   /** The list may be out of date: nothing is saved until it was read again. */
   readonly blocked = input(false);
@@ -324,7 +316,6 @@ export class AccessRequestPanel {
   readonly decided = output<AccessDecisionDraft>();
   readonly reopen = output<void>();
   readonly cancelled = output<void>();
-  /** Asks for the access in Bold to be brought in line with the decision again. */
   readonly retryLockAccess = output<void>();
 
   protected readonly lockAccessContent = accessRequestsPage.lockAccess;
@@ -340,11 +331,9 @@ export class AccessRequestPanel {
   private readonly router = inject(Router);
   private readonly location = inject(Location);
 
-  /** The list without a request open; also the back link's address for a new tab. */
   protected readonly listUrl = ACCESS_REQUESTS_PATH;
   protected readonly link = accessRequestLink;
   protected readonly copyContent = accessRequestsPage.copyLink;
-  /** What copying the link to this request led to. Forgotten as soon as another request is opened. */
   protected readonly copyState = signal<'idle' | 'copied' | 'failed'>('idle');
   protected readonly copied = computed(() => this.copyState() === 'copied');
   protected readonly fromList = () => openedFromList(this.location);
@@ -376,7 +365,6 @@ export class AccessRequestPanel {
   protected readonly showLockAccess = computed(
     () => this.request().lockAccess !== undefined || this.lockAccessFailed(),
   );
-  /** Each requested lock with what is recorded for it; a lock without a record is shown as not set up yet. */
   protected readonly lockAccessRows = computed(() => {
     const rows = this.request().lockAccess ?? [];
     return this.request().locks.map((lock) => ({
@@ -423,7 +411,6 @@ export class AccessRequestPanel {
     });
   }
 
-  /** Puts the address of this request on the clipboard, to send to another manager. */
   protected async copyLink(): Promise<void> {
     const id = this.request().id;
     try {

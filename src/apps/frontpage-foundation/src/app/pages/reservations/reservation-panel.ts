@@ -41,7 +41,6 @@ import { ReservationKey } from './reservation-key';
 import { ReservationWebKey } from '../../reservations/reservation-web-key';
 import { ReservationStatusBadge } from './reservation-status-badge';
 
-/** The details of one reservation, what its status can become, and the history. The page does the saving. */
 @Component({
   selector: 'app-reservation-panel',
   imports: [ReactiveFormsModule, RouterLink, Icon, ReservationStatusBadge, ReservationKey],
@@ -276,7 +275,6 @@ import { ReservationStatusBadge } from './reservation-status-badge';
 export class ReservationPanel {
   readonly reservation = input.required<Reservation>();
   readonly saving = input(false);
-  /** The list could not be refreshed, so changes wait. */
   readonly blocked = input(false);
   /** The manager may also manage access requests, so a conflict links to the request. */
   readonly canOpenAccessRequests = input(false);
@@ -344,7 +342,6 @@ export class ReservationPanel {
     return statusLabel(status);
   }
 
-  /** Approving or completing takes the dayparts: worth a word before it is saved. */
   protected holdChange(status: ReservationStatus): boolean {
     return holdsDayparts(status) && !holdsDayparts(this.reservation().status);
   }

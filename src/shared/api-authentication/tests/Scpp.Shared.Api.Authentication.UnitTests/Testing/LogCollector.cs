@@ -3,7 +3,6 @@ using Microsoft.Extensions.Logging;
 
 namespace Scpp.Shared.Api.Authentication.UnitTests.Testing;
 
-/// <summary>Collects everything logged, as rendered text, so a test can check what was and was not written.</summary>
 internal sealed class LogCollector : ILoggerProvider, ILogger
 {
     private readonly ConcurrentQueue<string> lines = new();

@@ -23,7 +23,6 @@ describe('AccessTokenService', () => {
     };
   }
 
-  /** A token that lives for the given number of seconds from `now`. */
   const bare = (value: string, seconds = 300) => ({
     accessToken: value,
     expiresAt: new Date(now.getTime() + seconds * 1000).toISOString(),
@@ -61,7 +60,6 @@ describe('AccessTokenService', () => {
     expect(await result).toBe('first');
   });
 
-  /** A token the way the auth API makes one: three base64url parts, the middle one holding the claims. */
   const jwt = (claims: object) => {
     const part = (value: object) =>
       btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(value))))
