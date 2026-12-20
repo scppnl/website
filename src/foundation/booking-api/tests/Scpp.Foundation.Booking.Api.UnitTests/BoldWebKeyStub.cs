@@ -6,6 +6,7 @@ using System.Web;
 
 namespace Scpp.Foundation.Booking.Api.UnitTests;
 internal sealed record BoldStubShare(long Id, string? ExternalId, long ReceiverId, long? DeviceId, long? DeviceGroupId, string? WebKey, JsonObject Body);
+internal sealed record BoldStubUser(long Id, string? ExternalId, JsonObject Body);
 internal sealed record BoldStubCall(string Method, string Path, string Query, string? Body, string? Authorization);
 internal sealed class BoldWebKeyStub : HttpMessageHandler
 {
@@ -13,16 +14,17 @@ internal sealed class BoldWebKeyStub : HttpMessageHandler
     internal const long LargeFrontDoor = 162489;
     internal const long SmallFrontDoor = 162680;
     internal const long BothFrontDoors = 18913;
-    internal const long Receiver = 1202155;
     internal const string KeyId = "test-key-id";
     internal const string Secret = "test-key-secret";
     internal const string ApiKeyJson = $$"""{"key_id":"{{KeyId}}","secret":"{{Secret}}"}""";
 
     private readonly object gate = new();
     private readonly List<BoldStubShare> shares = [];
+    private readonly List<BoldStubUser> users = [];
     private readonly ConcurrentQueue<BoldStubCall> calls = new();
     private readonly Queue<(HttpStatusCode Status, string? Body)> createAnswers = new();
     private long nextShareId = 9000;
+    private long nextUserId = 5000;
     private int loseNextCreateAnswers;
 
     internal IReadOnlyList<BoldStubCall> Calls => [.. calls];
@@ -35,6 +37,30 @@ internal sealed class BoldWebKeyStub : HttpMessageHandler
             }
         }
     }
+    internal IReadOnlyList<BoldStubUser> Users
+    {
+        get {
+            lock (gate) {
+                return [.. users];
+            }
+        }
+    }
+
+    /// <summary>Answers a call with an error instead of doing it, as when Bold refuses one operation.</summary>
+    internal Func<BoldStubCall, HttpStatusCode?>? Refuse { get; set; }
+
+    /// <summary>When set, a list of users leaves out the external ids.</summary>
+    internal bool UsersOmitExternalIds { get; set; }
+
+    internal BoldStubUser AddUser(string? externalId)
+    {
+        lock (gate) {
+            var user = new BoldStubUser(nextUserId++, externalId, []);
+            users.Add(user);
+            return user;
+        }
+    }
+
     internal string LinkHost { get; set; } = "webkey-staging.boldsmartlock.com";
     internal bool OmitWebKey { get; set; }
     internal bool ListsOmitExternalIds { get; set; }
@@ -45,7 +71,7 @@ internal sealed class BoldWebKeyStub : HttpMessageHandler
     internal HttpStatusCode? Down { get; set; }
     internal HttpStatusCode? DeleteAnswer { get; set; }
     internal TimeSpan Latency { get; set; }
-    internal BoldStubShare AddShare(string? externalId, long receiverId = Receiver, long deviceId = LargeFrontDoor)
+    internal BoldStubShare AddShare(string? externalId, long receiverId, long deviceId = LargeFrontDoor)
     {
         lock (gate) {
             var id = nextShareId++;
@@ -88,6 +114,25 @@ internal sealed class BoldWebKeyStub : HttpMessageHandler
         }
 
         await Task.Delay(Latency, cancellationToken);
+        if (Refuse?.Invoke(call) is { } refused) {
+            return Status(refused);
+        }
+
+        if (call is { Method: "GET", Path: "/v2/users" }) {
+            return ListUsers(HttpUtility.ParseQueryString(call.Query));
+        }
+
+        if (call is { Method: "POST", Path: "/v2/users" }) {
+            return CreateUser(call.Body!);
+        }
+
+        if (call.Method == "DELETE" && call.Path.StartsWith("/v2/users/", StringComparison.Ordinal) &&
+            long.TryParse(call.Path["/v2/users/".Length..], out var userId)) {
+            lock (gate) {
+                return users.RemoveAll(user => user.Id == userId) == 0 ? Status(HttpStatusCode.NotFound) : Json("{}");
+            }
+        }
+
         if (call is { Method: "GET", Path: "/v2/shares" }) {
             return ListShares(HttpUtility.ParseQueryString(call.Query));
         }
@@ -110,12 +155,13 @@ internal sealed class BoldWebKeyStub : HttpMessageHandler
             return Status(HttpStatusCode.Forbidden);
         }
 
-        var receiver = long.Parse(query["userIds"]!);
+        var externalId = query["userExternalId"]!;
         var offset = int.Parse(query["offset"] ?? "0");
         var size = Math.Min(int.Parse(query["size"] ?? "100"), 100);
         List<BoldStubShare> found;
         lock (gate) {
-            found = [.. shares.Where(share => share.ReceiverId == receiver).Skip(offset).Take(size)];
+            var owners = users.Where(user => user.ExternalId == externalId).Select(user => user.Id).ToList();
+            found = [.. shares.Where(share => owners.Contains(share.ReceiverId)).Skip(offset).Take(size)];
         }
 
         var items = found.Select(share => {
@@ -157,6 +203,46 @@ internal sealed class BoldWebKeyStub : HttpMessageHandler
         if (body["schedule"] is { } schedule) {
             item["schedule"] = schedule.DeepClone();
         }
+    }
+
+    private HttpResponseMessage ListUsers(System.Collections.Specialized.NameValueCollection query)
+    {
+        if (query["organizationId"] != OrganizationId.ToString()) {
+            return Status(HttpStatusCode.Forbidden);
+        }
+
+        var externalId = query["externalId"];
+        List<BoldStubUser> found;
+        lock (gate) {
+            found = [.. users.Where(user => externalId is null || user.ExternalId == externalId)];
+        }
+
+        return Json(new JsonArray([.. found.Select(user => {
+            var item = new JsonObject { ["id"] = user.Id, ["firstName"] = user.Body["firstName"]?.GetValue<string>() };
+            if (user.ExternalId is not null && !UsersOmitExternalIds) {
+                item["externalId"] = user.ExternalId;
+            }
+
+            return item;
+        })]).ToJsonString());
+    }
+
+    /// <summary>Bold's answer carries an invitation and its token for a user, which the API must neither keep nor log.</summary>
+    private HttpResponseMessage CreateUser(string body)
+    {
+        var json = JsonNode.Parse(body)!.AsObject();
+        BoldStubUser user;
+        lock (gate) {
+            user = new BoldStubUser(nextUserId++, json["externalId"]?.GetValue<string>(), json);
+            users.Add(user);
+        }
+
+        return Json(new JsonObject
+        {
+            ["userId"] = user.Id,
+            ["invitation"] = new JsonObject { ["url"] = "https://invite-secret.boldsmartlock.com/token-secret", ["expiration"] = "2099-01-01T00:00:00Z", ["emailMatched"] = false },
+            ["token"] = "token-secret",
+        }.ToJsonString());
     }
 
     private HttpResponseMessage CreateShare(string body)

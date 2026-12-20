@@ -80,9 +80,9 @@ shows it as failed and a manager handles the rental by hand. See the
 | `local.booking_web_keys_enabled` | The switch, `false` in the repository. When `true`, `apis.tf` adds `local.booking_web_key_env` and the secret to the booking API. |
 
 The environment holds the Bold organization (`142540`), the front doors of the two buildings (`162489` large, `162680` small),
-the device group with both front doors (`18913`) and the Bold user every share goes to (`1202155`). Renters have no Bold
-account: Bold needs a user to receive each share, so all shares go to that one user and the renter gets only the link.
-Nobody should use that user for anything else. The production host of the links is not documented; the API accepts any
+and the device group with both front doors (`18913`). Renters have no Bold account: Bold needs a user to receive each share,
+so each reservation gets a temporary Bold user named after the renter (set to be removed by Bold automatically),
+and the renter gets only the link. The production host of the links is not documented; the API accepts any
 `https://*.boldsmartlock.com` link.
 
 ### Switching on
@@ -96,21 +96,25 @@ Deploy booking API 1.3.4 or later first (the API reads the settings only when th
    and a device group of two of them. Apply it. Use your own email address as the renter and dates in the near future (a
    reservation for the daypart you are in lets you open the link right away). Reservations: request, approve and complete
    one each for `groot`, `klein` and `beide`. For each, check:
-   - In the Bold portal there is one share for user `1202155` on the right device (the group for `beide`), starting and
-     ending at the hours of the dayparts in Dutch time, with an external id `scpp-booking:{reservation id}:{guid}`, and Bold
-     sent no mail to that user.
+   - In the Bold portal there is one temporary user with the renter's name (first name, then the rest as last name), the
+     remark `Reservering {reservation id}`, an external id `scpp-booking:{reservation id}:{guid}` and an auto-remove date, and
+     **Bold sent no invitation** (the user has no e-mail address or phone number).
+   - That user has one share on the right device (the group for `beide`), starting and ending at the hours of the dayparts
+     in Dutch time, with the same external id, and Bold sent no mail about it.
+   - Making these users does not run into the **organization's user limit**: check that the organization has the
+     `unlimitedUsers` permission, or that its plan has room for the users of the reservations of a week.
    - The mail arrives, with a link on a `boldsmartlock.com` host, and the reservation page (details) shows the same link
      and the mail as sent. The logs hold the reservation id and a status, never the link.
    - Outside the hours the link does not open the lock; inside them it does.
-   - **Delete:** cancel the reservation. The share is gone in the portal, and its link no longer works: opening it shows
+   - **Delete:** cancel the reservation. The share and the temporary user are gone in the portal, and the link no longer works: opening it shows
      that it is not valid, and `GET /v1/web-keys/{uuid}` in Bold's API (the uuid is the last part of the link) answers
      `404`. If the link still works after the share is deleted, do not switch the feature on: report it, as the
      decision on revoking rests on this.
    - **Edit:** complete another one, then edit its renter or dayparts: the old share is deleted before a new one is made, and
      the new link is mailed.
-   - **Failure:** temporarily set `Booking__WebKeys__Receiver` to a number that is not a user, complete a reservation, and
-     check that it completes but shows "Aanmaken mislukt" with a retry button and nothing mailed. Put the right number back and
-     use the button: the key is made and mailed.
+   - **Failure:** temporarily set `Booking__WebKeys__BothFrontDoors` to a number that is not a device group, complete a
+     reservation of `beide`, and check that it completes but shows "Aanmaken mislukt" with a retry button and nothing mailed.
+     Put the right number back and use the button: the existing user is reused, and the key is made and mailed.
 3. **Switch on for real.** Restore the real device ids (as in the repository above), keep `booking_web_keys_enabled = true`,
    merge and apply. Delete the test reservations in the Bold portal if any are left.
 
@@ -121,8 +125,9 @@ Reservations that were completed before the switch show no key (`missing`); a ma
 - A key that shows as failed (or revocation failed) is the manager's to handle: try again with the button, or arrange access
   in the Bold portal and revoke the share there. A mail that shows as needing review may or may not have arrived: ask the
   renter before sending it again.
-- A key whose revocation failed with no share id on record (an issue whose answer was lost) is looked up by its reference; when Bold
-  has no such share the revocation stays failed, which is for a manager to check in the Bold portal.
+- A key whose revocation failed with no share id on record (an issue whose answer was lost) is looked up through the user's
+  external id. When Bold has no user and no share under the reference nothing was ever made, and the key counts as revoked; a
+  lookup that cannot be answered stays failed, for a manager to check in the Bold portal.
 - A booking call answers within 30 seconds. A slow Bold shows as a failed key, never as a failed reservation.
 - Watch the booking API logs for `Bold call was not successful` (the request and Bold's answer, no key) and for
   `WebKey processing for reservation`.

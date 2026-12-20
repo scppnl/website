@@ -176,7 +176,8 @@ internal sealed class WebKeyWorkflow(
             return await FailureAsync(claimed, "expired");
         }
 
-        var request = new WebKeyRequest(reference, WebKeyAccess.Doors(claimed.Booking.Building), periods);
+        var booking = claimed.Booking;
+        var request = new WebKeyRequest(reference, WebKeyAccess.Doors(booking.Building), periods, booking.Renter.Name, booking.Id);
         var result = await RemoteAsync(token => provider!.IssueAsync(request, token));
         // The share can exist without a usable link: keep its id, so that revoking does not depend on finding it again.
         var withShare = claimed.Booking.WebKey! with { ProviderShareId = result?.ShareId ?? key.ProviderShareId };

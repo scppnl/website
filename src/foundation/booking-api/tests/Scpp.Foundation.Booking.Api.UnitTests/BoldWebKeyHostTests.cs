@@ -37,24 +37,28 @@ public sealed class BoldWebKeyHostTests
     }
 
     [TestMethod]
-    public async Task CancellingDeletesTheShareByItsStoredIdWithoutListing()
+    public async Task CancellingDeletesTheShareByItsStoredIdAndThenTheUser()
     {
         var bold = new BoldWebKeyStub();
         await using var api = await ManagementApi.StartAsync(bold: bold);
         await api.SeedAsync(Id, BookingStatus.Approved);
         using var completed = await api.SetStatusAsync(Id, "completed");
         var share = bold.Shares.Single();
+        Assert.AreEqual("Anne", bold.Users.Single().Body["firstName"]!.GetValue<string>());
+        var before = bold.Calls.Count;
 
         using var cancelled = await api.SetStatusAsync(Id, "cancelled");
 
         Assert.AreEqual("revoked", (await ManagementApi.DataAsync(cancelled)).GetProperty("webKey").GetProperty("status").GetString());
         Assert.IsEmpty(bold.Shares);
-        Assert.AreEqual($"/v2/shares/{share.Id}", bold.Calls[^1].Path);
-        Assert.IsFalse(bold.Calls.Any(call => call.Method == "GET"), "A known share id needs no lookup.");
+        Assert.IsEmpty(bold.Users);
+        var calls = bold.Calls.Skip(before).ToArray();
+        Assert.AreEqual($"/v2/shares/{share.Id}", calls[0].Path);
+        Assert.IsFalse(calls.Any(call => call is { Method: "GET", Path: "/v2/shares" }), "A known share id needs no lookup.");
     }
 
     [TestMethod]
-    public async Task WithoutAStoredShareIdAndNothingFoundTheRevocationIsLeftToAManager()
+    public async Task WithoutAStoredShareIdAndNothingUnderTheReferenceTheKeyCountsAsRevoked()
     {
         var bold = new BoldWebKeyStub();
         await using var api = await ManagementApi.StartAsync(bold: bold);
@@ -68,8 +72,41 @@ public sealed class BoldWebKeyHostTests
         using var cancelled = await api.SetStatusAsync(Id, "cancelled");
 
         Assert.AreEqual(HttpStatusCode.OK, cancelled.StatusCode);
-        Assert.AreEqual("revocation-failed", (await ManagementApi.DataAsync(cancelled)).GetProperty("webKey").GetProperty("status").GetString());
+        Assert.AreEqual("revoked", (await ManagementApi.DataAsync(cancelled)).GetProperty("webKey").GetProperty("status").GetString());
         Assert.IsFalse(bold.Calls.Any(call => call.Method == "DELETE"));
+    }
+
+    [TestMethod]
+    public async Task WithoutAStoredShareIdAndAnInconclusiveLookupTheRevocationIsLeftToAManager()
+    {
+        var bold = new BoldWebKeyStub { Refuse = call => call is { Method: "GET", Path: "/v2/shares" } ? HttpStatusCode.ServiceUnavailable : null };
+        await using var api = await ManagementApi.StartAsync(bold: bold);
+        var key = new Scpp.Foundation.Booking.Api.WebKeys.WebKeyRecord
+        {
+            DesiredReference = "scpp-booking:test", ProviderReference = "scpp-booking:test", Status = "ready",
+            Periods = [new(DateTimeOffset.Parse("2099-06-04T06:00:00Z"), DateTimeOffset.Parse("2099-06-04T10:00:00Z"))],
+        };
+        await api.SeedAsync(Id, BookingStatus.Completed, webKey: key);
+
+        using var cancelled = await api.SetStatusAsync(Id, "cancelled");
+
+        Assert.AreEqual("revocation-failed", (await ManagementApi.DataAsync(cancelled)).GetProperty("webKey").GetProperty("status").GetString());
+    }
+
+    [TestMethod]
+    public async Task TheRenterNameAndTheBookingGoToBoldAndNothingElseAboutTheRenter()
+    {
+        var bold = new BoldWebKeyStub();
+        await using var api = await ManagementApi.StartAsync(bold: bold);
+        await api.SeedAsync(Id, BookingStatus.Approved);
+
+        using var completed = await api.SetStatusAsync(Id, "completed");
+
+        var user = bold.Users.Single();
+        Assert.AreEqual($"Reservering {Id}", user.Body["remarks"]!.GetValue<string>());
+        Assert.AreEqual("de Vries", user.Body["lastName"]!.GetValue<string>());
+        Assert.DoesNotContain("anne@example.org", string.Join(' ', bold.Calls.Select(call => call.Body)));
+        Assert.DoesNotContain("Anne", api.Log.Text());
     }
 
     [TestMethod]

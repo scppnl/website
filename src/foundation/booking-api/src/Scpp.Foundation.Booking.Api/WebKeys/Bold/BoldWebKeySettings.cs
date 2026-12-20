@@ -4,10 +4,10 @@ namespace Scpp.Foundation.Booking.Api.WebKeys.Bold;
 
 /// <summary>A class, not a record, so that a stray log of it cannot print the key.</summary>
 internal sealed class BoldWebKeySettings(
-    long organizationId, long largeFrontDoor, long smallFrontDoor, long bothFrontDoors, long receiver, BoldCredentials credentials)
+    long organizationId, long largeFrontDoor, long smallFrontDoor, long bothFrontDoors, BoldCredentials credentials)
 {
     private const string ConfigurationError =
-        "Configure Booking:WebKeys:OrganizationId, LargeFrontDoor, SmallFrontDoor, BothFrontDoors and Receiver as positive whole numbers, " +
+        "Configure Booking:WebKeys:OrganizationId, LargeFrontDoor, SmallFrontDoor and BothFrontDoors as positive whole numbers, " +
         "and BOOKING_BOLD_API_KEY_JSON (key_id, secret).";
 
     internal long OrganizationId { get; } = organizationId;
@@ -17,9 +17,6 @@ internal sealed class BoldWebKeySettings(
     internal long SmallFrontDoor { get; } = smallFrontDoor;
 
     internal long BothFrontDoors { get; } = bothFrontDoors;
-
-    /// <summary>Renters have no Bold account: they get the link only.</summary>
-    internal long Receiver { get; } = receiver;
 
     internal BoldCredentials Credentials { get; } = credentials;
 
@@ -31,10 +28,9 @@ internal sealed class BoldWebKeySettings(
         var large = Positive(configuration["Booking:WebKeys:LargeFrontDoor"]);
         var small = Positive(configuration["Booking:WebKeys:SmallFrontDoor"]);
         var both = Positive(configuration["Booking:WebKeys:BothFrontDoors"]);
-        var receiver = Positive(configuration["Booking:WebKeys:Receiver"]);
-        return organizationId is null || large is null || small is null || both is null || receiver is null
+        return organizationId is null || large is null || small is null || both is null
             ? throw new InvalidOperationException(ConfigurationError)
-            : new(organizationId.Value, large.Value, small.Value, both.Value, receiver.Value, credentials);
+            : new(organizationId.Value, large.Value, small.Value, both.Value, credentials);
     }
 
     private static long? Positive(string? value) =>

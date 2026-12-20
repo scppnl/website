@@ -6,7 +6,7 @@ using Scpp.Foundation.Booking.Api.Serialization;
 
 namespace Scpp.Foundation.Booking.Api.WebKeys.Bold;
 
-/// <summary>It has no way to create a user.</summary>
+/// <summary>The one user it makes is the temporary user of a reservation: a name, and nothing to invite or notify.</summary>
 /// <remarks>
 /// A call that is not successful is logged once, where it is found: its method, URL (with the query), its request JSON and Bold's answer,
 /// never a header (so never the key). The body of a successful answer is never logged: a made share carries a WebKey that opens a door.
@@ -19,17 +19,59 @@ internal sealed class BoldClient(IHttpClientFactory clients, BoldWebKeySettings 
 
     private static readonly HttpRequestOptionsKey<string> RequestJson = new("Scpp.Bold.RequestJson");
 
-    /// <summary>Of any origin: the caller recognizes its own by external id.</summary>
-    internal async Task<IReadOnlyList<BoldShare>> ListSharesAsync(CancellationToken cancellationToken)
+    /// <summary>The shares of the user with this external id. Of any origin: the caller recognizes its own.</summary>
+    internal Task<IReadOnlyList<BoldShare>> ListSharesAsync(string userExternalId, CancellationToken cancellationToken) =>
+        ListAsync($"v2/shares?organizationId={settings.OrganizationId}&userExternalId={Uri.EscapeDataString(userExternalId)}",
+            BookingJsonContext.Default.BoldShareArray, cancellationToken);
+
+    /// <summary>
+    /// Bold's filter is Bold's: a user without an external id makes the answer something to guess from, so it is refused. A user
+    /// with another external id is not ours and is left out.
+    /// </summary>
+    internal async Task<IReadOnlyList<BoldUser>> FindUsersAsync(string externalId, CancellationToken cancellationToken)
     {
-        var path = $"v2/shares?organizationId={settings.OrganizationId}&userIds={settings.Receiver}";
-        var all = new List<BoldShare>();
+        var users = await ListAsync($"v2/users?organizationId={settings.OrganizationId}&externalId={Uri.EscapeDataString(externalId)}",
+            BookingJsonContext.Default.BoldUserArray, cancellationToken);
+        if (users.Any(user => user.ExternalId is null)) {
+            logger.LogWarning("Bold listed a user without an external id ({FailureCategory})", "invalid-response");
+            throw new BoldUnavailableException("invalid-response");
+        }
+
+        return [.. users.Where(user => user.ExternalId == externalId)];
+    }
+
+    /// <summary>The name is the one thing about a renter that goes to Bold, so the request is not logged with it.</summary>
+    internal async Task<long> CreateUserAsync(BoldCreateUserRequest user, CancellationToken cancellationToken)
+    {
+        var requestJson = JsonSerializer.Serialize(user, BookingJsonContext.Default.BoldCreateUserRequest);
+        var loggedJson = JsonSerializer.Serialize(new BoldCreateUserRequest
+        {
+            OrganizationId = user.OrganizationId, FirstName = "(not logged)", ExternalId = user.ExternalId, Remarks = user.Remarks,
+        }, BookingJsonContext.Default.BoldCreateUserRequest);
+        using var message = new HttpRequestMessage(HttpMethod.Post, "v2/users")
+        {
+            Content = new StringContent(requestJson, Encoding.UTF8, "application/json"),
+        };
+        message.Options.Set(RequestJson, loggedJson);
+        using var response = await SendAsync(message, cancellationToken);
+        EnsureSuccess(message, response, await ReadRefusalAsync(response, cancellationToken));
+        var created = await ReadAsync(message, response, BookingJsonContext.Default.BoldCreateUserResponse, cancellationToken);
+        return created is { UserId: > 0 } ? created.UserId : throw InvalidResponse(message, response);
+    }
+
+    /// <summary>One that is already gone counts as deleted.</summary>
+    internal Task DeleteUserAsync(long userId, CancellationToken cancellationToken) => DeleteAsync($"v2/users/{userId}", cancellationToken);
+
+    /// <summary>All pages of a list, 100 at a time.</summary>
+    private async Task<IReadOnlyList<T>> ListAsync<T>(string path, JsonTypeInfo<T[]> typeInfo, CancellationToken cancellationToken)
+    {
+        var all = new List<T>();
         for (var page = 0; page < MaxPages; page++) {
             using var message = new HttpRequestMessage(HttpMethod.Get, $"{path}&size={PageSize}&offset={page * PageSize}");
             using var response = await SendAsync(message, cancellationToken);
             EnsureSuccess(message, response, await ReadRefusalAsync(response, cancellationToken));
-            var items = await ReadAsync(message, response, BookingJsonContext.Default.BoldShareArray, cancellationToken);
-            // JSON can say `null` for the list or for an entry of it: neither is something to guess a share from.
+            var items = await ReadAsync(message, response, typeInfo, cancellationToken);
+            // JSON can say `null` for the list or for an entry of it: neither is something to guess from.
             if (items is null || items.Any(item => item is null)) {
                 throw InvalidResponse(message, response);
             }
@@ -59,7 +101,7 @@ internal sealed class BoldClient(IHttpClientFactory clients, BoldWebKeySettings 
         using var response = await SendAsync(message, cancellationToken);
         var refusal = await ReadRefusalAsync(response, cancellationToken);
         if (response.StatusCode == HttpStatusCode.Conflict && CodeOf(refusal) == DuplicateExternalId) {
-            // Expected after an answer that was lost: the share exists, and the caller takes it over.
+            // The caller looked first, so this is another request making the same share.
             Log(LogLevel.Information, message, (int)response.StatusCode, refusal, "duplicate");
             return null;
         }
@@ -69,9 +111,11 @@ internal sealed class BoldClient(IHttpClientFactory clients, BoldWebKeySettings 
         return created is { ShareId: > 0 } ? created : throw InvalidResponse(message, response);
     }
 
-    internal async Task DeleteShareAsync(long shareId, CancellationToken cancellationToken)
+    internal Task DeleteShareAsync(long shareId, CancellationToken cancellationToken) => DeleteAsync($"v2/shares/{shareId}", cancellationToken);
+
+    private async Task DeleteAsync(string path, CancellationToken cancellationToken)
     {
-        using var message = new HttpRequestMessage(HttpMethod.Delete, $"v2/shares/{shareId}");
+        using var message = new HttpRequestMessage(HttpMethod.Delete, path);
         using var response = await SendAsync(message, cancellationToken);
         var refusal = await ReadRefusalAsync(response, cancellationToken);
         if (response.StatusCode == HttpStatusCode.NotFound) {

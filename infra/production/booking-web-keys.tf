@@ -4,7 +4,6 @@ locals {
   booking_web_keys_enabled = false
 
   # LargeFrontDoor and SmallFrontDoor are the front door devices of the two buildings, BothFrontDoors the device group with both.
-  # Renters have no Bold account: every share goes to the Bold user Receiver, and the renter gets only the link.
   booking_web_key_env = {
     Booking__WebKeys__Enabled        = "true"
     Booking__WebKeys__KmsKey         = google_kms_crypto_key.booking_web_keys.id
@@ -12,7 +11,6 @@ locals {
     Booking__WebKeys__LargeFrontDoor = "162489"
     Booking__WebKeys__SmallFrontDoor = "162680"
     Booking__WebKeys__BothFrontDoors = "18913"
-    Booking__WebKeys__Receiver       = "1202155"
   }
   booking_web_key_secrets = {
     BOOKING_BOLD_API_KEY_JSON = google_secret_manager_secret.booking_bold_api_key.secret_id

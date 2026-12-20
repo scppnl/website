@@ -22,7 +22,6 @@ internal static class ManagementHost
         builder.Configuration["Booking:WebKeys:LargeFrontDoor"] = BoldWebKeyStub.LargeFrontDoor.ToString();
         builder.Configuration["Booking:WebKeys:SmallFrontDoor"] = BoldWebKeyStub.SmallFrontDoor.ToString();
         builder.Configuration["Booking:WebKeys:BothFrontDoors"] = BoldWebKeyStub.BothFrontDoors.ToString();
-        builder.Configuration["Booking:WebKeys:Receiver"] = BoldWebKeyStub.Receiver.ToString();
         builder.Configuration["BOOKING_BOLD_API_KEY_JSON"] = BoldWebKeyStub.ApiKeyJson;
     }
 

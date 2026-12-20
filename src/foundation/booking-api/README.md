@@ -351,24 +351,35 @@ The URL is encrypted with Cloud KMS before it is stored. Cancellation and undo h
 edit to the doors, dates, dayparts or renter revokes the old share before a replacement is issued. A failed or interrupted
 mail can have been accepted, so a manager reviews the email state before sending again.
 
-**Bold.** The provider (`WebKeys/Bold/`, a copy of the parts of the access API's client it needs) makes one share per
-reservation with `POST /v2/shares`: `createWebKey` true, no permissions, no notifications, `autoRemoveAfter` `WEEK`,
-`externalId` the key reference, the start and end as local Amsterdam date and time of the single unbroken period.
-Renters have no Bold account, so every share goes to the placeholder Bold user `Booking:WebKeys:Receiver` and the renter gets
-only the link. One building is a share on its front door device (`LargeFrontDoor` for `groot`, `SmallFrontDoor` for `klein`);
-both buildings are one share on the device group `BothFrontDoors`. A reservation with more than one period fails. If Bold
-answers `409 DuplicateShareExternalId` (an earlier answer was lost), the provider lists the receiver's shares
-(`GET /v2/shares`), matches on `externalId` and takes the share over only when it grants exactly what was asked: the same
-device or device group, the receiver, the four local date and time values (`08:00` and `08:00:00` are the same) and no
-schedule. Otherwise the key fails. The share id from the create answer (or the takeover) is kept on the key
-(`providerShareId`) until the revocation is confirmed. Revoking with an id is `DELETE /v2/shares/{id}`, where `404` counts as
-revoked. Without an id (an issue whose answer was lost) the share is looked up by `externalId`; if it is found it is deleted,
-and if it is not found the revocation is not confirmed (`revocation-failed`), because that cannot be told from a lookup that
-missed it: a manager checks Bold. Any link must be https on `boldsmartlock.com` or a subdomain. Failed calls are logged once with the request and
-Bold's answer; the key, the link and the body of a success are never logged.
+**Bold.** The provider (`WebKeys/Bold/`, a copy of the parts of the access API's client it needs) gives each reservation a
+temporary Bold user and one share for it. Renters have no Bold account, so the user is made for the reservation:
+`POST /v2/users` with the renter's name (first name before the first space, the rest as last name, so "Jan de Vries" is "Jan"
+and "de Vries"; one word is a first name only; control characters removed, each part cut to 100 characters), `externalId` the
+key reference, `remarks` `Reservering {booking id}` and `autoRemoveAfter` `WEEK`. It has no e-mail address, phone number or
+invitation, so Bold has nobody to invite or notify, and it is not a super user. Only the name goes to Bold, and the name is
+not logged (a failed call logs its request with the name left out). The share is `POST /v2/shares` for that user:
+`createWebKey` true, no permissions, no notifications, `autoRemoveAfter` `WEEK`, `externalId` the key reference, the start
+and end as local Amsterdam date and time of the single unbroken period. One building is a share on its front door device
+(`LargeFrontDoor` for `groot`, `SmallFrontDoor` for `klein`); both buildings are one share on the device group
+`BothFrontDoors`. A reservation with more than one period fails.
 
-Configuration: `Booking:WebKeys:Enabled`, `OrganizationId`, `LargeFrontDoor`, `SmallFrontDoor`, `BothFrontDoors`,
-`Receiver` (positive whole numbers), `KmsKey` (a CryptoKey resource name,
+Each step looks before it creates, so a retry after a lost answer does not make a second user or share: `GET /v2/users?externalId=`
+finds the user (one user is reused, none is created, a listed user without an `externalId` or more than one is a failure),
+and `GET /v2/shares?userExternalId=` lists its shares. No share: it is made. Exactly one: it is taken over only when it grants
+exactly what was asked, the same device or device group, that user as receiver, the four local date and time values (`08:00`
+and `08:00:00` are the same) and no schedule. Anything else fails the key. The share id is kept on the key
+(`providerShareId`) until the revocation is confirmed.
+
+Revoking deletes the share by its stored id (`DELETE /v2/shares/{id}`, where `404` counts as gone) or, without an id, the share
+found through `userExternalId`, and then the user found by its reference (`DELETE /v2/users/{id}`). It counts as revoked when
+the share is deleted or gone, or when no user and no share exist under the reference (nothing was ever made). Once the share is
+gone a user that cannot be deleted is only logged, because the access is already gone and Bold removes the user later. Any
+other failure or inconclusive answer is `revocation-failed`. Any link must be https on `boldsmartlock.com` or a subdomain.
+Failed calls are logged once with the request and Bold's answer; the key, the link, the invitation and the body of a success
+are never logged.
+
+Configuration: `Booking:WebKeys:Enabled`, `OrganizationId`, `LargeFrontDoor`, `SmallFrontDoor` and `BothFrontDoors`
+(positive whole numbers), `KmsKey` (a CryptoKey resource name,
 `projects/{project}/locations/{location}/keyRings/{ring}/cryptoKeys/{key}`) and the secret `BOOKING_BOLD_API_KEY_JSON`
 (`{"key_id", "secret"}`). The Bold provider is registered only when WebKeys are enabled; then the host does not start when a
 setting, the KMS key or the API key is missing or malformed, and the error never names the API key. See the [infrastructure guide](../../../infra/README.md#booking-webkeys) for

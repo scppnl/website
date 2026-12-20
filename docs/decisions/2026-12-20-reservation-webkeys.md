@@ -13,9 +13,9 @@ There is no scheduled recovery job. Remove the `booking-web-keys` Cloud Run job,
 
 ## 2. Renters have no Bold account
 
-Renters are not Bold users. Bold requires a user to receive each share, so the share goes to a Bold user the foundation
-owns, and the renter gets only the WebKey link: one placeholder user receives every reservation's share
-(Bold user `1202155`).
+Renters are not Bold users, and Bold requires a user to receive each share. Each reservation therefore gets a temporary Bold
+user, named after the renter, which Bold removes by itself, and the share goes to that user. The user has only a name: no
+e-mail address, phone number or invitation. The renter gets only the WebKey link.
 
 ## 3. No gaps between dayparts
 

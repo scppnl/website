@@ -11,9 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A Bold provider for reservation WebKeys. A reservation of one building is one Bold share with a WebKey link on that
   building's front door, a reservation of both buildings one share on the device group with both front doors. Renters have no
-  Bold account: every share goes to one placeholder Bold user and the renter gets only the link. It is registered only with
-  `Booking__WebKeys__Enabled=true`, which then also needs `Booking__WebKeys__OrganizationId`, `LargeFrontDoor`,
-  `SmallFrontDoor`, `BothFrontDoors` and `Receiver`, and the secret `BOOKING_BOLD_API_KEY_JSON`.
+  Bold account: each reservation gets a temporary Bold user, named after the renter, which Bold removes by itself, and the share
+  goes to that user. Only the name goes to Bold (no e-mail address, phone number or invitation), and the renter gets only the
+  link. It is registered only with `Booking__WebKeys__Enabled=true`, which then also needs `Booking__WebKeys__KmsKey`,
+  `OrganizationId`, `LargeFrontDoor`, `SmallFrontDoor` and `BothFrontDoors`, and the secret `BOOKING_BOLD_API_KEY_JSON`.
 - A budget for the WebKey work: a booking call answers within 30 seconds, the key work must be done after 20 seconds and the
   renter mail starts only with 6 seconds left; the mail otherwise stays `pending`.
 
@@ -26,11 +27,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The dayparts of a reservation must be consecutive. `ochtend` and `avond` without `middag` is `400` on `dayparts`, on the
   public form, when a manager adds a reservation and on an edit. Stored reservations with a gap are unchanged.
 
-- The Bold share id is kept on the key (`providerShareId`) and revoking deletes that share. A share without a stored id is
-  looked up by external id; one that is not found is not confirmed revoked and the key becomes `revocation-failed` for a
-  manager, instead of counting as revoked.
-- A share recovered after a lost answer is taken over only when its device or device group, receiver, four date and time
-  values and (empty) schedule are exactly what was asked; otherwise the key fails.
+- The Bold share id is kept on the key (`providerShareId`) and revoking deletes that share, and then the temporary user. A
+  share without a stored id is found through the user's external id. When nothing exists under the reference, nothing was
+  ever made and the key counts as revoked; an inconclusive lookup is `revocation-failed` for a manager. Once the share is gone, a
+  user that cannot be deleted is only logged, because Bold removes it later.
+- An issue looks before it creates: it reuses the user under the reference, and takes over the one share under it only when its
+  device or device group, receiver (that user), four date and time values and (empty) schedule are exactly what was asked;
+  two shares, or one that differs, fail the key.
 - The last 8 seconds of the 30 second call are a reserve: the mail must be done before it, saves after the work are bounded
   by the time left, and the access-conflict check of the answer reports "not checked" when it does not fit, so the call
   answers `200` in time instead of ending in a gateway timeout after the change was saved.

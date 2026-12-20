@@ -11,7 +11,7 @@ public sealed class BoldWebKeySettingsTests
     private static readonly string[] Keys =
     [
         "Booking:WebKeys:OrganizationId", "Booking:WebKeys:LargeFrontDoor", "Booking:WebKeys:SmallFrontDoor",
-        "Booking:WebKeys:BothFrontDoors", "Booking:WebKeys:Receiver", "BOOKING_BOLD_API_KEY_JSON",
+        "Booking:WebKeys:BothFrontDoors", "BOOKING_BOLD_API_KEY_JSON",
     ];
 
     private static Dictionary<string, string?> Complete() => new()
@@ -20,7 +20,6 @@ public sealed class BoldWebKeySettingsTests
         ["Booking:WebKeys:LargeFrontDoor"] = "162489",
         ["Booking:WebKeys:SmallFrontDoor"] = "162680",
         ["Booking:WebKeys:BothFrontDoors"] = "18913",
-        ["Booking:WebKeys:Receiver"] = "1202155",
         ["BOOKING_BOLD_API_KEY_JSON"] = BoldWebKeyStub.ApiKeyJson,
     };
 
@@ -35,7 +34,6 @@ public sealed class BoldWebKeySettingsTests
         Assert.AreEqual(162489, settings.LargeFrontDoor);
         Assert.AreEqual(162680, settings.SmallFrontDoor);
         Assert.AreEqual(18913, settings.BothFrontDoors);
-        Assert.AreEqual(1202155, settings.Receiver);
     }
 
     [TestMethod]
@@ -67,7 +65,6 @@ public sealed class BoldWebKeySettingsTests
 
     [TestMethod]
     [DataRow("OrganizationId")]
-    [DataRow("Receiver")]
     [DataRow("BothFrontDoors")]
     public void TheHostDoesNotStartWithWebKeysEnabledAndASettingMissing(string setting)
     {
@@ -115,6 +112,17 @@ public sealed class BoldWebKeySettingsTests
             ManagementHost.ConfigureWebKeys(builder);
             builder.Configuration["BOOKING_BOLD_API_KEY_JSON"] = null;
         }));
+    }
+
+    [TestMethod]
+    public async Task ASettingThatIsNoLongerUsedIsIgnored()
+    {
+        var values = Complete();
+        values["Booking:WebKeys:Receiver"] = "1202155";
+
+        Assert.AreEqual(162489, BoldWebKeySettings.Load(Configuration(values)).LargeFrontDoor);
+        await using var api = await ManagementApi.StartAsync(bold: new BoldWebKeyStub());
+        Assert.IsNull(api.Services.GetRequiredService<IConfiguration>()["Booking:WebKeys:Receiver"]);
     }
 
     [TestMethod]
