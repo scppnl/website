@@ -3,6 +3,46 @@ import { describe, expect, it, vi } from 'vitest';
 import { ReservationKey } from './reservation-key';
 
 describe('ReservationKey', () => {
+  const periods = [{ start: '2099-06-04T06:00:00Z', end: '2099-06-04T15:00:00Z' }];
+
+  it('offers to mail a link that was not mailed yet', () => {
+    const fixture = TestBed.createComponent(ReservationKey);
+    fixture.componentRef.setInput('key', {
+      status: 'ready',
+      emailStatus: 'pending',
+      doors: ['large-front-door'],
+      periods,
+      url: 'https://keys.example.org/reservation',
+    });
+    fixture.componentRef.setInput('renterEmail', 'renter@example.org');
+    const requested = vi.fn();
+    fixture.componentInstance.requested.subscribe(requested);
+    fixture.detectChanges();
+
+    const section = fixture.nativeElement as HTMLElement;
+    expect(section.textContent).toContain('De link is nog niet gemaild naar renter@example.org.');
+    const button = Array.from(section.querySelectorAll('button')).find((item) =>
+      item.textContent?.includes('Link mailen'),
+    );
+    button?.click();
+    expect(requested).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it('leaves a failed key to the manager, who can try again', () => {
+    const fixture = TestBed.createComponent(ReservationKey);
+    fixture.componentRef.setInput('key', { status: 'failed', emailStatus: 'pending' });
+    fixture.componentRef.setInput('renterEmail', 'renter@example.org');
+    const requested = vi.fn();
+    fixture.componentInstance.requested.subscribe(requested);
+    fixture.detectChanges();
+
+    const section = fixture.nativeElement as HTMLElement;
+    expect(section.querySelector('.key-status')?.textContent).toContain('Aanmaken mislukt');
+    expect(section.textContent).toContain('regel de toegang voor deze huur zelf in Bold');
+    section.querySelector<HTMLButtonElement>('button')?.click();
+    expect(requested).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
   it('lists both doors with one copyable URL', async () => {
     const fixture = TestBed.createComponent(ReservationKey);
     const url = 'https://keys.example.org/reservation';

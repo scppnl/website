@@ -300,6 +300,26 @@ describe('Booking', () => {
     expect(submit).not.toHaveBeenCalled();
   });
 
+  it('refuses dagdelen with a gap between them, and accepts them once they join up', async () => {
+    const { element, fixture, fillValidForm, toggleDaypart, submitForm } = await setup();
+    fillValidForm();
+    toggleDaypart(1);
+    toggleDaypart(2);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(element.querySelector('.dayparts .error')?.textContent).toContain(
+      'Kies dagdelen die op elkaar aansluiten',
+    );
+    await submitForm();
+    expect(submit).not.toHaveBeenCalled();
+
+    toggleDaypart(1);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(element.querySelector('.dayparts .error')).toBeNull();
+  });
+
   it('rejects a date in the past', async () => {
     const { element, fillValidForm, setValue, submitForm } = await setup();
     fillValidForm();

@@ -39,6 +39,9 @@ import { ReservationWebKey, webKeyLabels } from '../../reservations/reservation-
           @case ('sent') {
             <p class="hint">Link gemaild naar {{ renterEmail() }}.</p>
           }
+          @case ('pending') {
+            <p class="hint">De link is nog niet gemaild naar {{ renterEmail() }}.</p>
+          }
           @case ('review') {
             <p class="hint" role="status">Niet bevestigd of de e-mail is verstuurd. Controleer dit voordat je de link opnieuw verstuurt naar {{ renterEmail() }}.</p>
           }
@@ -50,9 +53,16 @@ import { ReservationWebKey, webKeyLabels } from '../../reservations/reservation-
           <button type="button" class="btn btn--outline" [disabled]="disabled()" (click)="requested.emit(true)">
             Link opnieuw mailen
           </button>
+        } @else if (key().emailStatus === 'pending') {
+          <button type="button" class="btn btn--outline" [disabled]="disabled()" (click)="requested.emit(true)">
+            Link mailen
+          </button>
         }
       }
       @if (retryLabel(); as action) {
+        @if (key().status === 'failed') {
+          <p class="hint">De sleutel kon niet worden aangemaakt. Probeer het opnieuw, of regel de toegang voor deze huur zelf in Bold.</p>
+        }
         @if (key().status === 'missing') {
           <p class="hint">Na het aanmaken wordt de link gemaild naar {{ renterEmail() }}.</p>
         }
@@ -79,7 +89,6 @@ export class ReservationKey {
       case 'missing':
         return 'Sleutel aanmaken';
       case 'failed':
-      case 'review':
         return 'Opnieuw proberen';
       case 'revocation-failed':
         return 'Intrekken opnieuw proberen';

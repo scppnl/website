@@ -46,8 +46,9 @@ export function quote(
 }
 
 /**
- * The chosen dagdelen as time ranges. Neighbouring dagdelen join up:
- * ochtend + middag is `08:00 – 17:00`, ochtend + avond is `08:00 – 12:00 en 17:00 – 22:00`.
+ * The chosen dagdelen as time ranges. Neighbouring dagdelen join up: ochtend + middag is `08:00 – 17:00`.
+ * A rental cannot be made with a gap (see `hasDaypartGap`), but a reservation stored before that rule can have one:
+ * ochtend + avond is then `08:00 – 12:00 en 17:00 – 22:00`.
  */
 export function daypartRanges(selected: readonly DaypartId[]): string {
   const ranges: { from: string; to: string }[] = [];

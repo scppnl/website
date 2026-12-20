@@ -28,6 +28,7 @@ import {
 } from '../../booking/booking-request';
 import { BookingSlotUnavailableError, BookingSubmissionConflictError } from '../../booking/booking-errors';
 import { BookingRequestService } from '../../booking/booking-request.service';
+import { hasDaypartGap } from '../../booking/dayparts';
 import { newSubmissionId } from '../../booking/submission-id';
 import { BOOKING_TURNSTILE_SITE_KEY } from '../../booking/booking-turnstile';
 import { TurnstileWidget } from '../../contact/turnstile-widget';
@@ -61,10 +62,16 @@ type RequestDetails = Omit<BookingRequest, 'submissionId'>;
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** The price is per day, but the dagdelen decide what is free, so at least one has to be chosen. */
+/**
+ * The price is per day, but the dagdelen decide what is free, so at least one has to be chosen. They have to be consecutive: a
+ * rental is one unbroken stretch of time.
+ */
 function atLeastOneDaypart(group: AbstractControl): ValidationErrors | null {
-  const chosen = Object.values(group.value as Record<string, boolean>).some(Boolean);
-  return chosen ? null : { noDaypart: true };
+  const value = group.value as Record<string, boolean>;
+  if (!Object.values(value).some(Boolean)) {
+    return { noDaypart: true };
+  }
+  return hasDaypartGap(value) ? { daypartGap: true } : null;
 }
 
 @Component({
@@ -226,7 +233,15 @@ export class Booking {
   }
 
   protected showDaypartsError(): boolean {
-    return this.submitted() && this.noDaypart();
+    return this.daypartGap() || (this.submitted() && this.noDaypart());
+  }
+
+  protected daypartsError(): string {
+    return this.daypartGap() ? this.content.daypartsGapError : this.content.daypartsError;
+  }
+
+  private daypartGap(): boolean {
+    return hasDaypartGap(this.value().dayparts);
   }
 
   protected isTaken(id: DaypartId): boolean {

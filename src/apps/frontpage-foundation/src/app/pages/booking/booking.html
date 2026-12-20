@@ -143,7 +143,7 @@
             <p class="error" role="status">{{ content.daypartsTakenNotice }}</p>
           }
           @if (showDaypartsError()) {
-            <p class="error">{{ content.daypartsError }}</p>
+            <p class="error">{{ daypartsError() }}</p>
           } @else if (daypartSummary()) {
             <p class="dayparts__summary">
               <app-icon name="clock" [size]="18" />

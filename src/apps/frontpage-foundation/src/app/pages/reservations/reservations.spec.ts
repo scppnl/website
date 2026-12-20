@@ -807,6 +807,18 @@ describe('foundation /beheer/reserveringen page', () => {
       expect($('app-reservation-form')).toBeNull();
     });
 
+    it('refuses dagdelen with a gap between them', async () => {
+      await render();
+      await startEdit();
+
+      await tick('.dayparts label:nth-child(2) input', false);
+      await tick('.dayparts label:nth-child(3) input', true);
+      await submit();
+
+      expect(service.editCalls).toEqual([]);
+      expect(text($('app-reservation-form'))).toContain('Kies dagdelen die op elkaar aansluiten');
+    });
+
     it('checks the input before sending anything', async () => {
       await render();
       await startEdit();
