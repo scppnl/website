@@ -129,7 +129,23 @@ public sealed class BoldWebKeyHostTests
 
         Assert.AreEqual("revoked", (await ManagementApi.DataAsync(cancelled)).GetProperty("webKey").GetProperty("status").GetString());
         Assert.IsEmpty(bold.Shares);
-        Assert.IsEmpty(bold.Users);
+        Assert.HasCount(1, bold.Users);
+    }
+
+    [TestMethod]
+    public async Task CancellingKeepsAUserThatSomeoneLinkedToAnAccountButDeletesTheShare()
+    {
+        var bold = new BoldWebKeyStub();
+        await using var api = await ManagementApi.StartAsync(bold: bold);
+        await api.SeedAsync(Id, BookingStatus.Approved);
+        using var completed = await api.SetStatusAsync(Id, "completed");
+        bold.Users.Single().Body["account"] = JsonNode.Parse("""{"id":5}""");
+
+        using var cancelled = await api.SetStatusAsync(Id, "cancelled");
+
+        Assert.AreEqual("revoked", (await ManagementApi.DataAsync(cancelled)).GetProperty("webKey").GetProperty("status").GetString());
+        Assert.IsEmpty(bold.Shares);
+        Assert.HasCount(1, bold.Users);
     }
 
     [TestMethod]

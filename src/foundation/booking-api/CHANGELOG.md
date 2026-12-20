@@ -42,6 +42,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the receiver, then the share. A share whose answer is lost is found through the saved user, also when the user's external id
   was changed in Bold, and a retry uses the saved user as it is. Users are deleted by the saved id, or by the reference only
   when it finds exactly one user, and a share is only taken to be absent when the lookup was exact.
+- A user is deleted on revoking only while it is still the temporary user of the reservation (fetched first when its id was
+  saved); a user that someone linked to an account, e-mail address or phone number is left alone and the share is still deleted.
 - A user found under the reference is reused only while it is still the temporary user: the reservation's remarks, and no linked
   account, e-mail address, phone number or super user. Otherwise the key fails and no share or user is made.
 - The user's `autoRemoveAfter` covers the end of the rental: `WEEK` up to 7 days away, `MONTH` up to 28 days, otherwise `YEAR`.

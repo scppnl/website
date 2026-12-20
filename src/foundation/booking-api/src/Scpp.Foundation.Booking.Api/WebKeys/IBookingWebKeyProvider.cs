@@ -19,9 +19,10 @@ internal interface IBookingWebKeyProvider
     /// <summary>
     /// With the share id of the issue, that share is revoked and already gone counts as revoked. Without it the share is looked up,
     /// through the saved receiver when there is one; one that is not found counts as revoked only when that lookup was exact, which
-    /// is when the receiver is known or when nothing exists under the reference at all.
+    /// is when the receiver is known or when nothing exists under the reference at all. The receiver is deleted only while it is still
+    /// the one that was made for this reservation, so a person's account that someone linked to it is never removed.
     /// </summary>
-    Task<bool> RevokeAsync(string reference, long? shareId, long? receiverId, CancellationToken cancellationToken);
+    Task<bool> RevokeAsync(string reference, string bookingId, long? shareId, long? receiverId, CancellationToken cancellationToken);
 
     bool IsWebKeyUrl(Uri url);
 }

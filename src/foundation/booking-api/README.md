@@ -381,7 +381,10 @@ values (`08:00` and `08:00:00` are the same) and no schedule. Anything else fail
 
 Revoking deletes the share by its stored id (`DELETE /v2/shares/{id}`, where `404` counts as gone) or, without an id, the share
 found through the saved user (`userIds`) or, with no saved user, through `userExternalId`. Then the user is deleted: the saved
-one (`404` counts as gone), or the one the reference finds when it finds exactly one; with several none is deleted. It counts as
+one (fetched first with `GET /v2/users/{id}`; `404` counts as gone), or the one the reference finds when it finds exactly one; with
+several none is deleted. A user is deleted only while it is still the temporary user of the reservation (the same check as for
+reuse), so a user that someone linked to a person's account, e-mail address or phone number is left alone, with `mismatch` logged,
+and the share deletion decides. It counts as
 revoked when the share is deleted or gone, when the lookup through the saved user finds none, or when no user exists under the
 reference (nothing was ever made). Several users under the reference with no saved user and no share found is not revoked.
 Once the share is gone a user that cannot be deleted is only logged, because the access is already gone and Bold removes the

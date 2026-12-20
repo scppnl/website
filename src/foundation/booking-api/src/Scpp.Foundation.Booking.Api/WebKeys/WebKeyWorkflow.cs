@@ -153,7 +153,7 @@ internal sealed class WebKeyWorkflow(
             return await CurrentAsync(stored);
         }
 
-        if (!await RemoteAsync(token => provider!.RevokeAsync(key.ProviderReference!, key.ProviderShareId, key.ProviderUserId, token))) {
+        if (!await RemoteAsync(token => provider!.RevokeAsync(key.ProviderReference!, stored.Booking.Id, key.ProviderShareId, key.ProviderUserId, token))) {
             return await FailureAsync(claimed, "revocation-failed");
         }
 

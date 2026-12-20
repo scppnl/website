@@ -13,6 +13,7 @@ namespace Scpp.Foundation.Booking.Api.Serialization;
 [JsonSerializable(typeof(BoldCredentials))]
 [JsonSerializable(typeof(BoldShare[]))]
 [JsonSerializable(typeof(BoldError))]
+[JsonSerializable(typeof(BoldUser))]
 [JsonSerializable(typeof(BoldUser[]))]
 [JsonSerializable(typeof(BoldCreateUserRequest))]
 [JsonSerializable(typeof(BoldCreateUserResponse))]

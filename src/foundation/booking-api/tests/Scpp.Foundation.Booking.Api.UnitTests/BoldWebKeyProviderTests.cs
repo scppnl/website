@@ -206,8 +206,8 @@ public sealed class BoldWebKeyProviderTests
         Assert.IsNull((await Issue(harness, Request())).Url);
         Assert.IsEmpty(harness.Bold.Shares);
 
-        Assert.IsFalse(await harness.Provider.RevokeAsync(Reference, null, null, CancellationToken.None), "Nothing can be told to be absent.");
-        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, 424242, null, CancellationToken.None), "The share by its id decides.");
+        Assert.IsFalse(await harness.Provider.RevokeAsync(Reference, BookingId, null, null, CancellationToken.None), "Nothing can be told to be absent.");
+        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, BookingId, 424242, null, CancellationToken.None), "The share by its id decides.");
         Assert.HasCount(2, harness.Bold.Users);
         StringAssert.Contains(harness.Log.Text, "ambiguous");
         Assert.IsFalse(harness.Bold.Calls.Any(call => call.Method == "DELETE" && call.Path.StartsWith("/v2/users/", StringComparison.Ordinal)));
@@ -221,7 +221,7 @@ public sealed class BoldWebKeyProviderTests
         harness.Bold.AddTemporaryUser(Reference, BookingId);
         harness.Bold.AddShare(Reference, first.Id);
 
-        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, null, null, CancellationToken.None));
+        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, BookingId, null, null, CancellationToken.None));
 
         Assert.IsEmpty(harness.Bold.Shares);
         Assert.HasCount(2, harness.Bold.Users);
@@ -234,7 +234,7 @@ public sealed class BoldWebKeyProviderTests
         var ours = harness.Bold.AddTemporaryUser(Reference, BookingId);
         harness.Bold.AddTemporaryUser(Reference, BookingId);
 
-        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, null, ours.Id, CancellationToken.None));
+        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, BookingId, null, ours.Id, CancellationToken.None));
 
         Assert.AreEqual(1, harness.Bold.Users.Count);
         Assert.AreNotEqual(ours.Id, harness.Bold.Users.Single().Id);
@@ -250,10 +250,10 @@ public sealed class BoldWebKeyProviderTests
         Assert.IsNull((await harness.Provider.IssueAsync(request, receiver!.Value, CancellationToken.None)).Url);
         harness.Bold.RenameUser(receiver.Value, "changed-in-the-portal");
 
-        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, null, receiver, CancellationToken.None));
+        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, BookingId, null, receiver, CancellationToken.None));
 
         Assert.IsEmpty(harness.Bold.Shares);
-        Assert.IsEmpty(harness.Bold.Users);
+        Assert.HasCount(1, harness.Bold.Users, "A user whose external id was changed is no longer known to be ours: Bold removes it by itself.");
     }
 
     [TestMethod]
@@ -465,13 +465,13 @@ public sealed class BoldWebKeyProviderTests
         var unreachable = Start();
         unreachable.Bold.Unreachable = true;
         Assert.IsNull((await Issue(unreachable, Request())).Url);
-        Assert.IsFalse(await unreachable.Provider.RevokeAsync(Reference, null, null, CancellationToken.None));
+        Assert.IsFalse(await unreachable.Provider.RevokeAsync(Reference, BookingId, null, null, CancellationToken.None));
 
         var slow = Start();
         slow.Bold.Latency = TimeSpan.FromSeconds(30);
         using var timeout = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
         Assert.IsNull((await Issue(slow, Request(), timeout.Token)).Url);
-        Assert.IsFalse(await slow.Provider.RevokeAsync(Reference, null, null, timeout.Token));
+        Assert.IsFalse(await slow.Provider.RevokeAsync(Reference, BookingId, null, null, timeout.Token));
     }
 
     [TestMethod]
@@ -520,7 +520,7 @@ public sealed class BoldWebKeyProviderTests
         await Issue(harness, Request(reference: "other"));
         var before = harness.Bold.Calls.Count;
 
-        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, issued.ShareId, null, CancellationToken.None));
+        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, BookingId, issued.ShareId, null, CancellationToken.None));
 
         CollectionAssert.AreEqual(new[] { "other" }, harness.Bold.Shares.Select(share => share.ExternalId).ToArray());
         CollectionAssert.AreEqual(new[] { "other" }, harness.Bold.Users.Select(user => user.ExternalId).ToArray());
@@ -539,7 +539,7 @@ public sealed class BoldWebKeyProviderTests
         await Issue(harness, Request(reference: "other"));
         var before = harness.Bold.Calls.Count;
 
-        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, null, null, CancellationToken.None));
+        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, BookingId, null, null, CancellationToken.None));
 
         CollectionAssert.AreEqual(new[] { "other" }, harness.Bold.Shares.Select(share => share.ExternalId).ToArray());
         CollectionAssert.AreEqual(new[] { "other" }, harness.Bold.Users.Select(user => user.ExternalId).ToArray());
@@ -554,7 +554,7 @@ public sealed class BoldWebKeyProviderTests
         var harness = Start();
         await Issue(harness, Request(reference: "other"));
 
-        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, null, null, CancellationToken.None));
+        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, BookingId, null, null, CancellationToken.None));
 
         Assert.HasCount(1, harness.Bold.Shares);
         Assert.HasCount(1, harness.Bold.Users);
@@ -565,9 +565,9 @@ public sealed class BoldWebKeyProviderTests
     public async Task AUserWithoutAShareIsDeletedAndCountsAsRevoked()
     {
         var harness = Start();
-        harness.Bold.AddUser(Reference);
+        harness.Bold.AddTemporaryUser(Reference, BookingId);
 
-        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, null, null, CancellationToken.None));
+        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, BookingId, null, null, CancellationToken.None));
 
         Assert.IsEmpty(harness.Bold.Users);
     }
@@ -576,13 +576,50 @@ public sealed class BoldWebKeyProviderTests
     public async Task ARevokedShareIdThatIsAlreadyGoneCountsAsRevoked()
     {
         var harness = Start();
-        var user = harness.Bold.AddUser(Reference);
+        var user = harness.Bold.AddTemporaryUser(Reference, BookingId);
 
-        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, 424242, null, CancellationToken.None));
+        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, BookingId, 424242, null, CancellationToken.None));
 
         Assert.IsEmpty(harness.Bold.Users);
         Assert.AreEqual("DELETE", harness.Bold.Calls[0].Method);
         Assert.IsNotNull(user);
+    }
+
+    [TestMethod]
+    [DataRow("account", """{"id":5}""", DisplayName = "A linked account")]
+    [DataRow("emailAddress", "anne@example.org", DisplayName = "An e-mail address")]
+    [DataRow("phoneNumber", "+31612345678", DisplayName = "A phone number")]
+    [DataRow("superUser", "true", DisplayName = "A super user")]
+    [DataRow("remarks", "Iets anders", DisplayName = "Other remarks")]
+    public async Task AUserThatIsNoLongerTheTemporaryUserIsNotDeletedButTheShareIs(string field, string value)
+    {
+        var harness = Start();
+        var issued = await Issue(harness, Request());
+        var user = harness.Bold.Users.Single();
+        user.Body[field] = value[0] is '{' || value is "true" ? JsonNode.Parse(value) : value;
+
+        // By the saved id, and by the reference.
+        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, BookingId, issued.ShareId, user.Id, CancellationToken.None));
+        Assert.HasCount(1, harness.Bold.Users);
+        Assert.IsEmpty(harness.Bold.Shares);
+        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, BookingId, issued.ShareId, null, CancellationToken.None));
+        Assert.HasCount(1, harness.Bold.Users);
+        Assert.IsFalse(harness.Bold.Calls.Any(call => call.Method == "DELETE" && call.Path.StartsWith("/v2/users/", StringComparison.Ordinal)));
+        StringAssert.Contains(harness.Log.Text, "mismatch");
+    }
+
+    [TestMethod]
+    public async Task AMatchingSavedUserIsDeletedAndAUserThatIsAlreadyGoneIsFine()
+    {
+        var harness = Start();
+        var issued = await Issue(harness, Request());
+        var user = harness.Bold.Users.Single();
+
+        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, BookingId, issued.ShareId, user.Id, CancellationToken.None));
+        Assert.IsEmpty(harness.Bold.Users);
+
+        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, BookingId, issued.ShareId, user.Id, CancellationToken.None), "A 404 is gone.");
+        Assert.DoesNotContain("could not delete", harness.Log.Text);
     }
 
     [TestMethod]
@@ -593,7 +630,7 @@ public sealed class BoldWebKeyProviderTests
         harness.Bold.Refuse = call => call.Method == "DELETE" && call.Path.StartsWith("/v2/users/", StringComparison.Ordinal)
             ? HttpStatusCode.InternalServerError : null;
 
-        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, issued.ShareId, null, CancellationToken.None));
+        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, BookingId, issued.ShareId, null, CancellationToken.None));
 
         Assert.IsEmpty(harness.Bold.Shares);
         Assert.HasCount(1, harness.Bold.Users);
@@ -607,7 +644,7 @@ public sealed class BoldWebKeyProviderTests
         var issued = await Issue(harness, Request());
         harness.Bold.Refuse = call => call is { Method: "GET", Path: "/v2/users" } ? HttpStatusCode.ServiceUnavailable : null;
 
-        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, issued.ShareId, null, CancellationToken.None));
+        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, BookingId, issued.ShareId, null, CancellationToken.None));
     }
 
     [TestMethod]
@@ -617,8 +654,8 @@ public sealed class BoldWebKeyProviderTests
         var issued = await Issue(harness, Request());
         harness.Bold.Refuse = call => call.Method == "DELETE" ? HttpStatusCode.InternalServerError : null;
 
-        Assert.IsFalse(await harness.Provider.RevokeAsync(Reference, issued.ShareId, null, CancellationToken.None));
-        Assert.IsFalse(await harness.Provider.RevokeAsync(Reference, null, null, CancellationToken.None));
+        Assert.IsFalse(await harness.Provider.RevokeAsync(Reference, BookingId, issued.ShareId, null, CancellationToken.None));
+        Assert.IsFalse(await harness.Provider.RevokeAsync(Reference, BookingId, null, null, CancellationToken.None));
         Assert.HasCount(1, harness.Bold.Shares);
         Assert.HasCount(1, harness.Bold.Users);
     }
@@ -633,7 +670,7 @@ public sealed class BoldWebKeyProviderTests
         harness.Bold.AddShare("scpp-access:1234", person.Id);
         harness.Bold.IgnoresShareFilter = true;
 
-        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, null, null, CancellationToken.None));
+        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, BookingId, null, null, CancellationToken.None));
 
         CollectionAssert.AreEquivalent(new[] { "scpp-booking:other", "scpp-access:1234" }, harness.Bold.Shares.Select(share => share.ExternalId).ToArray());
         Assert.IsFalse(harness.Bold.Shares.Any(share => share.Id == issued.ShareId));
@@ -672,7 +709,7 @@ public sealed class BoldWebKeyProviderTests
         harness.Bold.AddShare(null, harness.Bold.AddUser(null).Id);
         harness.Bold.IgnoresShareFilter = true;
 
-        Assert.IsFalse(await harness.Provider.RevokeAsync(Reference, null, null, CancellationToken.None));
+        Assert.IsFalse(await harness.Provider.RevokeAsync(Reference, BookingId, null, null, CancellationToken.None));
         Assert.IsNull((await Issue(harness, Request())).Url);
 
         Assert.HasCount(2, harness.Bold.Shares);
@@ -687,7 +724,7 @@ public sealed class BoldWebKeyProviderTests
         await Issue(harness, Request());
         harness.Bold.Refuse = call => call is { Method: "GET", Path: "/v2/shares" } ? HttpStatusCode.ServiceUnavailable : null;
 
-        Assert.IsFalse(await harness.Provider.RevokeAsync(Reference, null, null, CancellationToken.None));
+        Assert.IsFalse(await harness.Provider.RevokeAsync(Reference, BookingId, null, null, CancellationToken.None));
         Assert.HasCount(1, harness.Bold.Shares);
     }
 

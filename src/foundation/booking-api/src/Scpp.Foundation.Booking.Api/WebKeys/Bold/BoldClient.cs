@@ -77,6 +77,21 @@ internal sealed class BoldClient(IHttpClientFactory clients, BoldWebKeySettings 
         return created is { UserId: > 0 } ? created.UserId : throw InvalidResponse(message, response);
     }
 
+    /// <summary>Null when the user is gone.</summary>
+    internal async Task<BoldUser?> GetUserAsync(long userId, CancellationToken cancellationToken)
+    {
+        using var message = new HttpRequestMessage(HttpMethod.Get, $"v2/users/{userId}");
+        using var response = await SendAsync(message, cancellationToken);
+        var refusal = await ReadRefusalAsync(response, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound) {
+            Log(LogLevel.Information, message, (int)response.StatusCode, refusal, "already-gone");
+            return null;
+        }
+
+        EnsureSuccess(message, response, refusal);
+        return await ReadAsync(message, response, BookingJsonContext.Default.BoldUser, cancellationToken) ?? throw InvalidResponse(message, response);
+    }
+
     /// <summary>One that is already gone counts as deleted.</summary>
     internal Task DeleteUserAsync(long userId, CancellationToken cancellationToken) => DeleteAsync($"v2/users/{userId}", cancellationToken);
 

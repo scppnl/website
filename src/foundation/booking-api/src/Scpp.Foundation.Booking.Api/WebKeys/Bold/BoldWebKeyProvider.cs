@@ -38,11 +38,11 @@ internal sealed class BoldWebKeyProvider(BoldClient bold, BoldWebKeySettings set
         return new(Url: null);
     }
 
-    public async Task<bool> RevokeAsync(string reference, long? shareId, long? receiverId, CancellationToken cancellationToken)
+    public async Task<bool> RevokeAsync(string reference, string bookingId, long? shareId, long? receiverId, CancellationToken cancellationToken)
     {
         string category;
         try {
-            return await TryRevokeAsync(reference, shareId, receiverId, cancellationToken);
+            return await TryRevokeAsync(reference, bookingId, shareId, receiverId, cancellationToken);
         } catch (Exception exception) when (exception is not OutOfMemoryException) {
             category = Category(exception);
         }
@@ -61,18 +61,18 @@ internal sealed class BoldWebKeyProvider(BoldClient bold, BoldWebKeySettings set
     /// is ours. A share that is not found counts as revoked only when the lookup was exact: through the saved user, or by a
     /// reference under which no user exists, so nothing was ever made.
     /// </summary>
-    private async Task<bool> TryRevokeAsync(string reference, long? shareId, long? receiverId, CancellationToken cancellationToken)
+    private async Task<bool> TryRevokeAsync(string reference, string bookingId, long? shareId, long? receiverId, CancellationToken cancellationToken)
     {
         if (shareId is { } id) {
             await bold.DeleteShareAsync(id, cancellationToken);
-            await DeleteUserBestEffortAsync(reference, receiverId, cancellationToken);
+            await DeleteUserBestEffortAsync(reference, bookingId, receiverId, cancellationToken);
             return true;
         }
 
-        return await RevokeWithoutShareIdAsync(reference, receiverId, cancellationToken);
+        return await RevokeWithoutShareIdAsync(reference, bookingId, receiverId, cancellationToken);
     }
 
-    private async Task<bool> RevokeWithoutShareIdAsync(string reference, long? receiverId, CancellationToken cancellationToken)
+    private async Task<bool> RevokeWithoutShareIdAsync(string reference, string bookingId, long? receiverId, CancellationToken cancellationToken)
     {
         var userId = receiverId;
         var shares = await bold.ListSharesAsync(reference, receiverId, cancellationToken);
@@ -95,31 +95,45 @@ internal sealed class BoldWebKeyProvider(BoldClient bold, BoldWebKeySettings set
             await bold.DeleteShareAsync(share.Id, cancellationToken);
         }
 
-        await DeleteUserBestEffortAsync(reference, userId, cancellationToken);
+        await DeleteUserBestEffortAsync(reference, bookingId, userId, cancellationToken);
         return true;
     }
 
-    private async Task DeleteUserBestEffortAsync(string reference, long? userId, CancellationToken cancellationToken)
+    /// <summary>
+    /// Someone can have linked the user to a person's account since it was made, and deleting it would delete that person: it is
+    /// fetched first, and only deleted while it is still the temporary user of this reservation.
+    /// </summary>
+    private async Task DeleteUserBestEffortAsync(string reference, string bookingId, long? userId, CancellationToken cancellationToken)
     {
         string category;
         try {
-            if (userId is { } id) {
-                await bold.DeleteUserAsync(id, cancellationToken);
+            var user = userId is { } id ? await bold.GetUserAsync(id, cancellationToken) : await OnlyUserUnderAsync(reference, cancellationToken);
+            if (user is null) {
                 return;
             }
 
-            if (await bold.FindUsersAsync(reference, cancellationToken) is [{ } only]) {
-                await bold.DeleteUserAsync(only.Id, cancellationToken);
-                return;
+            if (user.IsTemporaryUserOf(reference, bookingId)) {
+                await bold.DeleteUserAsync(user.Id, cancellationToken);
+            } else {
+                logger.LogWarning("No user is deleted: it is not the temporary user of the reservation any more ({FailureCategory})", "mismatch");
             }
 
-            logger.LogWarning("No temporary user is deleted: Bold has none or several under this reference ({FailureCategory})", "ambiguous");
             return;
         } catch (Exception exception) when (exception is not OutOfMemoryException) {
             category = Category(exception);
         }
 
         logger.LogWarning("The share is revoked, but Bold could not delete its temporary user ({FailureCategory})", category);
+    }
+
+    private async Task<BoldUser?> OnlyUserUnderAsync(string reference, CancellationToken cancellationToken)
+    {
+        if (await bold.FindUsersAsync(reference, cancellationToken) is [{ } only]) {
+            return only;
+        }
+
+        logger.LogWarning("No user is deleted: Bold has none or several under this reference ({FailureCategory})", "ambiguous");
+        return null;
     }
 
     private async Task<long?> TryEnsureReceiverAsync(WebKeyRequest request, long? knownReceiverId, CancellationToken cancellationToken)

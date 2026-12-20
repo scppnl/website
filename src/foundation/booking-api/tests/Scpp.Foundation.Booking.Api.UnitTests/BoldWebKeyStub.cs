@@ -151,6 +151,14 @@ internal sealed class BoldWebKeyStub : HttpMessageHandler
             return ListUsers(HttpUtility.ParseQueryString(call.Query));
         }
 
+        if (call.Method == "GET" && call.Path.StartsWith("/v2/users/", StringComparison.Ordinal) &&
+            long.TryParse(call.Path["/v2/users/".Length..], out var singleUserId)) {
+            lock (gate) {
+                return users.FirstOrDefault(user => user.Id == singleUserId) is { } found
+                    ? Json(DescribeUser(found).ToJsonString()) : Status(HttpStatusCode.NotFound);
+            }
+        }
+
         if (call is { Method: "POST", Path: "/v2/users" }) {
             return CreateUser(call.Body!);
         }
@@ -247,20 +255,23 @@ internal sealed class BoldWebKeyStub : HttpMessageHandler
             found = [.. users.Where(user => externalId is null || user.ExternalId == externalId)];
         }
 
-        return Json(new JsonArray([.. found.Select(user => {
-            var item = new JsonObject { ["id"] = user.Id, ["firstName"] = user.Body["firstName"]?.GetValue<string>() };
-            if (user.ExternalId is not null && !UsersOmitExternalIds) {
-                item["externalId"] = user.ExternalId;
-            }
+        return Json(new JsonArray([.. found.Select(DescribeUser)]).ToJsonString());
+    }
 
-            foreach (var field in new[] { "emailAddress", "phoneNumber", "superUser", "remarks", "account" }) {
-                if (user.Body[field] is { } value) {
-                    item[field] = value.DeepClone();
-                }
-            }
+    private JsonObject DescribeUser(BoldStubUser user)
+    {
+        var item = new JsonObject { ["id"] = user.Id, ["firstName"] = user.Body["firstName"]?.GetValue<string>() };
+        if (user.ExternalId is not null && !UsersOmitExternalIds) {
+            item["externalId"] = user.ExternalId;
+        }
 
-            return item;
-        })]).ToJsonString());
+        foreach (var field in new[] { "emailAddress", "phoneNumber", "superUser", "remarks", "account" }) {
+            if (user.Body[field] is { } value) {
+                item[field] = value.DeepClone();
+            }
+        }
+
+        return item;
     }
 
     /// <summary>Bold's answer carries an invitation and its token for a user, which the API must neither keep nor log.</summary>

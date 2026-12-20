@@ -43,7 +43,7 @@ internal sealed class BookingWebKeyProviderStub : IBookingWebKeyProvider
         return Fail ? new(Url: null) : new($"https://keys.example.org/{request.Reference.Split(':')[^1]}", 7000 + Issues.Count);
     }
 
-    public async Task<bool> RevokeAsync(string reference, long? shareId, long? receiverId, CancellationToken cancellationToken)
+    public async Task<bool> RevokeAsync(string reference, string bookingId, long? shareId, long? receiverId, CancellationToken cancellationToken)
     {
         Revocations.Add(reference);
         RevokedShareIds.Add(shareId);
