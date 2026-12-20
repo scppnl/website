@@ -110,6 +110,11 @@ internal static class BookingApi
             return;
         }
 
+        if (CloudKmsWebKeyProtection.ValidKey(builder.Configuration["Booking:WebKeys:KmsKey"]) is null) {
+            throw new InvalidOperationException(
+                "Configure Booking:WebKeys:KmsKey as a Cloud KMS CryptoKey: projects/{project}/locations/{location}/keyRings/{ring}/cryptoKeys/{key}.");
+        }
+
         builder.Services.AddSingleton(BoldWebKeySettings.Load(builder.Configuration));
         builder.Services.AddSingleton<BoldClient>();
         builder.Services.TryAddSingleton<IBookingWebKeyProvider, BoldWebKeyProvider>();

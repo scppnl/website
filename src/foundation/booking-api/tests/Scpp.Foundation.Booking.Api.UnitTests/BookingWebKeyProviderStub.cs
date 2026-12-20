@@ -6,6 +6,7 @@ internal sealed class BookingWebKeyProviderStub : IBookingWebKeyProvider
 {
     internal List<WebKeyRequest> Issues { get; } = [];
     internal List<string> Revocations { get; } = [];
+    internal List<long?> RevokedShareIds { get; } = [];
     internal bool Fail { get; set; }
     internal bool Throw { get; set; }
 
@@ -23,12 +24,13 @@ internal sealed class BookingWebKeyProviderStub : IBookingWebKeyProvider
             throw new InvalidOperationException("The provider broke.");
         }
 
-        return Fail ? new(Url: null) : new($"https://keys.example.org/{request.Reference.Split(':')[^1]}");
+        return Fail ? new(Url: null) : new($"https://keys.example.org/{request.Reference.Split(':')[^1]}", 7000 + Issues.Count);
     }
 
-    public Task<bool> RevokeAsync(string reference, CancellationToken cancellationToken)
+    public Task<bool> RevokeAsync(string reference, long? shareId, CancellationToken cancellationToken)
     {
         Revocations.Add(reference);
+        RevokedShareIds.Add(shareId);
         return Task.FromResult(!FailRevocation);
     }
 

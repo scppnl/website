@@ -1,4 +1,7 @@
 using System.Net;
+using System.Text.Json.Nodes;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Scpp.Foundation.Booking.Api.Email;
 using Scpp.Foundation.Booking.Api.WebKeys;
 using Scpp.Foundation.Booking.Contracts;
@@ -163,7 +166,7 @@ public sealed class BookingWebKeyTests
     public async Task AProviderThatTakesTooLongFailsTheKeyAndTheCallStillAnswers()
     {
         var bold = new BookingWebKeyProviderStub { WaitBeforeIssuing = () => Task.Delay(Timeout.Infinite) };
-        var budgets = new WebKeyBudgets(TimeSpan.FromSeconds(4), TimeSpan.FromMilliseconds(300), TimeSpan.Zero);
+        var budgets = new WebKeyBudgets(TimeSpan.FromSeconds(4), TimeSpan.FromMilliseconds(300), TimeSpan.Zero, TimeSpan.FromMilliseconds(500));
         await using var api = await ManagementApi.StartAsync(bold, budgets: budgets);
         await api.SeedAsync(Id, BookingStatus.Approved);
 
@@ -185,7 +188,7 @@ public sealed class BookingWebKeyTests
     public async Task WithTooLittleTimeLeftTheMailStaysPendingAndAManagerSendsIt()
     {
         var bold = new BookingWebKeyProviderStub { WaitBeforeIssuing = () => Task.Delay(1500) };
-        var budgets = new WebKeyBudgets(TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(3.5), TimeSpan.FromSeconds(3));
+        var budgets = new WebKeyBudgets(TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(3.5), TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(0.5));
         await using var api = await ManagementApi.StartAsync(bold, budgets: budgets);
         await api.SeedAsync(Id, BookingStatus.Approved);
 
@@ -202,6 +205,165 @@ public sealed class BookingWebKeyTests
         Assert.HasCount(1, api.Renter.Sent);
         Assert.HasCount(1, bold.Issues);
     }
+
+    [TestMethod]
+    public async Task TheShareIdIsKeptUntilRevocationSucceedsAndPassedToTheProvider()
+    {
+        var bold = new BookingWebKeyProviderStub { FailRevocation = true };
+        await using var api = await ManagementApi.StartAsync(bold);
+        await api.SeedAsync(Id, BookingStatus.Approved);
+        using var completed = await api.SetStatusAsync(Id, "completed");
+        Assert.AreEqual(7001, StoredKey(api)["providerShareId"]!.GetValue<long>());
+
+        using var cancelled = await api.SetStatusAsync(Id, "cancelled");
+        Assert.AreEqual("revocation-failed", (await ManagementApi.DataAsync(cancelled)).GetProperty("webKey").GetProperty("status").GetString());
+        Assert.AreEqual(7001, StoredKey(api)["providerShareId"]!.GetValue<long>());
+
+        bold.FailRevocation = false;
+        using var retry = await api.SendAsync(HttpMethod.Put, $"/bookings/{Id}/web-key", token: TestTokens.Karin(), ifMatch: api.Etag(Id));
+        Assert.AreEqual("revoked", (await ManagementApi.DataAsync(retry)).GetProperty("webKey").GetProperty("status").GetString());
+        CollectionAssert.AreEqual(new long?[] { 7001, 7001 }, bold.RevokedShareIds.ToArray());
+        Assert.IsNull(StoredKey(api)["providerShareId"]);
+    }
+
+    [TestMethod]
+    public async Task AnAbandonedKeyIsNotRetriedByAnEditOfSomethingElse()
+    {
+        var bold = new BookingWebKeyProviderStub();
+        await using var api = await ManagementApi.StartAsync(bold);
+        await api.SeedAsync(Id, BookingStatus.Completed, webKey: Key(status: "pending", claimUntil: Past));
+
+        using var edit = await api.ChangeAsync(HttpMethod.Put, $"/bookings/{Id}", EditJson(guests: 12), Id);
+
+        Assert.AreEqual(HttpStatusCode.OK, edit.StatusCode);
+        Assert.IsEmpty(bold.Issues);
+        Assert.IsEmpty(api.Renter.Sent);
+        Assert.AreEqual(("failed", "pending"), await ShownAsync(api, Id));
+    }
+
+    [TestMethod]
+    public async Task AnAbandonedRevocationIsNotRetriedByAnEditOfSomethingElse()
+    {
+        var bold = new BookingWebKeyProviderStub();
+        await using var api = await ManagementApi.StartAsync(bold);
+        await api.SeedAsync(Id, BookingStatus.Completed, webKey: Key(status: "revoking", claimUntil: Past) with { DesiredReference = "scpp-booking:new" });
+
+        using var edit = await api.ChangeAsync(HttpMethod.Put, $"/bookings/{Id}", EditJson(guests: 12), Id);
+
+        Assert.AreEqual(HttpStatusCode.OK, edit.StatusCode);
+        Assert.IsEmpty(bold.Revocations);
+        Assert.AreEqual("revocation-failed", (await ShownAsync(api, Id)).Status);
+    }
+
+    [TestMethod]
+    public async Task EditingAccessWithWebKeysOffClearsTheUsableKeyAndKeepsWhatIsToBeRevoked()
+    {
+        var bold = new BookingWebKeyProviderStub();
+        await using var api = await ManagementApi.StartAsync(bold);
+        await api.SeedAsync(Id, BookingStatus.Approved);
+        using var completed = await api.SetStatusAsync(Id, "completed");
+        var reference = bold.Issues.Single().Reference;
+        Configure(api, "false");
+
+        using var edit = await api.ChangeAsync(HttpMethod.Put, $"/bookings/{Id}", EditJson(guests: 10, building: "klein"), Id);
+
+        Assert.AreEqual(HttpStatusCode.OK, edit.StatusCode);
+        var stored = StoredKey(api);
+        Assert.IsNull(stored["desiredReference"]);
+        Assert.IsNull(stored["encryptedUrl"]);
+        Assert.IsNull(stored["periods"]);
+        Assert.AreEqual(reference, stored["providerReference"]!.GetValue<string>());
+        Assert.AreEqual(7001, stored["providerShareId"]!.GetValue<long>());
+        Assert.AreEqual("revoking", stored["status"]!.GetValue<string>());
+        Assert.AreEqual("none", stored["emailStatus"]!.GetValue<string>());
+        Assert.IsEmpty(bold.Revocations);
+
+        Configure(api, "true");
+        using var retry = await api.SendAsync(HttpMethod.Put, $"/bookings/{Id}/web-key", token: TestTokens.Karin(), ifMatch: api.Etag(Id));
+        Assert.AreEqual(HttpStatusCode.OK, retry.StatusCode);
+        Assert.AreEqual(reference, bold.Revocations.Single());
+        Assert.HasCount(2, bold.Issues);
+        CollectionAssert.AreEqual(new[] { "small-front-door" }, bold.Issues[1].Doors.ToArray());
+        Assert.AreEqual(("ready", "sent"), await ShownAsync(api, Id));
+    }
+
+    [TestMethod]
+    public async Task AnOutstandingRevocationIsShownAndRetriedAfterTheReplacementPeriodEnded()
+    {
+        var bold = new BookingWebKeyProviderStub();
+        await using var api = await ManagementApi.StartAsync(bold);
+        var key = Key(status: "revocation-failed", claimUntil: Past) with
+        {
+            ProviderReference = "scpp-booking:old", ProviderShareId = 41, DesiredReference = "scpp-booking:new",
+            ClaimUntil = null, Periods = [new(DateTimeOffset.Parse("2026-12-01T06:00:00Z"), DateTimeOffset.Parse("2026-12-01T10:00:00Z"))],
+        };
+        await api.SeedAsync(Id, BookingStatus.Completed, date: "2026-12-01", webKey: key);
+        Assert.AreEqual("revocation-failed", (await ShownAsync(api, Id)).Status);
+
+        using var retry = await api.SendAsync(HttpMethod.Put, $"/bookings/{Id}/web-key", token: TestTokens.Karin(), ifMatch: api.Etag(Id));
+
+        Assert.AreEqual(HttpStatusCode.OK, retry.StatusCode);
+        Assert.AreEqual("scpp-booking:old", bold.Revocations.Single());
+        Assert.AreEqual(41L, bold.RevokedShareIds.Single());
+        Assert.IsEmpty(bold.Issues);
+        Assert.AreEqual("expired", (await ShownAsync(api, Id)).Status);
+    }
+
+    [TestMethod]
+    public async Task AnOutstandingRevocationOfADeadRequestAndOfALiveClaimAreShownAsSuch()
+    {
+        await using var api = await ManagementApi.StartAsync(new BookingWebKeyProviderStub());
+        var key = Key(status: "pending", claimUntil: Past) with { ProviderReference = "scpp-booking:old", DesiredReference = "scpp-booking:new" };
+        await api.SeedAsync(Id, BookingStatus.Completed, webKey: key);
+        await api.SeedAsync(ManagementApi.SecondId, BookingStatus.Completed, dayparts: ["avond"],
+            webKey: key with { Status = "revoking", ClaimUntil = DateTimeOffset.UtcNow.AddSeconds(25) });
+
+        Assert.AreEqual("revocation-failed", (await ShownAsync(api, Id)).Status);
+        Assert.AreEqual("revoking", (await ShownAsync(api, ManagementApi.SecondId)).Status);
+    }
+
+    [TestMethod]
+    public async Task SlowMailAndASlowStoreStillAnswerWithinTheBudget()
+    {
+        var bold = new BookingWebKeyProviderStub();
+        var budgets = new WebKeyBudgets(TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(1.5), TimeSpan.FromSeconds(0.2), TimeSpan.FromSeconds(1));
+        await using var api = await ManagementApi.StartAsync(bold, budgets: budgets);
+        await api.SeedAsync(Id, BookingStatus.Approved);
+        api.Renter.WaitBeforeSending = () => Task.Delay(Timeout.Infinite);
+        api.Firestore.CommitLatency = body => body.Contains("review", StringComparison.Ordinal) ? TimeSpan.FromSeconds(30) : TimeSpan.Zero;
+
+        var started = DateTimeOffset.UtcNow;
+        using var completed = await api.SetStatusAsync(Id, "completed");
+
+        Assert.IsLessThan(TimeSpan.FromSeconds(4.5), DateTimeOffset.UtcNow - started);
+        Assert.AreEqual(HttpStatusCode.OK, completed.StatusCode);
+        Assert.AreEqual("completed", api.StoredStatus(Id));
+        var key = (await ManagementApi.DataAsync(completed)).GetProperty("webKey");
+        Assert.AreEqual("ready", key.GetProperty("status").GetString());
+        Assert.AreNotEqual("sent", key.GetProperty("emailStatus").GetString());
+    }
+
+    [TestMethod]
+    public async Task ASlowConflictCheckDoesNotHoldBackTheAnswer()
+    {
+        var budgets = new WebKeyBudgets(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(0.2), TimeSpan.FromSeconds(0.5));
+        await using var api = await ManagementApi.StartAsync(new BookingWebKeyProviderStub(), budgets: budgets);
+        await api.SeedAsync(Id, BookingStatus.Approved);
+        api.Firestore.QueryLatency = body => body.Contains("access-requests", StringComparison.Ordinal) ? TimeSpan.FromSeconds(30) : TimeSpan.Zero;
+
+        var started = DateTimeOffset.UtcNow;
+        using var completed = await api.SetStatusAsync(Id, "completed");
+
+        Assert.IsLessThan(TimeSpan.FromSeconds(4), DateTimeOffset.UtcNow - started);
+        Assert.AreEqual(HttpStatusCode.OK, completed.StatusCode);
+        Assert.IsTrue((await ManagementApi.DataAsync(completed)).GetProperty("accessConflictsUnavailable").GetBoolean());
+    }
+
+    private static JsonObject StoredKey(ManagementApi api, string id = Id) =>
+        JsonNode.Parse(api.Stored(id)["webKey"]!["stringValue"]!.GetValue<string>())!.AsObject();
+
+    private static void Configure(ManagementApi api, string enabled) =>
+        api.Services.GetRequiredService<IConfiguration>()["Booking:WebKeys:Enabled"] = enabled;
 
     private static readonly DateTimeOffset Past = DateTimeOffset.UtcNow.AddMinutes(-5);
 
@@ -221,8 +383,8 @@ public sealed class BookingWebKeyTests
         return (key.GetProperty("status").GetString()!, key.GetProperty("emailStatus").GetString()!);
     }
 
-    private static string EditJson(int guests) => $$"""
-        {"name":"Anne de Vries","email":"anne@example.org","building":"groot","groupType":"family","date":"2099-06-04","dayparts":["ochtend"],"guests":{{guests}}}
+    private static string EditJson(int guests, string building = "groot") => $$"""
+        {"name":"Anne de Vries","email":"anne@example.org","building":"{{building}}","groupType":"family","date":"2099-06-04","dayparts":["ochtend"],"guests":{{guests}}}
         """;
 
     [TestMethod]

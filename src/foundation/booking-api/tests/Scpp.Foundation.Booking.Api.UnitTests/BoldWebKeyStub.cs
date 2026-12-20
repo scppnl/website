@@ -38,6 +38,9 @@ internal sealed class BoldWebKeyStub : HttpMessageHandler
     internal string LinkHost { get; set; } = "webkey-staging.boldsmartlock.com";
     internal bool OmitWebKey { get; set; }
     internal bool ListsOmitExternalIds { get; set; }
+
+    /// <summary>The length of the times in a list: 8 for <c>08:00:00</c>, 5 for <c>08:00</c>.</summary>
+    internal int TimeLength { get; set; } = 8;
     internal bool Unreachable { get; set; }
     internal HttpStatusCode? Down { get; set; }
     internal HttpStatusCode? DeleteAnswer { get; set; }
@@ -125,9 +128,35 @@ internal sealed class BoldWebKeyStub : HttpMessageHandler
                 item["webKey"] = share.WebKey;
             }
 
+            Describe(item, share.Body);
+
             return item;
         });
         return Json(new JsonArray([.. items]).ToJsonString());
+    }
+
+    /// <summary>The nested shapes of Bold's list: what the request said about source, receiver and period, as Bold reads them back.</summary>
+    private void Describe(JsonObject item, JsonObject body)
+    {
+        if (body["source"] is JsonObject source) {
+            item["source"] = source["deviceId"] is { } device
+                ? new JsonObject { ["device"] = new JsonObject { ["id"] = device.GetValue<long>() } }
+                : new JsonObject { ["deviceGroup"] = new JsonObject { ["id"] = source["deviceGroupId"]?.GetValue<long>() } };
+        }
+
+        if (body["receiver"]?["userId"] is { } user) {
+            item["receiver"] = new JsonObject { ["user"] = new JsonObject { ["id"] = user.GetValue<long>() } };
+        }
+
+        foreach (var field in new[] { "startDate", "startTime", "endDate", "endTime" }) {
+            if (body[field]?.GetValue<string>() is { } value) {
+                item[field] = field.EndsWith("Time", StringComparison.Ordinal) ? value[..TimeLength] : value;
+            }
+        }
+
+        if (body["schedule"] is { } schedule) {
+            item["schedule"] = schedule.DeepClone();
+        }
     }
 
     private HttpResponseMessage CreateShare(string body)

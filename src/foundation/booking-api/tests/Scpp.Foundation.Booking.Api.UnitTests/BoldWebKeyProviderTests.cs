@@ -143,13 +143,13 @@ public sealed class BoldWebKeyProviderTests
         var unreachable = Start();
         unreachable.Bold.Unreachable = true;
         Assert.IsNull((await unreachable.Provider.IssueAsync(Request(), CancellationToken.None)).Url);
-        Assert.IsFalse(await unreachable.Provider.RevokeAsync(Reference, CancellationToken.None));
+        Assert.IsFalse(await unreachable.Provider.RevokeAsync(Reference, null, CancellationToken.None));
 
         var slow = Start();
         slow.Bold.Latency = TimeSpan.FromSeconds(30);
         using var timeout = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
         Assert.IsNull((await slow.Provider.IssueAsync(Request(), timeout.Token)).Url);
-        Assert.IsFalse(await slow.Provider.RevokeAsync(Reference, timeout.Token));
+        Assert.IsFalse(await slow.Provider.RevokeAsync(Reference, null, timeout.Token));
     }
 
     [TestMethod]
@@ -189,69 +189,80 @@ public sealed class BoldWebKeyProviderTests
     }
 
     [TestMethod]
-    public async Task RevokingDeletesOnlyTheShareWithThatReference()
+    public async Task RevokingByShareIdDeletesThatShareWithoutListing()
     {
         var harness = Start();
-        var own = await harness.Provider.IssueAsync(Request(), CancellationToken.None);
+        var issued = await harness.Provider.IssueAsync(Request(), CancellationToken.None);
+        await harness.Provider.IssueAsync(Request(reference: "other"), CancellationToken.None);
+        Assert.AreEqual(harness.Bold.Shares[0].Id, issued.ShareId);
+
+        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, issued.ShareId, CancellationToken.None));
+
+        CollectionAssert.AreEqual(new[] { "other" }, harness.Bold.Shares.Select(share => share.ExternalId).ToArray());
+        Assert.IsFalse(harness.Bold.Calls.Any(call => call is { Method: "GET" } && call.Path == "/v2/shares" && call.Query.Contains("userIds")));
+        Assert.AreEqual($"/v2/shares/{issued.ShareId}", harness.Bold.Calls[^1].Path);
+    }
+
+    [TestMethod]
+    public async Task ARevokedShareIdThatIsAlreadyGoneCountsAsRevoked()
+    {
+        var harness = Start();
+
+        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, 424242, CancellationToken.None));
+        Assert.AreEqual("DELETE", harness.Bold.Calls.Single().Method);
+    }
+
+    [TestMethod]
+    public async Task ARefusedDeleteIsNotRevoked()
+    {
+        var harness = Start();
+        var share = harness.Bold.AddShare(Reference);
+        harness.Bold.DeleteAnswer = HttpStatusCode.InternalServerError;
+
+        Assert.IsFalse(await harness.Provider.RevokeAsync(Reference, share.Id, CancellationToken.None));
+        Assert.IsFalse(await harness.Provider.RevokeAsync(Reference, null, CancellationToken.None));
+        Assert.HasCount(1, harness.Bold.Shares);
+    }
+
+    [TestMethod]
+    public async Task WithoutAShareIdTheShareIsLookedUpByReferenceAndDeleted()
+    {
+        var harness = Start();
+        await harness.Provider.IssueAsync(Request(), CancellationToken.None);
         await harness.Provider.IssueAsync(Request(reference: "other"), CancellationToken.None);
         harness.Bold.AddShare(null);
 
-        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, CancellationToken.None));
+        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, null, CancellationToken.None));
 
         Assert.IsFalse(harness.Bold.Shares.Any(share => share.ExternalId == Reference));
         Assert.HasCount(2, harness.Bold.Shares);
-        Assert.IsNotNull(own.Url);
-        Assert.IsTrue(harness.Bold.Calls.Any(call => call.Method == "DELETE"));
         var list = harness.Bold.Calls.First(call => call.Method == "GET");
         StringAssert.Contains(list.Query, $"organizationId={BoldWebKeyStub.OrganizationId}");
         StringAssert.Contains(list.Query, $"userIds={BoldWebKeyStub.Receiver}");
     }
 
     [TestMethod]
-    public async Task ARevokedOrUnknownShareCountsAsRevoked()
+    public async Task WithoutAShareIdAShareThatIsNotFoundIsNotRevoked()
     {
         var harness = Start();
         harness.Bold.AddShare("other");
 
-        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, CancellationToken.None));
+        Assert.IsFalse(await harness.Provider.RevokeAsync(Reference, null, CancellationToken.None));
         Assert.IsFalse(harness.Bold.Calls.Any(call => call.Method == "DELETE"));
-        Assert.HasCount(1, harness.Bold.Shares);
-        Assert.IsTrue(await Start().Provider.RevokeAsync(Reference, CancellationToken.None));
+        Assert.IsFalse(await Start().Provider.RevokeAsync(Reference, null, CancellationToken.None));
     }
 
     [TestMethod]
-    public async Task AShareThatIsAlreadyGoneWhenItIsDeletedCountsAsRevoked()
-    {
-        var harness = Start();
-        harness.Bold.AddShare(Reference);
-        harness.Bold.DeleteAnswer = HttpStatusCode.NotFound;
-
-        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, CancellationToken.None));
-    }
-
-    [TestMethod]
-    public async Task ARefusedDeleteOrListIsNotRevoked()
-    {
-        var harness = Start();
-        harness.Bold.AddShare(Reference);
-        harness.Bold.DeleteAnswer = HttpStatusCode.InternalServerError;
-        Assert.IsFalse(await harness.Provider.RevokeAsync(Reference, CancellationToken.None));
-        Assert.HasCount(1, harness.Bold.Shares);
-
-        harness.Bold.DeleteAnswer = null;
-        harness.Bold.Down = HttpStatusCode.ServiceUnavailable;
-        Assert.IsFalse(await harness.Provider.RevokeAsync(Reference, CancellationToken.None));
-    }
-
-    [TestMethod]
-    public async Task AListThatLeavesOutEveryExternalIdIsNotRevoked()
+    public async Task WithoutAShareIdAListThatFailsOrOmitsExternalIdsIsNotRevoked()
     {
         var harness = Start();
         harness.Bold.AddShare(Reference);
         harness.Bold.ListsOmitExternalIds = true;
-
-        Assert.IsFalse(await harness.Provider.RevokeAsync(Reference, CancellationToken.None));
+        Assert.IsFalse(await harness.Provider.RevokeAsync(Reference, null, CancellationToken.None));
         Assert.HasCount(1, harness.Bold.Shares);
+
+        harness.Bold.Down = HttpStatusCode.ServiceUnavailable;
+        Assert.IsFalse(await harness.Provider.RevokeAsync(Reference, null, CancellationToken.None));
     }
 
     [TestMethod]
@@ -263,10 +274,112 @@ public sealed class BoldWebKeyProviderTests
         }
 
         harness.Bold.AddShare(Reference);
-        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, CancellationToken.None));
+        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, null, CancellationToken.None));
 
         Assert.HasCount(100, harness.Bold.Shares);
         Assert.IsFalse(harness.Bold.Shares.Any(share => share.ExternalId == Reference));
+    }
+
+    [TestMethod]
+    public async Task ACreatedShareReportsItsId()
+    {
+        var harness = Start();
+
+        var result = await harness.Provider.IssueAsync(Request(), CancellationToken.None);
+
+        Assert.AreEqual(harness.Bold.Shares.Single().Id, result.ShareId);
+    }
+
+    [TestMethod]
+    public async Task ACreatedShareWithoutALinkStillReportsItsId()
+    {
+        var harness = Start();
+        harness.Bold.OmitWebKey = true;
+
+        var result = await harness.Provider.IssueAsync(Request(), CancellationToken.None);
+
+        Assert.IsNull(result.Url);
+        Assert.AreEqual(harness.Bold.Shares.Single().Id, result.ShareId);
+    }
+
+    [TestMethod]
+    public async Task ARecoveredShareIsTakenOverWhenItGrantsExactlyWhatWasAsked()
+    {
+        var harness = Start();
+        harness.Bold.LoseCreateAnswers(1);
+        await harness.Provider.IssueAsync(Request(), CancellationToken.None);
+
+        var result = await harness.Provider.IssueAsync(Request(), CancellationToken.None);
+
+        Assert.AreEqual(harness.Bold.Shares.Single().WebKey, result.Url);
+        Assert.AreEqual(harness.Bold.Shares.Single().Id, result.ShareId);
+    }
+
+    [TestMethod]
+    public async Task ARecoveredShareWithShortTimesIsStillTheSameShare()
+    {
+        var harness = Start();
+        harness.Bold.LoseCreateAnswers(1);
+        await harness.Provider.IssueAsync(Request(), CancellationToken.None);
+        harness.Bold.TimeLength = 5;
+
+        Assert.IsNotNull((await harness.Provider.IssueAsync(Request(), CancellationToken.None)).Url);
+    }
+
+    [TestMethod]
+    [DataRow("startTime", "09:00:00", DisplayName = "Another start")]
+    [DataRow("endTime", "18:00:00", DisplayName = "Another end")]
+    [DataRow("startDate", "2099-06-05", DisplayName = "Another start date")]
+    [DataRow("endDate", "2099-06-05", DisplayName = "Another end date")]
+    [DataRow("source", """{"deviceId":162680}""", DisplayName = "Another door")]
+    [DataRow("source", """{"deviceGroupId":18913}""", DisplayName = "A group instead of the door")]
+    [DataRow("receiver", """{"userId":5}""", DisplayName = "Another receiver")]
+    [DataRow("schedule", """[{"dayOfWeek":"Monday","recurrence":"Weekly"}]""", DisplayName = "A schedule")]
+    [DataRow("startTime", null, DisplayName = "No start time")]
+    [DataRow("endDate", null, DisplayName = "No end date")]
+    [DataRow("source", null, DisplayName = "No source")]
+    [DataRow("receiver", null, DisplayName = "No receiver")]
+    public async Task ARecoveredShareThatDiffersIsNotTakenOver(string field, string? value)
+    {
+        var harness = Start();
+        harness.Bold.LoseCreateAnswers(1);
+        await harness.Provider.IssueAsync(Request(), CancellationToken.None);
+        var body = harness.Bold.Shares.Single().Body;
+        body.Remove(field);
+        if (value is not null) {
+            body[field] = value[0] is '{' or '[' ? JsonNode.Parse(value) : value;
+        }
+
+        var result = await harness.Provider.IssueAsync(Request(), CancellationToken.None);
+
+        Assert.IsNull(result.Url);
+        Assert.IsNull(result.ShareId);
+        StringAssert.Contains(harness.Log.Text, "mismatch");
+        Assert.DoesNotContain("webkey-staging", harness.Log.Text);
+    }
+
+    [TestMethod]
+    public async Task ARecoveredShareWithAnEmptyScheduleIsTakenOver()
+    {
+        var harness = Start();
+        harness.Bold.LoseCreateAnswers(1);
+        await harness.Provider.IssueAsync(Request(), CancellationToken.None);
+        harness.Bold.Shares.Single().Body["schedule"] = new JsonArray();
+
+        Assert.IsNotNull((await harness.Provider.IssueAsync(Request(), CancellationToken.None)).Url);
+    }
+
+    [TestMethod]
+    public async Task ARecoveredShareForBothDoorsMustBeOnTheGroup()
+    {
+        var harness = Start();
+        var both = new WebKeyRequest(Reference, ["large-front-door", "small-front-door"], [Day]);
+        harness.Bold.LoseCreateAnswers(1);
+        await harness.Provider.IssueAsync(both, CancellationToken.None);
+        Assert.IsNotNull((await harness.Provider.IssueAsync(both, CancellationToken.None)).Url);
+
+        harness.Bold.Shares.Single().Body["source"] = JsonNode.Parse("""{"deviceId":162489}""");
+        Assert.IsNull((await harness.Provider.IssueAsync(both, CancellationToken.None)).Url);
     }
 
     [TestMethod]

@@ -324,10 +324,22 @@ listing then shows the key as `failed` (was issuing), `revocation-failed` (was r
 sending), so the manager's buttons appear.
 
 **Time budget.** A call answers within 30 seconds, WebKey work included (`WebKeyBudgets`): the key work (revoke and issue)
-must be done 20 seconds after the request started, or the key is `failed`; the mail starts only with at least 6 seconds of the
-call left, otherwise it stays `pending` and the page offers to send it. A call that runs out of time still answers `200`
-with the saved change. Outcomes are saved even when the caller has gone, and Firestore's own 10 second timeout bounds that
-save. A middleware stamps the start of every request.
+must be done 20 seconds after the request started, or the key is `failed`. The last 8 seconds are a reserve to save the
+outcome and build the answer: the mail must be done 22 seconds after the start and starts only when at least 6 seconds of
+that remain, otherwise it stays `pending` and the page offers to send it. A call that runs out of time still answers `200`
+with the saved change. Outcomes are saved even when the caller has gone. Every save after the work, and the read behind
+it, is bounded by what is left of the request (at least one second); a save that is cut off leaves the claim to expire, and the
+expired claim shows the state as described above. The access-conflict check of the answer is bounded the same way: when it
+does not fit, the reservation is reported as "conflicts not checked", never as "no conflicts". A middleware stamps the
+start of every request.
+
+**What is tried when.** Only the change that scheduled the work processes it: a key whose work was abandoned (an expired
+claim) is not picked up by an edit or status change of something else, but waits for `PUT /web-key` or `/web-key/email`.
+An outstanding revocation (a key that was replaced or cancelled and whose old share is not confirmed deleted) is shown as
+`revocation-failed` (`revoking` while claimed), also after the replacement period has ended, and the retry revokes it. While
+WebKeys are switched off, an edit that changes the doors, date, dayparts or renter of a completed reservation clears the
+usable key (no URL, no desired reference, mail `none`) but keeps the old reference and share id; once switched on, a retry
+revokes the old share and then issues a new key.
 
 The `webKey` field in a manager's list response contains status and email state. The manager's single-booking GET
 also returns door labels, access periods and the current URL when ready. This response is private and uncached.
@@ -346,15 +358,20 @@ Renters have no Bold account, so every share goes to the placeholder Bold user `
 only the link. One building is a share on its front door device (`LargeFrontDoor` for `groot`, `SmallFrontDoor` for `klein`);
 both buildings are one share on the device group `BothFrontDoors`. A reservation with more than one period fails. If Bold
 answers `409 DuplicateShareExternalId` (an earlier answer was lost), the provider lists the receiver's shares
-(`GET /v2/shares`), matches on `externalId` and uses that share's link. Revoking finds the share by `externalId` in the same
-list and deletes it; nothing found, or `404`, counts as revoked (unless the list carries no external ids at all, which is a
-failure). Any link must be https on `boldsmartlock.com` or a subdomain. Failed calls are logged once with the request and
+(`GET /v2/shares`), matches on `externalId` and takes the share over only when it grants exactly what was asked: the same
+device or device group, the receiver, the four local date and time values (`08:00` and `08:00:00` are the same) and no
+schedule. Otherwise the key fails. The share id from the create answer (or the takeover) is kept on the key
+(`providerShareId`) until the revocation is confirmed. Revoking with an id is `DELETE /v2/shares/{id}`, where `404` counts as
+revoked. Without an id (an issue whose answer was lost) the share is looked up by `externalId`; if it is found it is deleted,
+and if it is not found the revocation is not confirmed (`revocation-failed`), because that cannot be told from a lookup that
+missed it: a manager checks Bold. Any link must be https on `boldsmartlock.com` or a subdomain. Failed calls are logged once with the request and
 Bold's answer; the key, the link and the body of a success are never logged.
 
 Configuration: `Booking:WebKeys:Enabled`, `OrganizationId`, `LargeFrontDoor`, `SmallFrontDoor`, `BothFrontDoors`,
-`Receiver` (positive whole numbers), `KmsKey` and the secret `BOOKING_BOLD_API_KEY_JSON` (`{"key_id", "secret"}`). The
-Bold provider is registered only when WebKeys are enabled; then the host does not start when a setting or the key is
-missing, and the error never names the key. See the [infrastructure guide](../../../infra/README.md#booking-webkeys) for
+`Receiver` (positive whole numbers), `KmsKey` (a CryptoKey resource name,
+`projects/{project}/locations/{location}/keyRings/{ring}/cryptoKeys/{key}`) and the secret `BOOKING_BOLD_API_KEY_JSON`
+(`{"key_id", "secret"}`). The Bold provider is registered only when WebKeys are enabled; then the host does not start when a
+setting, the KMS key or the API key is missing or malformed, and the error never names the API key. See the [infrastructure guide](../../../infra/README.md#booking-webkeys) for
 switching it on and the test on the test locks.
 
 ### Mail to the renter

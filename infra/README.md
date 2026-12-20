@@ -121,6 +121,8 @@ Reservations that were completed before the switch show no key (`missing`); a ma
 - A key that shows as failed (or revocation failed) is the manager's to handle: try again with the button, or arrange access
   in the Bold portal and revoke the share there. A mail that shows as needing review may or may not have arrived: ask the
   renter before sending it again.
+- A key whose revocation failed with no share id on record (an issue whose answer was lost) is looked up by its reference; when Bold
+  has no such share the revocation stays failed, which is for a manager to check in the Bold portal.
 - A booking call answers within 30 seconds. A slow Bold shows as a failed key, never as a failed reservation.
 - Watch the booking API logs for `Bold call was not successful` (the request and Bold's answer, no key) and for
   `WebKey processing for reservation`.

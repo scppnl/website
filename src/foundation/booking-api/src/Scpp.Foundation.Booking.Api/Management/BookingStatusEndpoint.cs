@@ -79,7 +79,7 @@ internal sealed class BookingStatusEndpoint(BookingLoader loader, BookingChanger
         }
 
         logger.LogInformation("Booking {BookingId} is {Status}", booking.Id, change.Target);
-        var current = await webKeys.TryProcessAsync(result.Stored!);
+        var current = await webKeys.TryProcessAsync(result.Stored!, booking.WebKey);
         return await FinishAsync(current, notify, cancellationToken);
     }
 

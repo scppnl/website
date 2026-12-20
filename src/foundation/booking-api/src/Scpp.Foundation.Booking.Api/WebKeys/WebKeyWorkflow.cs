@@ -26,7 +26,8 @@ internal sealed class WebKeyWorkflow(
 
     /// <summary>
     /// All work happens inside a request that holds the claim, so a key still issuing, revoking or sending without one belongs to a
-    /// request that died. Showing it as failed puts the manager's buttons back.
+    /// request that died. Showing it as failed puts the manager's buttons back. A revocation that is still outstanding is shown
+    /// as such, whatever the replacement key is doing.
     /// </summary>
     internal (string Status, string EmailStatus) Shown(BookingRecord booking)
     {
@@ -35,9 +36,14 @@ internal sealed class WebKeyWorkflow(
             return (key.Status, key.EmailStatus);
         }
 
-        var status = key.Status switch { "pending" => "failed", "revoking" => "revocation-failed", _ => key.Status };
+        var status = NeedsRevocation(key)
+            ? "revocation-failed"
+            : key.Status switch { "pending" => "failed", "revoking" => "revocation-failed", _ => key.Status };
         return (status, key.EmailStatus == "sending" ? "review" : key.EmailStatus);
     }
+
+    internal static bool NeedsRevocation(WebKeyRecord key) =>
+        key.ProviderReference is not null && key.ProviderReference != key.DesiredReference;
 
     internal bool NeedsKey(BookingRecord booking) => booking.Status == BookingStatus.Completed &&
         WebKeyAccess.Doors(booking.Building).Count > 0 && HasTimeLeft(booking);
@@ -48,7 +54,8 @@ internal sealed class WebKeyWorkflow(
             return Schedule(after);
         }
 
-        if (after.WebKey is { DesiredReference: not null } key && !NeedsKey(after)) {
+        // With WebKeys off nothing can revoke the old key, but it must not stay usable for access that changed.
+        if (after.WebKey is { DesiredReference: not null } key && (!NeedsKey(after) || !Enabled && WebKeyAccess.Changed(before, after))) {
             return after with
             {
                 WebKey = key with
@@ -72,14 +79,18 @@ internal sealed class WebKeyWorkflow(
         {
             DesiredReference = $"scpp-booking:{booking.Id}:{Guid.NewGuid():N}",
             ProviderReference = booking.WebKey?.ProviderReference,
+            ProviderShareId = booking.WebKey?.ProviderShareId,
             Periods = WebKeyAccess.Periods(booking).Where(period => period.End > clock.GetUtcNow()).ToArray(),
         },
     };
 
-    /// <summary>A key that already failed is left to a manager, so an edit of something else does not try it again.</summary>
-    internal async Task<StoredBooking> TryProcessAsync(StoredBooking stored)
+    /// <summary>
+    /// Only what the change just scheduled, which is a key that differs from <paramref name="before"/>. Abandoned work waits for a
+    /// manager, so an edit of something else does not try it again.
+    /// </summary>
+    internal async Task<StoredBooking> TryProcessAsync(StoredBooking stored, WebKeyRecord? before)
     {
-        if (stored.Booking.WebKey is not { Status: "pending" or "revoking" } || IsClaimed(stored.Booking)) {
+        if (stored.Booking.WebKey == before || stored.Booking.WebKey is not { Status: "pending" or "revoking" } || IsClaimed(stored.Booking)) {
             return stored;
         }
 
@@ -94,7 +105,7 @@ internal sealed class WebKeyWorkflow(
 
     internal async Task<StoredBooking> ProcessAsync(StoredBooking stored)
     {
-        if (provider is null || stored.Booking.WebKey is not { } key || IsClaimed(stored.Booking)) {
+        if (!Enabled || stored.Booking.WebKey is not { } key || IsClaimed(stored.Booking)) {
             return stored;
         }
 
@@ -106,7 +117,7 @@ internal sealed class WebKeyWorkflow(
             }
         }
 
-        if (!Enabled || IsClaimed(stored.Booking) || key.DesiredReference is null || !NeedsKey(stored.Booking)) {
+        if (IsClaimed(stored.Booking) || key.DesiredReference is null || !NeedsKey(stored.Booking)) {
             return stored;
         }
 
@@ -134,34 +145,28 @@ internal sealed class WebKeyWorkflow(
 
     internal bool HasTimeLeft(BookingRecord booking) => WebKeyAccess.Periods(booking).Any(period => period.End > clock.GetUtcNow());
 
-    private static bool NeedsRevocation(WebKeyRecord key) =>
-        key.ProviderReference is not null && key.ProviderReference != key.DesiredReference;
-
     private async Task<StoredBooking> RevokeAsync(StoredBooking stored, WebKeyRecord key)
     {
-        var claimed = await SaveAsync(stored, key with { Status = "revoking", ClaimUntil = clock.GetUtcNow() + Lease }, CancellationToken.None);
+        var claimed = await SaveBoundedAsync(stored, key with { Status = "revoking", ClaimUntil = clock.GetUtcNow() + Lease });
         if (claimed is null) {
             return await CurrentAsync(stored);
         }
 
-        if (!await RemoteAsync(token => provider!.RevokeAsync(key.ProviderReference!, token))) {
+        if (!await RemoteAsync(token => provider!.RevokeAsync(key.ProviderReference!, key.ProviderShareId, token))) {
             return await FailureAsync(claimed, "revocation-failed");
         }
 
-        return await SaveAsync(claimed, key with
+        return await SaveBoundedAsync(claimed, key with
         {
-            ProviderReference = null, EncryptedUrl = null, ClaimUntil = null,
+            ProviderReference = null, ProviderShareId = null, EncryptedUrl = null, ClaimUntil = null,
             Status = key.DesiredReference is null ? "revoked" : "pending",
-        }, CancellationToken.None) ?? await CurrentAsync(claimed);
+        }) ?? await CurrentAsync(claimed);
     }
 
     private async Task<StoredBooking> IssueAsync(StoredBooking stored, WebKeyRecord key)
     {
         var reference = key.DesiredReference!;
-        var claimed = await SaveAsync(stored, key with
-        {
-            ProviderReference = reference, ClaimUntil = clock.GetUtcNow() + Lease,
-        }, CancellationToken.None);
+        var claimed = await SaveBoundedAsync(stored, key with { ProviderReference = reference, ClaimUntil = clock.GetUtcNow() + Lease });
         if (claimed is null) {
             return await CurrentAsync(stored);
         }
@@ -173,35 +178,32 @@ internal sealed class WebKeyWorkflow(
 
         var request = new WebKeyRequest(reference, WebKeyAccess.Doors(claimed.Booking.Building), periods);
         var result = await RemoteAsync(token => provider!.IssueAsync(request, token));
+        // The share can exist without a usable link: keep its id, so that revoking does not depend on finding it again.
+        var withShare = claimed.Booking.WebKey! with { ProviderShareId = result?.ShareId ?? key.ProviderShareId };
         if (ValidUrl(result?.Url) &&
             await RemoteAsync(token => protection.EncryptAsync(reference, result!.Url!, token)) is { } cipher) {
-            return await SaveAsync(claimed, key with
-            {
-                ProviderReference = reference, EncryptedUrl = cipher, Status = "ready", ClaimUntil = null,
-            }, CancellationToken.None) ?? await CurrentAsync(claimed);
+            return await SaveBoundedAsync(claimed, withShare with { EncryptedUrl = cipher, Status = "ready", ClaimUntil = null })
+                ?? await CurrentAsync(claimed);
         }
 
-        return await FailureAsync(claimed, "failed");
+        return await FailureAsync(claimed, "failed", withShare);
     }
 
     private async Task<StoredBooking> SendAsync(StoredBooking stored, WebKeyRecord key)
     {
         // A request that died after Gmail accepted the message leaves a sending state. Require manager review.
         if (key.EmailStatus == "sending") {
-            return await SaveAsync(stored, key with { EmailStatus = "review", ClaimUntil = null }, CancellationToken.None)
+            return await SaveBoundedAsync(stored, key with { EmailStatus = "review", ClaimUntil = null })
                 ?? await CurrentAsync(stored);
         }
 
-        // Too little time to mail within the call: the mail stays pending, and the page offers to send it.
-        if (deadlines.UntilRequestEnd < deadlines.MailMinimum) {
+        // The mail must be done early enough to save the outcome and answer: with too little time it stays pending, and the page offers to send it.
+        if (deadlines.UntilMailEnd < deadlines.MailMinimum) {
             logger.LogWarning("WebKey mail for reservation {BookingId} is left pending: too little time is left in the request", stored.Booking.Id);
             return stored;
         }
 
-        var claimed = await SaveAsync(stored, key with
-        {
-            EmailStatus = "sending", ClaimUntil = clock.GetUtcNow() + Lease,
-        }, CancellationToken.None);
+        var claimed = await SaveBoundedAsync(stored, key with { EmailStatus = "sending", ClaimUntil = clock.GetUtcNow() + Lease });
         if (claimed is null) {
             return await CurrentAsync(stored);
         }
@@ -212,7 +214,7 @@ internal sealed class WebKeyWorkflow(
 
     private async Task<string> DeliverAsync(BookingRecord booking, WebKeyRecord key)
     {
-        using var deadline = new CancellationTokenSource(deadlines.UntilRequestEnd);
+        using var deadline = new CancellationTokenSource(deadlines.UntilMailEnd);
         string category;
         try {
             if (await ReadyUrlAsync(booking, deadline.Token) is not { } url) {
@@ -253,21 +255,46 @@ internal sealed class WebKeyWorkflow(
             History = history,
             WebKey = key with { EmailStatus = outcome, ClaimUntil = null },
         };
-        return await store.CommitAsync(new(claimed, updated, []), CancellationToken.None) ?? await CurrentAsync(claimed);
+        return await CommitBoundedAsync(claimed, updated) ?? await CurrentAsync(claimed);
     }
 
-    private async Task<StoredBooking> FailureAsync(StoredBooking stored, string status)
+    private async Task<StoredBooking> FailureAsync(StoredBooking stored, string status, WebKeyRecord? key = null)
     {
         logger.LogWarning("WebKey processing for reservation {BookingId} is {KeyStatus}", stored.Booking.Id, status);
-        return await SaveAsync(stored, stored.Booking.WebKey! with { Status = status, ClaimUntil = null }, CancellationToken.None)
+        return await SaveBoundedAsync(stored, (key ?? stored.Booking.WebKey!) with { Status = status, ClaimUntil = null })
             ?? await CurrentAsync(stored);
     }
 
     internal Task<StoredBooking?> SaveAsync(StoredBooking stored, WebKeyRecord key, CancellationToken cancellationToken) =>
         store.CommitAsync(new(stored, stored.Booking with { WebKey = key }, []), cancellationToken);
 
-    private async Task<StoredBooking> CurrentAsync(StoredBooking stored) =>
-        await store.GetAsync(stored.Booking.Id, CancellationToken.None) ?? stored;
+    private Task<StoredBooking?> SaveBoundedAsync(StoredBooking stored, WebKeyRecord key) =>
+        CommitBoundedAsync(stored, stored.Booking with { WebKey = key });
+
+    /// <summary>
+    /// Runs out of time before the request does, so that the answer is still sent. A write that is cut off is reported like one
+    /// that lost to another change (null): the caller reads what is stored, or keeps what it has. The expired claim then shows the state.
+    /// </summary>
+    private async Task<StoredBooking?> CommitBoundedAsync(StoredBooking stored, BookingRecord updated)
+    {
+        using var bound = new CancellationTokenSource(deadlines.ForFinalization);
+        try {
+            return await store.CommitAsync(new(stored, updated, []), bound.Token);
+        } catch (OperationCanceledException exception) {
+            logger.LogWarning(exception, "WebKey state of reservation {BookingId} could not be stored in time", stored.Booking.Id);
+            return null;
+        }
+    }
+
+    private async Task<StoredBooking> CurrentAsync(StoredBooking stored)
+    {
+        using var bound = new CancellationTokenSource(deadlines.ForFinalization);
+        try {
+            return await store.GetAsync(stored.Booking.Id, bound.Token) ?? stored;
+        } catch (OperationCanceledException) {
+            return stored;
+        }
+    }
 
     /// <summary>Ends at the cut-off whatever the callee does with its token. Only the exception type is logged: it can carry credentials or an access URL.</summary>
     private async Task<T?> RemoteAsync<T>(Func<CancellationToken, Task<T>> call)

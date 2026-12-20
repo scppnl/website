@@ -26,6 +26,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The dayparts of a reservation must be consecutive. `ochtend` and `avond` without `middag` is `400` on `dayparts`, on the
   public form, when a manager adds a reservation and on an edit. Stored reservations with a gap are unchanged.
 
+- The Bold share id is kept on the key (`providerShareId`) and revoking deletes that share. A share without a stored id is
+  looked up by external id; one that is not found is not confirmed revoked and the key becomes `revocation-failed` for a
+  manager, instead of counting as revoked.
+- A share recovered after a lost answer is taken over only when its device or device group, receiver, four date and time
+  values and (empty) schedule are exactly what was asked; otherwise the key fails.
+- The last 8 seconds of the 30 second call are a reserve: the mail must be done before it, saves after the work are bounded
+  by the time left, and the access-conflict check of the answer reports "not checked" when it does not fit, so the call
+  answers `200` in time instead of ending in a gateway timeout after the change was saved.
+- With WebKeys enabled the host does not start without a valid `Booking__WebKeys__KmsKey`.
+- An edit or status change no longer processes a key whose work was abandoned; it waits for the manager's retry.
+- With WebKeys off, an edit that changes the access of a completed reservation clears the usable key and keeps the old
+  reference and share id, so the old share is revoked before a replacement is issued once WebKeys are on again.
+- An outstanding revocation is shown as `revocation-failed` (`revoking` while claimed) instead of `expired`, and the retry
+  revokes it, also after the replacement period has ended.
+
 ### Removed
 
 - The scheduled recovery of WebKeys: `--process-web-keys` and its Cloud Run job and scheduler.

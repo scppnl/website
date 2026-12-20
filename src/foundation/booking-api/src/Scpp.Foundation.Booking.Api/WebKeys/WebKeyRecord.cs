@@ -5,6 +5,9 @@ internal sealed record WebKeyRecord
 {
     public string? DesiredReference { get; init; }
     public string? ProviderReference { get; init; }
+
+    /// <summary>The provider's own id of the share, so that revoking does not depend on finding it by reference.</summary>
+    public long? ProviderShareId { get; init; }
     public string? EncryptedUrl { get; init; }
     public IReadOnlyList<WebKeyPeriod>? Periods { get; init; }
     public string Status { get; init; } = "pending";

@@ -37,6 +37,42 @@ public sealed class BoldWebKeyHostTests
     }
 
     [TestMethod]
+    public async Task CancellingDeletesTheShareByItsStoredIdWithoutListing()
+    {
+        var bold = new BoldWebKeyStub();
+        await using var api = await ManagementApi.StartAsync(bold: bold);
+        await api.SeedAsync(Id, BookingStatus.Approved);
+        using var completed = await api.SetStatusAsync(Id, "completed");
+        var share = bold.Shares.Single();
+
+        using var cancelled = await api.SetStatusAsync(Id, "cancelled");
+
+        Assert.AreEqual("revoked", (await ManagementApi.DataAsync(cancelled)).GetProperty("webKey").GetProperty("status").GetString());
+        Assert.IsEmpty(bold.Shares);
+        Assert.AreEqual($"/v2/shares/{share.Id}", bold.Calls[^1].Path);
+        Assert.IsFalse(bold.Calls.Any(call => call.Method == "GET"), "A known share id needs no lookup.");
+    }
+
+    [TestMethod]
+    public async Task WithoutAStoredShareIdAndNothingFoundTheRevocationIsLeftToAManager()
+    {
+        var bold = new BoldWebKeyStub();
+        await using var api = await ManagementApi.StartAsync(bold: bold);
+        var key = new Scpp.Foundation.Booking.Api.WebKeys.WebKeyRecord
+        {
+            DesiredReference = "scpp-booking:test", ProviderReference = "scpp-booking:test", Status = "ready",
+            Periods = [new(DateTimeOffset.Parse("2099-06-04T06:00:00Z"), DateTimeOffset.Parse("2099-06-04T10:00:00Z"))],
+        };
+        await api.SeedAsync(Id, BookingStatus.Completed, webKey: key);
+
+        using var cancelled = await api.SetStatusAsync(Id, "cancelled");
+
+        Assert.AreEqual(HttpStatusCode.OK, cancelled.StatusCode);
+        Assert.AreEqual("revocation-failed", (await ManagementApi.DataAsync(cancelled)).GetProperty("webKey").GetProperty("status").GetString());
+        Assert.IsFalse(bold.Calls.Any(call => call.Method == "DELETE"));
+    }
+
+    [TestMethod]
     public async Task AStoredReservationWithAGapFailsItsKeyAndNothingIsSentToBold()
     {
         var bold = new BoldWebKeyStub();

@@ -82,6 +82,32 @@ public sealed class BoldWebKeySettingsTests
     }
 
     [TestMethod]
+    [DataRow(null)]
+    [DataRow("")]
+    [DataRow("not a key")]
+    [DataRow("projects/p/locations/l/keyRings/k")]
+    [DataRow("projects/p/locations/l/keyRings/k/cryptoKeys/c/cryptoKeyVersions/1")]
+    [DataRow("projects/p/locations/l/keyRings/k/cryptoKeys/c?x=1")]
+    public void TheHostDoesNotStartWithWebKeysEnabledAndNoValidKmsKey(string? key)
+    {
+        var exception = Assert.Throws<InvalidOperationException>(() => BookingApi.Build(["--urls", "http://127.0.0.1:0", "--environment", "Testing"], builder => {
+            ManagementHost.Configure(builder);
+            ManagementHost.ConfigureWebKeys(builder);
+            builder.Configuration["Booking:WebKeys:KmsKey"] = key;
+        }));
+
+        StringAssert.Contains(exception.Message, "Booking:WebKeys:KmsKey");
+    }
+
+    [TestMethod]
+    public async Task WithWebKeysDisabledNoKmsKeyIsNeeded()
+    {
+        await using var api = await ManagementApi.StartAsync();
+
+        Assert.IsNull(api.Services.GetRequiredService<IConfiguration>()["Booking:WebKeys:KmsKey"]);
+    }
+
+    [TestMethod]
     public void TheHostDoesNotStartWithWebKeysEnabledAndNoApiKey()
     {
         Assert.Throws<InvalidOperationException>(() => BookingApi.Build(["--urls", "http://127.0.0.1:0", "--environment", "Testing"], builder => {

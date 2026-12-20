@@ -22,6 +22,10 @@ internal sealed class FakeFirestore : HttpMessageHandler
 
     internal Action? BeforeNextCommit { get; set; }
 
+    internal Func<string, TimeSpan>? CommitLatency { get; set; }
+
+    internal Func<string, TimeSpan>? QueryLatency { get; set; }
+
     internal int Commits { get; private set; }
 
     internal IReadOnlyList<string> Ids(string collection) =>
@@ -87,10 +91,12 @@ internal sealed class FakeFirestore : HttpMessageHandler
 
         var path = request.RequestUri!.AbsolutePath;
         if (request.Method == HttpMethod.Post && path.EndsWith(":runQuery", StringComparison.Ordinal)) {
+            await Task.Delay(QueryLatency?.Invoke(body!) ?? TimeSpan.Zero, cancellationToken);
             return Query(JsonNode.Parse(body!)!["structuredQuery"]!);
         }
 
         if (request.Method == HttpMethod.Post && path.EndsWith(":commit", StringComparison.Ordinal)) {
+            await Task.Delay(CommitLatency?.Invoke(body!) ?? TimeSpan.Zero, cancellationToken);
             return Commit(JsonNode.Parse(body!)!["writes"]!.AsArray());
         }
 
