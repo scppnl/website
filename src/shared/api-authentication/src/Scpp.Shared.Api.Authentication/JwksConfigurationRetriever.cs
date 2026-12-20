@@ -4,10 +4,7 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace Scpp.Shared.Api.Authentication;
 
-/// <summary>
-/// Reads the auth API's JSON Web Key Set as the signing keys of an issuer. The auth API has no discovery document, so
-/// the issuer is fixed here instead of being read from one.
-/// </summary>
+/// <summary>The auth API has no discovery document, so the issuer is fixed here instead of being read from one.</summary>
 internal sealed class JwksConfigurationRetriever(string issuer) : IConfigurationRetriever<OpenIdConnectConfiguration>
 {
     public async Task<OpenIdConnectConfiguration> GetConfigurationAsync(
@@ -22,10 +19,7 @@ internal sealed class JwksConfigurationRetriever(string issuer) : IConfiguration
         return configuration;
     }
 
-    /// <summary>
-    /// Only what the auth API publishes: named P-256 keys for ES256 signatures. Any other key in the set (another curve, an RSA or
-    /// symmetric key, a key meant for encryption) can never verify one of its tokens.
-    /// </summary>
+    /// <summary>Any other key in the set (another curve, an RSA or symmetric key, a key meant for encryption) can never verify one of the auth API's tokens.</summary>
     private static bool IsSigningKeyOfTheAuthApi(JsonWebKey key) =>
         !string.IsNullOrEmpty(key.Kid) &&
         key.Kty == JsonWebAlgorithmsKeyTypes.EllipticCurve &&
