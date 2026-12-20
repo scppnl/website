@@ -3,17 +3,12 @@ using Scpp.Shared.Firestore;
 
 namespace Scpp.Foundation.Booking.Api.Management;
 
-/// <summary>
-/// Stores a change of a booking together with the slots it takes and lets go, in one commit: the booking is only written if it is
-/// still the version that was read, a new slot only if its daypart is free, and a released slot only if it still names the booking.
-/// Two managers who approve different bookings for one daypart cannot both win.
-/// </summary>
+/// <summary>Two managers who approve different bookings for one daypart cannot both win.</summary>
 internal sealed class BookingChanger(IBookingStore store, SlotPlanner planner)
 {
     /// <summary>Tries once more after a failed commit that turns out to have been a race with something other than the booking itself.</summary>
     private const int Attempts = 2;
 
-    /// <summary>Stores <paramref name="after"/> over <paramref name="before"/>, or as a new booking when <paramref name="before"/> is null. Throws <see cref="FirestoreException"/>.</summary>
     internal async Task<BookingChangeResult> ChangeAsync(StoredBooking? before, BookingRecord after, CancellationToken cancellationToken)
     {
         for (var attempt = 1; attempt <= Attempts; attempt++) {

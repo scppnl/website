@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace Scpp.Foundation.Booking.Contracts;
 
-/// <summary>Managers see access status in the list. Only a detail response can carry a URL.</summary>
+/// <summary>Only a detail response can carry a URL.</summary>
 public sealed class BookingWebKeyDto
 {
     public bool Enabled { get; init; }

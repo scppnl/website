@@ -5,10 +5,7 @@ using Scpp.Shared.Firestore;
 
 namespace Scpp.Foundation.Booking.Api.UnitTests;
 
-/// <summary>
-/// The three fields of an access request that the booking API reads are a contract with the access API, documented in its README: the
-/// access API's tests pin the same shape from the other side. These tests fail when it changes, so a change is made on purpose.
-/// </summary>
+/// <summary>The access API's tests pin the same shape from the other side. These tests fail when it changes, so a change is made on purpose.</summary>
 [TestClass]
 public sealed class AccessPeriodDocumentTests
 {

@@ -3,10 +3,6 @@ using Scpp.Foundation.Booking.Api.Storage;
 
 namespace Scpp.Foundation.Booking.Api.Management;
 
-/// <summary>
-/// Works out which slot documents a change of a booking creates, writes over and deletes, from the slots that are in Firestore now.
-/// A booking holds its slots exactly while it is approved or completed.
-/// </summary>
 internal sealed class SlotPlanner(ISlotReader slots, TimeProvider clock)
 {
     internal async Task<SlotPlan> PlanAsync(BookingRecord? before, BookingRecord after, CancellationToken cancellationToken)

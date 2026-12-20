@@ -5,7 +5,7 @@ using Scpp.Foundation.Booking.Contracts;
 
 namespace Scpp.Foundation.Booking.Api.Management;
 
-/// <summary>Makes the management views. Only the single-reservation GET includes a key URL.</summary>
+/// <summary>Only the single-reservation GET includes a key URL.</summary>
 internal sealed class BookingDtoFactory(AccessConflictFinder conflicts, WebKeyWorkflow webKeys)
 {
     internal async Task<BookingDto> CreateAsync(StoredBooking stored, CancellationToken cancellationToken) =>

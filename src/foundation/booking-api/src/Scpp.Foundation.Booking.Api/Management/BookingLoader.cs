@@ -3,10 +3,6 @@ using Scpp.Shared.Api.Hosting.Results;
 
 namespace Scpp.Foundation.Booking.Api.Management;
 
-/// <summary>
-/// Finds the booking a manager wants to change, and checks it is the one they saw: 428 without a usable <c>If-Match</c>, 404 when the
-/// booking does not exist or has expired, 412 when it is not the version in the header. Throws <see cref="Scpp.Shared.Firestore.FirestoreException"/>.
-/// </summary>
 internal sealed class BookingLoader(IBookingStore store, TimeProvider clock)
 {
     internal async Task<(StoredBooking? Stored, ApiErrorResult? Problem)> LoadAsync(string id, string? ifMatch, CancellationToken cancellationToken)

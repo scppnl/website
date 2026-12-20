@@ -3,7 +3,6 @@ using Scpp.Shared.Firestore;
 
 namespace Scpp.Foundation.Booking.Api.WebKeys;
 
-/// <summary>Processes persisted work when invoked by a Cloud Run job.</summary>
 internal sealed class WebKeyBatch(IBookingStore store, WebKeyWorkflow webKeys, ILogger<WebKeyBatch> logger)
 {
     internal async Task<bool> RunAsync(CancellationToken cancellationToken)

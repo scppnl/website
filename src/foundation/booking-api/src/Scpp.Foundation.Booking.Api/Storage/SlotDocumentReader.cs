@@ -4,7 +4,6 @@ using Scpp.Shared.Firestore;
 
 namespace Scpp.Foundation.Booking.Api.Storage;
 
-/// <summary>Reads a slot document, the counterpart of <see cref="SlotDocumentWriter"/>. Another shape is reported as an unusable answer.</summary>
 internal static class SlotDocumentReader
 {
     internal static BookingSlotRecord Read(FirestoreDocument document) => document.Read(slot => {

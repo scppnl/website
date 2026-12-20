@@ -4,7 +4,6 @@ using Scpp.Foundation.Booking.Contracts;
 
 namespace Scpp.Foundation.Booking.Api.Management;
 
-/// <summary>Makes what a manager sees of a stored booking.</summary>
 internal static class BookingMapper
 {
     internal static BookingDto ToDto(StoredBooking stored, AccessConflictCheck check, BookingWebKeyDto? webKey = null)

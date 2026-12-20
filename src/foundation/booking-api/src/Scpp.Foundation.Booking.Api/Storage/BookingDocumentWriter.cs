@@ -5,28 +5,20 @@ using Scpp.Shared.Firestore;
 
 namespace Scpp.Foundation.Booking.Api.Storage;
 
-/// <summary>Writes a booking as a Firestore document. The shape is documented in the README and read back by <see cref="BookingDocumentReader"/>.</summary>
 internal static class BookingDocumentWriter
 {
     internal const string DateFormat = "yyyy-MM-dd";
 
-    /// <summary>
-    /// The names of the fields <see cref="NotifiedContent"/> writes, which is what the update of the notice names. The claim is
-    /// named without a value, so it is removed.
-    /// </summary>
+    /// <summary>The claim is named without a value, so it is removed.</summary>
     internal static readonly string[] NotifiedFields = ["teamNotified", BookingNotification.ClaimField];
 
-    /// <summary>The field a claim writes.</summary>
     internal static readonly string[] ClaimFields = [BookingNotification.ClaimField];
 
-    /// <summary>What a manager's change writes: everything except the id, the source, the submission time and the mail to the rental team.</summary>
     internal static readonly string[] ManagementFields =
         ["status", "renter", "building", "groupType", "date", "dayparts", "guests", "remarks", "history", "expiresAt", "webKey"];
 
-    /// <summary>The field that records what happened to the booking.</summary>
     internal static readonly string[] HistoryFields = ["history"];
 
-    /// <summary>The values of <see cref="ManagementFields"/>.</summary>
     internal static HttpContent ManagementContent(BookingRecord booking) => FirestoreContent.Fields(fields => {
         fields.Text("status", EnumWireName.Of(booking.Status, BookingJsonContext.Default.BookingStatus));
         fields.Map("renter", renter => WriteRenter(renter, booking.Renter));
@@ -43,11 +35,9 @@ internal static class BookingDocumentWriter
         }
     });
 
-    /// <summary>The history only.</summary>
     internal static HttpContent HistoryContent(IReadOnlyList<BookingHistoryRecord> history) =>
         FirestoreContent.Fields(fields => fields.MapArray("history", history, WriteHistoryEntry));
 
-    /// <summary>Every field, for a new booking.</summary>
     internal static HttpContent ToContent(BookingRecord booking) => FirestoreContent.Fields(fields => {
         fields.Text("id", booking.Id);
         fields.Text("status", EnumWireName.Of(booking.Status, BookingJsonContext.Default.BookingStatus));
@@ -66,17 +56,14 @@ internal static class BookingDocumentWriter
         fields.Instant("expiresAt", booking.ExpiresAt);
     });
 
-    /// <summary>Only the claim: when the request that is going to send the mail took it.</summary>
     internal static HttpContent ClaimContent(DateTimeOffset claimedAt) =>
         FirestoreContent.Fields(fields => fields.Instant(BookingNotification.ClaimField, claimedAt));
 
     /// <summary>No fields: an update that names the claim and writes nothing removes it.</summary>
     internal static HttpContent ReleaseContent() => FirestoreContent.Fields(_ => { });
 
-    /// <summary><c>teamNotified</c> true, and no claim: the rental team's mail was accepted.</summary>
     internal static HttpContent NotifiedContent() => FirestoreContent.Fields(fields => fields.Flag("teamNotified", true));
 
-    /// <summary>The claim on the mail, only while somebody holds it.</summary>
     private static void WriteClaim(FirestoreFieldWriter fields, DateTimeOffset? claimedAt)
     {
         if (claimedAt is { } claimed) {

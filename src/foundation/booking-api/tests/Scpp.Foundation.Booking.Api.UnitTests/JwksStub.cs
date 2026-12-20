@@ -4,17 +4,14 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace Scpp.Foundation.Booking.Api.UnitTests;
 
-/// <summary>Stands in for <c>GET /auth/jwks</c> of the auth API, and counts how often it is asked.</summary>
 internal sealed class JwksStub : HttpMessageHandler
 {
     private int requests;
 
     internal int Requests => Volatile.Read(ref requests);
 
-    /// <summary>When set, the key set cannot be fetched.</summary>
     internal HttpStatusCode? Failure { get; set; }
 
-    /// <summary>Another key the set also lists, as JSON members after <c>kty</c> and <c>kid</c>; the key itself is the unpublished test key.</summary>
     internal string? OtherKeyMembers { get; set; }
 
     internal string? LastRequestUri { get; private set; }

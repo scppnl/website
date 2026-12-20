@@ -20,13 +20,7 @@ internal sealed class BookingEndpoint(BookingRequestValidator validator, ILogger
     private const string StoreFailedMessage = "Booking could not be stored. Please try again.";
     private const string InProgressMessage = "This booking is being processed. Please try again in a moment.";
 
-    /// <summary>
-    /// <c>POST /bookings</c>, in this order: validate (400), verify Turnstile (403, 503), check the slots (409
-    /// <c>slot-unavailable</c>, 503), store (409 <c>submission-conflict</c>, 503), claim the mail, mail the rental team (503),
-    /// mark the booking <c>teamNotified</c>, log the receipt. The answer is 201 with the booking's id. When the mail fails the
-    /// claim is released and the booking stays stored with <c>teamNotified</c> false, and the form's retry (same
-    /// <c>submissionId</c>, a new token) sends the mail again. A retry while another request holds the claim gets 503.
-    /// </summary>
+    /// <summary>When the mail fails the claim is released and the booking stays stored with <c>teamNotified</c> false, and the form's retry (same <c>submissionId</c>, a new token) sends the mail again.</summary>
     internal async Task<Results<ApiResult<BookingCreatedDto>, ApiErrorResult>> PostAsync(
         BookingRequestDto request, CancellationToken cancellationToken)
     {
@@ -76,10 +70,7 @@ internal sealed class BookingEndpoint(BookingRequestValidator validator, ILogger
             : ApiResults.Unavailable(VerificationFailedMessage);
     }
 
-    /// <summary>
-    /// Refuses a booking for a daypart that is held. Nothing is locked: a slot can still be taken after this, which is fine because
-    /// a requested booking holds nothing and the approval is the real guard.
-    /// </summary>
+    /// <summary>Nothing is locked: a slot can still be taken after this, which is fine because a requested booking holds nothing and the approval is the real guard.</summary>
     private async Task<ApiErrorResult?> CheckSlotsAsync(BookingRequestDto request, CancellationToken cancellationToken)
     {
         try {
@@ -95,9 +86,6 @@ internal sealed class BookingEndpoint(BookingRequestValidator validator, ILogger
         }
     }
 
-    /// <summary>
-    /// Stores the booking under its submission id. An id that is taken by the same booking is a retry; by another, a conflict.
-    /// </summary>
     private async Task<(BookingCreation? Creation, ApiErrorResult? Problem)> StoreAsync(BookingRecord booking, CancellationToken cancellationToken)
     {
         try {
@@ -113,9 +101,8 @@ internal sealed class BookingEndpoint(BookingRequestValidator validator, ILogger
     }
 
     /// <summary>
-    /// Mails the rental team once for a booking. The claim is taken before Gmail is called, and only one of two requests that
-    /// read the same version of the booking gets it: the other is told to retry while the mail is being sent, so a slow Gmail
-    /// call is never joined by a second one.
+    /// The claim is taken before Gmail is called, and only one of two requests that read the same version of the booking gets it:
+    /// the other is told to retry while the mail is being sent, so a slow Gmail call is never joined by a second one.
     /// </summary>
     private async Task<AnnouncementOutcome> AnnounceAsync(BookingRequestDto request, StoredBooking stored, CancellationToken cancellationToken)
     {
@@ -135,7 +122,6 @@ internal sealed class BookingEndpoint(BookingRequestValidator validator, ILogger
         return claimed is null ? AnnouncementOutcome.InProgress : await SendAsync(request, claimed, cancellationToken);
     }
 
-    /// <summary>Sends the mail under the claim, then marks the booking and logs the receipt, or gives the claim up.</summary>
     private async Task<AnnouncementOutcome> SendAsync(BookingRequestDto request, StoredBooking claimed, CancellationToken cancellationToken)
     {
         var sent = false;

@@ -6,16 +6,12 @@ using Scpp.Shared.Firestore;
 namespace Scpp.Foundation.Booking.Api.AccessConflicts;
 
 /// <summary>
-/// Finds, for reservations that hold their dayparts, the pending and approved access requests that overlap what the reservation
-/// keeps members out of. The access requests are read once per answer, and only when a reservation of the answer could still conflict.
+/// The access requests are read once per answer, and only when a reservation of the answer could still conflict.
 /// Nothing is changed by what is found: it is a warning for a manager.
 /// </summary>
 internal sealed class AccessConflictFinder(IAccessPeriodReader reader, TimeProvider clock, ILogger<AccessConflictFinder> logger)
 {
-    /// <summary>
-    /// The conflicts of these reservations. When the access requests cannot be read, the reservations that could have conflicts are
-    /// reported as <see cref="AccessConflictCheck.IsUnavailable"/>, so a failed check never looks like "no conflicts".
-    /// </summary>
+    /// <summary>When the access requests cannot be read, the reservations that could have conflicts are reported as <see cref="AccessConflictCheck.IsUnavailable"/>, so a failed check never looks like "no conflicts".</summary>
     internal async Task<AccessConflictCheck> CheckAsync(IReadOnlyList<BookingRecord> bookings, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();

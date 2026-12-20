@@ -3,7 +3,6 @@ using System.Text;
 
 namespace Scpp.Foundation.Booking.Api.UnitTests;
 
-/// <summary>The Cloud Run metadata server, which hands out the token Firestore is called with.</summary>
 internal sealed class MetadataServerStub : HttpMessageHandler
 {
     internal int Calls { get; private set; }

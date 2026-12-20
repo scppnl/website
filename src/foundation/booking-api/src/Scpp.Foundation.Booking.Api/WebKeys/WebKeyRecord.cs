@@ -1,6 +1,6 @@
 namespace Scpp.Foundation.Booking.Api.WebKeys;
 
-/// <summary>Desired key and last attempted provider reference. Keep the latter until revocation is confirmed.</summary>
+/// <summary>Keep the last attempted provider reference until revocation is confirmed.</summary>
 internal sealed record WebKeyRecord
 {
     public string? DesiredReference { get; init; }

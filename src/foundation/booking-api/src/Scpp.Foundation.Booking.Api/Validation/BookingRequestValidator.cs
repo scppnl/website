@@ -13,7 +13,6 @@ internal sealed partial class BookingRequestValidator(TimeProvider clock)
     private static readonly HashSet<string> GroupTypes = ["family", "school", "business", "other"];
     private static readonly HashSet<string> Dayparts = ["ochtend", "middag", "avond"];
 
-    /// <summary>A form submission from the public: a security token and a submission id on top of the booking itself.</summary>
     internal IReadOnlyDictionary<string, string[]> Validate(BookingRequestDto request)
     {
         var errors = new Dictionary<string, string[]>();
@@ -33,10 +32,6 @@ internal sealed partial class BookingRequestValidator(TimeProvider clock)
         return new System.Collections.ObjectModel.ReadOnlyDictionary<string, string[]>(errors);
     }
 
-    /// <summary>
-    /// A reservation a manager adds by hand: the same details, a status that is <c>requested</c> or <c>approved</c>, and no token. A
-    /// submission id is optional; when there is one it makes a retry of the same request safe, like the form's.
-    /// </summary>
     internal IReadOnlyDictionary<string, string[]> ValidateAdded(BookingRequestDto request)
     {
         var errors = new Dictionary<string, string[]>();
@@ -52,10 +47,7 @@ internal sealed partial class BookingRequestValidator(TimeProvider clock)
         return new System.Collections.ObjectModel.ReadOnlyDictionary<string, string[]>(errors);
     }
 
-    /// <summary>
-    /// The new details of a reservation: validated like a new one, except that its own date stays valid when it is unchanged, so a
-    /// reservation in the past can still be corrected.
-    /// </summary>
+    /// <summary>Its own date stays valid when it is unchanged, so a reservation in the past can still be corrected.</summary>
     internal IReadOnlyDictionary<string, string[]> ValidateEdit(BookingEditDto edit, DateOnly currentDate)
     {
         var errors = new Dictionary<string, string[]>();

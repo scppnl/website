@@ -3,12 +3,11 @@ using Scpp.Shared.Api.Hosting.Results;
 
 namespace Scpp.Foundation.Booking.Api.Management;
 
-/// <summary>The error answers of the management routes, so every route says the same thing for the same problem.</summary>
+/// <summary>So every route says the same thing for the same problem.</summary>
 internal static class ManagementResults
 {
     internal const string StoreFailedMessage = "The reservation could not be stored. Please try again.";
 
-    /// <summary>The <c>If-Match</c> rules; the version in the header is the quoted <c>revision</c> the API handed out.</summary>
     internal static string? RevisionOf(string? ifMatch)
     {
         var value = ifMatch?.Trim();
@@ -37,7 +36,6 @@ internal static class ManagementResults
         ApiResults.Error(StatusCodes.Status409Conflict, BookingErrorCodes.TransitionNotAllowed,
             $"A reservation cannot move from {Name(from)} to {Name(to)}.");
 
-    /// <summary>The answer for a change that did not go through; null when it did.</summary>
     internal static ApiErrorResult? Problem(BookingChangeResult result) => result.Outcome switch
     {
         BookingChangeOutcome.NotFound => ApiResults.NotFound("Reservation not found."),

@@ -10,16 +10,11 @@ namespace Scpp.Foundation.Booking.Api.Endpoints;
 
 internal sealed class AvailabilityEndpoint(ISlotReader slots, ILogger<AvailabilityEndpoint> logger)
 {
-    /// <summary>The longest range one call may ask for, both ends included.</summary>
     internal const int MaxDays = 92;
 
     private const string DateFormat = "yyyy-MM-dd";
 
-    /// <summary>
-    /// <c>GET /bookings/availability?from=yyyy-MM-dd&amp;to=yyyy-MM-dd</c>: 200 with the dayparts that are held in the range, 400
-    /// for a range that is missing, malformed, backwards or longer than <see cref="MaxDays"/> days, or 503 when they could not be
-    /// read. Anonymous, read-only and never cached. It never answers with a booking id, renter, building or status.
-    /// </summary>
+    /// <summary>It never answers with a booking id, renter, building or status.</summary>
     internal async Task<Results<ApiResult<BookingAvailabilityDto>, ApiErrorResult>> GetAsync(
         string? from, string? to, HttpContext context, CancellationToken cancellationToken)
     {
