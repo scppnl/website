@@ -13,7 +13,7 @@ internal sealed class BoldWebKeyStub : HttpMessageHandler
     internal const long OrganizationId = 142540;
     internal const long LargeFrontDoor = 162489;
     internal const long SmallFrontDoor = 162680;
-    internal const long BothFrontDoors = 18913;
+    internal const long BothFrontDoors = 1891;
     internal const string KeyId = "test-key-id";
     internal const string Secret = "test-key-secret";
     internal const string ApiKeyJson = $$"""{"key_id":"{{KeyId}}","secret":"{{Secret}}"}""";

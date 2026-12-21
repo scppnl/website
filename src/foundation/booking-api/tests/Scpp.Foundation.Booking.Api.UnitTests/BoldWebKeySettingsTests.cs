@@ -19,7 +19,7 @@ public sealed class BoldWebKeySettingsTests
         ["Booking:WebKeys:OrganizationId"] = "142540",
         ["Booking:WebKeys:LargeFrontDoor"] = "162489",
         ["Booking:WebKeys:SmallFrontDoor"] = "162680",
-        ["Booking:WebKeys:BothFrontDoors"] = "18913",
+        ["Booking:WebKeys:BothFrontDoors"] = "1891",
         ["BOOKING_BOLD_API_KEY_JSON"] = BoldWebKeyStub.ApiKeyJson,
     };
 
@@ -33,7 +33,7 @@ public sealed class BoldWebKeySettingsTests
         Assert.AreEqual(142540, settings.OrganizationId);
         Assert.AreEqual(162489, settings.LargeFrontDoor);
         Assert.AreEqual(162680, settings.SmallFrontDoor);
-        Assert.AreEqual(18913, settings.BothFrontDoors);
+        Assert.AreEqual(1891, settings.BothFrontDoors);
     }
 
     [TestMethod]

@@ -10,7 +10,7 @@ locals {
     Booking__WebKeys__OrganizationId = "142540"
     Booking__WebKeys__LargeFrontDoor = "162489"
     Booking__WebKeys__SmallFrontDoor = "162680"
-    Booking__WebKeys__BothFrontDoors = "18913"
+    Booking__WebKeys__BothFrontDoors = "1891"
   }
   booking_web_key_secrets = {
     BOOKING_BOLD_API_KEY_JSON = google_secret_manager_secret.booking_bold_api_key.secret_id

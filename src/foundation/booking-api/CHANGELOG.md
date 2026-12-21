@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.7] - 2026-12-21
+
+### Fixed
+
+- Cloud KMS encrypt and decrypt now send only the fields of their own request (`plaintext` and `additionalAuthenticatedData`
+  for encrypt, `ciphertext` and `additionalAuthenticatedData` for decrypt). Both used one shared body that also wrote a `null`
+  for the other field, which Google rejects as an unknown field with status 400, so no WebKey link could be stored.
+- The production device group with both front doors was `18913`, which does not exist; it is `1891` (`infra/production/booking-web-keys.tf`,
+  `infra/README.md`). The Bold 500 "Unknown database error" on `POST /v2/shares` for a reservation of both buildings on
+  2026-12-21 was traced to this, not to the length of the key reference (the shorter reference of 1.3.6 stays, Bold accepts it).
+- A failed Cloud KMS call now logs Google's error status and the names of the violated fields, for example
+  `INVALID_ARGUMENT; fields plaintext`. The error message and descriptions are never logged, because Google can echo the
+  request, whose plaintext is the WebKey link.
+
 ## [1.3.6] - 2026-12-20
 
 ### Fixed
