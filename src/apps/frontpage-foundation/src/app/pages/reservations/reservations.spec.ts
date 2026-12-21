@@ -215,8 +215,33 @@ describe('foundation /beheer/reserveringen page', () => {
     expect(rows()).toHaveLength(4);
   });
 
+  /** jsdom has no layout, so it keeps no scroll offset: give the element one that it keeps. */
+  function scrollable(element: HTMLElement, top: number): HTMLElement {
+    Object.defineProperty(element, 'scrollTop', { value: top, writable: true, configurable: true });
+    return element;
+  }
+
   describe('the address of a reservation', () => {
     const address = () => TestBed.inject(Router).url;
+
+    it('shows another reservation from the top of the detail column, also through the address', async () => {
+      await render();
+      await open('Anna');
+      const detail = scrollable($('.detail')!, 624);
+
+      await click(rows().find((item) => text(item).includes('Anna'))!.querySelector('button')!);
+      expect(detail.scrollTop).toBe(624);
+
+      await open('Bram');
+      expect($('.detail')).toBe(detail);
+      expect(detail.scrollTop).toBe(0);
+
+      detail.scrollTop = 624;
+      await TestBed.inject(Router).navigateByUrl('/beheer/reserveringen/r-anna');
+      await settle(harness);
+      expect(text($('app-reservation-panel'))).toContain('Anna de Vries');
+      expect(detail.scrollTop).toBe(0);
+    });
 
     it('is where opening a reservation goes, and the list is where closing it goes back to', async () => {
       await render();

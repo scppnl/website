@@ -662,7 +662,8 @@ describe('Booking', () => {
         fillValidForm();
         await submitForm();
 
-        expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start', behavior: 'auto' });
+        // Not 'auto': that follows the page's `scroll-behavior: smooth` and would still animate.
+        expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start', behavior: 'instant' });
       } finally {
         vi.unstubAllGlobals();
       }

@@ -231,7 +231,7 @@ export class Booking {
         const reduced =
           typeof matchMedia === 'function' &&
           matchMedia('(prefers-reduced-motion: reduce)').matches;
-        element.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
+        element.scrollIntoView({ block: 'start', behavior: reduced ? 'instant' : 'smooth' });
       }
     });
   }
