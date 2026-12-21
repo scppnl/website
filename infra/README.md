@@ -99,7 +99,7 @@ Deploy booking API 1.3.4 or later first (the API reads the settings only when th
    reservation for the daypart you are in lets you open the link right away). Reservations: request, approve and complete
    one each for `groot`, `klein` and `beide`. For each, check:
    - In the Bold portal there is one temporary user with the renter's name (first name, then the rest as last name), the
-     remark `Reservering {reservation id}`, an external id `scpp-booking:{reservation id}:{guid}` and an auto-remove date, and
+     remark `Reservering {reservation id}`, an external id `scpp-booking:{reservation id}:{6 hex characters}` and an auto-remove date, and
      **Bold sent no invitation** (the user has no e-mail address or phone number).
    - That user's auto-remove date is after the end of the rental. Check it for a reservation a few weeks ahead too (the user
      is set to `MONTH` up to 28 days and `YEAR` beyond), and read the date again after the share is added: if Bold counts it

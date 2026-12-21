@@ -9,18 +9,18 @@ namespace Scpp.Foundation.Booking.Api.WebKeys;
 internal sealed class WebKeyWorkflow(
     IBookingStore store,
     IWebKeyProtection protection,
-    IEnumerable<IBookingWebKeyProvider> providers,
+    WebKeyAvailability availability,
     IRenterEmailSender mail,
-    IConfiguration config,
     TimeProvider clock,
     WebKeyDeadlines deadlines,
+    WebKeySuffixes suffixes,
     ILogger<WebKeyWorkflow> logger)
 {
     private static readonly TimeSpan Lease = TimeSpan.FromSeconds(30);
 
-    private readonly IBookingWebKeyProvider? provider = providers.SingleOrDefault();
+    private readonly IBookingWebKeyProvider? provider = availability.Provider;
 
-    internal bool Enabled => provider is not null && bool.TryParse(config["Booking:WebKeys:Enabled"], out var enabled) && enabled;
+    internal bool Enabled => availability.Enabled;
 
     internal bool IsClaimed(BookingRecord booking) => booking.WebKey?.ClaimUntil > clock.GetUtcNow();
 
@@ -77,13 +77,27 @@ internal sealed class WebKeyWorkflow(
     {
         WebKey = new WebKeyRecord
         {
-            DesiredReference = $"scpp-booking:{booking.Id}:{Guid.NewGuid():N}",
+            DesiredReference = NewReference(booking),
             ProviderReference = booking.WebKey?.ProviderReference,
             ProviderShareId = booking.WebKey?.ProviderShareId,
             ProviderUserId = booking.WebKey?.ProviderUserId,
             Periods = WebKeyAccess.Periods(booking).Where(period => period.End > clock.GetUtcNow()).ToArray(),
         },
     };
+
+    /// <summary>
+    /// A replacement must differ from the reference that is active at the provider: if it repeated it, nothing would be revoked
+    /// and the old link would stay usable. The reference that was wanted before is avoided too, so every schedule has its own.
+    /// </summary>
+    private string NewReference(BookingRecord booking)
+    {
+        string reference;
+        do {
+            reference = WebKeyReference.New(booking.Id, suffixes.Next());
+        } while (reference == booking.WebKey?.ProviderReference || reference == booking.WebKey?.DesiredReference);
+
+        return reference;
+    }
 
     /// <summary>
     /// Only what the change just scheduled, which is a key that differs from <paramref name="before"/>. Abandoned work waits for a

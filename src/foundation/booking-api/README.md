@@ -368,6 +368,10 @@ not logged (a failed call logs its request with the name left out). The share is
 and end as local Amsterdam date and time of the single unbroken period. One building is a share on its front door device
 (`LargeFrontDoor` for `groot`, `SmallFrontDoor` for `klein`); both buildings are one share on the device group
 `BothFrontDoors`. A reservation with more than one period fails.
+The key reference (the external id of the user and the share) is `scpp-booking:{booking id}:{6 hex}` (56 characters).
+We keep it within 57 characters based on successful access API shares. Bold returned HTTP 500 for the previous
+82-character references. We suspect the length contributed to the failure. A replacement reference never equals the one of the
+key it replaces, so that the old key is always revoked.
 
 An issue is two steps, with a save in between. First the receiver: `GET /v2/users?externalId=` finds the user (none is created; a
 listed user without an `externalId`, or more than one, is a failure). A found user is reused only while it is still the temporary

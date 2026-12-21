@@ -159,6 +159,8 @@ internal static class BookingApi
     private static void AddWebKeyServices(IServiceCollection services)
     {
         services.AddScoped<WebKeyWorkflow>();
+        services.AddScoped<WebKeyAvailability>();
+        services.AddSingleton<WebKeySuffixes>();
         services.AddScoped<BookingWebKeyEndpoint>();
         services.AddSingleton(WebKeyBudgets.Default);
         services.AddScoped<RequestStart>();
