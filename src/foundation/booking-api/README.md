@@ -295,7 +295,8 @@ is held (`409`); anything else is `503` and nothing was stored.
 `status`: `requested` (the default) or `approved`, and `submissionId`. It gets that `submissionId` as its id, or a new one
 (a lowercase UUID) when none is sent. `source: manager`, a history entry
 `added` and no mail to the rental team or the renter. Approved takes the dayparts (`409 slot-taken`). The same validation as the
-form applies, so a date in the past is `400`. A request with an `Authorization` header is never treated as the public form: an
+form applies, so a date in the past is `400`. With WebKeys on, a building reservation added as approved has its key scheduled in
+the same create write and issued after that write succeeded, so a replay with the same `submissionId` never issues a second key. A request with an `Authorization` header is never treated as the public form: an
 invalid token is `401`, one without the permission `403`. The public form refuses `status` (`400`).
 
 A manager's page sends one `submissionId` per filled-in form, also when it retries after an answer was lost. The same id

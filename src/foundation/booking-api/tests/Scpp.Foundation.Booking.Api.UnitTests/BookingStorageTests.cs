@@ -43,6 +43,29 @@ public sealed class BookingStorageTests
     }
 
     [TestMethod]
+    public async Task AWebKeyThatIsScheduledWithTheBookingIsCreatedWithItAndReadBack()
+    {
+        using var harness = new StorageHarness();
+        var key = new Scpp.Foundation.Booking.Api.WebKeys.WebKeyRecord
+        {
+            DesiredReference = "scpp-booking:test:abc123",
+            Periods = [new(DateTimeOffset.Parse("2027-03-13T06:00:00Z"), DateTimeOffset.Parse("2027-03-13T10:00:00Z"))],
+            EmailStatus = "none",
+        };
+        var booking = StorageHarness.Booking() with { WebKey = key };
+
+        await harness.Bookings.CreateAsync(booking, CancellationToken.None);
+
+        Assert.IsTrue(harness.Firestore.Fields("booking-requests", Id).ContainsKey("webKey"));
+        var read = await harness.Bookings.GetAsync(Id, CancellationToken.None);
+        var stored = read!.Booking.WebKey!;
+        Assert.AreEqual("scpp-booking:test:abc123", stored.DesiredReference);
+        Assert.AreEqual("pending", stored.Status);
+        Assert.AreEqual("none", stored.EmailStatus);
+        Assert.AreEqual(key.Periods![0], stored.Periods![0]);
+    }
+
+    [TestMethod]
     public async Task ABookingThatIsReadBackIsTheBookingThatWasStored()
     {
         using var harness = new StorageHarness();

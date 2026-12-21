@@ -112,11 +112,13 @@ internal sealed class WebKeyWorkflow(
     /// <summary>
     /// Only what the change just scheduled, which is a key that differs from <paramref name="before"/>: new work, a failed key that is
     /// completed (which is tried again before it is mailed), or a mail that completing made due. Abandoned work waits for a
-    /// manager, so an edit of something else does not try it again.
+    /// manager, so an edit of something else does not try it again. Completing the reservation is always a request for the
+    /// key and its mail, so when <paramref name="movedTo"/> is completed pending or failed work is processed even when the key looks the
+    /// same as before (a failed or unsent key that was left there when a completion was undone).
     /// </summary>
-    internal async Task<StoredBooking> TryProcessAsync(StoredBooking stored, WebKeyRecord? before)
+    internal async Task<StoredBooking> TryProcessAsync(StoredBooking stored, WebKeyRecord? before, BookingStatus? movedTo = null)
     {
-        if (stored.Booking.WebKey == before || stored.Booking.WebKey is not { } key ||
+        if (movedTo != BookingStatus.Completed && stored.Booking.WebKey == before || stored.Booking.WebKey is not { } key ||
             key is not { Status: "pending" or "revoking" or "failed" } && key.EmailStatus != "pending" || IsClaimed(stored.Booking)) {
             return stored;
         }

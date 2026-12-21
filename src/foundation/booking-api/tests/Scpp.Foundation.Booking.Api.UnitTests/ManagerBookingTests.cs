@@ -109,6 +109,59 @@ public sealed class ManagerBookingTests
     }
 
     [TestMethod]
+    public async Task AReservationAddedAsApprovedWithWebKeysOnHasItsKeyReadyAndNothingMailed()
+    {
+        var bold = new BookingWebKeyProviderStub();
+        await using var api = await ManagementApi.StartAsync(bold);
+
+        using var response = await api.SendAsync(HttpMethod.Post, "/bookings", Body("approved", submissionId: SubmissionId), TestTokens.Karin());
+
+        Assert.AreEqual(HttpStatusCode.Created, response.StatusCode);
+        var key = (await ManagementApi.DataAsync(response)).GetProperty("webKey");
+        Assert.AreEqual("ready", key.GetProperty("status").GetString());
+        Assert.AreEqual("none", key.GetProperty("emailStatus").GetString());
+        Assert.HasCount(1, bold.Issues);
+        Assert.IsEmpty(api.Renter.Sent);
+        Assert.IsTrue(api.Stored(SubmissionId).ContainsKey("webKey"), "The key is part of the document the reservation is created with.");
+
+        using var detail = await api.SendAsync(HttpMethod.Get, $"/bookings/{SubmissionId}", token: TestTokens.Karin());
+        var stored = (await ManagementApi.DataAsync(detail)).GetProperty("webKey");
+        Assert.AreEqual("ready", stored.GetProperty("status").GetString());
+        StringAssert.StartsWith(stored.GetProperty("url").GetString(), "https://keys.example.org/");
+    }
+
+    [TestMethod]
+    public async Task SendingTheSameApprovedAdditionAgainDoesNotIssueASecondKey()
+    {
+        var bold = new BookingWebKeyProviderStub { Fail = true };
+        await using var api = await ManagementApi.StartAsync(bold);
+        using var first = await api.SendAsync(HttpMethod.Post, "/bookings", Body("approved", submissionId: SubmissionId), TestTokens.Karin());
+        Assert.AreEqual("failed", (await ManagementApi.DataAsync(first)).GetProperty("webKey").GetProperty("status").GetString());
+        bold.Fail = false;
+
+        using var again = await api.SendAsync(HttpMethod.Post, "/bookings", Body("approved", submissionId: SubmissionId), TestTokens.Karin());
+
+        Assert.AreEqual(HttpStatusCode.Created, again.StatusCode);
+        Assert.HasCount(1, bold.Issues, "A replay stores and issues nothing.");
+        Assert.AreEqual("failed", (await ManagementApi.DataAsync(again)).GetProperty("webKey").GetProperty("status").GetString());
+    }
+
+    [TestMethod]
+    public async Task AReservationAddedAsRequestedOrWithoutWebKeysHasNoKeyScheduled()
+    {
+        var bold = new BookingWebKeyProviderStub();
+        await using var api = await ManagementApi.StartAsync(bold);
+        using var requested = await api.SendAsync(HttpMethod.Post, "/bookings", Body("requested", submissionId: SubmissionId), TestTokens.Karin());
+        Assert.AreEqual(HttpStatusCode.Created, requested.StatusCode);
+        Assert.AreEqual("not-issued", (await ManagementApi.DataAsync(requested)).GetProperty("webKey").GetProperty("status").GetString());
+        Assert.IsEmpty(bold.Issues);
+
+        await using var plain = await ManagementApi.StartAsync();
+        using var approved = await plain.SendAsync(HttpMethod.Post, "/bookings", Body("approved"), TestTokens.Karin());
+        Assert.AreEqual(HttpStatusCode.Created, approved.StatusCode);
+    }
+
+    [TestMethod]
     public async Task AReservationAddedAsApprovedTakesItsDayparts()
     {
         await using var api = await ManagementApi.StartAsync();
