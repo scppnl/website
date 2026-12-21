@@ -128,6 +128,7 @@ export class AccessRequests {
   private readonly toastElement = viewChild<ElementRef<HTMLElement>>('toastElement');
   private readonly alertElement = viewChild<ElementRef<HTMLElement>>('alertElement');
   private readonly staleElement = viewChild<ElementRef<HTMLElement>>('staleElement');
+  private readonly detailElement = viewChild<ElementRef<HTMLElement>>('detailElement');
 
   protected readonly aanvraag = toSignal(
     this.router.events.pipe(
@@ -294,6 +295,16 @@ export class AccessRequests {
     });
     afterRenderEffect(() => {
       if (this.listStale()) this.staleElement()?.nativeElement.focus();
+    });
+    // On a wide screen the detail column scrolls by itself and is reused for every request. Another request starts at its top,
+    // with the requester's name and period in view, while the window keeps its position next to the list.
+    let shownId: string | null | undefined;
+    afterRenderEffect(() => {
+      const id = this.aanvraag() ?? null;
+      const detail = this.detailElement()?.nativeElement;
+      if (!detail || id === shownId) return;
+      shownId = id;
+      detail.scrollTop = 0;
     });
   }
 

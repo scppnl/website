@@ -134,6 +134,25 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     expect(button('Openstaand').getAttribute('aria-pressed')).toBe('true');
   });
 
+  /** jsdom has no layout, so it keeps no scroll offset: give the element one that it keeps. */
+  function scrollable(element: HTMLElement, top: number): HTMLElement {
+    Object.defineProperty(element, 'scrollTop', { value: top, writable: true, configurable: true });
+    return element;
+  }
+
+  it('shows another request from the top of the detail column', async () => {
+    await render();
+    await open('d1');
+    const detail = scrollable($('.detail')!, 624);
+
+    await open('d1');
+    expect(detail.scrollTop).toBe(624);
+
+    await open('d2');
+    expect($('.detail')).toBe(detail);
+    expect(detail.scrollTop).toBe(0);
+  });
+
   it('shows who has more open requests, and an address without a name', async () => {
     await render();
     const list = text($('.list'));

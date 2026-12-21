@@ -130,6 +130,7 @@ export class Reservations {
   private readonly toastElement = viewChild<ElementRef<HTMLElement>>('toastElement');
   private readonly alertElement = viewChild<ElementRef<HTMLElement>>('alertElement');
   private readonly staleElement = viewChild<ElementRef<HTMLElement>>('staleElement');
+  private readonly detailElement = viewChild<ElementRef<HTMLElement>>('detailElement');
 
   protected readonly email = computed(() => this.authSession.session()?.email ?? '');
   protected readonly canOpenAccessRequests = computed(() =>
@@ -270,6 +271,16 @@ export class Reservations {
     });
     afterRenderEffect(() => {
       if (this.listStale()) this.staleElement()?.nativeElement.focus();
+    });
+    // On a wide screen the detail column scrolls by itself and is reused for every reservation. Another reservation starts at
+    // its top, with the renter's name and date in view, while the window keeps its position next to the list.
+    let shownId: string | null | undefined;
+    afterRenderEffect(() => {
+      const id = this.selectedId();
+      const detail = this.detailElement()?.nativeElement;
+      if (!detail || id === shownId) return;
+      shownId = id;
+      detail.scrollTop = 0;
     });
   }
 
