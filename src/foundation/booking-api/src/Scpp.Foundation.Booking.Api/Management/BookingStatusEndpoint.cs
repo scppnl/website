@@ -70,7 +70,8 @@ internal sealed class BookingStatusEndpoint(BookingLoader loader, BookingChanger
         StoredBooking stored, StatusChange change, CancellationToken cancellationToken)
     {
         var booking = stored.Booking;
-        var notify = change.Notify && !(webKeys.Enabled && webKeys.NeedsKey(booking with { Status = change.Target }));
+        // The key mail takes the place of the completion mail. Approving mails as usual: the key is only made then, and sent on completion.
+        var notify = change.Notify && !(change.Target == BookingStatus.Completed && webKeys.Enabled && webKeys.NeedsKey(booking with { Status = change.Target }));
         var after = webKeys.PrepareChange(booking, Next(booking, change with { Notify = notify }));
         var result = await changer.ChangeAsync(stored, after, cancellationToken);
         if (ManagementResults.Problem(result) is { } failed) {
@@ -92,8 +93,8 @@ internal sealed class BookingStatusEndpoint(BookingLoader loader, BookingChanger
             return ManagementResults.TransitionNotAllowed(stored.Booking.Status, target);
         }
 
-        var usesKeyEmail = stored.Booking.WebKey?.DesiredReference is not null ||
-            webKeys.Enabled && webKeys.NeedsKey(stored.Booking);
+        var usesKeyEmail = target == BookingStatus.Completed &&
+            (stored.Booking.WebKey?.DesiredReference is not null || webKeys.Enabled && webKeys.NeedsKey(stored.Booking));
         return await FinishAsync(stored, !usesKeyEmail && notify && latest.Notified != true, cancellationToken);
     }
 

@@ -31,7 +31,7 @@ internal sealed class BookingWebKeyEndpoint(BookingLoader loader, WebKeyWorkflow
     {
         var booking = stored.Booking;
         var canIssue = webKeys.Enabled && webKeys.NeedsKey(booking);
-        if (action == WebKeyAction.Email && (!canIssue || booking.WebKey?.Status != "ready") ||
+        if (action == WebKeyAction.Email && (!canIssue || booking.Status != BookingStatus.Completed || booking.WebKey?.Status != "ready") ||
             booking.WebKey is null && !canIssue) {
             return ApiResults.Error(StatusCodes.Status409Conflict, "web-key-not-available", "This reservation cannot issue or email a WebKey.");
         }

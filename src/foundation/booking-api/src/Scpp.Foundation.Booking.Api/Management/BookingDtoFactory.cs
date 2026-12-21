@@ -57,7 +57,7 @@ internal sealed class BookingDtoFactory(AccessConflictFinder conflicts, WebKeyWo
             return new() { Enabled = true, Status = "not-needed", EmailStatus = "none" };
         }
 
-        var statusWithoutKey = booking.Status == BookingStatus.Completed ? "missing" : "not-issued";
+        var statusWithoutKey = BookingTransitions.Holds(booking.Status) ? "missing" : "not-issued";
         return new() { Enabled = true, Status = webKeys.HasTimeLeft(booking) ? statusWithoutKey : "expired", EmailStatus = "none" };
     }
 
