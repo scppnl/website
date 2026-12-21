@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.15] - 2026-12-21
+
+### Changed
+
+- After sending the booking form, the page scrolls to the result and moves focus to it, so the message that the request was
+  sent, or why it was not, is no longer out of sight above the submit button. The page does not animate the scroll for
+  visitors who prefer reduced motion.
+- On a wide screen, opening another reservation or access request no longer scrolls the management page back to the top, and
+  the opened item stays in view beside the list while the list scrolls. Each item it opens starts at its own top, with the
+  name and date in view. On phones and tablets the page still starts at the top of each item.
+
 ## [1.2.14] - 2026-12-20
 
 ### Added

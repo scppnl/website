@@ -257,6 +257,20 @@
   min-width: 0;
 }
 
+@media (min-width: 64rem) {
+  /* Stays in view while the list scrolls, 1rem below the sticky admin header. If the detail is taller than the window it
+     scrolls inside. The padding, undone by the negative margin, keeps focus rings from being clipped by the overflow. */
+  .detail {
+    position: sticky;
+    top: calc(var(--admin-header-height, 4.5rem) + 0.5rem);
+    max-height: calc(100dvh - var(--admin-header-height, 4.5rem) - 1rem);
+    margin: -0.5rem;
+    padding: 0.5rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
 .empty,
 .detail__empty {
   padding: 1.5rem;

@@ -9,6 +9,7 @@ import {
 import { accessTokenInterceptor } from './auth/access-token.interceptor';
 import { routes } from './app.routes';
 import { provideClientHydration } from '@angular/platform-browser';
+import { provideListDetailScroll } from './list-detail-scroll';
 import { SeoTitleStrategy } from './seo-title-strategy';
 
 export const appConfig: ApplicationConfig = {
@@ -18,8 +19,10 @@ export const appConfig: ApplicationConfig = {
     provideRouter(
       routes,
       withComponentInputBinding(),
-      withInMemoryScrolling({ scrollPositionRestoration: 'top', anchorScrolling: 'enabled' }),
+      // Scrolling to the top is left to provideListDetailScroll, which skips it between the items of a list-detail page.
+      withInMemoryScrolling({ scrollPositionRestoration: 'disabled', anchorScrolling: 'enabled' }),
     ),
+    provideListDetailScroll(),
     provideClientHydration(),
     { provide: TitleStrategy, useClass: SeoTitleStrategy },
   ],
