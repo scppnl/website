@@ -11,7 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The WebKey reference, which is the external id of the Bold user and share, is now `scpp-booking:{booking id}:{6 hex
   characters}`, 56 characters, instead of ending in a 32 character GUID (82 characters). Bold answered `POST /v2/shares` with
-  a 500 "Unknown database error" for the longer external id. Keys that were already issued keep their old reference.
+  a 500 "Unknown database error" for the longer external id; we suspect the length contributed to that failure, which Bold has
+  not confirmed. The 57 character limit is a conservative application limit based on successful access API shares, not a
+  documented Bold cutoff. Keys that were already issued keep their old reference.
+- A replacement reference is drawn again while it equals the active provider reference (or the one that was wanted before), so
+  the old key is always revoked before the new one is issued, also in the 1 in 16,777,216 case that the suffix repeats.
 
 ## [1.3.5] - 2026-12-20
 

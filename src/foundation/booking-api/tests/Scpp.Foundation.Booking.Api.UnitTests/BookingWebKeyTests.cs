@@ -537,6 +537,29 @@ public sealed class BookingWebKeyTests
         Periods = [new(DateTimeOffset.Parse("2099-06-04T06:00:00Z"), DateTimeOffset.Parse("2099-06-04T10:00:00Z"))],
     };
 
+    [TestMethod]
+    public async Task AReplacementReferenceNeverRepeatsTheActiveOneSoTheOldKeyIsRevokedBeforeTheNewOneIsIssued()
+    {
+        var bold = new BookingWebKeyProviderStub();
+        var suffixes = new QueuedWebKeySuffixes("abc123", "abc123", "def456");
+        await using var api = await ManagementApi.StartAsync(bold, suffixes: suffixes);
+        await api.SeedAsync(Id, BookingStatus.Approved);
+
+        using var completed = await api.SetStatusAsync(Id, "completed");
+        Assert.AreEqual(HttpStatusCode.OK, completed.StatusCode);
+        var first = bold.Issues.Single().Reference;
+        Assert.AreEqual($"scpp-booking:{Id}:abc123", first);
+
+        // The first draw repeats the active suffix and is discarded.
+        using var edit = await api.ChangeAsync(HttpMethod.Put, $"/bookings/{Id}", EditJson(guests: 10, building: "klein"), Id);
+        Assert.AreEqual(HttpStatusCode.OK, edit.StatusCode);
+        var second = bold.Issues[1].Reference;
+        Assert.AreEqual($"scpp-booking:{Id}:def456", second);
+        Assert.AreNotEqual(first, second);
+        CollectionAssert.AreEqual(new[] { $"issue:{first}", $"revoke:{first}", $"issue:{second}" }, bold.Calls);
+        Assert.AreEqual("ready", (await ShownAsync(api, Id)).Status);
+    }
+
     private static async Task<(string Status, string EmailStatus)> ShownAsync(ManagementApi api, string id)
     {
         using var detail = await api.SendAsync(HttpMethod.Get, $"/bookings/{id}", token: TestTokens.Karin());

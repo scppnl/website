@@ -44,7 +44,7 @@ internal sealed class ManagementApi : IAsyncDisposable
     internal LogCollector Log { get; }
 
     internal static async Task<ManagementApi> StartAsync(BookingWebKeyProviderStub? webKeys = null, BoldWebKeyStub? bold = null,
-        WebKeyBudgets? budgets = null, WebKeyProtectionStub? protection = null)
+        WebKeyBudgets? budgets = null, WebKeyProtectionStub? protection = null, WebKeySuffixes? suffixes = null)
     {
         var firestore = new FakeFirestore();
         var renter = new RenterEmailStub();
@@ -68,6 +68,11 @@ internal sealed class ManagementApi : IAsyncDisposable
             if (budgets is not null) {
                 builder.Services.AddSingleton(budgets);
             }
+
+            if (suffixes is not null) {
+                builder.Services.AddSingleton(suffixes);
+            }
+
             builder.Services.AddSingleton<Serilog.Core.ILogEventSink>(log);
             builder.Services.AddSingleton<IBookingEmailSender>(team);
             builder.Services.AddSingleton<IRenterEmailSender>(renter);

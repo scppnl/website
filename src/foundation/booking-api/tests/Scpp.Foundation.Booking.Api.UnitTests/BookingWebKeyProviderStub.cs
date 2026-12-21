@@ -6,6 +6,9 @@ internal sealed class BookingWebKeyProviderStub : IBookingWebKeyProvider
 {
     internal List<WebKeyRequest> Issues { get; } = [];
     internal List<string> Revocations { get; } = [];
+
+    /// <summary>Every issue and revocation in the order the workflow made them, as "issue:" or "revoke:" and the reference.</summary>
+    internal List<string> Calls { get; } = [];
     internal List<long?> RevokedShareIds { get; } = [];
     internal List<long?> RevokedReceiverIds { get; } = [];
     internal List<long?> KnownReceivers { get; } = [];
@@ -32,6 +35,7 @@ internal sealed class BookingWebKeyProviderStub : IBookingWebKeyProvider
     public async Task<WebKeyIssueResult> IssueAsync(WebKeyRequest request, long receiverId, CancellationToken cancellationToken)
     {
         Issues.Add(request);
+        Calls.Add($"issue:{request.Reference}");
         if (WaitBeforeIssuing is { } wait) {
             await wait().WaitAsync(cancellationToken);
         }
@@ -46,6 +50,7 @@ internal sealed class BookingWebKeyProviderStub : IBookingWebKeyProvider
     public async Task<bool> RevokeAsync(string reference, string bookingId, long? shareId, long? receiverId, CancellationToken cancellationToken)
     {
         Revocations.Add(reference);
+        Calls.Add($"revoke:{reference}");
         RevokedShareIds.Add(shareId);
         RevokedReceiverIds.Add(receiverId);
         if (WaitBeforeRevoking is { } wait) {
