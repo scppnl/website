@@ -373,7 +373,7 @@ public sealed class BoldWebKeyProviderTests
     [DataRow("startDate", "2099-06-05", DisplayName = "Another start date")]
     [DataRow("endDate", "2099-06-05", DisplayName = "Another end date")]
     [DataRow("source", """{"deviceId":162680}""", DisplayName = "Another door")]
-    [DataRow("source", """{"deviceGroupId":18913}""", DisplayName = "A group instead of the door")]
+    [DataRow("source", """{"deviceGroupId":1891}""", DisplayName = "A group instead of the door")]
     [DataRow("receiver", """{"userId":5}""", DisplayName = "Another receiver")]
     [DataRow("schedule", """[{"dayOfWeek":"Monday","recurrence":"Weekly"}]""", DisplayName = "A schedule")]
     [DataRow("startTime", null, DisplayName = "No start time")]

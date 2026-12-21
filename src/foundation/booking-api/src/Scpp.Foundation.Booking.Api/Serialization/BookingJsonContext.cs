@@ -9,7 +9,11 @@ namespace Scpp.Foundation.Booking.Api.Serialization;
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(WebKeys.WebKeyRecord))]
-[JsonSerializable(typeof(WebKeys.WebKeyCryptogram))]
+[JsonSerializable(typeof(WebKeys.KmsEncryptRequest))]
+[JsonSerializable(typeof(WebKeys.KmsDecryptRequest))]
+[JsonSerializable(typeof(WebKeys.KmsEncryptResponse))]
+[JsonSerializable(typeof(WebKeys.KmsDecryptResponse))]
+[JsonSerializable(typeof(WebKeys.KmsErrorResponse))]
 [JsonSerializable(typeof(BoldCredentials))]
 [JsonSerializable(typeof(BoldShare[]))]
 [JsonSerializable(typeof(BoldError))]

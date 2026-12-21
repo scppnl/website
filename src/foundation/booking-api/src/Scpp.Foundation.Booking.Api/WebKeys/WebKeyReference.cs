@@ -1,9 +1,10 @@
 namespace Scpp.Foundation.Booking.Api.WebKeys;
 
 /// <summary>
-/// The key reference, used as the external id of the provider's user and share. Bold returned a 500 "Unknown database error" for
-/// the previous 82 character references and the length is suspected to have contributed; <see cref="MaxLength"/> is a
-/// conservative application limit based on the access API's shares that succeeded, not a documented Bold cutoff.
+/// The key reference, used as the external id of the provider's user and share. It is kept short, within
+/// <see cref="MaxLength"/>, a conservative application limit based on the access API's shares that succeeded, not a documented
+/// Bold cutoff. The length was not the cause of the production 500 "Unknown database error" on 2026-12-21: that was traced to a
+/// device group that does not exist (18913 instead of 1891). Bold accepts the short reference.
 /// The suffix only has to differ between the re-issues of one reservation, so six hexadecimal characters are enough; the
 /// workflow draws again when a suffix repeats the one of the key it replaces.
 /// </summary>
