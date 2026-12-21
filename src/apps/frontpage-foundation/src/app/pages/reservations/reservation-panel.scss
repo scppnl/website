@@ -141,6 +141,22 @@ h3 {
   margin: -0.5rem 0 0 2rem;
 }
 
+.status__keyhint {
+  display: flex;
+  gap: 0.625rem;
+  margin: 0;
+  padding: 0.75rem;
+  border-radius: 0.625rem;
+  background: var(--color-tint);
+  font-size: 0.875rem;
+
+  svg {
+    flex: none;
+    margin-top: 0.125rem;
+    color: var(--color-primary);
+  }
+}
+
 .status__submit {
   flex: 1 1 12.5rem;
 

@@ -171,7 +171,11 @@ function atLeastOneDaypart(group: AbstractControl): ValidationErrors | null {
       </div>
 
       @if (replacementEmail(); as recipient) {
-        <p class="lead">Bij het opslaan wordt de oude sleutel ingetrokken en een nieuwe link gemaild naar {{ recipient }}.</p>
+        @if (keyMailed()) {
+          <p class="lead">Bij het opslaan wordt de oude sleutel ingetrokken en een nieuwe link gemaild naar {{ recipient }}.</p>
+        } @else {
+          <p class="lead">Bij het opslaan wordt de oude sleutel ingetrokken en een nieuwe aangemaakt. De link wordt pas gemaild naar {{ recipient }} zodra je de reservering afrondt.</p>
+        }
       }
 
       @if (showSummary()) {
@@ -194,6 +198,8 @@ export class ReservationForm implements OnInit, AfterViewInit {
   readonly initial = input<ReservationDetails | null>(null);
   readonly saving = input(false);
   readonly webKeyEdit = input(false);
+  /** The new link goes out with the save only when the reservation is completed; before that a manager can preview it. */
+  readonly keyMailed = input(true);
   readonly fieldErrors = input<Readonly<Record<string, readonly string[]>>>({});
   readonly now = input(new Date());
   /** The page adds the submission id, so a retry sends the same one. */

@@ -57,6 +57,9 @@ import { ReservationForm } from './reservation-form';
 import { ReservationPanel } from './reservation-panel';
 import { ReservationRow } from './reservation-row';
 
+/** The longest a timer can wait: a larger delay fires at once. */
+const MAX_TIMER_DELAY = 2 ** 31 - 1;
+
 type LoadState = 'loading' | 'ready' | 'failed' | 'forbidden';
 
 type View = 'detail' | 'edit' | 'add';
@@ -146,6 +149,9 @@ export class Reservations {
       : undefined;
   });
   private readonly hasKey = computed(() => !!this.selected()?.webKey);
+  /** A primitive, so that a copy of the same revision (the one read for the key) does not read it again. */
+  private readonly selectedRevision = computed(() => this.selected()?.revision ?? null);
+  private readonly canManage = computed(() => canManageBookings(this.authSession.session()));
 
   protected readonly missing = computed(() => !!this.selectedId() && !this.selected());
   protected readonly showDetail = computed(() => this.view() !== 'detail' || !!this.selectedId());
@@ -206,18 +212,29 @@ export class Reservations {
       });
     });
 
-    // Fetch credentials only for the open detail and clear them on navigation, writes or a failed read.
+    // The key's link and doors are read once for the open detail (again only when the reservation itself changed), and cleared on
+    // navigation, writes or a failed read. Nothing polls: every change to the key comes back in the answer of the request that
+    // makes it, a concurrent edit is caught by the revision, and the only change over time, expiry, is worked out here.
     effect((onCleanup) => {
       const id = this.selectedId();
-      const show = id && this.view() === 'detail' && this.hasKey() && !this.saving() &&
-        canManageBookings(this.authSession.session());
-      this.keyDetail.set(null);
+      const revision = this.selectedRevision();
+      const show =
+        id && revision && this.view() === 'detail' && this.hasKey() && !this.saving() && this.canManage();
+      untracked(() => this.keyDetail.set(null));
       if (!show) return;
 
       let closed = false;
-      let timer: ReturnType<typeof setTimeout>;
-      const refresh = async () => {
-        let delay = 10000;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const expireAt = (end: number, webKey: ReservationWebKey) => {
+        const remaining = end - Date.now();
+        if (remaining <= 0) {
+          this.keyDetail.set({ id, revision, key: { ...webKey, status: 'expired', url: undefined } });
+          return;
+        }
+        // A timer cannot wait longer than this: a reservation further away checks again then.
+        timer = setTimeout(() => expireAt(end, webKey), Math.min(remaining, MAX_TIMER_DELAY));
+      };
+      void (async () => {
         try {
           const result = await this.service.get(id);
           if (closed) return;
@@ -225,13 +242,9 @@ export class Reservations {
           if (webKey) {
             const { url, doors: _doors, periods, ...summary } = webKey;
             this.apply({ ...reservation, webKey: summary });
+            this.keyDetail.set({ id, revision: result.revision, key: webKey });
             const end = periods?.at(-1)?.end;
-            const remaining = end ? Date.parse(end) - Date.now() : 0;
-            const key = url && !(remaining > 0) ? { ...webKey, status: 'expired' as const, url: undefined } : webKey;
-            this.keyDetail.set({ id, revision: result.revision, key });
-            if (url && remaining > 0) {
-              delay = Math.min(delay, remaining);
-            }
+            if (url && end) expireAt(Date.parse(end), webKey);
           } else {
             this.apply(reservation);
             this.keyDetail.set(null);
@@ -241,12 +254,7 @@ export class Reservations {
           this.keyDetail.set(null);
           if (error instanceof SessionExpiredError) void this.authSession.load();
         }
-        timer = setTimeout(() => {
-          if (delay < 10000) this.keyDetail.set(null);
-          void refresh();
-        }, delay);
-      };
-      void refresh();
+      })();
       onCleanup(() => {
         closed = true;
         clearTimeout(timer);

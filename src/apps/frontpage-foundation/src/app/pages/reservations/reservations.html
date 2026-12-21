@@ -153,8 +153,9 @@
             <app-reservation-form
               mode="edit"
               [initial]="editable()"
-              [webKeyEdit]="reservation.status === 'completed' && !!reservation.webKey?.enabled &&
+              [webKeyEdit]="(reservation.status === 'approved' || reservation.status === 'completed') && !!reservation.webKey?.enabled &&
                 !['missing', 'not-needed', 'expired'].includes(reservation.webKey?.status ?? '')"
+              [keyMailed]="reservation.status === 'completed'"
               [saving]="saving()"
               [fieldErrors]="fieldErrors()"
               [now]="now()"
