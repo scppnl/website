@@ -80,7 +80,7 @@ shows it as failed and a manager handles the rental by hand. See the
 | `local.booking_web_keys_enabled` | The switch, `true` (on) in the repository. When `true`, `apis.tf` adds `local.booking_web_key_env` and the secret to the booking API. |
 
 The environment holds the Bold organization (`142540`), the front doors of the two buildings (`162489` large, `162680` small),
-and the device group with both front doors (`18913`). Renters have no Bold account: Bold needs a user to receive each share,
+and the device group with both front doors (`1891`). Renters have no Bold account: Bold needs a user to receive each share,
 so each reservation gets a temporary Bold user named after the renter (set to be removed by Bold automatically),
 and the renter gets only the link. The production host of the links is not documented; the API accepts any
 `https://*.boldsmartlock.com` link.
