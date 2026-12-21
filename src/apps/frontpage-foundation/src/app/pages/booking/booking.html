@@ -4,17 +4,19 @@
   <div class="container booking__layout">
     <form class="booking__form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
       @if (status() === 'success') {
-        <div class="alert alert--success" role="status">
+        <div #result class="alert alert--success" role="status" tabindex="-1">
           <strong>Bedankt voor uw aanvraag!</strong> Wij nemen zo snel mogelijk contact met u op.
           Heeft u haast? Neem dan
           <a routerLink="/contact">contact met ons op</a>.
         </div>
       }
       @if (status() === 'slot-taken') {
-        <div class="alert alert--error" role="alert">{{ content.slotTakenError }}</div>
+        <div #result class="alert alert--error" role="alert" tabindex="-1">
+          {{ content.slotTakenError }}
+        </div>
       }
       @if (status() === 'error') {
-        <div class="alert alert--error" role="alert">
+        <div #result class="alert alert--error" role="alert" tabindex="-1">
           Het versturen is niet gelukt. Probeer het later opnieuw of
           <a routerLink="/contact">neem contact met ons op</a>.
         </div>

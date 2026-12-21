@@ -1,5 +1,6 @@
 import {
   afterNextRender,
+  afterRenderEffect,
   Component,
   computed,
   DestroyRef,
@@ -97,6 +98,8 @@ export class Booking {
   protected readonly turnstileToken = signal<string | null>(null);
   private readonly widget = viewChild(TurnstileWidget);
   private readonly sheet = viewChild<ElementRef<HTMLDialogElement>>('sheet');
+  /** Whichever result alert is shown: the success, slot-taken or error message. */
+  private readonly result = viewChild<ElementRef<HTMLElement>>('result');
 
   protected readonly content = bookingPage;
   protected readonly options = rentalOptions;
@@ -214,6 +217,22 @@ export class Booking {
       const onChange = (event: MediaQueryListEvent) => event.matches && this.closeBreakdown();
       wide.addEventListener('change', onChange);
       destroyRef.onDestroy(() => wide.removeEventListener('change', onChange));
+    });
+    // The submit button is at the bottom of a long form, while the result renders at its top. Bring it into view and move
+    // focus there so it is also announced and found with the keyboard. It only runs when the status changes to a result.
+    afterRenderEffect(() => {
+      const status = this.status();
+      const element = this.result()?.nativeElement;
+      if (!element || (status !== 'success' && status !== 'slot-taken' && status !== 'error')) {
+        return;
+      }
+      element.focus({ preventScroll: true });
+      if (typeof element.scrollIntoView === 'function') {
+        const reduced =
+          typeof matchMedia === 'function' &&
+          matchMedia('(prefers-reduced-motion: reduce)').matches;
+        element.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
+      }
     });
   }
 

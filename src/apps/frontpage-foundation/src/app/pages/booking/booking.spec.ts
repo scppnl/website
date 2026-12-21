@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { vi } from 'vitest';
+import { Mock, vi } from 'vitest';
 import {
   BookingSlotUnavailableError,
   BookingSubmissionConflictError,
@@ -579,6 +579,95 @@ describe('Booking', () => {
     expect(element.querySelector('a[href^="mailto:"]')).toBeNull();
   });
 
+
+  describe('the result', () => {
+    let scrollIntoView: Mock<(arg?: boolean | ScrollIntoViewOptions) => void>;
+
+    beforeEach(() => {
+      // The test DOM has no scrollIntoView, so the spy stands in for it.
+      scrollIntoView = vi.fn<(arg?: boolean | ScrollIntoViewOptions) => void>();
+      Element.prototype.scrollIntoView = scrollIntoView;
+    });
+
+    afterEach(() => {
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    });
+
+    it('does not scroll while the form is only shown', async () => {
+      const { fixture, element } = await setup();
+      await fixture.whenStable();
+
+      expect(element.querySelector('[role="status"].alert, [role="alert"].alert')).toBeNull();
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    });
+
+    it('scrolls to the success message and focuses it', async () => {
+      const { element, fillValidForm, submitForm } = await setup();
+      fillValidForm();
+      await submitForm();
+
+      const alert = element.querySelector('.alert--success') as HTMLElement;
+      expect(document.activeElement).toBe(alert);
+      expect(scrollIntoView).toHaveBeenCalledOnce();
+      expect(scrollIntoView.mock.contexts[0]).toBe(alert);
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start', behavior: 'smooth' });
+    });
+
+    it('scrolls to the error message and focuses it', async () => {
+      submit.mockRejectedValueOnce(new Error('offline'));
+      const { element, fillValidForm, submitForm } = await setup();
+      fillValidForm();
+      await submitForm();
+
+      const alert = element.querySelector('.alert--error') as HTMLElement;
+      expect(document.activeElement).toBe(alert);
+      expect(scrollIntoView).toHaveBeenCalledOnce();
+      expect(scrollIntoView.mock.contexts[0]).toBe(alert);
+    });
+
+    it('scrolls to the message that a dagdeel was taken', async () => {
+      submit.mockRejectedValueOnce(new BookingSlotUnavailableError(['middag']));
+      const { element, fillValidForm, submitForm } = await setup();
+      fillValidForm();
+      await submitForm();
+
+      const alert = element.querySelector('.alert--error') as HTMLElement;
+      expect(document.activeElement).toBe(alert);
+      expect(scrollIntoView).toHaveBeenCalledOnce();
+    });
+
+    it('does not scroll again when the page renders for another reason', async () => {
+      const { fixture, element, fillValidForm, submitForm, setValue } = await setup();
+      fillValidForm();
+      await submitForm();
+      scrollIntoView.mockClear();
+
+      setValue('remarks', 'Nog een opmerking');
+      await fixture.whenStable();
+      expect(element.querySelector('.alert--success')).toBeTruthy();
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    });
+
+    it('does not animate for a renter who prefers reduced motion', async () => {
+      vi.stubGlobal(
+        'matchMedia',
+        vi.fn((query: string) => ({
+          matches: query.includes('prefers-reduced-motion'),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+        })),
+      );
+      try {
+        const { fillValidForm, submitForm } = await setup();
+        fillValidForm();
+        await submitForm();
+
+        expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start', behavior: 'auto' });
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+  });
 
   describe('availability', () => {
     const daypartInputs = (element: HTMLElement) =>
