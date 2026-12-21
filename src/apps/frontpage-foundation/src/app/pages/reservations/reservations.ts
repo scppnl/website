@@ -60,6 +60,14 @@ import { ReservationRow } from './reservation-row';
 /** The longest a timer can wait: a larger delay fires at once. */
 const MAX_TIMER_DELAY = 2 ** 31 - 1;
 
+/** Work that a request left behind is shown as failed once its 30 second claim is over: look again just after that. */
+const FOLLOW_UP_DELAY = 35_000;
+const MAX_FOLLOW_UPS = 3;
+
+/** A key that is being made, revoked or mailed right now, which the API may report differently after the claim ran out. */
+const isTransient = (key: ReservationWebKey) =>
+  key.status === 'pending' || key.status === 'revoking' || key.emailStatus === 'sending';
+
 type LoadState = 'loading' | 'ready' | 'failed' | 'forbidden';
 
 type View = 'detail' | 'edit' | 'add';
@@ -215,7 +223,9 @@ export class Reservations {
 
     // The key's link and doors are read once for the open detail (again only when the reservation itself changed), and cleared on
     // navigation, writes or a failed read. Nothing polls: every change to the key comes back in the answer of the request that
-    // makes it, a concurrent edit is caught by the revision, and the only change over time, expiry, is worked out here.
+    // makes it, a concurrent edit is caught by the revision, and the only change over time, expiry, is worked out here. The one
+    // exception is a key that was caught while it was being worked on: that work can be given up without anyone writing, so the
+    // reservation is read again after the claim ran out (a few times at most), which does not change its revision.
     effect((onCleanup) => {
       const id = this.selectedId();
       const revision = this.selectedRevision();
@@ -226,39 +236,51 @@ export class Reservations {
 
       let closed = false;
       let timer: ReturnType<typeof setTimeout> | undefined;
+      let followUp: ReturnType<typeof setTimeout> | undefined;
       const expireAt = (end: number, webKey: ReservationWebKey) => {
         const remaining = end - Date.now();
         if (remaining <= 0) {
           this.keyDetail.set({ id, revision, key: { ...webKey, status: 'expired', url: undefined } });
+          // The summary in the list says it too, so the form for the status change does not count on a key that is no longer there.
+          // Same revision: what is typed in the open form stays.
+          const current = this.all().find((item) => item.id === id);
+          if (current?.webKey && current.revision === revision)
+            this.apply({ ...current, webKey: { ...current.webKey, status: 'expired' } });
           return;
         }
         // A timer cannot wait longer than this: a reservation further away checks again then.
         timer = setTimeout(() => expireAt(end, webKey), Math.min(remaining, MAX_TIMER_DELAY));
       };
-      void (async () => {
+      const read = async (attempt: number): Promise<void> => {
         try {
           const result = await this.service.get(id);
           if (closed) return;
           const { webKey, ...reservation } = result;
+          clearTimeout(timer);
           if (webKey) {
             const { url, doors: _doors, periods, ...summary } = webKey;
             this.apply({ ...reservation, webKey: summary });
             this.keyDetail.set({ id, revision: result.revision, key: webKey });
             const end = periods?.at(-1)?.end;
             if (url && end) expireAt(Date.parse(end), webKey);
+            if (isTransient(webKey) && attempt < MAX_FOLLOW_UPS)
+              followUp = setTimeout(() => void read(attempt + 1), FOLLOW_UP_DELAY);
           } else {
             this.apply(reservation);
             this.keyDetail.set(null);
           }
         } catch (error) {
           if (closed) return;
-          this.keyDetail.set(null);
+          // A later look that fails leaves what is shown as it is: the first one has nothing to show.
+          if (attempt === 0) this.keyDetail.set(null);
           if (error instanceof SessionExpiredError) void this.authSession.load();
         }
-      })();
+      };
+      void read(0);
       onCleanup(() => {
         closed = true;
         clearTimeout(timer);
+        clearTimeout(followUp);
       });
     });
 

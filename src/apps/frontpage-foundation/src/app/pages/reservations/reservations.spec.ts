@@ -1277,6 +1277,133 @@ describe('foundation /beheer/reserveringen page', () => {
     });
   });
 
+  describe('the key of a reservation that is open across the end of the rental', () => {
+    const summary: ReservationWebKey = { enabled: true, status: 'ready', emailStatus: 'none' };
+
+    it('stops saying the key is mailed automatically once it has expired, and the form stays open', async () => {
+      const item = reservation('r-carla', 'Carla Wolters', { status: 'approved', date: '2099-06-04', webKey: summary });
+      await render({ items: [item] });
+      await click(button('Goedgekeurd'));
+      const end = new Date(Date.now() + 120_000).toISOString();
+      vi.spyOn(service, 'get').mockResolvedValue({
+        ...item,
+        webKey: { ...summary, doors: ['large-front-door'], periods: [{ start: '2099-06-04T06:00:00Z', end }], url: 'https://keys.example.org/abc' },
+      });
+      vi.useFakeTimers();
+      $<HTMLButtonElement>('app-reservation-row button')!.click();
+      await vi.advanceTimersByTimeAsync(1);
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+      $<HTMLButtonElement>('.actions button')!.click();
+      await vi.advanceTimersByTimeAsync(1);
+      harness.detectChanges();
+      expect(text($('.status__target'))).toContain('Afgerond');
+      expect(text($('app-reservation-panel'))).toContain('De digitale sleutel wordt automatisch gemaild');
+      expect($('input[type="checkbox"]')).toBeNull();
+      const field = $<HTMLTextAreaElement>('#status-comment')!;
+      field.value = 'Tot ziens';
+      field.dispatchEvent(new Event('input'));
+
+      await vi.advanceTimersByTimeAsync(121_000);
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+
+      expect(text($('app-reservation-key .key-status'))).toBe('Verlopen');
+      expect(text($('app-reservation-panel'))).not.toContain('automatisch gemaild');
+      expect($('input[type="checkbox"]')).not.toBeNull();
+      expect($<HTMLTextAreaElement>('#status-comment')!.value).toBe('Tot ziens');
+      expect(text($('app-reservation-row'))).toContain('Verlopen');
+    });
+  });
+
+  describe('a key that was caught while it was being worked on', () => {
+    const working = { enabled: true, status: 'pending', emailStatus: 'none' } as const;
+    const item = () => reservation('r-carla', 'Carla Wolters', { status: 'approved', date: '2099-06-04', webKey: working });
+
+    /** The answers of the one-time reads of the open reservation, in order; the last one repeats. */
+    async function openWith(answers: readonly ReservationWebKey[]) {
+      await render({ items: [item()] });
+      await click(button('Goedgekeurd'));
+      let call = 0;
+      const get = vi.spyOn(service, 'get').mockImplementation(async () => ({
+        ...item(),
+        webKey: answers[Math.min(call++, answers.length - 1)],
+      }));
+      vi.useFakeTimers();
+      $<HTMLButtonElement>('app-reservation-row button')!.click();
+      await advance(1);
+      return get;
+    }
+
+    async function advance(ms: number) {
+      await vi.advanceTimersByTimeAsync(ms);
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+    }
+
+    it('is read again after the claim ran out, so that abandoned work can be acted on, without closing the form', async () => {
+      const get = await openWith([working, { ...working, status: 'failed' }]);
+      expect(text($('app-reservation-key .key-status'))).toContain('Sleutel wordt aangemaakt');
+      $<HTMLButtonElement>('.actions button')!.click();
+      await advance(1);
+      const field = $<HTMLTextAreaElement>('#status-comment')!;
+      field.value = 'Tot ziens';
+      field.dispatchEvent(new Event('input'));
+      await advance(1);
+
+      await advance(30_000);
+      expect(get).toHaveBeenCalledTimes(1);
+      await advance(6_000);
+
+      expect(get).toHaveBeenCalledTimes(2);
+      expect(text($('app-reservation-key .key-status'))).toBe('Mislukt');
+      expect($('app-reservation-key .key-retry')).not.toBeNull();
+      expect($('#status-comment')?.isConnected).toBe(true);
+      expect($<HTMLTextAreaElement>('#status-comment')!.value).toBe('Tot ziens');
+
+      await advance(300_000);
+      expect(get).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      ['a key that is being revoked', { enabled: true, status: 'revoking', emailStatus: 'none' }],
+      ['a mail that is being sent', { enabled: true, status: 'ready', emailStatus: 'sending' }],
+    ] as const)('is read again for %s', async (_name, transient) => {
+      const get = await openWith([transient, { ...transient, status: 'ready', emailStatus: 'review' }]);
+
+      await advance(35_000);
+
+      expect(get).toHaveBeenCalledTimes(2);
+      await advance(300_000);
+      expect(get).toHaveBeenCalledTimes(2);
+    });
+
+    it('looks a few times at most when the work stays on', async () => {
+      const get = await openWith([working]);
+
+      await advance(600_000);
+
+      expect(get).toHaveBeenCalledTimes(4);
+    });
+
+    it('is not read again for a key that is not being worked on', async () => {
+      const get = await openWith([{ enabled: true, status: 'ready', emailStatus: 'sent' }]);
+
+      await advance(600_000);
+
+      expect(get).toHaveBeenCalledTimes(1);
+    });
+
+    it('is not read again once another page is open', async () => {
+      const get = await openWith([working]);
+
+      await harness.navigateByUrl('/beheer/reserveringen');
+      await advance(600_000);
+
+      expect(get).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('the hint about the key when approving', () => {
     const withKey = (patch: Partial<Reservation>) => [
       reservation('r-anna', 'Anna de Vries', {

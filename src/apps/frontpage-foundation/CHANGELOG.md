@@ -13,6 +13,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   every 10 seconds while it had a digital key, and the refreshed copy closed the form. The key is now read once when a
   reservation is opened (and again only after it changed), and the end of the rental is worked out in the page, without any
   request. The form also closes only for another reservation or another revision, never for a copy of the same one.
+- A key that was caught while it was being made, revoked or mailed is read once more after the API's 30 second claim ran
+  out (a few times at most, and only for such a key), so work that was given up turns into the failed or unconfirmed state
+  with its buttons, without closing the status form. Stable reservations are still never polled.
+- When the rental ends while a reservation is open, the list also shows its key as expired, so choosing "Afgerond" no longer
+  says the key is mailed automatically and offers the usual choice to mail the renter.
+- After a completion is undone, the key section says the link was already mailed to the renter (or that it is not confirmed
+  whether it was), offers no mail button, and explains that completing again mails the same link again. It no longer says
+  "Nog niet gemaild." for a link that has been mailed.
 
 ### Changed
 

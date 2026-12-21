@@ -234,6 +234,22 @@ export class ReservationKey {
     const email = this.renterEmail();
     const action = (text: string) => (this.off() ? undefined : text);
     if (this.approved()) {
+      // A completion that was undone: the renter may already have the link, and completing again sends the same one again.
+      const { emailStatus } = this.key();
+      if (emailStatus === 'sent') {
+        return {
+          tone: 'neutral',
+          lead: 'Al gemaild.',
+          text: `De link is al gemaild naar ${email}. Als je de reservering opnieuw afrondt, wordt dezelfde link nog een keer gemaild.`,
+        };
+      }
+      if (emailStatus === 'review' || emailStatus === 'sending') {
+        return {
+          tone: 'amber',
+          lead: 'Niet bevestigd of de link is gemaild.',
+          text: `Controleer of ${email} de link heeft gekregen. Als je de reservering opnieuw afrondt, wordt dezelfde link nog een keer gemaild.`,
+        };
+      }
       return {
         tone: 'amber',
         lead: 'Nog niet gemaild.',

@@ -143,6 +143,36 @@ describe('ReservationKey', () => {
     expect(section.querySelector('.key-open')).not.toBeNull();
   });
 
+  it('says a link that was mailed before the completion was undone is already with the renter', () => {
+    const { section, buttonWith } = render({ status: 'ready', emailStatus: 'sent', doors: ['small-front-door'], periods, url }, 'approved');
+
+    const note = section.querySelector('.notice')!;
+    expect(note.textContent).toContain('Al gemaild.');
+    expect(note.textContent).toContain('De link is al gemaild naar renter@example.org.');
+    expect(note.textContent).toContain('opnieuw afrondt, wordt dezelfde link nog een keer gemaild');
+    expect(section.textContent).not.toContain('Nog niet gemaild');
+    expect(buttonWith('mailen')).toBeUndefined();
+    expect(section.querySelector('.key-status')?.textContent).toContain('Klaar');
+  });
+
+  it('says it is not confirmed whether a link was mailed when the completion was undone', () => {
+    const { section, buttonWith } = render({ status: 'ready', emailStatus: 'review', periods, url }, 'approved');
+
+    const note = section.querySelector('.notice--amber')!;
+    expect(note.textContent).toContain('Niet bevestigd of de link is gemaild.');
+    expect(note.textContent).toContain('Controleer of renter@example.org de link heeft gekregen.');
+    expect(note.textContent).toContain('wordt dezelfde link nog een keer gemaild');
+    expect(section.textContent).not.toContain('Nog niet gemaild');
+    expect(buttonWith('mailen')).toBeUndefined();
+  });
+
+  it('still says an approved link that was never mailed is not mailed yet, also when the mail is pending', () => {
+    const { section, buttonWith } = render({ status: 'ready', emailStatus: 'pending', periods, url }, 'approved');
+
+    expect(section.querySelector('.notice--amber')?.textContent).toContain('Nog niet gemaild.');
+    expect(buttonWith('mailen')).toBeUndefined();
+  });
+
   it('offers to mail a mailed link again from a completed reservation', () => {
     const { section, requested, buttonWith } = render({ status: 'ready', emailStatus: 'sent', periods, url });
 
