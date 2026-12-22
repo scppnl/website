@@ -209,7 +209,8 @@ rules in both places and add a case there.
 Only groups with Google's Security label count: anyone who may add members to an ordinary mailing
 list could otherwise give someone access. The API asks the Cloud Identity API with its own service
 account, through the shared [Google groups library](../../shared/google-groups/README.md). The
-account needs the Workspace admin role Groups Reader.
+account needs the Workspace admin role Groups Reader; see
+[Roll out the access policy](../../../infra/README.md#roll-out-the-access-policy).
 
 A `PUT` with mode `auto` checks its groups first. The `400` then lists the unusable addresses under
 `groups-unknown` (no such group), `groups-not-security` (no Security label) or `groups-unreadable`
