@@ -354,7 +354,7 @@ describe('LockAccess', () => {
       'approved-without-locks',
       false,
       'Aanvraag goedgekeurd',
-      'staat nog niet klaar. Het bestuur heeft hiervan bericht gekregen.',
+      'Het bestuur heeft hiervan bericht gekregen en laat het je weten zodra het in orde is.',
       'Goedgekeurd, sloten nog niet klaar',
     ],
     ['pending', false, 'Aanvraag verstuurd', 'Het bestuur bekijkt hem', 'Openstaand'],
@@ -372,6 +372,10 @@ describe('LockAccess', () => {
       expect(element.querySelector('.pill--green') !== null).toBe(outcome === 'approved');
       expect(document.activeElement).toBe(element.querySelector('.sent h2'));
       if (!mailed) expect(text('.sent__head p')).not.toContain('per e-mail.');
+      // Retrying the locks mails nobody, so no mail is promised.
+      if (outcome === 'approved-without-locks') {
+        expect(text('.sent__head p')).not.toContain('e-mail');
+      }
     },
   );
 

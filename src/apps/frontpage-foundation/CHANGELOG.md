@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Toegangsbeleid is stored and enforced by the access API (1.1.6 or later). The page reads the rules, saves one category at a
   time, marks categories with unsaved changes, shows who changed a rule last, explains refused groups and a save that a
-  colleague got in ahead of, and keeps changes while you look at the requests.
+  colleague got in ahead of, and keeps changes while you look at the requests. Opening the page again reads the rules again.
 - The request form confirms a request that is approved automatically, says when the locks are not ready yet, and shows on the
   category that no requests are taken in it.
 - The management page says that a request was approved automatically by the access policy.

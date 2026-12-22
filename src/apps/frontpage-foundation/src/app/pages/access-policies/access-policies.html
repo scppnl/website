@@ -1,6 +1,6 @@
 <header class="intro">
   <p class="eyebrow">Toegangsaanvragen</p>
-  <h1>Toegangsbeleid</h1>
+  <h1 #heading tabindex="-1">Toegangsbeleid</h1>
 </header>
 
 @if (!authorized()) {
@@ -278,7 +278,7 @@
         @if (store.traceId(); as code) {
           <p>Code: {{ code }}</p>
         }
-        <button type="button" class="btn" (click)="store.load()">Opnieuw proberen</button>
+        <button #retryButton type="button" class="btn" (click)="retry()">Opnieuw proberen</button>
       </div>
     }
     @case ('forbidden') {

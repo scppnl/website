@@ -81,6 +81,8 @@ function toFailure(error: unknown): PolicyFailure {
 export class AccessPolicyStore {
   private readonly service = inject(AccessPolicyService);
   private readonly auth = inject(AuthSessionService);
+  /** The session that a refresh is under way for. */
+  private refreshing: object | null = null;
 
   /** A session that could not be checked keeps its owner: only signing out, another account or losing the permission end it. */
   private readonly owner = linkedSignal<
@@ -172,6 +174,26 @@ export class AccessPolicyStore {
     }
   }
 
+  /**
+   * Reads the rules again for a page that is opened again, as colleagues may have saved since. What is shown stays until
+   * the answer is there, and also when there is none: saving on an old rule is still refused.
+   */
+  async refresh(): Promise<void> {
+    const { saved: before, loadState } = this.state();
+    const session = this.session();
+    if (loadState !== 'ready' || !before || this.refreshing === session) return;
+    this.refreshing = session;
+    try {
+      const fresh = await this.service.list();
+      if (session !== this.session()) return;
+      this.state.update((state) => this.merge(state, before, fresh));
+    } catch {
+      // Nothing to tell: the page works on what it has. An ended session shows up at the next save.
+    } finally {
+      if (this.refreshing === session) this.refreshing = null;
+    }
+  }
+
   edit(id: AccessRequestCategory, rule: AccessPolicy): void {
     const { saved } = this.state();
     if (!saved) return;
@@ -232,24 +254,7 @@ export class AccessPolicyStore {
     try {
       const fresh = await this.service.list();
       if (session !== this.session()) return false;
-      this.state.update((state) => {
-        const saved = { ...state.saved! };
-        const categories = { ...state.categories };
-        for (const other of policyCategories) {
-          const kept =
-            other !== id &&
-            (this.isChanged(state, other) ||
-              !!categories[other]?.pending ||
-              saved[other] !== before[other]);
-          if (kept) continue;
-          saved[other] = fresh[other];
-          categories[other] =
-            other === id
-              ? { ...untouched, notice: 'reloaded' }
-              : { ...(categories[other] ?? untouched), draft: undefined, conflict: false };
-        }
-        return { ...state, saved, categories };
-      });
+      this.state.update((state) => this.merge(state, before, fresh, id));
     } catch (error) {
       if (session !== this.session()) return false;
       const failure = toFailure(error);
@@ -260,6 +265,39 @@ export class AccessPolicyStore {
       });
     }
     return true;
+  }
+
+  /**
+   * Puts rules that were just read in place of the saved ones, except where the manager is ahead of them: a category with
+   * a change, with a save under way, or saved since the reading started. The category that is reloaded is replaced anyway.
+   */
+  private merge(
+    state: State,
+    before: SavedAccessPolicies,
+    fresh: SavedAccessPolicies,
+    reloaded?: AccessRequestCategory,
+  ): State {
+    const saved = { ...state.saved! };
+    const categories = { ...state.categories };
+    for (const id of policyCategories) {
+      const ahead =
+        this.isChanged(state, id) || !!categories[id]?.pending || saved[id] !== before[id];
+      if (ahead && id !== reloaded) continue;
+      const current = categories[id] ?? untouched;
+      categories[id] =
+        id === reloaded
+          ? { ...untouched, notice: 'reloaded' }
+          : {
+              ...current,
+              draft: undefined,
+              conflict: false,
+              failure: current.conflict ? null : current.failure,
+              // A message about a rule that a colleague has since replaced no longer holds.
+              notice: fresh[id].revision === saved[id].revision ? current.notice : null,
+            };
+      saved[id] = fresh[id];
+    }
+    return { ...state, saved, categories };
   }
 
   private isChanged({ saved, categories }: State, id: AccessRequestCategory): boolean {

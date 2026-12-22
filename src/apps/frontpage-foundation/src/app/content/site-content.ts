@@ -696,7 +696,7 @@ export const lockAccessPage = {
     },
     notReady: {
       title: 'Aanvraag goedgekeurd',
-      text: 'Je aanvraag is goedgekeurd, maar de toegang tot de sloten staat nog niet klaar. Het bestuur heeft hiervan bericht gekregen. Zodra het in orde is, krijg je een e-mail.',
+      text: 'Je aanvraag is goedgekeurd, maar de toegang tot de sloten staat nog niet klaar. Het bestuur heeft hiervan bericht gekregen en laat het je weten zodra het in orde is.',
       status: 'Goedgekeurd, sloten nog niet klaar',
     },
     again: 'Nog een aanvraag indienen',

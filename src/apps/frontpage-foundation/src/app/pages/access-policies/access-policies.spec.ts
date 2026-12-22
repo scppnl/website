@@ -159,6 +159,9 @@ describe('Toegangsbeleid in the management area', () => {
     await harness.navigateByUrl(policyUrl);
     expect(TestBed.inject(Router).url).toBe(policyUrl);
     expect(page.querySelector('app-access-requests')?.hasAttribute('hidden')).toBe(true);
+    // Opened again, the page reads the rules once more.
+    await settle(harness);
+    http.expectOne(policiesUrl).flush(apiBody(policyDtos()));
   });
 
   it('updates the selected category summary after navigation and policy edits', async () => {
@@ -380,11 +383,64 @@ describe('Toegangsbeleid in the management area', () => {
     expect(failed.textContent).toContain('kon niet worden geladen');
     expect(failed.textContent).toContain('4bf92f3577b34da6a3ce929d0e0e4736');
 
+    // Nothing was pressed yet: the first load does not move focus.
+    expect(failed.contains(document.activeElement)).toBe(false);
+
     failed.querySelector('button')!.click();
+    await settle(harness);
+    http
+      .expectOne(policiesUrl)
+      .flush(apiErrorBody(503, 'unavailable'), { status: 503, statusText: 'Unavailable' });
+    await settle(harness);
+    const retry = page.querySelector<HTMLButtonElement>('.state button')!;
+    expect(document.activeElement).toBe(retry);
+
+    retry.click();
     await settle(harness);
     http.expectOne(policiesUrl).flush(apiBody(policyDtos()));
     await settle(harness);
     expect(page.querySelector('.policy-card')).toBeTruthy();
+    expect(document.activeElement).toBe(page.querySelector('h1'));
+  });
+
+  it('reads the rules again when the page is opened again, keeping what is shown and changed', async () => {
+    const { harness, one, text, limit, category, http } = await visit();
+    await category(0);
+    await limit('7');
+    const reopen = async () => {
+      await harness.navigateByUrl('/beheer/toegangsaanvragen');
+      await settle(harness);
+      http
+        .match((request) => request.url.endsWith('/access/requests'))
+        .forEach((call) => call.flush(apiBody([])));
+      await harness.navigateByUrl(policyUrl);
+      await settle(harness);
+    };
+
+    await reopen();
+    const read = http.expectOne(policiesUrl);
+    // The rules that were read before stay on screen.
+    expect(harness.routeNativeElement!.querySelector('.policy-card')).toBeTruthy();
+    expect(harness.routeNativeElement!.querySelector('.loading')).toBeNull();
+    read.flush(
+      apiBody(
+        policyDtos({
+          draaidag: { monthlyLimit: 9, revision: 'draaidag-r9' },
+          kamp: {
+            monthlyLimit: 3,
+            revision: 'kamp-r9',
+            updatedBy: { email: 'ruud@scpp.nl', name: 'Ruud Hermans' },
+          },
+        }),
+      ),
+    );
+    await settle(harness);
+    const reopened = harness.routeNativeElement!;
+    expect(reopened.querySelector('.policy-changed')?.textContent).toContain('Ruud Hermans');
+    expect(reopened.querySelector<HTMLInputElement>('.month-limit input')!.value).toBe('3');
+    reopened.querySelectorAll<HTMLButtonElement>('.category')[0].click();
+    await settle(harness);
+    expect(reopened.querySelector<HTMLInputElement>('.month-limit input')!.value).toBe('7');
   });
 
   it('shows an answer of an older API as a failed load, not as an empty page', async () => {

@@ -362,4 +362,119 @@ describe('AccessPolicyStore', () => {
       });
     },
   );
+
+  const colleague = (revision: string, monthlyLimit: number): SavedAccessPolicies => {
+    const fresh = savedPolicies(revision);
+    for (const id of ['kamp', 'overig'] as const) {
+      fresh[id] = { rule: { ...fresh[id].rule, monthlyLimit }, revision };
+    }
+    return fresh;
+  };
+
+  it('replaces what has no change when the rules are read again', async () => {
+    const { store, change } = await setup();
+    change('overig', { monthlyLimit: 7 });
+    list.mockResolvedValueOnce(colleague('r9', 3));
+
+    const refreshing = store.refresh();
+    expect(store.loadState()).toBe('ready');
+    await refreshing;
+
+    expect(store.policies()!.kamp.monthlyLimit).toBe(3);
+    expect(store.saved()!.kamp.revision).toBe('r9');
+    expect(store.policies()!.overig.monthlyLimit).toBe(7);
+    expect(store.saved()!.overig.revision).toBe('r1');
+    expect([...store.changed()]).toEqual(['overig']);
+  });
+
+  it('keeps a save that is under way or finished after reading the rules started', async () => {
+    const answer = deferred<SavedAccessPolicies>();
+    const running = deferred<SavedAccessPolicy>();
+    const { store, change } = await setup();
+    list.mockReturnValueOnce(answer.promise);
+    const refreshing = store.refresh();
+    change('kamp', { monthlyLimit: 5 });
+    await store.save('kamp');
+    change('overig', { monthlyLimit: 7 });
+    save.mockReturnValueOnce(running.promise);
+    const saving = store.save('overig');
+
+    answer.resolve(colleague('r9', 3));
+    await refreshing;
+
+    expect(store.saved()!.kamp.revision).toBe('r2');
+    expect(store.policies()!.kamp.monthlyLimit).toBe(5);
+    expect(store.category('kamp').notice).toBe('saved');
+    expect(store.saved()!.overig.revision).toBe('r1');
+    expect(store.category('overig').pending).toBe('save');
+    expect(store.saved()!.draaidag.revision).toBe('r9');
+    running.resolve({ rule: store.policies()!.overig, revision: 'r3' });
+    await saving;
+  });
+
+  it('ends a conflict without a change with the rule that was read', async () => {
+    save.mockRejectedValueOnce(new ConflictError());
+    const { store, change } = await setup();
+    change('kamp', { monthlyLimit: 5 });
+    await store.save('kamp');
+    store.undo('kamp');
+    list.mockResolvedValueOnce(colleague('r9', 3));
+
+    await store.refresh();
+
+    expect(store.category('kamp')).toMatchObject({ conflict: false, failure: null, notice: null });
+    expect(store.policies()!.kamp.monthlyLimit).toBe(3);
+    change('kamp', { monthlyLimit: 4 });
+    expect(store.canSave('kamp')).toBe(true);
+  });
+
+  it.each([new UnavailableError('abc'), new ForbiddenError(), new SessionExpiredError()])(
+    'keeps the page when reading again fails (%s)',
+    async (error) => {
+      const { store, change } = await setup();
+      change('kamp', { monthlyLimit: 5 });
+      list.mockRejectedValueOnce(error);
+
+      await store.refresh();
+
+      expect(store.loadState()).toBe('ready');
+      expect(store.saved()!.kamp.revision).toBe('r1');
+      expect(store.policies()!.kamp.monthlyLimit).toBe(5);
+      expect(load).not.toHaveBeenCalled();
+      await store.refresh();
+      expect(list).toHaveBeenCalledTimes(3);
+    },
+  );
+
+  it('reads once at a time, and not before the first load', async () => {
+    const answer = deferred<SavedAccessPolicies>();
+    await TestBed.inject(AccessPolicyStore).refresh();
+    expect(list).not.toHaveBeenCalled();
+    const { store } = await setup();
+    list.mockReturnValueOnce(answer.promise);
+
+    const first = store.refresh();
+    await store.refresh();
+    expect(list).toHaveBeenCalledTimes(2);
+    answer.resolve(savedPolicies('r9'));
+    await first;
+  });
+
+  it('ignores rules that were read for another account', async () => {
+    const answer = deferred<SavedAccessPolicies>();
+    const { store } = await setup();
+    list.mockReturnValueOnce(answer.promise);
+    const refreshing = store.refresh();
+
+    current.set({ ...managerSession, email: 'ander@scpp.nl' });
+    TestBed.tick();
+    await store.load();
+    // The read of the former account does not stand in the way of one for this account.
+    list.mockResolvedValueOnce(savedPolicies('r5'));
+    await store.refresh();
+    answer.resolve(savedPolicies('r9'));
+    await refreshing;
+
+    expect(store.saved()!.kamp.revision).toBe('r5');
+  });
 });

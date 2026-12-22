@@ -154,16 +154,28 @@ export class AccessPolicies {
 
   private readonly problem = viewChild<ElementRef<HTMLElement>>('problem');
   private readonly noticeElement = viewChild<ElementRef<HTMLElement>>('noticeElement');
+  private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
+  private readonly retryButton = viewChild<ElementRef<HTMLElement>>('retryButton');
   private destroyed = false;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => (this.destroyed = true));
-    // Opening the page again after a failed load tries once more.
+    // Opening the page again tries a failed load once more, and looks for what colleagues have saved since.
     if (this.store.loadState() === 'failed') void this.store.load();
+    else void this.store.refresh();
     effect(() => {
       if (this.authorized() && this.store.loadState() === 'idle') {
         untracked(() => void this.store.load());
       }
+    });
+  }
+
+  /** The button is gone while loading: focus returns to it after another failure, and goes to the top of the page otherwise. */
+  protected async retry(): Promise<void> {
+    await this.store.load();
+    if (this.destroyed) return;
+    afterNextRender(() => (this.retryButton() ?? this.heading()).nativeElement.focus(), {
+      injector: this.injector,
     });
   }
 

@@ -231,6 +231,9 @@ manager. A category nobody has saved yet leaves every request to a manager.
 
 The page reads all rules with `GET /access/policies` through `HttpAccessPolicyService`,
 which the route provides for `AccessPolicyService` together with `AccessPolicyStore`.
+Opening the page again reads the rules once more in the background: a category with a change or with a save under way
+keeps what it has, including its revision. When that read fails, the page goes on with what it had.
+
 Changes are only held in memory, per category, until **Opslaan** stores them
 (`PUT /access/policies/{category}` with the revision in `If-Match`) or
 **Wijzigingen ongedaan maken** drops them. They are kept while the manager looks at the
