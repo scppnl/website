@@ -157,9 +157,9 @@ internal sealed class BoldWebKeyProvider(BoldClient bold, BoldWebKeySettings set
     private void LogMismatch(BoldUser user, IReadOnlyList<string> failedChecks, string reference, string bookingId, string lookup)
     {
         logger.LogWarning(
-            "No user is deleted: it is not the temporary user of the reservation any more ({FailureCategory}); reservation {BookingId}, user {BoldUserId} ({UserLookup}), failed checks {FailedChecks}, fields present {PresentFields}, other fields {OtherFields}, account {AccountKind}, external id matches {ExternalIdMatches}, remarks match {RemarksMatches}",
+            "No user is deleted: it is not the temporary user of the reservation any more ({FailureCategory}); reservation {BookingId}, user {BoldUserId} ({UserLookup}), failed checks {FailedChecks}, fields present {PresentFields}, other fields {OtherFields}, account {AccountKind} with keys {AccountKeys}, invitation {InvitationKind}, external id matches {ExternalIdMatches}, remarks match {RemarksMatches}",
             "mismatch", bookingId, user.Id, lookup, failedChecks, user.PresentFields(), user.Other?.Keys.ToArray() ?? [],
-            user.AccountKind, user.ExternalId == reference, user.Remarks == $"Reservering {bookingId}");
+            user.AccountKind, user.AccountKeys, user.InvitationKind, user.ExternalId == reference, user.Remarks == $"Reservering {bookingId}");
     }
 
     private async Task<BoldUser?> OnlyUserUnderAsync(string bookingId, string reference, CancellationToken cancellationToken)

@@ -71,6 +71,7 @@ internal sealed class BoldWebKeyStub : HttpMessageHandler
         var user = AddUser(reference);
         user.Body["firstName"] = "Anne";
         user.Body["remarks"] = $"Reservering {bookingId}";
+        GiveBoldsShapeOfATemporaryUser(user.Body);
         return user;
     }
 
@@ -84,6 +85,22 @@ internal sealed class BoldWebKeyStub : HttpMessageHandler
 
             fields[name] = value;
         }
+    }
+
+    /// <summary>
+    /// What Bold gives every user it makes, fake values: an account with only an id, and the open invitation. A person who accepted
+    /// the invitation has a name in the account and no invitation.
+    /// </summary>
+    private static void GiveBoldsShapeOfATemporaryUser(JsonObject body)
+    {
+        body["account"] = new JsonObject { ["id"] = 785892 };
+        body["invitation"] = new JsonObject
+        {
+            ["token"] = "fake-invite-token",
+            ["url"] = "https://invite.boldsmartlock.com/fake-invite-token",
+            ["expiration"] = "2099-01-01T00:00:00Z",
+            ["isExpired"] = false,
+        };
     }
 
     /// <summary>Someone changes the external id of a user in the portal.</summary>
@@ -278,7 +295,7 @@ internal sealed class BoldWebKeyStub : HttpMessageHandler
             item["externalId"] = user.ExternalId;
         }
 
-        foreach (var field in new[] { "emailAddress", "phoneNumber", "superUser", "remarks", "account" }) {
+        foreach (var field in new[] { "emailAddress", "phoneNumber", "superUser", "remarks", "account", "invitation" }) {
             if (user.Body.TryGetPropertyValue(field, out var value)) {
                 item[field] = value?.DeepClone();
             }
@@ -301,6 +318,7 @@ internal sealed class BoldWebKeyStub : HttpMessageHandler
         var json = JsonNode.Parse(body)!.AsObject();
         BoldStubUser user;
         lock (gate) {
+            GiveBoldsShapeOfATemporaryUser(json);
             user = new BoldStubUser(nextUserId++, json["externalId"]?.GetValue<string>(), json);
             users.Add(user);
         }
