@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Scpp.Foundation.Auth.Api.Google;
+namespace Scpp.Shared.GoogleGroups;
 
 internal sealed class MembershipsPage
 {

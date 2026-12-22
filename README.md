@@ -371,6 +371,8 @@ The four APIs share one library, `src/shared/api-hosting` (`Scpp.Shared.Api.Host
 APIs. It holds the response contract, error handling, Serilog setup and OpenTelemetry tracing.
 The booking API also uses `src/shared/firestore` (`Scpp.Shared.Firestore`, see its
 [README](src/shared/firestore/README.md)), its client for the Firestore REST API.
+The auth and access APIs share `src/shared/google-groups` (`Scpp.Shared.GoogleGroups`, see its
+[README](src/shared/google-groups/README.md)), the lookup of Google Workspace security groups.
 
 Every JSON response has the same envelope, whether it succeeds or fails:
 

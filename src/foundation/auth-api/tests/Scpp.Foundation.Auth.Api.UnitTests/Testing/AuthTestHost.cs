@@ -6,6 +6,7 @@ using System.Text.Json;
 using Scpp.Foundation.Auth.Api.Google;
 using Scpp.Foundation.Auth.Api.Serialization;
 using Scpp.Foundation.Auth.Api.Sessions;
+using Scpp.Shared.GoogleGroups;
 using Serilog.Core;
 
 namespace Scpp.Foundation.Auth.Api.UnitTests.Testing;
@@ -55,7 +56,7 @@ internal sealed class AuthTestHost : IAsyncDisposable
             builder.Services.AddSingleton<ILogEventSink>(sink);
             builder.Services.AddHttpClient<GoogleOidcClient>().ConfigurePrimaryHttpMessageHandler(() => google);
             builder.Services.AddHttpClient(GoogleEndpoints.MetadataClient).ConfigurePrimaryHttpMessageHandler(() => google);
-            builder.Services.AddHttpClient(GoogleEndpoints.CloudClient).ConfigurePrimaryHttpMessageHandler(() => google);
+            builder.Services.AddHttpClient(GoogleGroupsClients.Cloud).ConfigurePrimaryHttpMessageHandler(() => google);
             configure?.Invoke(builder);
         });
         await app.StartAsync();

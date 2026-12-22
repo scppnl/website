@@ -1,7 +1,7 @@
+using System.Net.Http.Json;
 using System.Text.Json;
-using Scpp.Foundation.Auth.Api.Serialization;
 
-namespace Scpp.Foundation.Auth.Api.Google;
+namespace Scpp.Shared.GoogleGroups;
 
 /// <summary>There is no key file to store or rotate.</summary>
 internal sealed class MetadataTokenSource(IHttpClientFactory clients, TimeProvider clock)
@@ -30,29 +30,29 @@ internal sealed class MetadataTokenSource(IHttpClientFactory clients, TimeProvid
     private async Task<string> FetchAsync(CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get,
-            $"{GoogleEndpoints.MetadataToken}?scopes={Uri.EscapeDataString(GoogleEndpoints.GroupsScope)}");
+            $"{GoogleGroupsEndpoints.MetadataToken}?scopes={Uri.EscapeDataString(GoogleGroupsEndpoints.GroupsScope)}");
         request.Headers.Add("Metadata-Flavor", "Google");
 
         try {
-            using var client = clients.CreateClient(GoogleEndpoints.CloudClient);
+            using var client = clients.CreateClient(GoogleGroupsClients.Cloud);
             using var response = await client.SendAsync(request, cancellationToken);
             if (!response.IsSuccessStatusCode) {
-                throw new GoogleUnavailableException(GoogleOperation.MetadataToken, (int)response.StatusCode, null);
+                throw new GoogleGroupsException(GoogleGroupsOperation.MetadataToken, (int)response.StatusCode, null);
             }
 
-            var token = await response.Content.ReadFromJsonAsync(AuthJsonContext.Default.MetadataTokenResponse, cancellationToken);
+            var token = await response.Content.ReadFromJsonAsync(GoogleGroupsJsonContext.Default.MetadataTokenResponse, cancellationToken);
             if (string.IsNullOrEmpty(token?.AccessToken) || token.ExpiresIn <= 0) {
-                throw new GoogleUnavailableException(GoogleFailureCategory.InvalidResponse, GoogleOperation.MetadataToken);
+                throw new GoogleGroupsException(GoogleGroupsFailureCategory.InvalidResponse, GoogleGroupsOperation.MetadataToken);
             }
 
             cached = new(token.AccessToken, clock.GetUtcNow().AddSeconds(token.ExpiresIn).Subtract(ExpiryMargin));
             return token.AccessToken;
         } catch (HttpRequestException exception) {
-            throw new GoogleUnavailableException(GoogleFailureCategory.Network, GoogleOperation.MetadataToken, exception);
+            throw new GoogleGroupsException(GoogleGroupsFailureCategory.Network, GoogleGroupsOperation.MetadataToken, exception);
         } catch (TaskCanceledException exception) when (!cancellationToken.IsCancellationRequested) {
-            throw new GoogleUnavailableException(GoogleFailureCategory.Timeout, GoogleOperation.MetadataToken, exception);
+            throw new GoogleGroupsException(GoogleGroupsFailureCategory.Timeout, GoogleGroupsOperation.MetadataToken, exception);
         } catch (JsonException exception) {
-            throw new GoogleUnavailableException(GoogleFailureCategory.InvalidResponse, GoogleOperation.MetadataToken, exception);
+            throw new GoogleGroupsException(GoogleGroupsFailureCategory.InvalidResponse, GoogleGroupsOperation.MetadataToken, exception);
         }
     }
 }

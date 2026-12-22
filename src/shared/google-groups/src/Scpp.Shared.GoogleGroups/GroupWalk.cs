@@ -1,4 +1,4 @@
-namespace Scpp.Foundation.Auth.Api.Google;
+namespace Scpp.Shared.GoogleGroups;
 
 internal sealed class GroupWalk(string email, string accessToken)
 {

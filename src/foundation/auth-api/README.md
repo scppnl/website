@@ -131,7 +131,9 @@ Groups API whether the signed-in user is a member of each configured group, dire
 nested groups. For every group in `Auth:Permissions` it calls `groups:lookup` (address to resource
 name), `groups.get` (the labels) and `memberships.list` (the members, following nested groups and
 paging). These calls work on every Workspace edition; `searchTransitiveGroups` does not and is not
-used. Only configured groups that carry Workspace's **Security** label count: adding someone to an ordinary mailing list can never grant access. Create dedicated
+used. The lookup is the shared [Google groups library](../../shared/google-groups/README.md)
+(`AddGoogleGroups()`), which the access API uses too. Only configured groups that carry Workspace's
+**Security** label count: adding someone to an ordinary mailing list can never grant access. Create dedicated
 groups such as `website-bookings@scpp.nl`, mark them as security groups and switch off email
 delivery.
 

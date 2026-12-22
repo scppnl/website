@@ -1,3 +1,3 @@
-namespace Scpp.Foundation.Auth.Api.Google;
+namespace Scpp.Shared.GoogleGroups;
 
 internal sealed record CachedAccessToken(string Value, DateTimeOffset ValidUntil);

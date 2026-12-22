@@ -2,7 +2,7 @@
   "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "name": "access-api",
   "projectType": "application",
-  "implicitDependencies": ["api-authentication", "api-hosting", "firestore", "gmail"],
+  "implicitDependencies": ["api-authentication", "api-hosting", "firestore", "gmail", "google-groups"],
   "namedInputs": {
     "default": [
       "{projectRoot}/**/*",

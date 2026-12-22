@@ -12,6 +12,7 @@ using Scpp.Shared.Api.Hosting.Hosting;
 using Scpp.Shared.Api.Hosting.Logging;
 using Scpp.Shared.Api.Hosting.Telemetry;
 using Scpp.Shared.Api.Hosting.Tracing;
+using Scpp.Shared.GoogleGroups;
 
 namespace Scpp.Foundation.Auth.Api;
 
@@ -102,10 +103,7 @@ internal static class AuthApi
 
     private static void AddPermissionServices(WebApplicationBuilder builder)
     {
-        builder.Services.AddHttpClient(GoogleEndpoints.CloudClient, client => client.Timeout = TimeSpan.FromSeconds(10))
-            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
-        builder.Services.AddSingleton<MetadataTokenSource>();
-        builder.Services.AddSingleton<GoogleGroupsClient>();
+        builder.Services.AddGoogleGroups();
         builder.Services.AddSingleton<GroupMembershipCache>();
         builder.Services.AddSingleton<PermissionResolver>();
     }
