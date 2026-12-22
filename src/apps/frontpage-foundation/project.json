@@ -46,6 +46,11 @@
     "test": {
       "executor": "nx:run-commands",
       "outputs": [],
+      "inputs": [
+        "default",
+        "^default",
+        "{workspaceRoot}/src/foundation/access-api/tests/policy-cases.json"
+      ],
       "options": {
         "cwd": "src/apps/frontpage-foundation",
         "command": "npm test -- --watch=false && npm run check:hosting"

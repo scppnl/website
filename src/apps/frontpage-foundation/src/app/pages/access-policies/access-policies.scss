@@ -6,16 +6,25 @@
 .intro .eyebrow {
   margin-bottom: 0.5rem;
 }
-.notice {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.75rem;
-  padding: 0.75rem 1rem;
-  border-radius: var(--radius-sm);
-  background: var(--color-pending-bg);
-  color: var(--color-pending);
+.loading {
+  padding: 2rem 0;
+  color: var(--color-muted);
 }
+.state {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  padding: 1.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  overflow-wrap: anywhere;
 
+  h2,
+  p {
+    margin: 0;
+  }
+}
 .policy-layout {
   display: grid;
   gap: 1.25rem;
@@ -61,6 +70,31 @@
     background: var(--color-tint);
     color: var(--color-primary-dark);
   }
+}
+.category-slot {
+  display: grid;
+
+  > * {
+    grid-area: 1 / 1;
+  }
+}
+.category-slot--changed .category {
+  padding-bottom: 2rem;
+}
+.unsaved {
+  justify-self: start;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.4;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  background: var(--color-pending-bg);
+  color: var(--color-pending);
+}
+.category-slot .unsaved {
+  align-self: end;
+  margin: 0 0 0.5rem 2.75rem;
+  pointer-events: none;
 }
 .status-overview {
   padding-top: 0.75rem;
@@ -114,7 +148,8 @@
   display: grid;
   gap: 0.375rem;
 }
-.policy-summary {
+.policy-summary,
+.policy-changed {
   margin: 0;
   color: var(--color-muted);
   font-size: 0.875rem;
@@ -188,7 +223,56 @@
   }
 }
 
+.save {
+  display: grid;
+  gap: 0.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-border);
+}
+.save__problem {
+  display: grid;
+  justify-items: start;
+  gap: 0.625rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+
+  p,
+  ul {
+    margin: 0;
+  }
+  ul {
+    padding-inline-start: 1.25rem;
+  }
+}
+.save__hint {
+  margin: 0;
+  color: var(--color-error);
+}
+.save__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+
+  button:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+}
+.save__notice {
+  margin: 0;
+  color: var(--color-primary-dark);
+  font-weight: 700;
+
+  &:empty {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+}
+
 @media (min-width: 48rem) {
+  .unsaved--picker {
+    display: none;
+  }
   .policy-layout {
     grid-template-columns: minmax(14.5rem, 32%) minmax(0, 1fr);
   }

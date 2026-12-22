@@ -644,7 +644,7 @@ export const lockAccessPage = {
   endMidnightHint: '00:00 is het einde van de gekozen dag.',
   reasonLabel: 'Toelichting',
   reasonHint:
-    'Bijvoorbeeld de opkomst, de klus of het materiaal dat je ophaalt. Het bestuur leest dit bij het beoordelen.',
+    'Bijvoorbeeld de opkomst, de klus of het materiaal dat je ophaalt. Het bestuur leest dit mee.',
   late: {
     title: 'Toegang na 22.00 uur wordt standaard geweigerd',
     text: 'Aanvragen voor toegang na 22.00 uur (ook in de nacht, tot 08.00 uur) worden afgewezen, tenzij uit de toelichting duidelijk blijkt waarom de toegang na dat uur nodig is en waarom het niet vóór 22.00 uur kan. Een weekendkamp is daar een voorbeeld van. Leg het hieronder uit.',
@@ -662,6 +662,8 @@ export const lockAccessPage = {
     endMissing: 'Vul een einddatum en eindtijd in.',
     endBeforeStart: 'De eindtijd moet na de starttijd liggen.',
     endTooFar: 'Kies een eindmoment binnen twee jaar.',
+    categoryBlocked:
+      'Voor deze categorie worden nu geen aanvragen aangenomen. Kies een andere categorie.',
     checkStart: 'Controleer de startdatum en starttijd.',
     checkEnd: 'Controleer de eindtijd en bij een kamp ook de einddatum.',
     endAmbiguous:
@@ -685,6 +687,18 @@ export const lockAccessPage = {
     title: 'Aanvraag verstuurd',
     text: 'Het bestuur bekijkt hem zo snel mogelijk.',
     status: 'Openstaand',
+    approved: {
+      title: 'Aanvraag goedgekeurd',
+      text: 'Je aanvraag is automatisch goedgekeurd. Je toegang geldt alleen voor de gekozen sloten en periode.',
+      mailed: 'Je krijgt de bevestiging ook per e-mail.',
+      notMailed: 'Er is geen bevestigingsmail verstuurd, dus bewaar deze gegevens.',
+      status: 'Goedgekeurd',
+    },
+    notReady: {
+      title: 'Aanvraag goedgekeurd',
+      text: 'Je aanvraag is goedgekeurd, maar de toegang tot de sloten staat nog niet klaar. Het bestuur heeft hiervan bericht gekregen. Zodra het in orde is, krijg je een e-mail.',
+      status: 'Goedgekeurd, sloten nog niet klaar',
+    },
     again: 'Nog een aanvraag indienen',
     sameLocks: 'Zelfde sloten, andere periode',
   },
@@ -697,7 +711,7 @@ export const lockAccessPage = {
       },
       {
         title: 'Het bestuur beoordeelt hem',
-        text: 'Het bestuur van de stichting keurt de aanvraag goed of wijst hem af, soms met een toelichting.',
+        text: 'Het bestuur van de stichting keurt de aanvraag goed of wijst hem af, soms met een toelichting. Sommige aanvragen worden direct automatisch goedgekeurd.',
       },
       {
         title: 'Je krijgt een e-mail',

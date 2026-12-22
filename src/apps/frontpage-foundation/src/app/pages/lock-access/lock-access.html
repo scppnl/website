@@ -19,8 +19,8 @@
                 <app-icon name="check" [size]="28" [strokeWidth]="2.6" />
               </span>
               <div>
-                <h2 #sentHeading tabindex="-1">{{ content.sent.title }}</h2>
-                <p>{{ content.sent.text }}</p>
+                <h2 #sentHeading tabindex="-1">{{ confirmation().title }}</h2>
+                <p>{{ confirmation().text }}</p>
               </div>
             </div>
             <dl class="sent__details">
@@ -36,9 +36,13 @@
               <dd class="sent__reason">{{ done.reason }}</dd>
             </dl>
             <p class="sent__status">
-              <span class="pill pill--amber">
-                <app-icon name="clock" [size]="15" [strokeWidth]="2.4" />
-                {{ content.sent.status }}
+              <span class="pill" [class.pill--green]="!confirmation().waiting">
+                <app-icon
+                  [name]="confirmation().waiting ? 'clock' : 'check'"
+                  [size]="15"
+                  [strokeWidth]="2.4"
+                />
+                {{ confirmation().status }}
               </span>
               <span>Ingediend vandaag om {{ done.submittedAt }}</span>
             </p>

@@ -40,49 +40,63 @@ export interface AccessPolicy {
   readonly allowOvernight: boolean;
 }
 
-export type AccessPoliciesDraft = Record<AccessRequestCategory, AccessPolicy>;
+export interface SavedAccessPolicy {
+  readonly rule: AccessPolicy;
+  /** Named in `If-Match` on a save, so a colleague's change is never overwritten. */
+  readonly revision: string;
+  readonly updatedAt?: string;
+  readonly updatedBy?: string;
+}
 
-export const exampleGroups = [
-  'leiding@scpp.nl',
-  'bestuur@scpp.nl',
-  'stam@scpp.nl',
-  'materiaal@scpp.nl',
-] as const;
+export type SavedAccessPolicies = Record<AccessRequestCategory, SavedAccessPolicy>;
 
-export function examplePolicies(): AccessPoliciesDraft {
-  const ordinary: AccessPolicy = {
-    mode: 'review',
-    groups: exampleGroups.slice(0, 2),
-    monthlyLimit: 2,
-    days: weekdays.map((_, day) => day),
-    start: 9 * 60,
-    end: 17 * 60,
-    maximumDuration: 4 * 60,
-    locks: ['voordeur-grote-gebouw', 'voordeur-kleine-gebouw'],
-    allowOvernight: false,
-  };
+/** The revision of a category for which nobody has saved a rule yet. */
+export const unsavedRevision = 'unsaved';
+
+/** The access API refuses more groups, and a higher monthly maximum. */
+export const maximumGroups = 10;
+export const maximumMonthlyLimit = 999;
+
+/** An empty maximum can be saved: the rule is then incomplete and a manager decides. */
+export function savableLimit(limit: number | null): boolean {
+  return limit === null || (Number.isInteger(limit) && limit >= 1 && limit <= maximumMonthlyLimit);
+}
+
+/** The fields of a rule and nothing else, whatever else the object carries. */
+export function ruleFields(policy: AccessPolicy): AccessPolicy {
+  const { mode, groups, monthlyLimit, days, start, end, maximumDuration, locks, allowOvernight } =
+    policy;
   return {
-    draaidag: { ...ordinary, mode: 'auto', days: [saturday], monthlyLimit: 4 },
-    'afwijkende-draaidag': { ...ordinary },
-    kamp: {
-      ...ordinary,
-      mode: 'auto',
-      days: [4, 5, 6],
-      end: 18 * 60,
-      maximumDuration: campMaximum,
-    },
-    'ophalen-uitleen-materiaal': { ...ordinary, groups: [exampleGroups[3]] },
-    'voorbereiden-opruimen-programma': {
-      ...ordinary,
-      mode: 'auto',
-      groups: [exampleGroups[0]],
-      days: [4, 5],
-      start: 16 * 60,
-      end: 21 * 60,
-      maximumDuration: 2 * 60,
-    },
-    overig: { ...ordinary },
+    mode,
+    groups,
+    monthlyLimit,
+    days,
+    start,
+    end,
+    maximumDuration,
+    locks,
+    allowOvernight,
   };
+}
+
+export function sameValues<T>(first: readonly T[], second: readonly T[]): boolean {
+  const values = new Set(first);
+  return values.size === new Set(second).size && second.every((value) => values.has(value));
+}
+
+/** Groups, days and locks are sets: ticking one off and on again is not a change. */
+export function samePolicy(first: AccessPolicy, second: AccessPolicy): boolean {
+  return (
+    first.mode === second.mode &&
+    first.monthlyLimit === second.monthlyLimit &&
+    first.start === second.start &&
+    first.end === second.end &&
+    first.maximumDuration === second.maximumDuration &&
+    first.allowOvernight === second.allowOvernight &&
+    sameValues(first.groups, second.groups) &&
+    sameValues(first.days, second.days) &&
+    sameValues(first.locks, second.locks)
+  );
 }
 
 export function validGroup(address: string): boolean {

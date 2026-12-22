@@ -1,6 +1,7 @@
 import { AccessRequestCategory } from '../lock-access/access-request-category';
-import { campMaximum, examplePolicies } from './access-policy';
+import { campMaximum } from './access-policy';
 import { evaluateAccessPolicy, PolicySimulationRequest } from './access-policy-evaluator';
+import { examplePolicies } from './access-policy-testing';
 
 describe('the access policy simulator', () => {
   const ordinary: PolicySimulationRequest = {

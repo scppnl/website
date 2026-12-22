@@ -19,6 +19,7 @@ export interface AccessRequestHistoryEntry {
   readonly revised: boolean;
   readonly by?: string;
   readonly notified?: boolean;
+  readonly automatic?: true;
 }
 
 export type LockAccessState = 'granted' | 'removed' | 'failed';
@@ -53,6 +54,8 @@ export interface AccessRequest {
   readonly decidedAt?: string;
   readonly comment?: string;
   readonly notified?: boolean;
+  /** Approved by the access policy instead of a manager. */
+  readonly automatic?: true;
   readonly lockAccess?: readonly LockAccess[];
   readonly history: readonly AccessRequestHistoryEntry[];
   /** It is only a warning: nothing was changed. */

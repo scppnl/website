@@ -133,3 +133,9 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+// Here because the main stylesheet is at its size budget. It has to outweigh the amber pill of the same place.
+.sent__status .pill--green {
+  background: var(--color-approved-bg);
+  color: var(--color-primary-dark);
+}

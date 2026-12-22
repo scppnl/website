@@ -84,6 +84,13 @@ export class LockAccessFailedError extends Error {
   }
 }
 
+export class CategoryBlockedError extends Error {
+  constructor() {
+    super('The access policy takes no requests in this category');
+    this.name = 'CategoryBlockedError';
+  }
+}
+
 export class PeriodReservedError extends Error {
   constructor() {
     super('The clubhouse is rented in that period');

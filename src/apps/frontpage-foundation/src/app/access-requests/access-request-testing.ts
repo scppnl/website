@@ -263,10 +263,12 @@ export class FakeAccessRequestService extends AccessRequestService {
     if (request.status === decision.outcome && (request.comment ?? '') === comment) return request;
 
     const at = new Date().toISOString();
+    // A manager's decision replaces the one of the access policy.
+    const { automatic: _automatic, ...decidedBefore } = request;
     // Like the API: a mail that was asked for and could not be sent leaves `notified` false.
     const notified = decision.notify && !this.mailFailures.delete(id);
     return this.save({
-      ...request,
+      ...decidedBefore,
       status: decision.outcome,
       decidedBy: this.manager.name,
       decidedAt: at,

@@ -14,3 +14,11 @@ export interface LockAccessRequest {
   readonly end: string;
   readonly reason: string;
 }
+
+/** What became of a request that was just sent. */
+export interface LockAccessSubmission {
+  /** `approved-without-locks`: approved by the access policy, but Bold does not have the access ready yet. */
+  readonly outcome: 'pending' | 'approved' | 'approved-without-locks';
+  /** Whether the requester was mailed about an approval. */
+  readonly mailed: boolean;
+}

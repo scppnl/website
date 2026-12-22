@@ -223,19 +223,37 @@ menu at `/beheer/toegangsaanvragen?weergave=beleid`. The existing sign-in flow r
 signed-out visitors to the access request list. The policy view can be reopened from
 the menu after sign-in.
 
-The six category names and the available locks come from the request form. Each
-category has its own draft rules. Drafts are stored in the signed-in manager's
-browser tab and cleared when they sign out or switch accounts.
+Every category of the request form has its own rule. The access API stores and enforces
+them (see its [Toegangsbeleid section](../../foundation/access-api/README.md#toegangsbeleid),
+which needs access API 1.1.6 or later): a request inside every rule of an automatic category
+is approved at once, a blocked category takes no requests, and everything else goes to a
+manager. A category nobody has saved yet leaves every request to a manager.
 
-**Proefaanvraag** uses example group membership, previous approvals and rental
-overlap. The start of the access period determines which calendar month's
-approvals to enter. The camp example runs from Friday at 18:00 to Sunday at 12:00.
-Camp limits range from one to 96 hours in one-hour increments. Overnight approval
-requires explicit selection. Rental overlap makes submission impossible in the
-simulator regardless of the category's mode.
+The page reads all rules with `GET /access/policies` through `HttpAccessPolicyService`,
+which the route provides for `AccessPolicyService` together with `AccessPolicyStore`.
+Changes are only held in memory, per category, until **Opslaan** stores them
+(`PUT /access/policies/{category}` with the revision in `If-Match`) or
+**Wijzigingen ongedaan maken** drops them. They are kept while the manager looks at the
+requests, and dropped on signing out, on a change of account and on losing the permission.
+A category with a change is marked "Niet opgeslagen". When a colleague saved it first
+(`412`), nothing is saved until the manager loads the stored rule, which drops the change of
+that category only. Groups the API refuses are listed with the reason: they do not exist,
+are not security groups, or cannot be read (the access API needs the Groups Reader role,
+see [infra](../../../infra/README.md)). The page takes at most ten groups per category and a
+monthly maximum of 1 to 999; an empty maximum can be saved and leaves the rule incomplete.
 
-The prototype evaluates policies locally. Actual access decisions continue through
-the existing management workflow.
+**Proefaanvraag** runs the rule as it is on screen, also before it is saved, on an example
+request with a chosen group, previous approvals and rental overlap. It calls no API. The
+start of the access period determines which calendar month's approvals to enter. The camp
+example runs from Friday at 18:00 to Sunday at 12:00. Camp limits range from one to 96
+hours in one-hour increments. Overnight approval requires explicit selection. Rental
+overlap makes submission impossible regardless of the category's mode. The simulator and
+the access API run the same cases (`policy-cases.json` in the access API's tests), so their
+evaluators cannot drift apart.
+
+The request form confirms an automatic approval at once, and says when the locks are not
+ready yet. The management page names the access policy as the one who approved such a
+request; a manager can revise it like any other decision.
 
 ## Turnstile protection
 

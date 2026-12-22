@@ -73,11 +73,15 @@ export function formatLength(
     : duration;
 }
 
+export const AUTOMATIC_APPROVAL_LABEL = 'Automatisch goedgekeurd volgens het toegangsbeleid';
+
 /** "E-mail verstuurd" only when the API says its mail was accepted. */
 export function historyLabel(entry: AccessRequestHistoryEntry): string {
   if (entry.event === 'submitted') return 'Ingediend via het formulier';
   if (entry.event === 'withdrawn') return `Besluit ingetrokken door ${entry.by}`;
+  const mailed = entry.notified ? ' · e-mail verstuurd' : '';
+  if (entry.automatic) return `${AUTOMATIC_APPROVAL_LABEL}${mailed}`;
   const verb = entry.event === 'approved' ? 'goedgekeurd' : 'afgewezen';
   const lead = entry.revised ? `Herzien naar ${verb}` : verb.replace(/^./, (c) => c.toUpperCase());
-  return `${lead} door ${entry.by}${entry.notified ? ' · e-mail verstuurd' : ''}`;
+  return `${lead} door ${entry.by}${mailed}`;
 }

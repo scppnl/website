@@ -12,7 +12,8 @@
     <fieldset>
       <legend>E-mailgroepen die in aanmerking komen</legend>
       <p class="hint">
-        De aanvrager moet lid zijn van minstens één geselecteerde groep. Dit zijn voorbeeldadressen.
+        De aanvrager moet lid zijn van minstens één geselecteerde groep. Alleen beveiligingsgroepen
+        uit Google Workspace tellen, ook wie via een onderliggende groep lid is.
       </p>
       <div class="checks">
         @for (group of groups(); track group) {
@@ -20,13 +21,16 @@
             <input
               type="checkbox"
               [checked]="policy().groups.includes(group)"
-              (change)="toggle(form.controls.groups, group)"
+              (change)="toggleGroup(group, $event)"
             />
             <span>{{ group }}</span>
           </label>
         }
       </div>
-      <details>
+      @if (groupLimit()) {
+        <p class="error" role="alert">{{ groupLimit() }}</p>
+      }
+      <details [open]="adding()">
         <summary>Groep toevoegen</summary>
         <form class="add-group" novalidate (submit)="$event.preventDefault(); addGroup()">
           <label class="field">

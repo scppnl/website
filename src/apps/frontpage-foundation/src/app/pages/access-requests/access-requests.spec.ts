@@ -720,6 +720,44 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     expect(panel()).toContain('Herzien naar afgewezen door Jan Jansen');
   });
 
+  it('says that the access policy approved a request, which a manager can revise like any decision', async () => {
+    await render('/beheer/toegangsaanvragen/a1', {
+      configure: (service) =>
+        service.replace(
+          service.stored.map((request) =>
+            request.id === 'a1'
+              ? {
+                  ...request,
+                  automatic: true as const,
+                  decidedBy: 'Toegangsbeleid',
+                  comment: '',
+                  history: request.history.map((entry) =>
+                    entry.event === 'approved'
+                      ? { ...entry, by: 'Toegangsbeleid', automatic: true as const }
+                      : entry,
+                  ),
+                }
+              : request,
+          ),
+        ),
+    });
+    const panel = () => text($('app-access-request-panel'));
+
+    expect(text($('.record__title'))).toBe('Automatisch goedgekeurd volgens het toegangsbeleid');
+    expect(panel()).toContain(
+      'Automatisch goedgekeurd volgens het toegangsbeleid · e-mail verstuurd',
+    );
+    expect(panel()).not.toContain('door Toegangsbeleid');
+
+    await click(button('Besluit herzien'));
+    await click(button('Afwijzen'));
+    await type('#decision-comment', 'Het gebouw is toch verhuurd.');
+    await submit();
+    expect(text($('.record__title'))).toBe('Afgewezen door Jan Jansen');
+    expect(panel()).toContain('Automatisch goedgekeurd volgens het toegangsbeleid');
+    expect(panel()).toContain('Herzien naar afgewezen door Jan Jansen');
+  });
+
   it('says so when a decision came without explanation', async () => {
     await render('/beheer/toegangsaanvragen/a3');
     expect(text($('app-access-request-panel'))).toContain('Geen toelichting gegeven.');

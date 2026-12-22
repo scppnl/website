@@ -15,6 +15,7 @@ import { RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import {
   BoldUserNotFoundError,
+  CategoryBlockedError,
   PeriodReservedError,
 } from '../../access-requests/access-request-errors';
 import { apiFieldErrors } from '../../api/api-response';
@@ -38,7 +39,11 @@ import {
   overlappingBlockedPeriods,
 } from '../../lock-access/blocked-period';
 import { BlockedPeriodsService } from '../../lock-access/blocked-periods.service';
-import { LockAccessRequest, LockId } from '../../lock-access/lock-access-request';
+import {
+  LockAccessRequest,
+  LockAccessSubmission,
+  LockId,
+} from '../../lock-access/lock-access-request';
 import {
   LockAccessRequestService,
   SessionExpiredError,
@@ -81,6 +86,8 @@ interface SentRequest {
   readonly end: string;
   readonly reason: string;
   readonly submittedAt: string;
+  readonly outcome: LockAccessSubmission['outcome'];
+  readonly mailed: boolean;
 }
 
 const FIELD_ORDER: readonly FieldKey[] = ['category', 'start', 'end', 'period', 'locks', 'reason'];
@@ -138,6 +145,19 @@ export class LockAccess {
     return email ? boldUserNotFoundFor.replace('{email}', email) : boldUserNotFound;
   });
   protected readonly sent = signal<SentRequest | null>(null);
+  /** The words of the confirmation: whether the request waits for the board or is approved already. */
+  protected readonly confirmation = computed(() => {
+    const { approved, notReady, title, text, status } = this.content.sent;
+    const done = this.sent();
+    if (done?.outcome === 'approved-without-locks') return { ...notReady, waiting: true };
+    if (done?.outcome !== 'approved') return { title, text, status, waiting: true };
+    return {
+      title: approved.title,
+      text: `${approved.text} ${done.mailed ? approved.mailed : approved.notMailed}`,
+      status: approved.status,
+      waiting: false,
+    };
+  });
   protected readonly blocked = signal<readonly BlockedPeriod[]>([]);
   protected readonly blockedState = signal<BlockedState>('loading');
   /** Only the rented times that overlap it, never the whole schedule. */
@@ -172,6 +192,8 @@ export class LockAccess {
    * form still holds it: the API has the last word, even when the list on the page was out of date.
    */
   private readonly refusedPeriod = signal<string | null>(null);
+  /** The category the access API takes no requests in, until another one is chosen. */
+  private readonly refusedCategory = signal<AccessRequestCategory | null>(null);
   private readonly submitted = signal(false);
   /** Bumped on every submit, so the shown errors are re-checked against the clock each time. */
   private readonly attempt = signal(0);
@@ -270,6 +292,7 @@ export class LockAccess {
     // A period that reaches past the blocked periods loaded so far needs the ones after them too, and a refusal only counts for
     // the period it was given for: the clubhouse may be free again by the time the member comes back to it.
     const categoryChange = this.form.controls.category.valueChanges.subscribe((category) => {
+      if (category !== this.refusedCategory()) this.refusedCategory.set(null);
       if (category !== 'kamp') endDate.setValue('', { emitEvent: false });
       if (category === 'draaidag' && !isSaturday(startDate.value)) {
         startDate.setValue('', { emitEvent: false });
@@ -362,6 +385,7 @@ export class LockAccess {
     if (!category) {
       errors.category = messages.category;
     } else {
+      if (category === this.refusedCategory()) errors.category = messages.categoryBlocked;
       this.validatePeriod(category, period, start, end, errors);
     }
     if (
@@ -449,11 +473,14 @@ export class LockAccess {
     const period = LockAccess.periodKey(LockAccess.effectivePeriod(this.form.getRawValue()));
     this.status.set('submitting');
     this.form.disable({ emitEvent: false });
+    let submission: LockAccessSubmission;
     try {
-      await this.service.submit(request);
+      submission = await this.service.submit(request);
     } catch (error) {
       if (error instanceof PeriodReservedError) {
         this.refuse(period, request);
+      } else if (error instanceof CategoryBlockedError) {
+        this.refuseCategory(request.category);
       } else {
         this.fail(error);
       }
@@ -461,7 +488,7 @@ export class LockAccess {
     } finally {
       this.form.enable({ emitEvent: false });
     }
-    this.sent.set(this.toSent(request, local));
+    this.sent.set(this.toSent(request, local, submission));
     this.status.set('success');
     afterNextRender(() => this.sentHeading()?.nativeElement.focus(), { injector: this.injector });
   }
@@ -472,6 +499,13 @@ export class LockAccess {
     this.attempt.update((count) => count + 1);
     const end = clubhouseNow(new Date(request.end).getTime()).date;
     void this.loadBlocked(LockAccess.reachableDay(end) > this.loadedTo ? end : this.loadedTo);
+    afterNextRender(() => this.summary()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  private refuseCategory(category: AccessRequestCategory): void {
+    this.refusedCategory.set(category);
+    this.status.set('idle');
+    this.attempt.update((count) => count + 1);
     afterNextRender(() => this.summary()?.nativeElement.focus(), { injector: this.injector });
   }
 
@@ -547,7 +581,11 @@ export class LockAccess {
   }
 
   /** Built from what was sent, not from the form, which the visitor may have changed meanwhile. */
-  private toSent(request: LockAccessRequest, local: { start: string; end: string }): SentRequest {
+  private toSent(
+    request: LockAccessRequest,
+    local: { start: string; end: string },
+    { outcome, mailed }: LockAccessSubmission,
+  ): SentRequest {
     const moment = (value: string) => {
       const [date, time] = value.split('T');
       return `${formatDay(date, true)}, ${time}`;
@@ -561,6 +599,8 @@ export class LockAccess {
       end: moment(local.end),
       reason: request.reason,
       submittedAt: clubhouseNow().time,
+      outcome,
+      mailed,
     };
   }
 }

@@ -1,17 +1,39 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   AccessPolicy,
   clockTime,
   durationLabel,
   policyCategories,
+  savableLimit,
+  unsavedRevision,
   weekdays,
 } from '../../access-policies/access-policy';
 import { policyIssues } from '../../access-policies/access-policy-evaluator';
-import { AccessPolicyService } from '../../access-policies/access-policy.service';
+import {
+  AccessPolicyStore,
+  PolicyNotice,
+  RefusedGroups,
+} from '../../access-policies/access-policy-store';
+import { formatMoment } from '../../access-requests/access-request-format';
+import { AUTH_API_BASE_URL } from '../../auth/auth-api-config';
 import { AuthSessionService } from '../../auth/auth-session.service';
 import { canManageAccessRequests } from '../../auth/permissions';
+import { signInUrl } from '../../auth/sign-in-url';
+import { accessRequestsPage } from '../../content/site-content';
 import {
   ACCESS_REQUEST_CATEGORIES,
   AccessRequestCategory,
@@ -19,6 +41,32 @@ import {
 import { Icon } from '../../shared/icon/icon';
 import { AccessPolicyEditor } from './access-policy-editor';
 import { AccessPolicySimulator } from './access-policy-simulator';
+
+const notices: Record<PolicyNotice, string> = {
+  saved: 'De regel is opgeslagen en geldt voor aanvragen die vanaf nu worden ingediend.',
+  'saved-with-edits':
+    'De regel is opgeslagen. Wat je daarna hebt gewijzigd, is nog niet opgeslagen.',
+  undone: 'Je wijzigingen zijn ongedaan gemaakt.',
+  reloaded: 'De opgeslagen regel is geladen.',
+};
+
+const refusals: Record<RefusedGroups['reason'], string> = {
+  'groups-unknown': 'Deze groepen bestaan niet in Google Workspace',
+  'groups-not-security': 'Dit zijn geen beveiligingsgroepen, want het label Beveiliging ontbreekt',
+  'groups-unreadable':
+    'Deze groepen kunnen niet worden gelezen. Controleer het adres en of de toegangs-API de rol Groepslezer heeft',
+};
+
+const fieldLabels: Readonly<Record<string, string>> = {
+  mode: 'wie beslist',
+  groups: 'de groepen',
+  monthlyLimit: 'het maximum per maand',
+  days: 'de dagen',
+  start: 'de begintijd',
+  end: 'de eindtijd',
+  maximumDuration: 'de maximale duur',
+  locks: 'de sloten',
+};
 
 const policyStatuses = {
   incomplete: { id: 'policy-status-incomplete', label: 'Regel onvolledig' },
@@ -39,8 +87,9 @@ function policyStatus(category: AccessRequestCategory, policy: AccessPolicy) {
   styleUrl: './access-policies.scss',
 })
 export class AccessPolicies {
-  protected readonly store = inject(AccessPolicyService);
+  protected readonly store = inject(AccessPolicyStore);
   private readonly auth = inject(AuthSessionService);
+  private readonly injector = inject(Injector);
   protected readonly authorized = computed(
     () => this.auth.status() === 'signed-in' && canManageAccessRequests(this.auth.session()),
   );
@@ -48,9 +97,18 @@ export class AccessPolicies {
   protected readonly view = signal<'rules' | 'simulation'>('rules');
   protected readonly definitions = ACCESS_REQUEST_CATEGORIES;
   protected readonly categories = policyCategories;
+  protected readonly unsavedRevision = unsavedRevision;
+  protected readonly moment = formatMoment;
+  protected readonly errors = accessRequestsPage.errors;
+  /** Opens in a new tab, so the changes on this page stay. */
+  protected readonly signInHref = signInUrl(inject(AUTH_API_BASE_URL), {
+    returnTo: '/beheer/toegangsaanvragen',
+  });
   protected readonly categoryStatuses = computed(() => {
     const policies = this.store.policies();
-    return new Map(this.categories.map((id) => [id, policyStatus(id, policies[id])]));
+    return new Map(
+      this.categories.map((id) => [id, policies ? policyStatus(id, policies[id]) : null]),
+    );
   });
   protected readonly statusOverview = computed(() => {
     const categoryStatuses = this.categoryStatuses();
@@ -66,8 +124,8 @@ export class AccessPolicies {
   protected readonly summary = computed(() => {
     const category = this.category();
     const status = this.categoryStatuses().get(category);
-    if (status) return status.label;
-    const rule = this.store.policies()[category];
+    const rule = this.store.policies()?.[category];
+    if (status || !rule) return status?.label ?? '';
     const days =
       rule.days.length === 7
         ? 'Elke dag'
@@ -81,13 +139,81 @@ export class AccessPolicies {
         : `${days} · ${clockTime(rule.start)}–${clockTime(rule.end)}`;
     return `${period} · ${rule.monthlyLimit}× per maand`;
   });
+  protected readonly current = computed(() => this.store.category(this.category()));
+  protected readonly changed = computed(() => this.store.changed().has(this.category()));
+  /** Also for a rule whose maximum is not shown, because a manager decides or the category is blocked. */
+  protected readonly limitBlocksSaving = computed(() => {
+    const rule = this.store.policies()?.[this.category()];
+    return this.changed() && !!rule && !savableLimit(rule.monthlyLimit);
+  });
+  protected readonly notice = computed(() => {
+    const notice = this.current().notice;
+    return notice ? notices[notice] : '';
+  });
+  protected readonly refusals = refusals;
+
+  private readonly problem = viewChild<ElementRef<HTMLElement>>('problem');
+  private readonly noticeElement = viewChild<ElementRef<HTMLElement>>('noticeElement');
+  private destroyed = false;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => (this.destroyed = true));
+    // Opening the page again after a failed load tries once more.
+    if (this.store.loadState() === 'failed') void this.store.load();
+    effect(() => {
+      if (this.authorized() && this.store.loadState() === 'idle') {
+        untracked(() => void this.store.load());
+      }
+    });
+  }
 
   protected select(id: string): void {
     const category = policyCategories.find((item) => item === id);
     if (category) this.category.set(category);
   }
 
-  protected save(category: AccessRequestCategory, policy: AccessPolicy): void {
-    this.store.save(category, policy);
+  protected describedBy(id: AccessRequestCategory): string | null {
+    const ids = [
+      this.categoryStatuses().get(id)?.id,
+      this.store.changed().has(id) ? `policy-unsaved-${id}` : null,
+    ].filter(Boolean);
+    return ids.join(' ') || null;
+  }
+
+  protected optionLabel(id: AccessRequestCategory): string {
+    const label = this.definitions[id].label;
+    return this.store.changed().has(id) ? `${label} · niet opgeslagen` : label;
+  }
+
+  protected fieldNames(fields: readonly string[]): string {
+    return fields.map((field) => fieldLabels[field] ?? field).join(', ');
+  }
+
+  protected edit(category: AccessRequestCategory, policy: AccessPolicy): void {
+    this.store.edit(category, policy);
+  }
+
+  protected async save(): Promise<void> {
+    const category = this.category();
+    if (await this.store.save(category)) this.focusOutcome(category);
+  }
+
+  protected undo(): void {
+    const category = this.category();
+    this.store.undo(category);
+    this.focusOutcome(category);
+  }
+
+  protected async reload(): Promise<void> {
+    const category = this.category();
+    if (await this.store.reload(category)) this.focusOutcome(category);
+  }
+
+  /** The button that was pressed is disabled or gone now: focus moves to what came of it. */
+  private focusOutcome(category: AccessRequestCategory): void {
+    if (this.destroyed || category !== this.category()) return;
+    afterNextRender(() => (this.problem() ?? this.noticeElement())?.nativeElement.focus(), {
+      injector: this.injector,
+    });
   }
 }

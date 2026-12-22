@@ -36,6 +36,8 @@ for (const [files, expected] of [
   [[`${accessRoot}/tests/Scpp.Foundation.Access.Api.UnitTests/Endpoints/RootTests.cs`], ['access-api']],
   [[`${accessRoot}/project.json`], ['access-api']],
   [[`${accessRoot}/Dockerfile`], ['access-api']],
+  // The site's simulator runs the same evaluator cases as the access API.
+  [[`${accessRoot}/tests/policy-cases.json`], ['access-api', both[1]]],
   [[`${accessRoot}/Scpp.Foundation.Access.Api.slnx`], ['access-api']],
   [[`${authRoot}/src/Scpp.Foundation.Auth.Api/Program.cs`], ['auth-api']],
   [[`${authRoot}/src/Scpp.Foundation.Auth.Api/Scpp.Foundation.Auth.Api.csproj`], ['auth-api']],

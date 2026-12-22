@@ -3,16 +3,20 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { apiBody } from '../../api/api-response-testing';
-import { policyDraftKey, AccessPolicyService } from '../../access-policies/access-policy.service';
+import { AccessPolicyDto } from '../../access-policies/access-policy-dto';
+import { policyDto, policyDtos, unsaved } from '../../access-policies/access-policy-testing';
+import { apiBody, apiErrorBody } from '../../api/api-response-testing';
 import { routes } from '../../app.routes';
+import { AUTH_API_BASE_URL } from '../../auth/auth-api-config';
 import {
   bookingManagerSession,
   managerSession,
   provideSessionStatus,
 } from '../../auth/auth-session-testing';
+import { ACCESS_API_BASE_URL } from '../../lock-access/access-api-config';
 
 const policyUrl = '/beheer/toegangsaanvragen?weergave=beleid';
+const policiesUrl = 'https://api.example.org/access/policies';
 const categoryNames = [
   'Draaidag',
   'Afwijkende draaidag',
@@ -22,30 +26,92 @@ const categoryNames = [
   'Overig',
 ];
 
-describe('Toegangsbeleid in the management area', () => {
-  beforeEach(() => sessionStorage.removeItem(policyDraftKey));
-  afterEach(() => {
-    TestBed.inject(HttpTestingController).verify();
-    sessionStorage.removeItem(policyDraftKey);
-  });
+/** The requests are answered by hand, so the page cannot be waited for until it is stable while one is open. */
+async function settle(harness: RouterTestingHarness) {
+  await new Promise((resolve) => setTimeout(resolve));
+  harness.detectChanges();
+  await new Promise((resolve) => setTimeout(resolve));
+  harness.detectChanges();
+}
 
-  async function visit(session = managerSession) {
+describe('Toegangsbeleid in the management area', () => {
+  afterEach(() => TestBed.inject(HttpTestingController).verify());
+
+  async function open(session = managerSession) {
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
         provideHttpClient(),
         provideHttpClientTesting(),
         provideSessionStatus('signed-in', session),
+        { provide: ACCESS_API_BASE_URL, useValue: 'https://api.example.org' },
+        { provide: AUTH_API_BASE_URL, useValue: 'https://auth.example.org' },
       ],
     });
     const harness = await RouterTestingHarness.create(policyUrl);
-    await harness.fixture.whenStable();
-    harness.detectChanges();
-    return { harness, page: harness.routeNativeElement as HTMLElement };
+    await settle(harness);
+    return {
+      harness,
+      page: harness.routeNativeElement as HTMLElement,
+      http: TestBed.inject(HttpTestingController),
+    };
   }
 
-  it('exposes fixed categories and makes the current navigation link active without contacting policy APIs', async () => {
-    const { harness, page } = await visit();
+  async function visit(policies: AccessPolicyDto[] = policyDtos()) {
+    const opened = await open();
+    opened.http.expectOne(policiesUrl).flush(apiBody(policies));
+    await settle(opened.harness);
+    const { harness, page, http } = opened;
+    const one = <T extends HTMLElement = HTMLElement>(selector: string) =>
+      page.querySelector<T>(selector)!;
+    const button = (text: string) =>
+      [...page.querySelectorAll('button')].find((item) => item.textContent?.trim() === text)!;
+    const text = (selector: string) =>
+      (page.querySelector(selector)?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    const click = async (label: string) => {
+      button(label).click();
+      await settle(harness);
+    };
+    const limit = async (value: string) => {
+      const input = one<HTMLInputElement>('.month-limit input');
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      await settle(harness);
+    };
+    const category = async (index: number) => {
+      page.querySelectorAll<HTMLButtonElement>('.category')[index].click();
+      await settle(harness);
+    };
+    const groupBox = (address: string) =>
+      [...page.querySelectorAll<HTMLLabelElement>('app-access-policy-editor .check')]
+        .find((label) => label.textContent?.trim() === address)
+        ?.querySelector<HTMLInputElement>('input');
+    const addGroup = async (address: string) => {
+      const field = one<HTMLInputElement>('app-access-policy-editor input[type="email"]');
+      field.value = address;
+      field.dispatchEvent(new Event('input'));
+      one<HTMLButtonElement>('.add-group button').click();
+      await settle(harness);
+    };
+    const put = (id: string) => http.expectOne(`${policiesUrl}/${id}`);
+    return {
+      harness,
+      page,
+      http,
+      one,
+      button,
+      text,
+      click,
+      limit,
+      category,
+      groupBox,
+      addGroup,
+      put,
+    };
+  }
+
+  it('exposes fixed categories and makes the current navigation link active, without calls from the simulator', async () => {
+    const { harness, page, http } = await visit();
     const policy = page.querySelector('app-access-policies')!;
     expect(policy).toBeTruthy();
     expect(page.querySelector('app-access-requests')).toBeNull();
@@ -65,7 +131,13 @@ describe('Toegangsbeleid in the management area', () => {
     const summary = policy.querySelector('#policy-summary')!;
     expect(picker.getAttribute('aria-describedby')).toBe(summary.id);
     expect(summary.textContent?.trim()).toBe('Max. 96 uur · 2× per maand');
-    expect(policy.querySelector('button[disabled], button[aria-disabled]')).toBeNull();
+    // Nothing is changed yet, so only saving and undoing have nothing to do.
+    expect(
+      [...policy.querySelectorAll('button[disabled], button[aria-disabled]')].map((item) =>
+        item.textContent?.trim(),
+      ),
+    ).toEqual(['Opslaan', 'Wijzigingen ongedaan maken']);
+    expect(policy.textContent).not.toContain('Proefversie');
 
     const buttons = [...policy.querySelectorAll<HTMLButtonElement>('.switch button')];
     buttons[1].click();
@@ -75,7 +147,6 @@ describe('Toegangsbeleid in the management area', () => {
     rental.click();
     harness.detectChanges();
     expect(policy.querySelector('.result')?.textContent).toContain('Indienen is niet mogelijk');
-    const http = TestBed.inject(HttpTestingController);
     http.verify();
     await harness.navigateByUrl('/beheer/toegangsaanvragen');
     http.expectOne((request) => request.url.endsWith('/access/requests')).flush(apiBody([]));
@@ -125,7 +196,9 @@ describe('Toegangsbeleid in the management area', () => {
     mode.dispatchEvent(new Event('change'));
     harness.detectChanges();
     expect(summary.textContent?.trim()).toBe('Beheerder beslist');
-    expect(categories[0].getAttribute('aria-describedby')).toBe(review.id);
+    expect(categories[0].getAttribute('aria-describedby')).toBe(
+      `${review.id} policy-unsaved-draaidag`,
+    );
     expect(picker.options[0].getAttribute('aria-describedby')).toBe(review.id);
     expect(review.nextElementSibling?.textContent?.trim()).toBe(
       'Draaidag, Afwijkende draaidag, Ophalen/uitleen materiaal, Overig',
@@ -140,10 +213,12 @@ describe('Toegangsbeleid in the management area', () => {
     expect(review.nextElementSibling?.textContent?.trim()).toBe(
       'Afwijkende draaidag, Ophalen/uitleen materiaal, Overig',
     );
-    expect(categories[0].getAttribute('aria-describedby')).toBe(blocked.id);
+    expect(categories[0].getAttribute('aria-describedby')).toBe(
+      `${blocked.id} policy-unsaved-draaidag`,
+    );
     expect(picker.options[0].getAttribute('aria-describedby')).toBe(blocked.id);
     expect(categories[0].textContent?.trim()).toBe('Draaidag');
-    expect(picker.options[0].textContent?.trim()).toBe('Draaidag');
+    expect(picker.options[0].textContent?.trim()).toBe('Draaidag · niet opgeslagen');
 
     categories[4].click();
     harness.detectChanges();
@@ -160,7 +235,7 @@ describe('Toegangsbeleid in the management area', () => {
   });
 
   it('validates group addition with an enabled button and keeps edits independent per category', async () => {
-    const { harness, page } = await visit();
+    const { harness, page, groupBox, category } = await visit();
     page.querySelector<HTMLElement>('.policy-card details summary')!.click();
     const field = page.querySelector<HTMLInputElement>(
       'app-access-policy-editor input[type="email"]',
@@ -176,10 +251,19 @@ describe('Toegangsbeleid in the management area', () => {
     enter('geen-adres');
     expect(page.querySelector('#policy-group-error')?.textContent).toContain('geldig groepsadres');
     enter(' Extra@Example.org ');
-    const store = TestBed.inject(AccessPolicyService);
-    expect(store.policies().kamp.groups).toContain('extra@example.org');
-    expect(store.policies().draaidag.groups).not.toContain('extra@example.org');
-    enter('extra@example.org');
+    expect(groupBox('extra@example.org')!.checked).toBe(true);
+    await category(0);
+    expect(groupBox('extra@example.org')!.checked).toBe(false);
+    await category(2);
+    expect(groupBox('extra@example.org')!.checked).toBe(true);
+    const again = page.querySelector<HTMLInputElement>(
+      'app-access-policy-editor input[type="email"]',
+    )!;
+    page.querySelector<HTMLElement>('.policy-card details summary')!.click();
+    again.value = 'extra@example.org';
+    again.dispatchEvent(new Event('input'));
+    page.querySelector<HTMLButtonElement>('.add-group button')!.click();
+    harness.detectChanges();
     expect(page.querySelector('#policy-group-error')?.textContent).toContain('al geselecteerd');
     [...page.querySelectorAll<HTMLButtonElement>('.category')][0].click();
     harness.detectChanges();
@@ -189,8 +273,9 @@ describe('Toegangsbeleid in the management area', () => {
     );
   });
 
-  it('keeps the editor out of the management view for reservation-only staff', async () => {
-    const { page } = await visit(bookingManagerSession);
+  it('keeps the editor out of the management view for reservation-only staff, and loads nothing', async () => {
+    const { page, http } = await open(bookingManagerSession);
+    http.expectNone(policiesUrl);
     expect(page.querySelector('app-access-policy-editor')).toBeNull();
     expect(page.querySelector('nav')?.textContent).not.toContain('Toegangsbeleid');
     expect(page.querySelector('[role="alert"]')?.textContent).toContain('geen toegang');
@@ -255,10 +340,12 @@ describe('Toegangsbeleid in the management area', () => {
     const incomplete = overview.querySelector('dt')!;
     expect(incomplete.textContent?.trim()).toBe('Regel onvolledig');
     expect(incomplete.nextElementSibling?.textContent?.trim()).toBe('Kamp');
-    expect(campButton.getAttribute('aria-describedby')).toBe(incomplete.id);
+    expect(campButton.getAttribute('aria-describedby')).toBe(
+      `${incomplete.id} policy-unsaved-kamp`,
+    );
     expect(campOption.getAttribute('aria-describedby')).toBe(incomplete.id);
     expect(campButton.textContent?.trim()).toBe('Kamp');
-    expect(campOption.textContent?.trim()).toBe('Kamp');
+    expect(campOption.textContent?.trim()).toBe('Kamp · niet opgeslagen');
 
     picker.value = 'draaidag';
     picker.dispatchEvent(new Event('change'));
@@ -278,5 +365,256 @@ describe('Toegangsbeleid in the management area', () => {
     expect(campButton.hasAttribute('aria-describedby')).toBe(false);
     expect(campOption.hasAttribute('aria-describedby')).toBe(false);
     expect(page.querySelector('.shared-rules')?.textContent).toContain('Tussen 22:00 en 08:00');
+  });
+
+  it('says that it is loading, and offers another try after a failure', async () => {
+    const { harness, page, http } = await open();
+    expect(page.querySelector('[role="status"]')?.textContent).toContain('Toegangsbeleid laden');
+    expect(page.querySelector('.policy-card')).toBeNull();
+
+    http
+      .expectOne(policiesUrl)
+      .flush(apiErrorBody(503, 'unavailable'), { status: 503, statusText: 'Unavailable' });
+    await settle(harness);
+    const failed = page.querySelector('.state[role="alert"]')!;
+    expect(failed.textContent).toContain('kon niet worden geladen');
+    expect(failed.textContent).toContain('4bf92f3577b34da6a3ce929d0e0e4736');
+
+    failed.querySelector('button')!.click();
+    await settle(harness);
+    http.expectOne(policiesUrl).flush(apiBody(policyDtos()));
+    await settle(harness);
+    expect(page.querySelector('.policy-card')).toBeTruthy();
+  });
+
+  it('shows an answer of an older API as a failed load, not as an empty page', async () => {
+    const { harness, page, http } = await open();
+    http.expectOne(policiesUrl).flush(null, { status: 404, statusText: 'Not Found' });
+    await settle(harness);
+
+    expect(page.querySelector('.state[role="alert"]')).toBeTruthy();
+    expect(page.querySelector('.policy-card')).toBeNull();
+  });
+
+  it('shows who changed a category last, or that nobody set a rule yet', async () => {
+    const { text, category } = await visit(policyDtos({ overig: unsaved }));
+    expect(text('.policy-changed')).toBe(
+      'Laatst gewijzigd door Karin Willems op 21 dec 2026 om 10:30',
+    );
+
+    await category(5);
+    expect(text('.policy-changed')).toContain('Nog niemand heeft een regel ingesteld');
+  });
+
+  it('marks an unsaved category until the change is undone, in both views', async () => {
+    const { page, button, text, click, limit, category, one } = await visit();
+    expect(button('Opslaan').disabled).toBe(true);
+
+    await limit('5');
+    expect(text('#policy-unsaved-kamp')).toBe('Niet opgeslagen');
+    expect(one('.category[aria-pressed="true"]').getAttribute('aria-describedby')).toBe(
+      'policy-unsaved-kamp',
+    );
+    expect(one('.mobile-category select').getAttribute('aria-describedby')).toBe(
+      'policy-summary policy-unsaved-picker',
+    );
+    await category(5);
+    expect(page.querySelector('#policy-unsaved-picker')).toBeNull();
+    expect(button('Opslaan').disabled).toBe(true);
+    await category(2);
+    await click('Proefaanvraag');
+    expect(button('Opslaan').disabled).toBe(false);
+    expect(page.querySelector('#policy-simulation')?.textContent).toContain('0 van 5 goedgekeurd');
+
+    await click('Wijzigingen ongedaan maken');
+    expect(page.querySelector('.unsaved')).toBeNull();
+    expect(one<HTMLInputElement>('.month-limit input').value).toBe('2');
+    expect(document.activeElement).toBe(one('.save__notice'));
+    expect(text('.save__notice')).toContain('ongedaan gemaakt');
+  });
+
+  it('saves a rule on its revision, says so and focuses the message', async () => {
+    const { harness, page, button, text, limit, one, put } = await visit();
+    await limit('5');
+
+    button('Opslaan').click();
+    button('Opslaan').click();
+    await settle(harness);
+    const call = put('kamp');
+    expect(call.request.headers.get('If-Match')).toBe('"kamp-r1"');
+    expect(Object.keys(call.request.body as object)).toEqual([
+      'mode',
+      'groups',
+      'monthlyLimit',
+      'days',
+      'start',
+      'end',
+      'maximumDuration',
+      'locks',
+      'allowOvernight',
+    ]);
+    expect(call.request.body).toMatchObject({ monthlyLimit: 5 });
+    expect(button('Opslaan…').disabled).toBe(true);
+    call.flush(apiBody(policyDto('kamp', { monthlyLimit: 5, revision: 'kamp-r2' })));
+    await settle(harness);
+
+    expect(text('.save__notice')).toContain('De regel is opgeslagen');
+    expect(one('.save__notice').getAttribute('role')).toBe('status');
+    expect(document.activeElement).toBe(one('.save__notice'));
+    expect(page.querySelector('.unsaved')).toBeNull();
+    expect(button('Opslaan').disabled).toBe(true);
+  });
+
+  it('keeps the other changes while the stored rule is loaded after a conflict', async () => {
+    const { harness, button, text, click, limit, category, one, put, http } = await visit();
+    await category(0);
+    await limit('7');
+    await category(2);
+    await limit('5');
+    await click('Opslaan');
+    put('kamp').flush(apiErrorBody(412, 'precondition-failed'), {
+      status: 412,
+      statusText: 'Precondition Failed',
+    });
+    await settle(harness);
+
+    expect(text('.save__problem')).toContain('Iemand anders heeft deze regel intussen opgeslagen');
+    expect(one('.save__problem').getAttribute('role')).toBe('alert');
+    expect(document.activeElement).toBe(one('.save__problem'));
+    await limit('6');
+    expect(button('Opslaan').disabled).toBe(true);
+
+    await click('Opgeslagen regel laden');
+    http
+      .expectOne(policiesUrl)
+      .flush(apiBody(policyDtos({ kamp: { monthlyLimit: 3, revision: 'kamp-r9' } })));
+    await settle(harness);
+    expect(one<HTMLInputElement>('.month-limit input').value).toBe('3');
+    expect(document.activeElement).toBe(one('.save__notice'));
+    expect(text('.save__notice')).toBe('De opgeslagen regel is geladen.');
+    await category(0);
+    expect(one<HTMLInputElement>('.month-limit input').value).toBe('7');
+    expect(button('Opslaan').disabled).toBe(false);
+  });
+
+  it('names the refused groups with the reason until the groups are edited', async () => {
+    const { harness, page, text, click, limit, put, addGroup } = await visit();
+    await addGroup('weg@scpp.nl');
+    await click('Opslaan');
+    put('kamp').flush(
+      apiErrorBody(400, 'validation-failed', {
+        'groups-unknown': ['weg@scpp.nl'],
+        'groups-not-security': ['leiding@scpp.nl'],
+        'groups-unreadable': ['bestuur@scpp.nl'],
+      }),
+      { status: 400, statusText: 'Bad Request' },
+    );
+    await settle(harness);
+
+    expect(
+      [...page.querySelectorAll('.save__problem li')].map((item) =>
+        item.textContent?.replace(/\s+/g, ' ').trim(),
+      ),
+    ).toEqual([
+      'Deze groepen bestaan niet in Google Workspace: weg@scpp.nl',
+      'Dit zijn geen beveiligingsgroepen, want het label Beveiliging ontbreekt: leiding@scpp.nl',
+      'Deze groepen kunnen niet worden gelezen. Controleer het adres en of de toegangs-API de rol Groepslezer heeft: bestuur@scpp.nl',
+    ]);
+    await limit('5');
+    expect(text('.save__problem')).toContain('weg@scpp.nl');
+    await addGroup('nog@scpp.nl');
+    expect(page.querySelector('.save__problem')).toBeNull();
+  });
+
+  it.each([
+    [401, 'Je bent niet meer ingelogd'],
+    [403, 'Je mag het toegangsbeleid niet wijzigen'],
+    [503, 'Het opslaan kon niet worden bevestigd'],
+    [400, 'De regel is niet aangenomen'],
+  ])('explains a save that answers %i and keeps the change', async (status, message) => {
+    const { harness, page, button, text, click, limit, put } = await visit();
+    await limit('5');
+    await click('Opslaan');
+    put('kamp').flush(apiErrorBody(status, 'error'), { status, statusText: 'Error' });
+    await settle(harness);
+
+    expect(text('.save__problem')).toContain(message);
+    expect(page.querySelector('.save__problem a')?.getAttribute('target') ?? null).toBe(
+      status === 401 ? '_blank' : null,
+    );
+    expect(page.querySelector('#policy-unsaved-kamp')).toBeTruthy();
+    expect(button('Opslaan').disabled).toBe(false);
+  });
+
+  it('does not save a maximum outside 1 to 999, but does save an empty one', async () => {
+    const { harness, button, text, click, limit, one, put } = await visit();
+    for (const value of ['0', '1000', '2.5']) {
+      await limit(value);
+      expect(button('Opslaan').disabled).toBe(true);
+      expect(text('#policy-month-error')).toContain('Vul een positief geheel aantal');
+      expect(text('.save__hint')).toContain('dus je kunt niet opslaan');
+    }
+    await limit('');
+    expect(button('Opslaan').disabled).toBe(false);
+    expect(text('#policy-month-error')).toContain('Vul een positief geheel aantal');
+
+    await click('Opslaan');
+    const call = put('kamp');
+    expect(call.request.body).toMatchObject({ monthlyLimit: null });
+    call.flush(apiBody(policyDto('kamp', { monthlyLimit: null, revision: 'kamp-r2' })));
+    await settle(harness);
+    expect(one<HTMLInputElement>('.month-limit input').value).toBe('');
+  });
+
+  it('opens group addition when there is no group, and takes no more than ten', async () => {
+    const none = Object.fromEntries(policyDtos().map(({ category }) => [category, { groups: [] }]));
+    const { text, one, addGroup, groupBox, harness } = await visit(policyDtos(none));
+    expect(one<HTMLDetailsElement>('app-access-policy-editor details').open).toBe(true);
+
+    for (let index = 0; index < 10; index++) await addGroup(`groep${index}@scpp.nl`);
+    expect(one<HTMLDetailsElement>('app-access-policy-editor details').open).toBe(true);
+    await addGroup('groep10@scpp.nl');
+    expect(text('#policy-group-error')).toContain('hoogstens 10 groepen');
+    expect(groupBox('groep10@scpp.nl')).toBeUndefined();
+
+    groupBox('groep0@scpp.nl')!.click();
+    await settle(harness);
+    await addGroup('groep10@scpp.nl');
+    expect(groupBox('groep10@scpp.nl')!.checked).toBe(true);
+  });
+
+  it('refuses to tick an eleventh group', async () => {
+    const groups = Array.from({ length: 10 }, (_, index) => `groep${index}@scpp.nl`);
+    const { text, groupBox, harness } = await visit(
+      policyDtos({ kamp: { groups }, overig: { groups: ['extra@scpp.nl'] } }),
+    );
+
+    groupBox('extra@scpp.nl')!.click();
+    await settle(harness);
+
+    expect(groupBox('extra@scpp.nl')!.checked).toBe(false);
+    expect(text('app-access-policy-editor [role="alert"]')).toContain('hoogstens 10 groepen');
+  });
+
+  it('starts the simulator on a group of the shown rule until the manager picks one', async () => {
+    const { harness, one, category } = await visit(
+      policyDtos({ overig: { groups: [] }, draaidag: { groups: ['stam@scpp.nl'] } }),
+    );
+    const group = () => one<HTMLSelectElement>('app-access-policy-simulator select');
+    const chosen = () => group().selectedOptions[0].textContent?.trim();
+    expect(chosen()).toBe('leiding@scpp.nl');
+
+    await category(0);
+    expect(chosen()).toBe('stam@scpp.nl');
+    await category(5);
+    expect(chosen()).toBe('Geen van deze groepen');
+
+    group().value = [...group().options].find(
+      (option) => option.textContent?.trim() === 'materiaal@scpp.nl',
+    )!.value;
+    group().dispatchEvent(new Event('change'));
+    await settle(harness);
+    await category(0);
+    expect(chosen()).toBe('materiaal@scpp.nl');
   });
 });
