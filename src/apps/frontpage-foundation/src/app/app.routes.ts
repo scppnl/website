@@ -56,7 +56,8 @@ export const routes: Routes = [
       {
         path: 'toegangsaanvragen',
         title: 'Toegangsaanvragen',
-        data: { robots: 'noindex' },
+        // `listDetail`: the list and the opened request sit side by side on desktop, so opening another does not scroll to the top.
+        data: { robots: 'noindex', listDetail: true },
         // Older links name the request in the query: they are sent on to the address of the request.
         canActivate: [legacyRequestLink],
         runGuardsAndResolvers: 'always',
@@ -73,7 +74,7 @@ export const routes: Routes = [
       {
         path: 'reserveringen',
         title: 'Reserveringen',
-        data: { robots: 'noindex' },
+        data: { robots: 'noindex', listDetail: true },
         providers: [{ provide: ReservationService, useClass: HttpReservationService }],
         loadComponent: () =>
           import('./pages/reservations/reservations').then((m) => m.Reservations),

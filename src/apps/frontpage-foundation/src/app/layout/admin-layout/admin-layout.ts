@@ -1,4 +1,13 @@
-import { afterNextRender, Component, computed, effect, inject, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  ElementRef,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
   NavigationEnd,
@@ -114,6 +123,7 @@ import { Logo } from '../../shared/logo/logo';
 export class AdminLayout {
   protected readonly authSession = inject(AuthSessionService);
   private readonly router = inject(Router);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly brandTitle = foundation.name.replace(/^Stichting\s+/, '');
   protected readonly menuOpen = signal(false);
   protected readonly signingOut = signal(false);
@@ -147,6 +157,22 @@ export class AdminLayout {
 
     // Only the browser ever leaves `unknown`: the prerendered page keeps the placeholder.
     afterNextRender(() => void this.authSession.ensureLoaded());
+    // The header is sticky and wraps on narrow desktop windows. The pages with a sticky column sit below it by this height.
+    const destroyRef = inject(DestroyRef);
+    afterNextRender(() => {
+      if (typeof ResizeObserver !== 'function') return;
+      const host = this.host.nativeElement;
+      const header = host.querySelector('header');
+      if (!header) return;
+      const observer = new ResizeObserver(() =>
+        host.style.setProperty(
+          '--admin-header-height',
+          `${header.getBoundingClientRect().height}px`,
+        ),
+      );
+      observer.observe(header);
+      destroyRef.onDestroy(() => observer.disconnect());
+    });
     // Covers a session that was never there, one that ended, and signing out from this header. Signing in again leads back to
     // the page that was open, except after signing out on purpose.
     effect(() => {

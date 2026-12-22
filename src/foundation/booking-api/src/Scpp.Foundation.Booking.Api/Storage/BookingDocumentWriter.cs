@@ -30,9 +30,7 @@ internal static class BookingDocumentWriter
         fields.Text("remarks", booking.Remarks);
         fields.MapArray("history", booking.History, WriteHistoryEntry);
         fields.Instant("expiresAt", booking.ExpiresAt);
-        if (booking.WebKey is { } webKey) {
-            fields.Text("webKey", JsonSerializer.Serialize(webKey, BookingJsonContext.Default.WebKeyRecord));
-        }
+        WriteWebKey(fields, booking);
     });
 
     internal static HttpContent HistoryContent(IReadOnlyList<BookingHistoryRecord> history) =>
@@ -52,8 +50,8 @@ internal static class BookingDocumentWriter
         fields.Instant("submittedAt", booking.SubmittedAt);
         fields.MapArray("history", booking.History, WriteHistoryEntry);
         fields.Flag("teamNotified", booking.TeamNotified);
-        WriteClaim(fields, booking.NotificationClaimedAt);
         fields.Instant("expiresAt", booking.ExpiresAt);
+        WriteOptional(fields, booking);
     });
 
     internal static HttpContent ClaimContent(DateTimeOffset claimedAt) =>
@@ -63,6 +61,20 @@ internal static class BookingDocumentWriter
     internal static HttpContent ReleaseContent() => FirestoreContent.Fields(_ => { });
 
     internal static HttpContent NotifiedContent() => FirestoreContent.Fields(fields => fields.Flag("teamNotified", true));
+
+    /// <summary>A reservation a manager adds as approved is created with its key already scheduled.</summary>
+    private static void WriteOptional(FirestoreFieldWriter fields, BookingRecord booking)
+    {
+        WriteClaim(fields, booking.NotificationClaimedAt);
+        WriteWebKey(fields, booking);
+    }
+
+    private static void WriteWebKey(FirestoreFieldWriter fields, BookingRecord booking)
+    {
+        if (booking.WebKey is { } webKey) {
+            fields.Text("webKey", JsonSerializer.Serialize(webKey, BookingJsonContext.Default.WebKeyRecord));
+        }
+    }
 
     private static void WriteClaim(FirestoreFieldWriter fields, DateTimeOffset? claimedAt)
     {

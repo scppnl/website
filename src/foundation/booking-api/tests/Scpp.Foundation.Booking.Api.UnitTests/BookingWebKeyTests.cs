@@ -662,6 +662,257 @@ public sealed class BookingWebKeyTests
     }
 
     [TestMethod]
+    public async Task ApprovingIssuesTheKeyForPreviewAndCompletingMailsThatSameKey()
+    {
+        var bold = new BookingWebKeyProviderStub();
+        await using var api = await ManagementApi.StartAsync(bold);
+        await api.SeedAsync(Id, BookingStatus.Requested);
+
+        using var approved = await api.SetStatusAsync(Id, "approved", "Welkom", notify: true);
+        Assert.AreEqual(HttpStatusCode.OK, approved.StatusCode);
+        Assert.AreEqual("approved", api.StoredStatus(Id));
+        Assert.HasCount(1, bold.Issues);
+        Assert.AreEqual(("ready", "none"), await ShownAsync(api, Id));
+        var approval = api.Renter.Sent.Single();
+        Assert.IsNull(approval.WebKeyUrl, "The approval mail is the usual one, without the link.");
+
+        using var detail = await api.SendAsync(HttpMethod.Get, $"/bookings/{Id}", token: TestTokens.Karin());
+        var url = (await ManagementApi.DataAsync(detail)).GetProperty("webKey").GetProperty("url").GetString()!;
+        StringAssert.StartsWith(url, "https://keys.example.org/");
+
+        using var email = await api.SendAsync(HttpMethod.Put, $"/bookings/{Id}/web-key/email", token: TestTokens.Karin(), ifMatch: api.Etag(Id));
+        Assert.AreEqual(HttpStatusCode.Conflict, email.StatusCode);
+        Assert.AreEqual("web-key-not-available", await ManagementApi.ErrorCodeAsync(email));
+        Assert.HasCount(1, api.Renter.Sent);
+
+        using var completed = await api.SetStatusAsync(Id, "completed", "Tot dan", notify: true);
+        Assert.AreEqual(HttpStatusCode.OK, completed.StatusCode);
+        Assert.HasCount(1, bold.Issues, "Completing keeps the key that was previewed.");
+        Assert.IsEmpty(bold.Revocations);
+        Assert.AreEqual(("ready", "sent"), await ShownAsync(api, Id));
+        Assert.HasCount(2, api.Renter.Sent);
+        Assert.AreEqual(url, api.Renter.Sent[1].WebKeyUrl);
+        StringAssert.Contains(RenterEmailMessage.Text(api.Renter.Sent[1], "04-06-2099"), "Tot dan");
+    }
+
+    [TestMethod]
+    public async Task ApprovingWithoutNotifyIssuesTheKeyAndMailsNothing()
+    {
+        var bold = new BookingWebKeyProviderStub();
+        await using var api = await ManagementApi.StartAsync(bold);
+        await api.SeedAsync(Id, BookingStatus.Requested);
+
+        using var approved = await api.SetStatusAsync(Id, "approved");
+
+        Assert.AreEqual(HttpStatusCode.OK, approved.StatusCode);
+        Assert.HasCount(1, bold.Issues);
+        Assert.IsEmpty(api.Renter.Sent);
+        Assert.AreEqual(("ready", "none"), await ShownAsync(api, Id));
+    }
+
+    [TestMethod]
+    public async Task AKeyThatFailedOnApprovalIsIssuedAgainAndMailedWhenCompleting()
+    {
+        var bold = new BookingWebKeyProviderStub { Fail = true };
+        await using var api = await ManagementApi.StartAsync(bold);
+        await api.SeedAsync(Id, BookingStatus.Requested);
+        using var approved = await api.SetStatusAsync(Id, "approved");
+        Assert.AreEqual(("failed", "none"), await ShownAsync(api, Id));
+
+        bold.Fail = false;
+        using var completed = await api.SetStatusAsync(Id, "completed", notify: true);
+
+        Assert.AreEqual(HttpStatusCode.OK, completed.StatusCode);
+        Assert.HasCount(2, bold.Issues);
+        Assert.AreEqual(bold.Issues[0].Reference, bold.Issues[1].Reference);
+        Assert.AreEqual(("ready", "sent"), await ShownAsync(api, Id));
+        Assert.IsNotNull(api.Renter.Sent.Single().WebKeyUrl);
+    }
+
+    [TestMethod]
+    public async Task AnApprovedReservationWithoutAKeyGetsOneWhenCompletedAndCanGetOneEarlier()
+    {
+        var bold = new BookingWebKeyProviderStub();
+        await using var api = await ManagementApi.StartAsync(bold);
+        await api.SeedAsync(Id, BookingStatus.Approved);
+        await api.SeedAsync(ManagementApi.SecondId, BookingStatus.Approved);
+
+        using var detail = await api.SendAsync(HttpMethod.Get, $"/bookings/{Id}", token: TestTokens.Karin());
+        Assert.AreEqual("missing", (await ManagementApi.DataAsync(detail)).GetProperty("webKey").GetProperty("status").GetString());
+
+        using var created = await api.SendAsync(HttpMethod.Put, $"/bookings/{Id}/web-key", token: TestTokens.Karin(), ifMatch: api.Etag(Id));
+        Assert.AreEqual(HttpStatusCode.OK, created.StatusCode);
+        Assert.AreEqual(("ready", "none"), await ShownAsync(api, Id));
+        Assert.IsEmpty(api.Renter.Sent);
+
+        using var completed = await api.SetStatusAsync(ManagementApi.SecondId, "completed");
+        Assert.AreEqual(HttpStatusCode.OK, completed.StatusCode);
+        Assert.HasCount(2, bold.Issues);
+        Assert.AreEqual(("ready", "sent"), await ShownAsync(api, ManagementApi.SecondId));
+        Assert.HasCount(1, api.Renter.Sent);
+    }
+
+    [TestMethod]
+    [DataRow("cancelled", DisplayName = "Cancelling an approved reservation")]
+    [DataRow("requested", DisplayName = "Undoing the approval")]
+    public async Task TheKeyOfAnApprovedReservationIsRevokedWhenItIsNoLongerHeld(string target)
+    {
+        var bold = new BookingWebKeyProviderStub();
+        await using var api = await ManagementApi.StartAsync(bold);
+        await api.SeedAsync(Id, BookingStatus.Requested);
+        using var approved = await api.SetStatusAsync(Id, "approved");
+        var reference = bold.Issues.Single().Reference;
+
+        using var moved = await api.SetStatusAsync(Id, target);
+
+        Assert.AreEqual(HttpStatusCode.OK, moved.StatusCode);
+        Assert.AreEqual(reference, bold.Revocations.Single());
+        Assert.AreEqual("revoked", (await ShownAsync(api, Id)).Status);
+        Assert.IsEmpty(api.Renter.Sent);
+    }
+
+    [TestMethod]
+    public async Task UndoingACompletionKeepsTheKeyAndCompletingAgainMailsItAgain()
+    {
+        var bold = new BookingWebKeyProviderStub();
+        await using var api = await ManagementApi.StartAsync(bold);
+        await api.SeedAsync(Id, BookingStatus.Approved);
+        using var completed = await api.SetStatusAsync(Id, "completed");
+
+        using var undone = await api.SetStatusAsync(Id, "approved");
+
+        Assert.AreEqual(HttpStatusCode.OK, undone.StatusCode);
+        Assert.IsEmpty(bold.Revocations);
+        Assert.AreEqual(("ready", "sent"), await ShownAsync(api, Id));
+        Assert.HasCount(1, api.Renter.Sent);
+
+        using var again = await api.SetStatusAsync(Id, "completed");
+        Assert.AreEqual(HttpStatusCode.OK, again.StatusCode);
+        Assert.HasCount(1, bold.Issues);
+        Assert.HasCount(2, api.Renter.Sent);
+        Assert.AreEqual(api.Renter.Sent[0].WebKeyUrl, api.Renter.Sent[1].WebKeyUrl);
+    }
+
+    [TestMethod]
+    public async Task EditingAccessOfAnApprovedReservationIssuesANewKeyWithoutMailingIt()
+    {
+        var bold = new BookingWebKeyProviderStub();
+        await using var api = await ManagementApi.StartAsync(bold);
+        await api.SeedAsync(Id, BookingStatus.Requested);
+        using var approved = await api.SetStatusAsync(Id, "approved");
+        var first = bold.Issues.Single().Reference;
+
+        using var edit = await api.ChangeAsync(HttpMethod.Put, $"/bookings/{Id}", EditJson(guests: 10, building: "klein"), Id);
+
+        Assert.AreEqual(HttpStatusCode.OK, edit.StatusCode);
+        Assert.HasCount(2, bold.Issues);
+        Assert.AreEqual(first, bold.Revocations.Single());
+        Assert.AreEqual(("ready", "none"), await ShownAsync(api, Id));
+        Assert.IsEmpty(api.Renter.Sent);
+    }
+
+    [TestMethod]
+    public async Task EditingAnApprovedReservationWithoutAKeyDoesNotMakeOne()
+    {
+        var bold = new BookingWebKeyProviderStub();
+        await using var api = await ManagementApi.StartAsync(bold);
+        await api.SeedAsync(Id, BookingStatus.Approved);
+
+        using var edit = await api.ChangeAsync(HttpMethod.Put, $"/bookings/{Id}", EditJson(guests: 10, building: "klein"), Id);
+
+        Assert.AreEqual(HttpStatusCode.OK, edit.StatusCode);
+        Assert.IsEmpty(bold.Issues);
+    }
+
+    [TestMethod]
+    public async Task CompletingAgainAfterAFailedKeyOfTheEarlierCompletionIssuesAndMailsOnceTheProviderRecovered()
+    {
+        var bold = new BookingWebKeyProviderStub { Fail = true };
+        await using var api = await ManagementApi.StartAsync(bold);
+        await api.SeedAsync(Id, BookingStatus.Requested);
+        (await api.SetStatusAsync(Id, "approved")).Dispose();
+        (await api.SetStatusAsync(Id, "completed")).Dispose();
+        Assert.AreEqual(("failed", "pending"), await ShownAsync(api, Id));
+        (await api.SetStatusAsync(Id, "approved")).Dispose();
+        Assert.AreEqual(("failed", "pending"), await ShownAsync(api, Id));
+
+        bold.Fail = false;
+        using var again = await api.SetStatusAsync(Id, "completed");
+
+        Assert.AreEqual(HttpStatusCode.OK, again.StatusCode);
+        Assert.AreEqual(("ready", "sent"), await ShownAsync(api, Id));
+        Assert.HasCount(3, bold.Issues);
+        Assert.IsNotNull(api.Renter.Sent.Single().WebKeyUrl);
+    }
+
+    [TestMethod]
+    public async Task CompletingAgainSendsAMailThatTheEarlierCompletionLeftPending()
+    {
+        var bold = new BookingWebKeyProviderStub { WaitBeforeIssuing = () => Task.Delay(1500) };
+        var budgets = new WebKeyBudgets(TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(3.5), TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(0.5));
+        await using var api = await ManagementApi.StartAsync(bold, budgets: budgets);
+        await api.SeedAsync(Id, BookingStatus.Approved);
+        (await api.SetStatusAsync(Id, "completed")).Dispose();
+        Assert.AreEqual(("ready", "pending"), await ShownAsync(api, Id));
+        (await api.SetStatusAsync(Id, "approved")).Dispose();
+        Assert.AreEqual(("ready", "pending"), await ShownAsync(api, Id));
+
+        bold.WaitBeforeIssuing = null;
+        using var again = await api.SetStatusAsync(Id, "completed");
+
+        Assert.AreEqual(HttpStatusCode.OK, again.StatusCode);
+        Assert.AreEqual(("ready", "sent"), await ShownAsync(api, Id));
+        Assert.HasCount(1, api.Renter.Sent);
+        Assert.HasCount(1, bold.Issues);
+    }
+
+    [TestMethod]
+    public async Task AnEditOfSomethingElseStillDoesNotProcessWhatACompletionLeftPending()
+    {
+        var bold = new BookingWebKeyProviderStub { Fail = true };
+        await using var api = await ManagementApi.StartAsync(bold);
+        await api.SeedAsync(Id, BookingStatus.Requested);
+        (await api.SetStatusAsync(Id, "approved")).Dispose();
+        (await api.SetStatusAsync(Id, "completed")).Dispose();
+        (await api.SetStatusAsync(Id, "approved")).Dispose();
+        var issues = bold.Issues.Count;
+
+        bold.Fail = false;
+        using var edit = await api.ChangeAsync(HttpMethod.Put, $"/bookings/{Id}", EditJson(guests: 12), Id);
+
+        Assert.AreEqual(HttpStatusCode.OK, edit.StatusCode);
+        Assert.HasCount(issues, bold.Issues);
+        Assert.AreEqual(("failed", "pending"), await ShownAsync(api, Id));
+    }
+
+    [TestMethod]
+    public async Task ARetryOfACompletionWhoseOrdinaryMailFailedAfterWebKeysWereSwitchedOffMailsItAgain()
+    {
+        var bold = new BookingWebKeyProviderStub();
+        await using var api = await ManagementApi.StartAsync(bold);
+        await api.SeedAsync(Id, BookingStatus.Requested);
+        (await api.SetStatusAsync(Id, "approved", notify: true)).Dispose();
+        Assert.HasCount(1, bold.Issues);
+        Assert.HasCount(1, api.Renter.Sent);
+        Configure(api, "false");
+        api.Renter.Accepted = false;
+
+        using var first = await api.SetStatusAsync(Id, "completed", "Tot dan", notify: true);
+        Assert.AreEqual(HttpStatusCode.OK, first.StatusCode);
+        Assert.HasCount(2, api.Renter.Sent, "The ordinary mail is tried, since there is no key mail.");
+
+        api.Renter.Accepted = true;
+        using var retry = await api.SetStatusAsync(Id, "completed", "Tot dan", notify: true);
+        Assert.AreEqual(HttpStatusCode.OK, retry.StatusCode);
+        Assert.HasCount(3, api.Renter.Sent);
+        Assert.IsNull(api.Renter.Sent[2].WebKeyUrl);
+
+        using var again = await api.SetStatusAsync(Id, "completed", "Tot dan", notify: true);
+        Assert.AreEqual(HttpStatusCode.OK, again.StatusCode);
+        Assert.HasCount(3, api.Renter.Sent, "An accepted mail is not sent again.");
+    }
+
+    [TestMethod]
     public async Task GroundsOnlyCompletesWithTheRegularOptionalEmail()
     {
         var bold = new BookingWebKeyProviderStub();

@@ -21,6 +21,13 @@
 
   .alert {
     margin-bottom: -0.5rem;
+    /* The sticky site header (4rem plus its border, taller with large text) must not cover the result when it scrolls into view. */
+    scroll-margin-top: 5.5rem;
+
+    /* Focus moves here only so the result is announced; the message is not an interactive control. */
+    &:focus:not(:focus-visible) {
+      outline: none;
+    }
   }
 }
 

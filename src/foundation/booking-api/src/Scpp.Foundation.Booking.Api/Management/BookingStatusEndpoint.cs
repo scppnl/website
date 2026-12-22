@@ -70,7 +70,8 @@ internal sealed class BookingStatusEndpoint(BookingLoader loader, BookingChanger
         StoredBooking stored, StatusChange change, CancellationToken cancellationToken)
     {
         var booking = stored.Booking;
-        var notify = change.Notify && !(webKeys.Enabled && webKeys.NeedsKey(booking with { Status = change.Target }));
+        // The key mail takes the place of the completion mail. Approving mails as usual: the key is only made then, and sent on completion.
+        var notify = change.Notify && !(change.Target == BookingStatus.Completed && webKeys.Enabled && webKeys.NeedsKey(booking with { Status = change.Target }));
         var after = webKeys.PrepareChange(booking, Next(booking, change with { Notify = notify }));
         var result = await changer.ChangeAsync(stored, after, cancellationToken);
         if (ManagementResults.Problem(result) is { } failed) {
@@ -78,7 +79,7 @@ internal sealed class BookingStatusEndpoint(BookingLoader loader, BookingChanger
         }
 
         logger.LogInformation("Booking {BookingId} is {Status}", booking.Id, change.Target);
-        var current = await webKeys.TryProcessAsync(result.Stored!, booking.WebKey);
+        var current = await webKeys.TryProcessAsync(result.Stored!, booking.WebKey, change.Target);
         return await FinishAsync(current, notify, cancellationToken);
     }
 
@@ -92,8 +93,10 @@ internal sealed class BookingStatusEndpoint(BookingLoader loader, BookingChanger
             return ManagementResults.TransitionNotAllowed(stored.Booking.Status, target);
         }
 
-        var usesKeyEmail = stored.Booking.WebKey?.DesiredReference is not null ||
-            webKeys.Enabled && webKeys.NeedsKey(stored.Booking);
+        // The move records a failed ordinary mail (Notified is false) only when it tried that one: then that mail is the one to
+        // retry, whatever the key is now (WebKeys can have been switched off since the approval made one).
+        var usesKeyEmail = target == BookingStatus.Completed && latest.Notified != false &&
+            (stored.Booking.WebKey?.DesiredReference is not null || webKeys.Enabled && webKeys.NeedsKey(stored.Booking));
         return await FinishAsync(stored, !usesKeyEmail && notify && latest.Notified != true, cancellationToken);
     }
 
