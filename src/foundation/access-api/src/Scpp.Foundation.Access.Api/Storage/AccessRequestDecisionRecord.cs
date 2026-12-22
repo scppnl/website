@@ -13,4 +13,7 @@ internal sealed record AccessRequestDecisionRecord
     public required string Comment { get; init; }
 
     public required bool Notified { get; init; }
+
+    /// <summary>The access policy approved it, not a manager.</summary>
+    public bool Automatic { get; init; }
 }

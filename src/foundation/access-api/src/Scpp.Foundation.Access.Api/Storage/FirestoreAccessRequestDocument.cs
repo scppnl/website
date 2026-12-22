@@ -97,6 +97,9 @@ internal static class FirestoreAccessRequestDocument
         Instant(fields, "at", decision.At);
         Text(fields, "comment", decision.Comment);
         Flag(fields, "notified", decision.Notified);
+        if (decision.Automatic) {
+            Flag(fields, "automatic", decision.Automatic);
+        }
     }
 
     private static void WritePerson(Utf8JsonWriter fields, AccessRequestPerson person)
@@ -124,6 +127,10 @@ internal static class FirestoreAccessRequestDocument
 
         if (entry.NotificationClaim is { } claim) {
             Text(fields, "notificationClaim", claim);
+        }
+
+        if (entry.Automatic) {
+            Flag(fields, "automatic", entry.Automatic);
         }
     }
 

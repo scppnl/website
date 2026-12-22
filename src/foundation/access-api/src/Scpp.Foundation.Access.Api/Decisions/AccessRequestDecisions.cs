@@ -38,6 +38,17 @@ internal static class AccessRequestDecisions
         return new() { Request = decided, Changed = true };
     }
 
+    /// <summary>The approval of a new request by the access policy, recorded like a manager's, with <paramref name="by"/> as its actor.</summary>
+    internal static AccessRequestRecord ApproveAutomatically(AccessRequestRecord request, AccessRequestPerson by, DateTimeOffset now)
+    {
+        var approved = Decide(request, AccessDecisionOutcome.Approved, "", by, now).Request;
+        return approved with
+        {
+            Decision = approved.Decision! with { Automatic = true },
+            History = [.. approved.History.SkipLast(1), approved.History[^1] with { Automatic = true }],
+        };
+    }
+
     internal static AccessRequestRecord SetNotification(
         AccessRequestRecord request, int revision, AccessRequestHistoryRecord entry)
     {

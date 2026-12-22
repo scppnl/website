@@ -4,7 +4,9 @@ The .NET 10 Native AOT API behind the foundation website's access requests
 (toegangsverzoeken): members ask for access to the clubhouse locks, and managers decide on
 those requests. Any signed-in user can submit a request, which the API stores in Firestore. Members
 of either Workspace group, `stichting@scpp.nl` or `bestuur@blokhutdewildert.nl`, can list and read
-requests, approve or reject them, and withdraw decisions.
+requests, approve or reject them, and withdraw decisions. Per request category managers set an
+access policy ([Toegangsbeleid](#toegangsbeleid)), which can approve a new request by itself or
+refuse it.
 
 ## Endpoints
 
@@ -21,13 +23,15 @@ for the contract and the tracing setup. `GET /` is plain text.
 | Method and path | Who | Behaviour |
 | --- | --- | --- |
 | `GET /` | anyone | plain text `Access API` (deployment smoke check) |
-| `POST /access/requests` | any signed-in user | creates a request (`SubmitAccessRequestDto`: `category`, `locks`, `start`, `end`, `reason`) and mails the board: `201` with `Location` and an `AccessRequestDto`; `400` for an invalid body; `409` `period-reserved` when the period overlaps a time in which the clubhouse is rented and `503` when that could not be checked (nothing is stored, mailed or sent to Bold), see [Reservations](#reservations); `409` `bold-user-not-found` when Bold has no user with the requester's e-mail address (nothing is stored or mailed), see [Bold](#bold-smart-locks); `503` when it could not be stored |
+| `POST /access/requests` | any signed-in user | creates a request (`SubmitAccessRequestDto`: `category`, `locks`, `start`, `end`, `reason`), pending or approved by the [access policy](#toegangsbeleid), and mails the board: `201` with `Location` and an `AccessRequestDto`; `400` for an invalid body; `409` `period-reserved` when the period overlaps a time in which the clubhouse is rented and `503` when that could not be checked (nothing is stored, mailed or sent to Bold), see [Reservations](#reservations); `409` `bold-user-not-found` when Bold has no user with the requester's e-mail address (nothing is stored or mailed), see [Bold](#bold-smart-locks); `409` `category-blocked` when the policy blocks the category; `503` when the policy could not be read or the request could not be stored |
 | `GET /access/blocked-periods?from=&to=` | any signed-in user | the times in which the clubhouse is rented and no access can be requested (`BlockedPeriodsDto`: `periods`, each with `start` and `end` as UTC instants), the ones that start first first, for the days `from` to `to` (`yyyy-MM-dd`, days in Amsterdam, both included); `400` keyed `from` and `to` for a date that is missing or not valid, for `to` before `from`, for more than 731 days from `from` to `to` or for a date before 2000-01-01 or after 2999-12-31; `503` when they could not be read, see [Reservations](#reservations) |
 | `GET /access/requests?status=` | managers | the requests, optionally filtered by `pending`, `approved` or `rejected`, soonest `start` first; `400` for another status; `503` |
 | `GET /access/requests/{id}` | managers | one request; `404` when unknown; `503` |
 | `PUT /access/requests/{id}/decision` | managers | sets or replaces the decision (`AccessRequestDecisionDto`: `outcome`, `comment`, `notify`); idempotent; with `notify` the requester is emailed; needs `If-Match` with the `revision` the manager saw; `200` with the updated request; `400` for an invalid body; `403` for the manager's own request; `404`; `412` when the request changed since; `428` without `If-Match`; `409` if email processing cannot confirm the saved decision; `409` `bold-user-not-found` / `bold-user-ambiguous` / `bold-user-changed` / `period-not-supported` and `502` `bold-unavailable` (nothing saved) or `502` `lock-access-failed` (saved) for the smart locks, see [Bold](#bold-smart-locks); `503` |
 | `DELETE /access/requests/{id}/decision` | managers | withdraws the decision, so the request is pending again; needs `If-Match` like `PUT`; `200` with the updated request (pending, with its new `revision`); `403` for the manager's own request; `404` when there is no request or no decision; `412` (also when another manager decided while the shares were brought in line); `428`; `503`; `502` `lock-access-failed` (see [Bold](#bold-smart-locks)) |
 | `PUT /access/requests/{id}/lock-access` | managers | brings the access in Bold in line with the stored decision again, without a body: the retry after a failure; needs `If-Match` like the decision routes; `200` with the updated request; `403` for the manager's own request; `404`; `412`; `428`; `409` `bold-user-not-found` / `bold-user-ambiguous` / `bold-user-changed`; `502` `bold-unavailable` / `lock-access-failed`; `503` |
+| `GET /access/policies` | managers | all six categories in a fixed order, each an `AccessPolicyDto`; `503` |
+| `PUT /access/policies/{category}` | managers | replaces the rules of one category (`AccessPolicyRulesDto`); needs `If-Match` with the `revision` seen, `"unsaved"` for a category nobody has saved; `200` with the saved `AccessPolicyDto`; `400`; `404` for an unknown category; `412`; `428`; `503` |
 
 ### Submitting a request
 
@@ -61,8 +65,9 @@ Release the API and frontend together. The old form omits this mandatory field, 
 the old API does not store it. After switching versions, members with an older form
 still open must reload it before submitting.
 
-The API sets `status` (`pending`), `submittedAt` and a `history` with one `submitted` entry, and
-answers `201` with `Location: /access/requests/{id}`:
+The API sets `status`, `submittedAt` and a `history` with a `submitted` entry, and answers `201`
+with `Location: /access/requests/{id}`. The status is `pending`, or `approved` when the
+[access policy](#toegangsbeleid) approved it. A pending one looks like this:
 
 ```json
 { "id": "BBVjr4TU7Jtyj5c47tWd",
@@ -139,11 +144,125 @@ reservations themselves, and never writes to it.
   contract: renaming or retyping them needs the booking API changed too (a test here pins them).
 - **Logging** holds a failure category and a count, never a period together with a requester.
 
+## Toegangsbeleid
+
+The access policy says, per category, what happens to a new request. It applies when a request is
+submitted: changing a policy never touches requests that are already stored, and it limits no
+manager's decision. Members cannot read it.
+
+| `mode` | A new request in the category |
+| --- | --- |
+| `review` | is pending, and a manager decides (the default) |
+| `block` | is refused with `409` `category-blocked`; nothing is stored or mailed and Bold is not called |
+| `auto` | is approved when every rule below holds, and is otherwise pending |
+
+```json
+{ "category": "overig",
+  "mode": "auto",
+  "groups": ["leiding@scpp.nl"],
+  "monthlyLimit": 2,
+  "days": [0, 1, 2, 3, 4, 5, 6],
+  "start": 540, "end": 1020, "maximumDuration": 240,
+  "locks": ["voordeur-grote-gebouw", "voordeur-kleine-gebouw"],
+  "allowOvernight": false,
+  "revision": "2026-12-22T10:00:00.123456Z",
+  "updatedAt": "2026-12-22T10:00:00Z",
+  "updatedBy": { "email": "karin@scpp.nl", "name": "Karin Willems" } }
+```
+
+The `PUT` body holds the same fields without `category`, `revision`, `updatedAt` and `updatedBy`,
+and every one of them must be sent (`monthlyLimit` may be `null`). A category nobody has saved has
+`revision` `unsaved`, no `updatedAt` and `updatedBy`, and the default rules: `review`, no groups,
+and the times, days and limits the API holds in `AccessPolicyDefaults`.
+
+### The rules
+
+Times and durations are minutes and days run from Monday (`0`) to Sunday (`6`), all on the clock
+and calendar in Europe/Amsterdam. An end at 00:00 counts as 24:00 of the day before. A camp over a
+change of the clocks lasts what the calendar shows.
+
+- **`groups`**: the requester is a member of at least one of these security groups, directly or
+  through nested groups.
+- **`monthlyLimit`**: the requester has fewer approved requests than this in the category, counting
+  those that start in the same calendar month as the new one. Approvals by managers and by the
+  policy both count.
+- **`days`**: every day the request covers is one of these.
+- **`start`** and **`end`**: the request starts no earlier and ends no later. For a camp these are
+  the earliest arrival and the latest departure, so `end` may be before `start`.
+- **08:00 to 22:00**: arrival and departure lie within it, whatever the rule says.
+- **`maximumDuration`**: the request lasts no longer.
+- **`allowOvernight`**: a camp that ends on a later day needs it.
+- **`locks`**: every requested lock is one of these.
+
+Saving checks ranges and steps (`400` with a field key): `start` 08:00 to 21:45 and `end` 08:15 to
+22:00 in steps of 15 minutes; `maximumDuration` in half hours up to 14 hours, for `kamp` in hours up
+to 96; `draaidag` has exactly `days` `[5]`; `monthlyLimit` `null` or 1 to 999; at most 10 different
+group addresses, stored trimmed and in lowercase. An unfinished rule (no groups, days or locks, no
+limit, or an end before the start) is saved, and approves nothing.
+
+The evaluator (`Policies/AccessPolicyEvaluator.cs`) and the policy page's trial request follow the
+same rules. Both are tested against [`tests/policy-cases.json`](tests/policy-cases.json); change the
+rules in both places and add a case there.
+
+### Groups
+
+Only groups with Google's Security label count: anyone who may add members to an ordinary mailing
+list could otherwise give someone access. The API asks the Cloud Identity API with its own service
+account, through the shared [Google groups library](../../shared/google-groups/README.md). The
+account needs the Workspace admin role Groups Reader.
+
+A `PUT` with mode `auto` checks its groups first. The `400` then lists the unusable addresses under
+`groups-unknown` (no such group), `groups-not-security` (no Security label) or `groups-unreadable`
+(the API may not read it), and `503` means Google could not be asked. The other modes are not
+checked, so a category can be blocked while Google is down.
+
+### Any doubt goes to the board
+
+Only `block` refuses. Everything else that stops an automatic approval gives a normal pending
+request: an unfinished rule, a request outside the rules, somebody outside the groups, Google
+failing or not answering within 5 seconds (one warning in the log), Bold not giving exactly one
+user, or a policy saved while the request was being checked. The log holds the category, the mode
+and reason codes, never groups, addresses or names. Only a policy that cannot be read at all is a
+`503`, with nothing stored.
+
+The rules that need no outside data are checked first, and only then is Google asked, at the same
+time as Bold. The request is stored in the Firestore transaction that also reads the slots: for an
+automatic approval it reads the policy again, which must have the same revision, and counts the
+month's approvals. So two requests submitted at once cannot both take the last place, and a request
+over the limit is stored as pending in that same commit.
+
+### What an approval does
+
+The request is created as approved, with the Bold user. Its `decision` and history entry carry
+`automatic: true`, an empty comment and as `by` the fixed actor `Toegangsbeleid` with the sender's
+address; `automatic` is left out everywhere else. Then the locks are shared and the answer holds the
+request as it is by then, so `lockAccess` shows `granted` or `failed`. A failed share is still
+`201`. A manager can revise or withdraw the decision like any other.
+
+The requester gets the usual approval mail, with `Automatisch goedgekeurd volgens het
+toegangsbeleid.` where a manager's name would be, once the locks are in place. The board is told
+that the request was approved and needs no action, at most once per member per hour, counted apart
+from the mail about pending requests. When the locks failed, the board is instead always mailed that
+they need another try on the request page (`PUT .../lock-access`), and the requester is not mailed.
+When a manager decides while the locks are being shared, neither mail about the approval is sent.
+
+### Policy storage
+
+One document per category in the collection `access-policies`, with the category's name as its id,
+the fields of the response (`days` as strings, no `monthlyLimit` when there is none) and no
+`expiresAt`. The revision is Firestore's `updateTime`, and a write carries it as a precondition. A
+document of another shape is a `503` (`invalid-response`), not guessed at. The counting query is one
+equality on `requester.email`, so there is no index or IAM change for Firestore.
+
+**Rolling back** to a version without policies ignores them: every request is pending again.
+Requests approved by the policy still read, but a manager's change made with the old version drops
+their `automatic` mark from the history.
+
 ### Managing requests
 
 Managers are the holders of the permission `Access:ManagePermission`; see
 [Authentication and authorization](#authentication-and-authorization). A member without it gets
-`403` on every route but `POST /access/requests`.
+`403` on every route but `POST /access/requests` and `GET /access/blocked-periods`.
 
 - **The list** is sorted by `start` (soonest first), then `submittedAt`, then `id`. The status is
   matched exactly (`pending`, `approved`, `rejected`); a missing value, another case or any other
@@ -189,7 +308,8 @@ fields of the response, with timestamps as Firestore timestamps, and `expiresAt`
 after `end`. A decision changes only `status`, `decision`, `lockAccess` and `history`: the update names those
 fields in its update mask (a pending request has no `decision`, which removes the field) and
 carries the precondition above, and Firestore's answer gives the new `revision`. Reads are a document `GET` and a `runQuery` with at most one
-equality filter on `status`, which needs no composite index. A document that does not have the
+equality filter, on `status` for the list or on `requester.email` for the month limit, which needs
+no composite index. A document that does not have the
 shape this API writes is a `503` (`invalid-response`), not guessed at. Firestore's TTL policy (`infra/production/firestore.tf`) deletes the document
 shortly after that. A clash of random ids is retried with a fresh id (three attempts); any other
 failure is a `503` and is logged by category only. Nothing personal (e-mail, name, reason, token)
@@ -230,13 +350,14 @@ The texts are plain Dutch text, with dates in `Europe/Amsterdam`.
     stays in place to prevent a duplicate.
   - A withdrawal (`DELETE`) never mails.
   - A requester address that is not a plain mailbox is not mailed (category `invalid-recipient`).
-- **A new request** (`POST /access/requests`). The board (`AccessEmail:BoardTo`) can be mailed
+- **An automatic approval** mails the requester and the board, see [What an approval does](#what-an-approval-does).
+- **A new request** (`POST /access/requests`) that is pending. The board (`AccessEmail:BoardTo`) can be mailed
   once per signed-in member per UTC hour, with Reply-To the requester and a link to that request on the
   manager page (`AccessEmail:ManageUrl` and the request id: `…/beheer/toegangsaanvragen/{id}`). Firestore coordinates the limit across API instances and expires
   the claims. All valid requests are stored and return `201` regardless of e-mail delivery.
 
 Each mail is one attempt within 15 seconds, with no retry of its own. Logs hold the request id, the
-kind (`decision` or `submitted`) and Gmail's message id or a failure category (`gmail-rejected`,
+kind (`decision`, `submitted`, `approved-automatically` or `lock-access-failed`) and Gmail's message id or a failure category (`gmail-rejected`,
 `oauth-rejected` (or `oauth-rejected-invalid-grant`, `oauth-rejected-invalid-client`), `timeout`, `network`, `invalid-recipient`, …): never addresses, names, reasons or comments.
 
 ### The mailbox and its credential
@@ -371,7 +492,7 @@ routing table, so a route added later cannot be reachable without a policy. Toke
 | `Access__Firestore__EmulatorHost` | Development only | `host:port` of a local Firestore emulator; refused in any other environment |
 | `AccessEmail__From` | Cloud Run env | the sender's address, a plain address without a name (`noreply@blokhutdewildert.nl`); the name is added by the API |
 | `AccessEmail__ReplyTo` | Cloud Run env | Reply-To of the decision mail (`bestuur@blokhutdewildert.nl`) |
-| `AccessEmail__BoardTo` | Cloud Run env | recipient of the new-request mail (`bestuur@blokhutdewildert.nl`) |
+| `AccessEmail__BoardTo` | Cloud Run env | recipient of the board's mails (`bestuur@blokhutdewildert.nl`) |
 | `AccessEmail__ManageUrl` | Cloud Run env | the manager page; the board mail links to one request below it, `{ManageUrl}/{id}` (`https://blokhutdewildert.nl/beheer/toegangsaanvragen`); `https` and no credentials, loopback only in Development |
 | `ACCESS_GMAIL_OAUTH_JSON` | Secret Manager `access-gmail-oauth` | Gmail credential JSON (see [E-mail](#the-mailbox-and-its-credential)) |
 | `Bold__OrganizationId` | Cloud Run env | the Bold organization the locks and users belong to (`142540`) |
@@ -403,6 +524,9 @@ organization and device ids; set `ACCESS_BOLD_API_KEY_JSON` to a dummy (`{"key_i
 approving a request answers `502` `bold-unavailable` (Bold refuses the key), which is also how the page
 looks when Bold is down. The ids are not the real ones, so even a real key should not reach the real locks from a
 development machine.
+
+There is no metadata server locally, so Google cannot be asked about groups: saving an `auto` policy
+with groups answers `503`, and nothing is approved automatically.
 
 The host does not start without a Gmail credential. Locally set `ACCESS_GMAIL_OAUTH_JSON` to a dummy
 (`{"client_id":"x","client_secret":"x","refresh_token":"x"}`): mails then fail with `oauth-rejected`

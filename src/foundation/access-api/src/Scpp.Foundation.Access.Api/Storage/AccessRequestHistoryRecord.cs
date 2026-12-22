@@ -15,4 +15,7 @@ internal sealed record AccessRequestHistoryRecord
 
     /// <summary>The send attempt that owns this revision, including when Gmail's delivery result is unknown.</summary>
     public string? NotificationClaim { get; init; }
+
+    /// <summary>The access policy approved it, not a manager.</summary>
+    public bool Automatic { get; init; }
 }

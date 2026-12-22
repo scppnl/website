@@ -29,6 +29,7 @@ internal static class AccessRequestMapping
             Revised = entry.Revised,
             By = entry.By?.ToDto(),
             Notified = entry.Notified,
+            Automatic = entry.Automatic,
         })],
         Revision = revision,
         ReservedPeriods = warning.Periods,
@@ -47,6 +48,7 @@ internal static class AccessRequestMapping
         At = decision.At,
         Comment = decision.Comment,
         Notified = decision.Notified,
+        Automatic = decision.Automatic,
     };
 
     private static AccessRequestPersonDto ToDto(this AccessRequestPerson person) => new() { Email = person.Email, Name = person.Name };

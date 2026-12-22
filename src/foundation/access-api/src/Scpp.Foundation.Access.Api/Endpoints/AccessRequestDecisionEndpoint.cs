@@ -109,14 +109,10 @@ internal sealed class AccessRequestDecisionEndpoint(
             : BoldProblems.LockAccessFailed();
     }
 
-    /// <summary>
-    /// The sync brings Bold in line with whatever is stored then, so its result can describe the other manager's decision, not the one
-    /// this manager saved: that one is neither mailed nor reported as this manager's (and its revision would let them undo the newer
-    /// decision). Every decision adds a history entry.
-    /// </summary>
+    /// <summary>A replaced decision is not reported as this manager's: its revision would let them undo the newer one.</summary>
     private bool Superseded(StoredAccessRequest saved, LockAccessSyncResult sync)
     {
-        if (sync.Request is not { } latest || latest.Request.History.Count == saved.Request.History.Count) {
+        if (!sync.Supersedes(saved)) {
             return false;
         }
 

@@ -98,5 +98,6 @@ public sealed class AccessRequestAuthorizationTests
 
         Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.IsEmpty(host.Cloud.FirestoreCalls);
+        Assert.IsEmpty(host.Cloud.Policies.Calls);
     }
 }

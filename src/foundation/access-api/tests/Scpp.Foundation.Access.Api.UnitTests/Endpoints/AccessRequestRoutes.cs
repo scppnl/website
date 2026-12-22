@@ -14,7 +14,13 @@ internal static class AccessRequestRoutes
         (HttpMethod.Put, "/access/requests/AbCdEfGhIjKlMnOpQrSt/decision", true),
         (HttpMethod.Delete, "/access/requests/AbCdEfGhIjKlMnOpQrSt/decision", true),
         (HttpMethod.Put, "/access/requests/AbCdEfGhIjKlMnOpQrSt/lock-access", true),
+        (HttpMethod.Get, Policies, true),
+        (HttpMethod.Put, Policy, true),
     ];
+
+    internal const string Policies = "/access/policies";
+
+    internal const string Policy = "/access/policies/kamp";
 
     internal const string BlockedPeriods = "/access/blocked-periods?from=2027-03-01&to=2027-03-31";
 
@@ -25,7 +31,7 @@ internal static class AccessRequestRoutes
     /// <summary>Anything but <c>401</c> and <c>403</c> shows the caller got through.</summary>
     internal static HttpStatusCode Allowed(HttpMethod method, string path)
     {
-        if (path == BlockedPeriods) {
+        if (path is BlockedPeriods or Policies or Policy) {
             return HttpStatusCode.OK;
         }
 
