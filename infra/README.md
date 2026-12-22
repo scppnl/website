@@ -511,21 +511,22 @@ API and the Firestore access exist already, and the only change is an output wit
 
 In this order:
 
-1. **Role.** In the Admin console (Account > Admin roles), a Workspace super admin assigns **Groups
+1. **Deploy.** Merge the change and approve the Terraform apply, which adds the output; CI deploys the
+   access API and the foundation site. This is safe without the next steps: every category starts
+   without a rule, so every request still goes to a manager.
+2. **Role.** In the Admin console (Account > Admin roles), a Workspace super admin assigns **Groups
    Reader** to the account in the `access_api_runtime_service_account` output
    (`terraform -chdir=infra/production output access_api_runtime_service_account`). Without the role,
    saving a rule with mode `auto` is refused and nothing is approved automatically: requests go to a
    manager as before.
-2. **Groups.** Give every group that a rule will name the **Security** label, and restrict who can add
+3. **Groups.** Give every group that a rule will name the **Security** label, and restrict who can add
    members (including inviting them, and joining on one's own) to group owners and Workspace admins:
    whoever can add a member can give that person automatic access to the building. Check nested groups
    too, since their members count. The Security label cannot be removed from a group again, so choose
    the groups first.
-3. **Deploy.** Merge the code. CI deploys the access API and the foundation site. Every category starts
-   without a rule, so every request still goes to a manager.
 4. **First rule.** On `/beheer/toegangsaanvragen?weergave=beleid`, save one category's rule. A refused
    group is listed with its reason: it does not exist, lacks the Security label, or cannot be read
-   (check the address and step 1). A new role assignment can take a while to apply.
+   (check the address and step 2). A new role assignment can take a while to apply.
 5. **Check.** Submit a request that fits the rule as a member of one of its groups. It is approved at
    once, the requester is mailed, the board is told that nothing needs doing, and the share shows in
    the Bold portal. Then withdraw it on the request page and check that the share is gone. A request
