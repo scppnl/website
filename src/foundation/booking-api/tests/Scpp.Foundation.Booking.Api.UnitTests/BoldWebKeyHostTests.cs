@@ -139,7 +139,7 @@ public sealed class BoldWebKeyHostTests
         await using var api = await ManagementApi.StartAsync(bold: bold);
         await api.SeedAsync(Id, BookingStatus.Approved);
         using var completed = await api.SetStatusAsync(Id, "completed");
-        bold.Users.Single().Body["account"] = JsonNode.Parse("""{"id":5}""");
+        bold.Users.Single().Body["account"] = JsonNode.Parse("""{"id":5,"firstName":"Hidden","lastName":"Person"}""");
 
         using var cancelled = await api.SetStatusAsync(Id, "cancelled");
 

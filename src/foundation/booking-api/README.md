@@ -381,8 +381,12 @@ key it replaces, so that the old key is always revoked.
 
 An issue is two steps, with a save in between. First the receiver: `GET /v2/users?externalId=` finds the user (none is created; a
 listed user without an `externalId`, or more than one, is a failure). A found user is reused only while it is still the temporary
-user: its `externalId` is the reference, its remarks are `Reservering {booking id}`, and it has no linked account, no e-mail
-address, no phone number and is not a super user; otherwise the key fails and nothing is made. The user's id is saved on the key
+user: its `externalId` is the reference, its remarks are `Reservering {booking id}`, and no person is linked to it: its
+`account` has no `firstName` or `lastName` (Bold gives every user an account with only an `id`, so that alone is not a link) and its
+`invitation` is still an object (Bold clears it to `null` once a person accepts it; an expired one still counts as there), and it
+has no e-mail address, no phone number and is not a super user. A type that Bold is not known to send for the account or the
+invitation (a boolean, number, string or array) counts as a person. A user that fails any of this fails the key, and nothing
+is made. The user's id is saved on the key
 (`providerUserId`) **before** the share is made, so a share whose answer is lost can still be found, and a retry uses the saved
 user as it is. Then the share: `GET /v2/shares?userIds=` lists the user's shares. Bold does not document its filters, so
 the answer is checked here: only shares whose `externalId` is the reference count (others are left out and never deleted), and
@@ -400,8 +404,10 @@ and the share deletion decides. Each step of the user deletion is logged, to see
 `saved-id` only when the id is the one saved on the reservation, otherwise `reference`), `not-found` when Bold does not know the
 user, the number of users when the reference does not find exactly one, and whether Bold accepted the deletion or answered `404`
 (`already-gone`). For a `mismatch` the log names the failing checks (`externalId`,
-`remarks`, `superUser`, `emailAddress`, `phoneNumber`, `account`), the names of the fields Bold returned with a value and of
-those the API does not model, and the JSON kind of `account` (`Null` for an explicit null, `missing` when the field is left out); never a value. It counts as
+`remarks`, `superUser`, `emailAddress`, `phoneNumber`, `account`, `invitation`), the names of the fields Bold returned with a value
+and of those the API does not model, the JSON kind of `account` and `invitation` (`Null` for an explicit null, `missing` when
+the field is left out) and the names of the keys of the account (`AccountKeys`); never a value, and never the contents of the
+invitation, which hold the invite token and link. It counts as
 revoked when the share is deleted or gone, when the lookup through the saved user finds none, or when no user exists under the
 reference (nothing was ever made). Several users under the reference with no saved user and no share found is not revoked.
 Once the share is gone a user that cannot be deleted is only logged, because the access is already gone and Bold removes the

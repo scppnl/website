@@ -113,9 +113,10 @@ public sealed class BoldWebKeyProviderTests
         Assert.AreEqual(Reference, user.Body["externalId"]!.GetValue<string>());
         Assert.AreEqual($"Reservering {BookingId}", user.Body["remarks"]!.GetValue<string>());
         Assert.AreEqual("WEEK", user.Body["autoRemoveAfter"]!.GetValue<string>());
+        // The body of the request, not what Bold adds to the user it makes (an account and an invitation).
         CollectionAssert.AreEquivalent(
             new[] { "organizationId", "firstName", "lastName", "externalId", "remarks", "autoRemoveAfter" },
-            user.Body.Select(property => property.Key).ToArray(),
+            JsonNode.Parse(harness.Bold.Calls.Single(call => call is { Method: "POST", Path: "/v2/users" }).Body!)!.AsObject().Select(property => property.Key).ToArray(),
             "No e-mail address, phone number, invitation, super user or device maintenance.");
     }
 
@@ -304,7 +305,7 @@ public sealed class BoldWebKeyProviderTests
     }
 
     [TestMethod]
-    [DataRow("account", """{"id":5}""", DisplayName = "A linked account")]
+    [DataRow("account", """{"id":5,"firstName":"Hidden","lastName":"Person"}""", DisplayName = "A linked account")]
     [DataRow("emailAddress", "anne@example.org", DisplayName = "An e-mail address")]
     [DataRow("phoneNumber", "+31612345678", DisplayName = "A phone number")]
     [DataRow("superUser", "true", DisplayName = "A super user")]
@@ -588,7 +589,7 @@ public sealed class BoldWebKeyProviderTests
     }
 
     [TestMethod]
-    [DataRow("account", """{"id":5}""", DisplayName = "A linked account")]
+    [DataRow("account", """{"id":5,"firstName":"Hidden","lastName":"Person"}""", DisplayName = "A linked account")]
     [DataRow("emailAddress", "anne@example.org", DisplayName = "An e-mail address")]
     [DataRow("phoneNumber", "+31612345678", DisplayName = "A phone number")]
     [DataRow("superUser", "true", DisplayName = "A super user")]
@@ -608,6 +609,8 @@ public sealed class BoldWebKeyProviderTests
         Assert.HasCount(1, harness.Bold.Users);
         Assert.IsFalse(harness.Bold.Calls.Any(call => call.Method == "DELETE" && call.Path.StartsWith("/v2/users/", StringComparison.Ordinal)));
         StringAssert.Contains(harness.Log.Text, "mismatch");
+        Assert.DoesNotContain("Hidden", harness.Log.Text);
+        Assert.DoesNotContain("fake-invite-token", harness.Log.Text);
     }
 
     [TestMethod]
@@ -617,14 +620,14 @@ public sealed class BoldWebKeyProviderTests
         var issued = await Issue(harness, Request());
         var user = harness.Bold.Users.Single();
         user.Body["remarks"] = "Geheime opmerking";
-        user.Body["account"] = JsonNode.Parse("""{"id":5,"name":"Hidden Person"}""");
+        user.Body["account"] = JsonNode.Parse("""{"id":5,"firstName":"Hidden","lastName":"Person"}""");
 
         Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, BookingId, issued.ShareId, user.Id, CancellationToken.None));
 
         var log = harness.Log.Text;
         StringAssert.Contains(log, "mismatch");
         StringAssert.Contains(log, "failed checks remarks, account");
-        StringAssert.Contains(log, "Object");
+        StringAssert.Contains(log, "account Object with keys id, firstName, lastName, invitation Object");
         StringAssert.Contains(log, "external id matches True");
         StringAssert.Contains(log, "remarks match False");
         StringAssert.Contains(log, "saved-id");
@@ -633,6 +636,9 @@ public sealed class BoldWebKeyProviderTests
         Assert.DoesNotContain(Renter, log);
         Assert.DoesNotContain("Geheime", log);
         Assert.DoesNotContain("Hidden", log);
+        Assert.DoesNotContain("Person", log);
+        Assert.DoesNotContain("fake-invite-token", log);
+        Assert.DoesNotContain("invite.boldsmartlock.com", log);
     }
 
     [TestMethod]
@@ -708,11 +714,13 @@ public sealed class BoldWebKeyProviderTests
         user.Body["remarks"] = "Iets anders";
         if (explicitNull) {
             user.Body["account"] = null;
+        } else {
+            user.Body.Remove("account");
         }
 
         Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, BookingId, issued.ShareId, user.Id, CancellationToken.None));
 
-        StringAssert.Contains(harness.Log.Text, $"account {kind},");
+        StringAssert.Contains(harness.Log.Text, $"account {kind} with keys");
         StringAssert.Contains(harness.Log.Text, $"AccountKind={kind}");
         StringAssert.Contains(harness.Log.Text, "failed checks remarks,");
         Assert.DoesNotContain("failed checks remarks, account", harness.Log.Text);
@@ -731,6 +739,142 @@ public sealed class BoldWebKeyProviderTests
 
         Assert.IsEmpty(harness.Bold.Users);
         StringAssert.Contains(harness.Log.Text, "Bold accepted the deletion");
+    }
+
+    [TestMethod]
+    [DataRow(true, DisplayName = "By the saved id")]
+    [DataRow(false, DisplayName = "By the reference")]
+    public async Task AUserAsBoldMakesItWithAnIdOnlyAccountAndAnOpenInvitationIsDeleted(bool bySavedId)
+    {
+        var harness = Start();
+        var issued = await Issue(harness, Request());
+        var user = harness.Bold.Users.Single();
+        Assert.IsInstanceOfType<JsonObject>(user.Body["account"]);
+        Assert.IsInstanceOfType<JsonObject>(user.Body["invitation"]);
+
+        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, BookingId, issued.ShareId, bySavedId ? user.Id : null, CancellationToken.None));
+
+        Assert.IsEmpty(harness.Bold.Users);
+        StringAssert.Contains(harness.Log.Text, $"Bold accepted the deletion of temporary user {user.Id}");
+        Assert.DoesNotContain("mismatch", harness.Log.Text);
+        Assert.DoesNotContain("fake-invite-token", harness.Log.Text);
+        Assert.DoesNotContain("invite.boldsmartlock.com", harness.Log.Text);
+    }
+
+    [TestMethod]
+    public async Task AUserAsBoldMakesItIsReusedByTheReferenceWithoutMakingASecondOne()
+    {
+        var harness = Start();
+        var first = await harness.Provider.EnsureReceiverAsync(Request(), null, CancellationToken.None);
+
+        var second = await harness.Provider.EnsureReceiverAsync(Request(), null, CancellationToken.None);
+
+        Assert.IsNotNull(first);
+        Assert.AreEqual(first, second);
+        Assert.AreEqual(1, harness.Bold.Calls.Count(call => call is { Method: "POST", Path: "/v2/users" }));
+        Assert.DoesNotContain("mismatch", harness.Log.Text);
+    }
+
+    [TestMethod]
+    public async Task AnExpiredInvitationOnAnIdOnlyAccountIsStillTheTemporaryUser()
+    {
+        var harness = Start();
+        var issued = await Issue(harness, Request());
+        var user = harness.Bold.Users.Single();
+        user.Body["invitation"]!["isExpired"] = true;
+
+        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, BookingId, issued.ShareId, user.Id, CancellationToken.None));
+
+        Assert.IsEmpty(harness.Bold.Users);
+    }
+
+    [TestMethod]
+    [DataRow("""{"id":5,"firstName":"Hidden"}""", DisplayName = "A first name")]
+    [DataRow("""{"id":5,"lastName":"Person"}""", DisplayName = "A last name")]
+    public async Task AnAccountWithANameIsAPersonAndTheUserIsNeitherDeletedNorReused(string account)
+    {
+        var harness = Start();
+        var issued = await Issue(harness, Request());
+        var user = harness.Bold.Users.Single();
+        user.Body["account"] = JsonNode.Parse(account);
+
+        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, BookingId, issued.ShareId, user.Id, CancellationToken.None));
+        Assert.IsNull(await harness.Provider.EnsureReceiverAsync(Request(), null, CancellationToken.None));
+
+        Assert.HasCount(1, harness.Bold.Users);
+        StringAssert.Contains(harness.Log.Text, "failed checks account, fields");
+        Assert.DoesNotContain("Hidden", harness.Log.Text);
+        Assert.DoesNotContain("Person", harness.Log.Text);
+        Assert.DoesNotContain("fake-invite-token", harness.Log.Text);
+    }
+
+    [TestMethod]
+    [DataRow(true, "Null", DisplayName = "An invitation that is null")]
+    [DataRow(false, "missing", DisplayName = "An invitation that is left out")]
+    public async Task AnInvitationThatIsGoneMeansAPersonAcceptedItAndTheUserIsNeitherDeletedNorReused(bool explicitNull, string kind)
+    {
+        var harness = Start();
+        var issued = await Issue(harness, Request());
+        var user = harness.Bold.Users.Single();
+        if (explicitNull) {
+            user.Body["invitation"] = null;
+        } else {
+            user.Body.Remove("invitation");
+        }
+
+        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, BookingId, issued.ShareId, user.Id, CancellationToken.None));
+        Assert.IsNull(await harness.Provider.EnsureReceiverAsync(Request(), null, CancellationToken.None));
+
+        Assert.HasCount(1, harness.Bold.Users);
+        StringAssert.Contains(harness.Log.Text, "failed checks invitation, fields");
+        StringAssert.Contains(harness.Log.Text, $"invitation {kind},");
+        StringAssert.Contains(harness.Log.Text, "account Object with keys id,");
+        StringAssert.Contains(harness.Log.Text, "fields present externalId, remarks, account, other fields");
+        Assert.DoesNotContain("fake-invite-token", harness.Log.Text);
+        Assert.DoesNotContain("invite.boldsmartlock.com", harness.Log.Text);
+    }
+
+    [TestMethod]
+    [DataRow("invitation", "false", DisplayName = "A boolean invitation")]
+    [DataRow("invitation", "true", DisplayName = "A true invitation")]
+    [DataRow("invitation", "\"text\"", DisplayName = "A text invitation")]
+    [DataRow("invitation", "1", DisplayName = "A number invitation")]
+    [DataRow("invitation", "[]", DisplayName = "An array invitation")]
+    [DataRow("account", "\"text\"", DisplayName = "A text account")]
+    [DataRow("account", "5", DisplayName = "A number account")]
+    [DataRow("account", "[]", DisplayName = "An array account")]
+    [DataRow("account", "true", DisplayName = "A boolean account")]
+    [DataRow("account", "false", DisplayName = "A false account")]
+    public async Task AnUnexpectedJsonTypeIsTreatedAsAPersonSoTheUserIsNeitherDeletedNorReused(string field, string json)
+    {
+        var harness = Start();
+        var issued = await Issue(harness, Request());
+        var user = harness.Bold.Users.Single();
+        user.Body[field] = JsonNode.Parse(json);
+        var postsBefore = harness.Bold.Calls.Count(call => call is { Method: "POST", Path: "/v2/users" });
+
+        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, BookingId, issued.ShareId, user.Id, CancellationToken.None));
+        Assert.IsNull(await harness.Provider.EnsureReceiverAsync(Request(), null, CancellationToken.None));
+
+        Assert.IsEmpty(harness.Bold.Shares);
+        Assert.HasCount(1, harness.Bold.Users);
+        Assert.IsFalse(harness.Bold.Calls.Any(call => call.Method == "DELETE" && call.Path.StartsWith("/v2/users/", StringComparison.Ordinal)));
+        Assert.AreEqual(postsBefore, harness.Bold.Calls.Count(call => call is { Method: "POST", Path: "/v2/users" }));
+        StringAssert.Contains(harness.Log.Text, $"failed checks {field}, fields");
+        Assert.DoesNotContain("fake-invite-token", harness.Log.Text);
+    }
+
+    [TestMethod]
+    public async Task APresentFieldIsListedEvenWhenItFailsTheOwnershipCheck()
+    {
+        var harness = Start();
+        var issued = await Issue(harness, Request());
+        var user = harness.Bold.Users.Single();
+        user.Body["invitation"] = JsonNode.Parse("false");
+
+        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, BookingId, issued.ShareId, user.Id, CancellationToken.None));
+
+        StringAssert.Contains(harness.Log.Text, "fields present externalId, remarks, account, invitation, other fields");
     }
 
     [TestMethod]
