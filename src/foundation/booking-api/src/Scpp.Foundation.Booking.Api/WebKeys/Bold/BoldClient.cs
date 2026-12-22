@@ -92,8 +92,8 @@ internal sealed class BoldClient(IHttpClientFactory clients, BoldWebKeySettings 
         return await ReadAsync(message, response, BookingJsonContext.Default.BoldUser, cancellationToken) ?? throw InvalidResponse(message, response);
     }
 
-    /// <summary>One that is already gone counts as deleted.</summary>
-    internal Task DeleteUserAsync(long userId, CancellationToken cancellationToken) => DeleteAsync($"v2/users/{userId}", cancellationToken);
+    /// <summary>One that is already gone counts as deleted. True when Bold accepted the deletion, false when it did not know the user.</summary>
+    internal Task<bool> DeleteUserAsync(long userId, CancellationToken cancellationToken) => DeleteAsync($"v2/users/{userId}", cancellationToken);
 
     /// <summary>All pages of a list, 100 at a time.</summary>
     private async Task<IReadOnlyList<T>> ListAsync<T>(string path, JsonTypeInfo<T[]> typeInfo, CancellationToken cancellationToken)
@@ -144,19 +144,21 @@ internal sealed class BoldClient(IHttpClientFactory clients, BoldWebKeySettings 
         return created is { ShareId: > 0 } ? created : throw InvalidResponse(message, response);
     }
 
-    internal Task DeleteShareAsync(long shareId, CancellationToken cancellationToken) => DeleteAsync($"v2/shares/{shareId}", cancellationToken);
+    internal Task<bool> DeleteShareAsync(long shareId, CancellationToken cancellationToken) => DeleteAsync($"v2/shares/{shareId}", cancellationToken);
 
-    private async Task DeleteAsync(string path, CancellationToken cancellationToken)
+    /// <summary>True for an accepted deletion, false for a 404: what is already gone counts as deleted, but the difference is told.</summary>
+    private async Task<bool> DeleteAsync(string path, CancellationToken cancellationToken)
     {
         using var message = new HttpRequestMessage(HttpMethod.Delete, path);
         using var response = await SendAsync(message, cancellationToken);
         var refusal = await ReadRefusalAsync(response, cancellationToken);
         if (response.StatusCode == HttpStatusCode.NotFound) {
             Log(LogLevel.Information, message, (int)response.StatusCode, refusal, "already-gone");
-            return;
+            return false;
         }
 
         EnsureSuccess(message, response, refusal);
+        return true;
     }
 
     private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage message, CancellationToken cancellationToken)
