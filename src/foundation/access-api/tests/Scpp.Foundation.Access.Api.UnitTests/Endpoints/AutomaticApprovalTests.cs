@@ -105,6 +105,36 @@ public sealed class AutomaticApprovalTests
     }
 
     [TestMethod]
+    public async Task RepeatingTheApprovalAfterTheLocksAreRetriedMailsTheRequesterOnce()
+    {
+        await using var host = await PolicyScenario.StartAsync();
+        host.Bold.FailCreates(HttpStatusCode.InternalServerError);
+        var created = await ApproveAsync(host);
+        var id = created.GetProperty("id").GetString()!;
+        Assert.AreEqual("failed", created.GetProperty("lockAccess").GetProperty("locks")[0].GetProperty("state").GetString());
+
+        using var retried = await host.SendWithTokenAsync(HttpMethod.Put, $"/access/requests/{id}/lock-access", TestTokens.Karin());
+
+        Assert.AreEqual(HttpStatusCode.OK, retried.StatusCode);
+        var shared = (await ApiBody.DataAsync(retried)).GetProperty("lockAccess").GetProperty("locks").EnumerateArray().Single();
+        Assert.AreEqual("granted", shared.GetProperty("state").GetString());
+        Assert.IsEmpty(MailTo(host, PolicyScenario.Requester), "the retry of the locks mails nobody");
+        var share = host.Bold.Shares.Single();
+
+        using var repeated = await host.SendWithTokenAsync(HttpMethod.Put, $"/access/requests/{id}/decision", TestTokens.Karin(),
+            """{"outcome":"approved","comment":"","notify":true}""");
+
+        Assert.AreEqual(HttpStatusCode.OK, repeated.StatusCode);
+        Assert.Contains("Automatisch goedgekeurd volgens het toegangsbeleid.", MailTo(host, PolicyScenario.Requester).Single().Body);
+        var body = await ApiBody.DataAsync(repeated);
+        var decision = body.GetProperty("decision");
+        Assert.IsTrue(decision.GetProperty("automatic").GetBoolean());
+        Assert.IsTrue(decision.GetProperty("notified").GetBoolean());
+        Assert.HasCount(2, body.GetProperty("history").EnumerateArray().ToArray());
+        Assert.AreEqual(share.Id, host.Bold.Shares.Single().Id);
+    }
+
+    [TestMethod]
     public async Task ADecisionAManagerMakesWhileTheLocksAreBeingSharedIsNotMailedOver()
     {
         await using var host = await PolicyScenario.StartAsync();
