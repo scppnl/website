@@ -45,18 +45,29 @@ internal sealed class BoldUser
     /// <summary>
     /// A user is only ours to reuse, and to put a share on, while it is what was made: found by its reference, with the remark of this
     /// reservation, and nobody has linked a person to it since. A person is linked when its account carries a first or last name, or
-    /// when its invitation is gone (null or missing: Bold clears it once a person accepts it), or when an e-mail address or a phone
-    /// number was added or it was made a super user. An account with only an id does not count, and neither does an invitation that
-    /// has expired.
+    /// when its invitation is no longer an outstanding one (only an invitation object is: Bold clears it, to null, once a person
+    /// accepts it), or when an e-mail address or a phone number was added or it was made a super user. An account with only an id
+    /// does not count, and neither does an invitation that has expired. A type Bold is not known to send, such as a boolean or a
+    /// string for the account or the invitation, is treated as a person: the user is never deleted or reused.
     /// </summary>
     internal bool IsTemporaryUserOf(string reference, string bookingId) => MismatchesFor(reference, bookingId).Count == 0;
 
-    /// <summary>The account of a person: an object with a first or last name. The id-only account of a temporary user is not.</summary>
+    /// <summary>
+    /// The account shows a person: an object with a first or last name, or a type that is none of null, missing or an object. The
+    /// id-only account of a temporary user does not, and neither does a null or missing one.
+    /// </summary>
+    private bool AccountShowsAPerson =>
+        Account.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined or JsonValueKind.Object) || HasNamedAccount;
+
+    /// <summary>The account is an object with a first or last name.</summary>
     private bool HasNamedAccount =>
         Account.ValueKind is JsonValueKind.Object && (HasText(Account, "firstName") || HasText(Account, "lastName"));
 
-    /// <summary>A person accepted the invitation: Bold cleared it.</summary>
-    private bool InvitationAccepted => Invitation.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined;
+    /// <summary>
+    /// The invitation of a user that no person accepted is an object, expired or not. Anything else (null or missing once a person
+    /// accepted it, or a type that is not expected) is not.
+    /// </summary>
+    private bool HasOpenInvitation => Invitation.ValueKind is JsonValueKind.Object;
 
     private static bool HasText(JsonElement element, string name) =>
         element.TryGetProperty(name, out var value) && value.ValueKind is JsonValueKind.String && value.GetString() is { Length: > 0 };
@@ -82,12 +93,12 @@ internal sealed class BoldUser
         AddIf(failed, SuperUser is true, "superUser");
         AddIf(failed, !string.IsNullOrEmpty(EmailAddress), "emailAddress");
         AddIf(failed, !string.IsNullOrEmpty(PhoneNumber), "phoneNumber");
-        AddIf(failed, HasNamedAccount, "account");
-        AddIf(failed, InvitationAccepted, "invitation");
+        AddIf(failed, AccountShowsAPerson, "account");
+        AddIf(failed, !HasOpenInvitation, "invitation");
         return failed;
     }
 
-    /// <summary>The names of the modelled fields that came back with a value, for diagnostics. The values are not read.</summary>
+    /// <summary>The names of the modelled fields that came back with a value (not null or missing), for diagnostics, apart from the ownership checks. The values are not read.</summary>
     internal IReadOnlyList<string> PresentFields()
     {
         var present = new List<string>();
@@ -96,8 +107,8 @@ internal sealed class BoldUser
         AddIf(present, SuperUser is not null, "superUser");
         AddIf(present, EmailAddress is not null, "emailAddress");
         AddIf(present, PhoneNumber is not null, "phoneNumber");
-        AddIf(present, HasNamedAccount, "account");
-        AddIf(present, Invitation.ValueKind is JsonValueKind.Object, "invitation");
+        AddIf(present, Account.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined), "account");
+        AddIf(present, Invitation.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined), "invitation");
         return present;
     }
 

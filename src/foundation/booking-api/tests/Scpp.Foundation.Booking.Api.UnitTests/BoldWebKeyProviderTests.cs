@@ -829,8 +829,52 @@ public sealed class BoldWebKeyProviderTests
         StringAssert.Contains(harness.Log.Text, "failed checks invitation, fields");
         StringAssert.Contains(harness.Log.Text, $"invitation {kind},");
         StringAssert.Contains(harness.Log.Text, "account Object with keys id,");
+        StringAssert.Contains(harness.Log.Text, "fields present externalId, remarks, account, other fields");
         Assert.DoesNotContain("fake-invite-token", harness.Log.Text);
         Assert.DoesNotContain("invite.boldsmartlock.com", harness.Log.Text);
+    }
+
+    [TestMethod]
+    [DataRow("invitation", "false", DisplayName = "A boolean invitation")]
+    [DataRow("invitation", "true", DisplayName = "A true invitation")]
+    [DataRow("invitation", "\"text\"", DisplayName = "A text invitation")]
+    [DataRow("invitation", "1", DisplayName = "A number invitation")]
+    [DataRow("invitation", "[]", DisplayName = "An array invitation")]
+    [DataRow("account", "\"text\"", DisplayName = "A text account")]
+    [DataRow("account", "5", DisplayName = "A number account")]
+    [DataRow("account", "[]", DisplayName = "An array account")]
+    [DataRow("account", "true", DisplayName = "A boolean account")]
+    [DataRow("account", "false", DisplayName = "A false account")]
+    public async Task AnUnexpectedJsonTypeIsTreatedAsAPersonSoTheUserIsNeitherDeletedNorReused(string field, string json)
+    {
+        var harness = Start();
+        var issued = await Issue(harness, Request());
+        var user = harness.Bold.Users.Single();
+        user.Body[field] = JsonNode.Parse(json);
+        var postsBefore = harness.Bold.Calls.Count(call => call is { Method: "POST", Path: "/v2/users" });
+
+        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, BookingId, issued.ShareId, user.Id, CancellationToken.None));
+        Assert.IsNull(await harness.Provider.EnsureReceiverAsync(Request(), null, CancellationToken.None));
+
+        Assert.IsEmpty(harness.Bold.Shares);
+        Assert.HasCount(1, harness.Bold.Users);
+        Assert.IsFalse(harness.Bold.Calls.Any(call => call.Method == "DELETE" && call.Path.StartsWith("/v2/users/", StringComparison.Ordinal)));
+        Assert.AreEqual(postsBefore, harness.Bold.Calls.Count(call => call is { Method: "POST", Path: "/v2/users" }));
+        StringAssert.Contains(harness.Log.Text, $"failed checks {field}, fields");
+        Assert.DoesNotContain("fake-invite-token", harness.Log.Text);
+    }
+
+    [TestMethod]
+    public async Task APresentFieldIsListedEvenWhenItFailsTheOwnershipCheck()
+    {
+        var harness = Start();
+        var issued = await Issue(harness, Request());
+        var user = harness.Bold.Users.Single();
+        user.Body["invitation"] = JsonNode.Parse("false");
+
+        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, BookingId, issued.ShareId, user.Id, CancellationToken.None));
+
+        StringAssert.Contains(harness.Log.Text, "fields present externalId, remarks, account, invitation, other fields");
     }
 
     [TestMethod]

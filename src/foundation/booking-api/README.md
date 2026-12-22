@@ -383,8 +383,10 @@ An issue is two steps, with a save in between. First the receiver: `GET /v2/user
 listed user without an `externalId`, or more than one, is a failure). A found user is reused only while it is still the temporary
 user: its `externalId` is the reference, its remarks are `Reservering {booking id}`, and no person is linked to it: its
 `account` has no `firstName` or `lastName` (Bold gives every user an account with only an `id`, so that alone is not a link) and its
-`invitation` is still there (Bold clears it to `null` once a person accepts it; an expired one still counts as there), and it has
-no e-mail address, no phone number and is not a super user; otherwise the key fails and nothing is made. The user's id is saved on the key
+`invitation` is still an object (Bold clears it to `null` once a person accepts it; an expired one still counts as there), and it
+has no e-mail address, no phone number and is not a super user. A type that Bold is not known to send for the account or the
+invitation (a boolean, number, string or array) counts as a person. A user that fails any of this fails the key, and nothing
+is made. The user's id is saved on the key
 (`providerUserId`) **before** the share is made, so a share whose answer is lost can still be found, and a retry uses the saved
 user as it is. Then the share: `GET /v2/shares?userIds=` lists the user's shares. Bold does not document its filters, so
 the answer is checked here: only shares whose `externalId` is the reference count (others are left out and never deleted), and

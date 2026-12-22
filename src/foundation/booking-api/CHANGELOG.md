@@ -13,9 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Bold gives every user it makes an `account` object with only an `id`, and the API took any account for a linked person, so
   it never deleted a temporary user and a reuse always failed with `mismatch`. A user now counts as linked to a person only
   when its `account` carries a `firstName` or `lastName`, or when its `invitation` is null or missing (Bold clears it once a
-  person accepts it). An expired invitation is not a link. The other checks are unchanged.
+  person accepts it): only an invitation object counts as outstanding, and an expired one is not a link. A type Bold is not
+  known to send for either field (a boolean, number, string or array) counts as a person, so such a user is never deleted or
+  reused. The other checks are unchanged.
 - The `mismatch` log now also tells the keys of the account (`AccountKeys`) and the JSON kind of the invitation
-  (`InvitationKind`: `Object`, `Null` or `missing`), never values: the invitation holds the invite token and link, so its
+  (`InvitationKind`: `Object`, `Null` or `missing`), and its fields present list names every field that came back with a
+  value, whatever the ownership checks say. It never logs values: the invitation holds the invite token and link, so its
   contents are neither logged nor kept.
 
 ## [1.3.9] - 2026-12-22
