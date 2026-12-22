@@ -570,6 +570,8 @@ public sealed class BoldWebKeyProviderTests
         Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, BookingId, null, null, CancellationToken.None));
 
         Assert.IsEmpty(harness.Bold.Users);
+        StringAssert.Contains(harness.Log.Text, "UserLookup=reference");
+        Assert.DoesNotContain("UserLookup=saved-id", harness.Log.Text);
     }
 
     [TestMethod]
@@ -677,6 +679,58 @@ public sealed class BoldWebKeyProviderTests
         StringAssert.Contains(harness.Log.Text, "Deleting the temporary user of reservation");
         Assert.DoesNotContain(Renter, harness.Log.Text);
         Assert.DoesNotContain("Anne", harness.Log.Text);
+    }
+
+    [TestMethod]
+    public async Task ADeleteThatBoldAnswersWithNotFoundIsLoggedAsAlreadyGoneAndStillRevoked()
+    {
+        var harness = Start();
+        var issued = await Issue(harness, Request());
+        var user = harness.Bold.Users.Single();
+        harness.Bold.Refuse = call => call.Method == "DELETE" && call.Path.StartsWith("/v2/users/", StringComparison.Ordinal)
+            ? HttpStatusCode.NotFound : null;
+
+        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, BookingId, issued.ShareId, user.Id, CancellationToken.None));
+
+        Assert.DoesNotContain("Bold accepted the deletion", harness.Log.Text);
+        StringAssert.Contains(harness.Log.Text, $"Bold no longer knew temporary user {user.Id}");
+        StringAssert.Contains(harness.Log.Text, "already-gone");
+    }
+
+    [TestMethod]
+    [DataRow(true, "Null", DisplayName = "An explicit null account")]
+    [DataRow(false, "missing", DisplayName = "No account field")]
+    public async Task AMismatchLogsTheKindOfAnAccountThatWasNullOrLeftOut(bool explicitNull, string kind)
+    {
+        var harness = Start();
+        var issued = await Issue(harness, Request());
+        var user = harness.Bold.Users.Single();
+        user.Body["remarks"] = "Iets anders";
+        if (explicitNull) {
+            user.Body["account"] = null;
+        }
+
+        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, BookingId, issued.ShareId, user.Id, CancellationToken.None));
+
+        StringAssert.Contains(harness.Log.Text, $"account {kind},");
+        StringAssert.Contains(harness.Log.Text, $"AccountKind={kind}");
+        StringAssert.Contains(harness.Log.Text, "failed checks remarks,");
+        Assert.DoesNotContain("failed checks remarks, account", harness.Log.Text);
+        Assert.HasCount(1, harness.Bold.Users);
+    }
+
+    [TestMethod]
+    public async Task AUserWithAnExplicitNullAccountIsStillDeleted()
+    {
+        var harness = Start();
+        var issued = await Issue(harness, Request());
+        var user = harness.Bold.Users.Single();
+        user.Body["account"] = null;
+
+        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, BookingId, issued.ShareId, user.Id, CancellationToken.None));
+
+        Assert.IsEmpty(harness.Bold.Users);
+        StringAssert.Contains(harness.Log.Text, "Bold accepted the deletion");
     }
 
     [TestMethod]

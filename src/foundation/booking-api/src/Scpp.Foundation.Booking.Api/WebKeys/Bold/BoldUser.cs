@@ -11,8 +11,11 @@ internal sealed class BoldUser
     /// <summary>Missing on users made elsewhere.</summary>
     public string? ExternalId { get; init; }
 
-    /// <summary>The Bold account of a person who accepted an invitation: a temporary user has none.</summary>
-    public JsonElement? Account { get; init; }
+    /// <summary>
+    /// The Bold account of a person who accepted an invitation: a temporary user has none. A field that was left out stays
+    /// <see cref="JsonValueKind.Undefined"/>, an explicit <c>null</c> is <see cref="JsonValueKind.Null"/>; neither is an account.
+    /// </summary>
+    public JsonElement Account { get; init; }
 
     public string? EmailAddress { get; init; }
 
@@ -35,6 +38,11 @@ internal sealed class BoldUser
     /// reservation, and nobody has linked an account, an e-mail address or a phone number to it or made it a super user since.
     /// </summary>
     internal bool IsTemporaryUserOf(string reference, string bookingId) => MismatchesFor(reference, bookingId).Count == 0;
+
+    private bool HasAccount => Account.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined);
+
+    /// <summary>The JSON kind of <c>account</c> for diagnostics: <c>missing</c> when Bold left the field out, <c>Null</c> for an explicit null.</summary>
+    internal string AccountKind => Account.ValueKind is JsonValueKind.Undefined ? "missing" : Account.ValueKind.ToString();
 
     /// <summary>The names of the checks of <see cref="IsTemporaryUserOf"/> that this user fails; empty for a temporary user.</summary>
     internal IReadOnlyList<string> MismatchesFor(string reference, string bookingId)
@@ -60,7 +68,7 @@ internal sealed class BoldUser
             failed.Add("phoneNumber");
         }
 
-        if (Account is { ValueKind: not JsonValueKind.Null }) {
+        if (HasAccount) {
             failed.Add("account");
         }
 
@@ -91,7 +99,7 @@ internal sealed class BoldUser
             present.Add("phoneNumber");
         }
 
-        if (Account is { ValueKind: not JsonValueKind.Null }) {
+        if (HasAccount) {
             present.Add("account");
         }
 

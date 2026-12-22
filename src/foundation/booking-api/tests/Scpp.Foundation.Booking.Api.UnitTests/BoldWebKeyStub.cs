@@ -279,8 +279,8 @@ internal sealed class BoldWebKeyStub : HttpMessageHandler
         }
 
         foreach (var field in new[] { "emailAddress", "phoneNumber", "superUser", "remarks", "account" }) {
-            if (user.Body[field] is { } value) {
-                item[field] = value.DeepClone();
+            if (user.Body.TryGetPropertyValue(field, out var value)) {
+                item[field] = value?.DeepClone();
             }
         }
 

@@ -65,7 +65,7 @@ internal sealed class BoldWebKeyProvider(BoldClient bold, BoldWebKeySettings set
     {
         if (shareId is { } id) {
             await bold.DeleteShareAsync(id, cancellationToken);
-            await DeleteUserBestEffortAsync(reference, bookingId, receiverId, cancellationToken);
+            await DeleteUserBestEffortAsync(reference, bookingId, receiverId, LookupOf(receiverId), cancellationToken);
             return true;
         }
 
@@ -95,19 +95,21 @@ internal sealed class BoldWebKeyProvider(BoldClient bold, BoldWebKeySettings set
             await bold.DeleteShareAsync(share.Id, cancellationToken);
         }
 
-        await DeleteUserBestEffortAsync(reference, bookingId, userId, cancellationToken);
+        await DeleteUserBestEffortAsync(reference, bookingId, userId, LookupOf(receiverId), cancellationToken);
         return true;
     }
+
+    /// <summary>Where the user id came from, for the log: saved on the reservation, or found through the reference.</summary>
+    private static string LookupOf(long? receiverId) => receiverId is null ? "reference" : "saved-id";
 
     /// <summary>
     /// Someone can have linked the user to a person's account since it was made, and deleting it would delete that person: it is
     /// fetched first, and only deleted while it is still the temporary user of this reservation.
     /// </summary>
-    private async Task DeleteUserBestEffortAsync(string reference, string bookingId, long? userId, CancellationToken cancellationToken)
+    private async Task DeleteUserBestEffortAsync(string reference, string bookingId, long? userId, string lookup, CancellationToken cancellationToken)
     {
         string category;
         try {
-            var lookup = userId is null ? "reference" : "saved-id";
             logger.LogInformation("Deleting the temporary user of reservation {BookingId} ({UserLookup})", bookingId, lookup);
             if (await FindUserAsync(reference, bookingId, userId, cancellationToken) is not { } user) {
                 return;
@@ -115,8 +117,7 @@ internal sealed class BoldWebKeyProvider(BoldClient bold, BoldWebKeySettings set
 
             var failedChecks = user.MismatchesFor(reference, bookingId);
             if (failedChecks.Count == 0) {
-                await bold.DeleteUserAsync(user.Id, cancellationToken);
-                logger.LogInformation("Bold accepted the deletion of temporary user {BoldUserId} of reservation {BookingId}", user.Id, bookingId);
+                LogDeletion(user.Id, bookingId, await bold.DeleteUserAsync(user.Id, cancellationToken));
             } else {
                 LogMismatch(user, failedChecks, reference, bookingId, lookup);
             }
@@ -129,6 +130,15 @@ internal sealed class BoldWebKeyProvider(BoldClient bold, BoldWebKeySettings set
         logger.LogWarning("The share is revoked, but Bold could not delete its temporary user ({FailureCategory})", category);
     }
 
+    private void LogDeletion(long userId, string bookingId, bool accepted)
+    {
+        if (accepted) {
+            logger.LogInformation("Bold accepted the deletion of temporary user {BoldUserId} of reservation {BookingId}", userId, bookingId);
+        } else {
+            logger.LogInformation("Bold no longer knew temporary user {BoldUserId} of reservation {BookingId} when deleting it ({FailureCategory})", userId, bookingId, "already-gone");
+        }
+    }
+
     private async Task<BoldUser?> FindUserAsync(string reference, string bookingId, long? userId, CancellationToken cancellationToken)
     {
         if (userId is not { } id) {
@@ -137,7 +147,7 @@ internal sealed class BoldWebKeyProvider(BoldClient bold, BoldWebKeySettings set
 
         var user = await bold.GetUserAsync(id, cancellationToken);
         if (user is null) {
-            logger.LogWarning("Bold does not know the saved temporary user {BoldUserId} of reservation {BookingId} ({FailureCategory})", id, bookingId, "not-found");
+            logger.LogWarning("Bold does not know temporary user {BoldUserId} of reservation {BookingId} ({FailureCategory})", id, bookingId, "not-found");
         }
 
         return user;
@@ -149,7 +159,7 @@ internal sealed class BoldWebKeyProvider(BoldClient bold, BoldWebKeySettings set
         logger.LogWarning(
             "No user is deleted: it is not the temporary user of the reservation any more ({FailureCategory}); reservation {BookingId}, user {BoldUserId} ({UserLookup}), failed checks {FailedChecks}, fields present {PresentFields}, other fields {OtherFields}, account {AccountKind}, external id matches {ExternalIdMatches}, remarks match {RemarksMatches}",
             "mismatch", bookingId, user.Id, lookup, failedChecks, user.PresentFields(), user.Other?.Keys.ToArray() ?? [],
-            user.Account?.ValueKind.ToString() ?? "missing", user.ExternalId == reference, user.Remarks == $"Reservering {bookingId}");
+            user.AccountKind, user.ExternalId == reference, user.Remarks == $"Reservering {bookingId}");
     }
 
     private async Task<BoldUser?> OnlyUserUnderAsync(string bookingId, string reference, CancellationToken cancellationToken)
