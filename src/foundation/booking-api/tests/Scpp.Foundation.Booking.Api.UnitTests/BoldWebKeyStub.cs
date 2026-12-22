@@ -21,6 +21,7 @@ internal sealed class BoldWebKeyStub : HttpMessageHandler
     private readonly object gate = new();
     private readonly List<BoldStubShare> shares = [];
     private readonly List<BoldStubUser> users = [];
+    private readonly Dictionary<long, JsonObject> unknownUserFields = [];
     private readonly ConcurrentQueue<BoldStubCall> calls = new();
     private readonly Queue<(HttpStatusCode Status, string? Body)> createAnswers = new();
     private long nextShareId = 9000;
@@ -71,6 +72,18 @@ internal sealed class BoldWebKeyStub : HttpMessageHandler
         user.Body["firstName"] = "Anne";
         user.Body["remarks"] = $"Reservering {bookingId}";
         return user;
+    }
+
+    /// <summary>Bold describes the user with a field this API does not model, as with a field spelled differently than expected.</summary>
+    internal void AddUnknownUserField(long id, string name, JsonNode? value)
+    {
+        lock (gate) {
+            if (!unknownUserFields.TryGetValue(id, out var fields)) {
+                unknownUserFields[id] = fields = [];
+            }
+
+            fields[name] = value;
+        }
     }
 
     /// <summary>Someone changes the external id of a user in the portal.</summary>
@@ -268,6 +281,14 @@ internal sealed class BoldWebKeyStub : HttpMessageHandler
         foreach (var field in new[] { "emailAddress", "phoneNumber", "superUser", "remarks", "account" }) {
             if (user.Body[field] is { } value) {
                 item[field] = value.DeepClone();
+            }
+        }
+
+        lock (gate) {
+            if (unknownUserFields.TryGetValue(user.Id, out var unknown)) {
+                foreach (var (name, value) in unknown) {
+                    item[name] = value?.DeepClone();
+                }
             }
         }
 

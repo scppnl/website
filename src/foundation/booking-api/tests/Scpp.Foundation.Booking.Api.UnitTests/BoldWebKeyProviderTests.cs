@@ -609,6 +609,77 @@ public sealed class BoldWebKeyProviderTests
     }
 
     [TestMethod]
+    public async Task AMismatchLogsTheNamesOfTheFailingChecksButNoValues()
+    {
+        var harness = Start();
+        var issued = await Issue(harness, Request());
+        var user = harness.Bold.Users.Single();
+        user.Body["remarks"] = "Geheime opmerking";
+        user.Body["account"] = JsonNode.Parse("""{"id":5,"name":"Hidden Person"}""");
+
+        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, BookingId, issued.ShareId, user.Id, CancellationToken.None));
+
+        var log = harness.Log.Text;
+        StringAssert.Contains(log, "mismatch");
+        StringAssert.Contains(log, "failed checks remarks, account");
+        StringAssert.Contains(log, "Object");
+        StringAssert.Contains(log, "external id matches True");
+        StringAssert.Contains(log, "remarks match False");
+        StringAssert.Contains(log, "saved-id");
+        StringAssert.Contains(log, $"user {user.Id}");
+        Assert.DoesNotContain("Anne", log);
+        Assert.DoesNotContain(Renter, log);
+        Assert.DoesNotContain("Geheime", log);
+        Assert.DoesNotContain("Hidden", log);
+    }
+
+    [TestMethod]
+    public async Task AnUnknownFieldOfAUserIsLoggedByNameOnly()
+    {
+        var harness = Start();
+        var issued = await Issue(harness, Request());
+        var user = harness.Bold.Users.Single();
+        user.Body["remarks"] = "Iets anders";
+        harness.Bold.AddUnknownUserField(user.Id, "remark", "Zeer geheim");
+
+        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, BookingId, issued.ShareId, user.Id, CancellationToken.None));
+
+        StringAssert.Contains(harness.Log.Text, "other fields firstName, remark,");
+        Assert.DoesNotContain("Zeer geheim", harness.Log.Text);
+        Assert.DoesNotContain("Iets anders", harness.Log.Text);
+    }
+
+    [TestMethod]
+    public async Task ASavedUserThatBoldDoesNotKnowIsLoggedAsNotFoundAndNoUserIsDeleted()
+    {
+        var harness = Start();
+        var issued = await Issue(harness, Request());
+        var user = harness.Bold.Users.Single();
+
+        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, BookingId, issued.ShareId, user.Id + 1000, CancellationToken.None));
+
+        StringAssert.Contains(harness.Log.Text, "not-found");
+        StringAssert.Contains(harness.Log.Text, $"{user.Id + 1000}");
+        Assert.HasCount(1, harness.Bold.Users);
+        Assert.IsFalse(harness.Bold.Calls.Any(call => call.Method == "DELETE" && call.Path.StartsWith("/v2/users/", StringComparison.Ordinal)));
+    }
+
+    [TestMethod]
+    public async Task ADeletedUserIsLoggedAsAcceptedByBold()
+    {
+        var harness = Start();
+        var issued = await Issue(harness, Request());
+        var user = harness.Bold.Users.Single();
+
+        Assert.IsTrue(await harness.Provider.RevokeAsync(Reference, BookingId, issued.ShareId, user.Id, CancellationToken.None));
+
+        StringAssert.Contains(harness.Log.Text, $"Bold accepted the deletion of temporary user {user.Id}");
+        StringAssert.Contains(harness.Log.Text, "Deleting the temporary user of reservation");
+        Assert.DoesNotContain(Renter, harness.Log.Text);
+        Assert.DoesNotContain("Anne", harness.Log.Text);
+    }
+
+    [TestMethod]
     public async Task AMatchingSavedUserIsDeletedAndAUserThatIsAlreadyGoneIsFine()
     {
         var harness = Start();

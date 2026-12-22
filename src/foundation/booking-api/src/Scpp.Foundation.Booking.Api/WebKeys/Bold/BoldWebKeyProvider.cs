@@ -107,15 +107,18 @@ internal sealed class BoldWebKeyProvider(BoldClient bold, BoldWebKeySettings set
     {
         string category;
         try {
-            var user = userId is { } id ? await bold.GetUserAsync(id, cancellationToken) : await OnlyUserUnderAsync(reference, cancellationToken);
-            if (user is null) {
+            var lookup = userId is null ? "reference" : "saved-id";
+            logger.LogInformation("Deleting the temporary user of reservation {BookingId} ({UserLookup})", bookingId, lookup);
+            if (await FindUserAsync(reference, bookingId, userId, cancellationToken) is not { } user) {
                 return;
             }
 
-            if (user.IsTemporaryUserOf(reference, bookingId)) {
+            var failedChecks = user.MismatchesFor(reference, bookingId);
+            if (failedChecks.Count == 0) {
                 await bold.DeleteUserAsync(user.Id, cancellationToken);
+                logger.LogInformation("Bold accepted the deletion of temporary user {BoldUserId} of reservation {BookingId}", user.Id, bookingId);
             } else {
-                logger.LogWarning("No user is deleted: it is not the temporary user of the reservation any more ({FailureCategory})", "mismatch");
+                LogMismatch(user, failedChecks, reference, bookingId, lookup);
             }
 
             return;
@@ -126,13 +129,37 @@ internal sealed class BoldWebKeyProvider(BoldClient bold, BoldWebKeySettings set
         logger.LogWarning("The share is revoked, but Bold could not delete its temporary user ({FailureCategory})", category);
     }
 
-    private async Task<BoldUser?> OnlyUserUnderAsync(string reference, CancellationToken cancellationToken)
+    private async Task<BoldUser?> FindUserAsync(string reference, string bookingId, long? userId, CancellationToken cancellationToken)
     {
-        if (await bold.FindUsersAsync(reference, cancellationToken) is [{ } only]) {
+        if (userId is not { } id) {
+            return await OnlyUserUnderAsync(bookingId, reference, cancellationToken);
+        }
+
+        var user = await bold.GetUserAsync(id, cancellationToken);
+        if (user is null) {
+            logger.LogWarning("Bold does not know the saved temporary user {BoldUserId} of reservation {BookingId} ({FailureCategory})", id, bookingId, "not-found");
+        }
+
+        return user;
+    }
+
+    /// <summary>Logs which checks failed and the names of the fields Bold sent, never a value: they can hold the renter's personal data.</summary>
+    private void LogMismatch(BoldUser user, IReadOnlyList<string> failedChecks, string reference, string bookingId, string lookup)
+    {
+        logger.LogWarning(
+            "No user is deleted: it is not the temporary user of the reservation any more ({FailureCategory}); reservation {BookingId}, user {BoldUserId} ({UserLookup}), failed checks {FailedChecks}, fields present {PresentFields}, other fields {OtherFields}, account {AccountKind}, external id matches {ExternalIdMatches}, remarks match {RemarksMatches}",
+            "mismatch", bookingId, user.Id, lookup, failedChecks, user.PresentFields(), user.Other?.Keys.ToArray() ?? [],
+            user.Account?.ValueKind.ToString() ?? "missing", user.ExternalId == reference, user.Remarks == $"Reservering {bookingId}");
+    }
+
+    private async Task<BoldUser?> OnlyUserUnderAsync(string bookingId, string reference, CancellationToken cancellationToken)
+    {
+        var users = await bold.FindUsersAsync(reference, cancellationToken);
+        if (users is [{ } only]) {
             return only;
         }
 
-        logger.LogWarning("No user is deleted: Bold has none or several under this reference ({FailureCategory})", "ambiguous");
+        logger.LogWarning("No user is deleted: Bold has none or several under this reference of reservation {BookingId} ({FailureCategory}); {UserCount} found", bookingId, "ambiguous", users.Count);
         return null;
     }
 

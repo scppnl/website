@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.8] - 2026-12-22
+
+### Changed
+
+- Deleting the temporary Bold user of a cancelled reservation now logs every step, to find out why the user stays in the Bold
+  portal while its share is gone. It logs that the deletion starts (looked up by the saved user id or by the reference), that
+  Bold does not know the saved user (`not-found`), that Bold accepted the deletion, and how many users the reference found
+  when it is not exactly one. When the user is no longer the temporary user of the reservation (`mismatch`), the log names
+  the checks that failed (`externalId`, `remarks`, `superUser`, `emailAddress`, `phoneNumber`, `account`), the modelled
+  fields Bold returned with a value, the names of the fields Bold returned that are not modelled, the JSON kind of
+  `account`, and whether the external id and the remarks matched. No value is logged: no name, remarks, e-mail address,
+  phone number, account contents or external id. Behaviour is unchanged.
+
 ## [1.3.7] - 2026-12-21
 
 ### Fixed

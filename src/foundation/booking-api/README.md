@@ -391,7 +391,11 @@ found through the saved user (`userIds`) or, with no saved user, through `userEx
 one (fetched first with `GET /v2/users/{id}`; `404` counts as gone), or the one the reference finds when it finds exactly one; with
 several none is deleted. A user is deleted only while it is still the temporary user of the reservation (the same check as for
 reuse), so a user that someone linked to a person's account, e-mail address or phone number is left alone, with `mismatch` logged,
-and the share deletion decides. It counts as
+and the share deletion decides. Each step of the user deletion is logged, to see why a user stays: the start (looked up by
+`saved-id` or by `reference`), `not-found` when Bold does not know the saved user, the number of users when the reference does
+not find exactly one, and that Bold accepted the deletion. For a `mismatch` the log names the failing checks (`externalId`,
+`remarks`, `superUser`, `emailAddress`, `phoneNumber`, `account`), the names of the fields Bold returned with a value and of
+those the API does not model, and the JSON kind of `account`; never a value. It counts as
 revoked when the share is deleted or gone, when the lookup through the saved user finds none, or when no user exists under the
 reference (nothing was ever made). Several users under the reference with no saved user and no share found is not revoked.
 Once the share is gone a user that cannot be deleted is only logged, because the access is already gone and Bold removes the
