@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.16] - 2026-12-21
+
+### Fixed
+
+- The comment form for a status change no longer closes by itself. The reservation page asked the API for the open reservation
+  every 10 seconds while it had a digital key, and the refreshed copy closed the form. The key is now read once when a
+  reservation is opened (and again only after it changed), and the end of the rental is worked out in the page, without any
+  request. The form also closes only for another reservation or another revision, never for a copy of the same one.
+- A key that was caught while it was being made, revoked or mailed is read once more after the API's 30 second claim ran
+  out (a few times at most, and only for such a key), so work that was given up turns into the failed or unconfirmed state
+  with its buttons, without closing the status form. Stable reservations are still never polled.
+- When the rental ends while a reservation is open, the list also shows its key as expired, so choosing "Afgerond" no longer
+  says the key is mailed automatically and offers the usual choice to mail the renter.
+- After a completion is undone, the key section says the link was already mailed to the renter (or that it is not confirmed
+  whether it was), offers no mail button, and explains that completing again mails the same link again. It no longer says
+  "Nog niet gemaild." for a link that has been mailed.
+
+### Changed
+
+- The digital key section of a reservation is redesigned: a status pill, doors as chips, the period, the link in a single line
+  with a **Kopieer link** button (the label turns into "Gekopieerd", and a failed copy is explained under the link) and a
+  **Bekijk** link that opens the key in a new tab, and one row that says whether and where the link was mailed. A failed key
+  has its own block with **Opnieuw proberen**.
+- A reservation that is approved shows its key, which the API now makes on approval, with a note that the link is mailed when
+  the reservation is completed. Choosing "Goedgekeurd" explains this in the status form. Editing the access of an approved
+  reservation says that a new key is made and mailed on completion.
+
 ## [1.2.15] - 2026-12-21
 
 ### Changed

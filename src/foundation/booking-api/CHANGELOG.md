@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.8] - 2026-12-21
+
+### Changed
+
+- The WebKey (with its Bold user) is now issued when a reservation is approved, so a manager can preview the link before it
+  goes out. It is mailed only when the reservation is completed: completing keeps the key that was issued, issues it first
+  when it is missing or failed, and sends the completion mail with the link. The approval mail stays the ordinary status mail.
+- `PUT /bookings/{id}/web-key/email` now requires a completed reservation (`409 web-key-not-available` otherwise), and the
+  list shows `missing` for an approved reservation that has no key yet.
+- The key is revoked as before when the reservation is rejected, cancelled or undone back to requested; undoing a completion
+  keeps it.
+- A reservation that a manager adds as approved (`POST /bookings`) has its key scheduled in the same write and issued after a
+  new reservation was stored, so it no longer shows `missing`. Sending the same `submissionId` again issues nothing more.
+  The create write now includes the `webKey` field.
+
+### Fixed
+
+- Completing a reservation again after it was undone issues and mails what the earlier completion left over: a key that
+  failed, or a link that stayed `pending` (for example after a timeout). Before, the state looked unchanged and nothing was
+  tried. An edit of something else still leaves abandoned work alone.
+- Repeating the status change of a completion whose ordinary mail failed, after WebKeys were switched off, mails that
+  ordinary mail again. Before, the key made at approval hid the failed mail, so the retry answered 200 without sending.
+
 ## [1.3.7] - 2026-12-21
 
 ### Fixed

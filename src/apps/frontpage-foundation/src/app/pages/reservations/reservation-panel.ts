@@ -112,6 +112,7 @@ import { ReservationStatusBadge } from './reservation-status-badge';
         <app-reservation-key
           [key]="key"
           [renterEmail]="reservation().renter.email"
+          [reservationStatus]="reservation().status"
           [disabled]="saving() || blocked()"
           (requested)="webKeyRequested.emit($event)"
         />
@@ -189,6 +190,27 @@ import { ReservationStatusBadge } from './reservation-status-badge';
             </label>
             <p id="status-mail-note" class="hint status__mail">
               {{ form.controls.notify.value ? content.status.notifyHint : content.status.notifyNone }}
+            </p>
+          }
+          @if (keyOnApproval(chosen)) {
+            <p class="status__keyhint">
+              <svg
+                aria-hidden="true"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <circle cx="8" cy="15" r="4" />
+                <path d="m10.8 12.2 8.7-8.7" />
+                <path d="m17 6 2 2" />
+                <path d="m15 8 2 2" />
+              </svg>
+              <span>Bij goedkeuren wordt de digitale sleutel aangemaakt. Je kunt de link daarna bekijken; de huurder krijgt hem pas als je de reservering afrondt.</span>
             </p>
           }
           @if (blocked()) {
@@ -319,6 +341,7 @@ export class ReservationPanel {
       mail: mailLabel(entry),
     })),
   );
+  private readonly identity = computed(() => `${this.reservation().id}|${this.reservation().revision}`);
   protected readonly commentTooLong = computed(
     () => this.commentText().length > this.content.status.max,
   );
@@ -326,8 +349,9 @@ export class ReservationPanel {
   constructor() {
     this.form.controls.comment.valueChanges.subscribe((value) => this.commentText.set(value));
     // Another reservation, or the same one after a change: nothing that was typed belongs to it any more.
+    // Compared as a string, so a refreshed copy of the same revision does not close the form.
     effect(() => {
-      void this.reservation().revision;
+      void this.identity();
       untracked(() => this.close());
     });
   }
@@ -335,6 +359,13 @@ export class ReservationPanel {
   protected automaticKeyMail(status: ReservationStatus): boolean {
     const reservation = this.reservation();
     return status === 'completed' && !!reservation.webKey?.enabled &&
+      reservation.building !== 'terrein' && reservation.webKey?.status !== 'expired';
+  }
+
+  /** The key is made on approval, so a manager can look at it; the renter gets it when the reservation is completed. */
+  protected keyOnApproval(status: ReservationStatus): boolean {
+    const reservation = this.reservation();
+    return status === 'approved' && !!reservation.webKey?.enabled &&
       reservation.building !== 'terrein' && reservation.webKey?.status !== 'expired';
   }
 

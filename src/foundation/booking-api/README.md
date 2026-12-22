@@ -295,7 +295,8 @@ is held (`409`); anything else is `503` and nothing was stored.
 `status`: `requested` (the default) or `approved`, and `submissionId`. It gets that `submissionId` as its id, or a new one
 (a lowercase UUID) when none is sent. `source: manager`, a history entry
 `added` and no mail to the rental team or the renter. Approved takes the dayparts (`409 slot-taken`). The same validation as the
-form applies, so a date in the past is `400`. A request with an `Authorization` header is never treated as the public form: an
+form applies, so a date in the past is `400`. With WebKeys on, a building reservation added as approved has its key scheduled in
+the same create write and issued after that write succeeded, so a replay with the same `submissionId` never issues a second key. A request with an `Authorization` header is never treated as the public form: an
 invalid token is `401`, one without the permission `403`. The public form refuses `status` (`400`).
 
 A manager's page sends one `submissionId` per filled-in form, also when it retries after an answer was lost. The same id
@@ -308,15 +309,19 @@ reservation of last month can still be corrected. Sending the details it already
 
 ### Reservation WebKeys
 
-With `Booking__WebKeys__Enabled=true`, finishing a signed and paid building reservation (status `completed`) saves the
-desired WebKey in the same Firestore commit as the status change, then issues the key and mails it to the renter inside
-the same request. There is **no job and no retry**: if anything fails, the key is marked `failed` and a manager handles
-the rental by hand (try again with the button, or arrange access in Bold). Grounds-only bookings use the ordinary status
-email. Existing completed bookings appear as missing until a manager issues their key.
+With `Booking__WebKeys__Enabled=true`, approving a building reservation (status `approved`) saves the desired WebKey in the
+same Firestore commit as the status change and issues the key (and the Bold user) inside the same request, so a manager can
+preview the link before it goes out. The key is **mailed only when the reservation is completed**: completing it keeps the key
+that was issued, marks the mail pending and sends it, and the completion mail then carries the link instead of the ordinary
+status mail (the approval mail is the ordinary one). There is **no job and no retry**: if anything fails, the key is marked
+`failed` and a manager handles the rental by hand (try again with the button, or arrange access in Bold); completing a
+reservation whose key failed tries to issue it once more before it is mailed. Grounds-only bookings use the ordinary status
+email. Existing approved or completed bookings appear as missing until a manager issues their key, and an approved one gets
+its key when it is completed. `PUT /web-key/email` is refused (`409 web-key-not-available`) unless the reservation is completed.
 
 **Key status** (`webKey.status`): `pending`, `ready`, `failed`, `revoking`, `revocation-failed`, `revoked`, plus
 `not-needed`, `not-issued`, `missing`, `expired`, `disabled` and `url-unavailable` that are derived when listing. `disabled`
-means WebKeys are switched off: a completed building reservation that still has time left shows it (with `enabled: false`), and a
+means WebKeys are switched off: an approved or completed building reservation that still has time left shows it (with `enabled: false`), and a
 manager arranges access in Bold. A provider failure,
 an unusable answer or running out of time is `failed`; there is no separate review status for the key. A failed revoke
 after a cancellation, an undo or an edit is `revocation-failed`. **Mail status** (`webKey.emailStatus`): `pending`,
@@ -410,7 +415,7 @@ switching it on and the test on the test locks.
 ### Mail to the renter
 
 Status mail follows the manager's notify setting. When WebKeys are enabled, the completion email for an eligible
-building rental contains the WebKey and is sent automatically after issuance (when the call has time left; see the time budget above). The mail is plain Dutch text that addresses the renter as *u*, from `BookingEmail:From`
+building rental contains the WebKey and is sent automatically when the reservation is completed (the key itself is issued on approval, or at that moment for a reservation that has none yet) (when the call has time left; see the time budget above). The mail is plain Dutch text that addresses the renter as *u*, from `BookingEmail:From`
 with `Reply-To` set to `BookingEmail:To`, one text per new status: goedgekeurd (the agreement follows), afgewezen,
 geannuleerd and afgerond (thanks, all set); with the manager's comment as *Toelichting*. An undo uses the text of the status
 it returns to, under the subject "Uw reservering ... is gewijzigd". One attempt is made per change, after the change is

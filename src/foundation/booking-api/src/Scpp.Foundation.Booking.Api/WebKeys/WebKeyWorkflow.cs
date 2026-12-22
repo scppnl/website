@@ -1,4 +1,5 @@
 using Scpp.Foundation.Booking.Api.Email;
+using Scpp.Foundation.Booking.Api.Management;
 using Scpp.Foundation.Booking.Api.Storage;
 using Scpp.Foundation.Booking.Contracts;
 using Scpp.Shared.Firestore;
@@ -45,13 +46,21 @@ internal sealed class WebKeyWorkflow(
     internal static bool NeedsRevocation(WebKeyRecord key) =>
         key.ProviderReference is not null && key.ProviderReference != key.DesiredReference;
 
-    internal bool NeedsKey(BookingRecord booking) => booking.Status == BookingStatus.Completed &&
+    /// <summary>The key is made when the reservation is approved, so a manager can preview it, and mailed when it is completed.</summary>
+    internal bool NeedsKey(BookingRecord booking) => BookingTransitions.Holds(booking.Status) &&
         WebKeyAccess.Doors(booking.Building).Count > 0 && HasTimeLeft(booking);
 
     internal BookingRecord PrepareChange(BookingRecord before, BookingRecord after)
     {
-        if (Enabled && NeedsKey(after) && (before.Status != BookingStatus.Completed || before.WebKey?.DesiredReference is not null && WebKeyAccess.Changed(before, after))) {
+        var hadKey = before.WebKey?.DesiredReference is not null;
+        var moved = before.Status != after.Status;
+        if (Enabled && NeedsKey(after) && (moved && !hadKey || hadKey && WebKeyAccess.Changed(before, after))) {
             return Schedule(after);
+        }
+
+        // The key was made when the reservation was approved: completing it is what sends the link.
+        if (Enabled && NeedsKey(after) && moved && after.Status == BookingStatus.Completed && after.WebKey is { DesiredReference: not null } existing) {
+            return after with { WebKey = existing with { EmailStatus = "pending" } };
         }
 
         // With WebKeys off nothing can revoke the old key, but it must not stay usable for access that changed.
@@ -82,6 +91,7 @@ internal sealed class WebKeyWorkflow(
             ProviderShareId = booking.WebKey?.ProviderShareId,
             ProviderUserId = booking.WebKey?.ProviderUserId,
             Periods = WebKeyAccess.Periods(booking).Where(period => period.End > clock.GetUtcNow()).ToArray(),
+            EmailStatus = booking.Status == BookingStatus.Completed ? "pending" : "none",
         },
     };
 
@@ -100,12 +110,16 @@ internal sealed class WebKeyWorkflow(
     }
 
     /// <summary>
-    /// Only what the change just scheduled, which is a key that differs from <paramref name="before"/>. Abandoned work waits for a
-    /// manager, so an edit of something else does not try it again.
+    /// Only what the change just scheduled, which is a key that differs from <paramref name="before"/>: new work, a failed key that is
+    /// completed (which is tried again before it is mailed), or a mail that completing made due. Abandoned work waits for a
+    /// manager, so an edit of something else does not try it again. Completing the reservation is always a request for the
+    /// key and its mail, so when <paramref name="movedTo"/> is completed pending or failed work is processed even when the key looks the
+    /// same as before (a failed or unsent key that was left there when a completion was undone).
     /// </summary>
-    internal async Task<StoredBooking> TryProcessAsync(StoredBooking stored, WebKeyRecord? before)
+    internal async Task<StoredBooking> TryProcessAsync(StoredBooking stored, WebKeyRecord? before, BookingStatus? movedTo = null)
     {
-        if (stored.Booking.WebKey == before || stored.Booking.WebKey is not { Status: "pending" or "revoking" } || IsClaimed(stored.Booking)) {
+        if (movedTo != BookingStatus.Completed && stored.Booking.WebKey == before || stored.Booking.WebKey is not { } key ||
+            key is not { Status: "pending" or "revoking" or "failed" } && key.EmailStatus != "pending" || IsClaimed(stored.Booking)) {
             return stored;
         }
 
@@ -141,7 +155,8 @@ internal sealed class WebKeyWorkflow(
             key = stored.Booking.WebKey!;
         }
 
-        return !IsClaimed(stored.Booking) && key.Status == "ready" && key.EmailStatus is ("pending" or "sending")
+        // The key can be previewed while the reservation is approved, but only a completed reservation sends it.
+        return !IsClaimed(stored.Booking) && stored.Booking.Status == BookingStatus.Completed && key.Status == "ready" && key.EmailStatus is ("pending" or "sending")
             ? await SendAsync(stored, key)
             : stored;
     }

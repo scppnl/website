@@ -113,11 +113,6 @@ internal sealed class ManagementApi : IAsyncDisposable
             WebKey = webKey,
         };
         var fields = JsonNode.Parse(await BookingDocumentWriter.ToContent(booking).ReadAsStringAsync())!["fields"]!.AsObject();
-        if (webKey is not null) {
-            // A new reservation is written without a key, so a stored key is added to the document as the API stores it.
-            fields["webKey"] = new JsonObject { ["stringValue"] = JsonSerializer.Serialize(webKey, Serialization.BookingJsonContext.Default.WebKeyRecord) };
-        }
-
         Firestore.Seed(BookingCollections.Bookings, id, fields);
         if (status is BookingStatus.Approved or BookingStatus.Completed) {
             foreach (var slot in BookingSlotRecord.For(booking)) {
