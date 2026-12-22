@@ -64,7 +64,8 @@ internal static class AccessRequestEmails
         ToBoard(request, settings, $"Actie nodig: sloten niet ingesteld voor {Who(request)}",
             $"De aanvraag van {Who(request)} ({request.Requester.Email}) is automatisch goedgekeurd volgens het toegangsbeleid, " +
             "maar de toegang in Bold is nog niet ingesteld. De aanvrager heeft nog geen bericht gekregen.",
-            $"Probeer de sloten opnieuw in te stellen op {settings.RequestUrl(request.Id).AbsoluteUri}");
+            $"Probeer de sloten opnieuw in te stellen op {settings.RequestUrl(request.Id).AbsoluteUri}{Environment.NewLine}" +
+            "Dat mailt niemand: laat het de aanvrager daarna zelf weten, of keur de aanvraag opnieuw goed met e-mail.");
 
     private static GmailMessage ToBoard(
         AccessRequestRecord request, AccessEmailSettings settings, string subject, string introduction, string action)

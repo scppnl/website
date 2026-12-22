@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Access policy (Toegangsbeleid) per request category: `GET /access/policies` and `PUT /access/policies/{category}` for managers, stored in the collection `access-policies`. Every category starts as `review`, so nothing changes until a manager saves a rule.
 - New requests are checked against the policy. A blocked category is `409` `category-blocked`; a request inside every rule of an `auto` category, from a member of one of its security groups and under the month limit, is created as approved and its locks are shared. Anything else is pending as before.
 - `automatic: true` on a decision and its history entry when the policy approved the request.
-- Mails for an automatic approval: to the requester, and to the board at most once per member per hour, or always when the locks could not be set.
+- Mails for an automatic approval: to the requester, and to the board at most once per member per hour, or always when the locks could not be set (saying that the retry mails nobody).
 
 ### Changed
 

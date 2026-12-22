@@ -245,6 +245,7 @@ toegangsbeleid.` where a manager's name would be, once the locks are in place. T
 that the request was approved and needs no action, at most once per member per hour, counted apart
 from the mail about pending requests. When the locks failed, the board is instead always mailed that
 they need another try on the request page (`PUT .../lock-access`), and the requester is not mailed.
+The retry mails nobody either: the board tells the requester, or approves again with `notify`.
 When a manager decides while the locks are being shared, neither mail about the approval is sent.
 
 ### Policy storage

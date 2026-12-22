@@ -102,6 +102,7 @@ public sealed class AutomaticApprovalTests
         Assert.HasCount(2, board, "every failure is told, also within the hour");
         Assert.AreEqual("Actie nodig: sloten niet ingesteld voor Mila Koster", board[0].Subject);
         Assert.Contains($"{AccessTestHost.ManageUrl}/{first.GetProperty("id").GetString()}", board[0].Body);
+        Assert.Contains("Dat mailt niemand: laat het de aanvrager daarna zelf weten, of keur de aanvraag opnieuw goed met e-mail.", board[0].Body);
     }
 
     [TestMethod]
