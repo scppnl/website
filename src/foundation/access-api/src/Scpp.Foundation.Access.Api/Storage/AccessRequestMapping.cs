@@ -6,6 +6,25 @@ internal static class AccessRequestMapping
 {
     internal static AccessRequestDto ToDto(this StoredAccessRequest stored) => stored.WithReservations(ReservationWarning.None);
 
+    /// <summary>For the member who submitted: not who decided, why, or what happened before.</summary>
+    internal static SubmittedAccessRequestDto ToSubmittedDto(this StoredAccessRequest stored) => new()
+    {
+        Id = stored.Request.Id,
+        Requester = stored.Request.Requester.ToDto(),
+        Locks = stored.Request.Locks,
+        Start = stored.Request.Start,
+        End = stored.Request.End,
+        Reason = stored.Request.Reason,
+        Category = stored.Request.Category,
+        Status = stored.Request.Status,
+        Decision = stored.Request.Decision is { } decision
+            ? new() { Outcome = decision.Outcome, At = decision.At, Notified = decision.Notified, Automatic = decision.Automatic }
+            : null,
+        SubmittedAt = stored.Request.SubmittedAt,
+        LockAccess = stored.Request.LockAccess?.ToDto(),
+        Revision = stored.UpdateTime,
+    };
+
     internal static AccessRequestDto WithReservations(this StoredAccessRequest stored, ReservationWarning warning) =>
         stored.Request.WithRevision(stored.UpdateTime, warning);
 

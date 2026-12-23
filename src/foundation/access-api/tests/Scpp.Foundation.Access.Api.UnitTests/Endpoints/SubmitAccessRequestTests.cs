@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Scpp.Foundation.Access.Api.UnitTests.Testing;
+using Scpp.Foundation.Access.Contracts;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Endpoints;
 
@@ -35,10 +36,11 @@ public sealed class SubmitAccessRequestTests
         var submittedAt = DateTimeOffset.Parse(root.GetProperty("submittedAt").GetString()!);
         Assert.IsTrue(submittedAt >= before && submittedAt <= DateTimeOffset.UtcNow.AddSeconds(1));
         Assert.EndsWith("Z", root.GetProperty("submittedAt").GetString()!);
-        var history = root.GetProperty("history").EnumerateArray().Single();
-        Assert.AreEqual("submitted", history.GetProperty("event").GetString());
-        Assert.AreEqual(root.GetProperty("submittedAt").GetString(), history.GetProperty("at").GetString());
-        Assert.IsFalse(history.GetProperty("revised").GetBoolean());
+        Assert.IsFalse(root.TryGetProperty("history", out _), "the history is for managers");
+        var history = host.Cloud.Stored(id)!.History.Single();
+        Assert.AreEqual(AccessHistoryEvent.Submitted, history.Event);
+        Assert.AreEqual(submittedAt, history.At);
+        Assert.IsFalse(history.Revised);
     }
 
     [TestMethod]

@@ -25,4 +25,7 @@ internal static class PolicyReasonCodes
 
     /// <summary>Not a rule of the policy: it was changed while the request was being stored.</summary>
     internal const string PolicyChanged = "policy-changed";
+
+    /// <summary>Not a rule of the policy: there is no access left to grant when the request is stored.</summary>
+    internal const string PeriodEnded = "period-ended";
 }

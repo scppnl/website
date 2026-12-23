@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Scpp.Foundation.Access.Api.UnitTests.Testing;
 using Scpp.Foundation.Access.Contracts;
+using Serilog.Events;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Endpoints;
 
@@ -13,6 +14,14 @@ public sealed class AutomaticApprovalTests
     {
         using var response = await PolicyScenario.SubmitAsync(host);
         Assert.AreEqual(HttpStatusCode.Created, response.StatusCode);
+        return await ApiBody.DataAsync(response);
+    }
+
+    /// <summary>The request as a manager reads it, with what the member who submitted it is not told.</summary>
+    private static async Task<JsonElement> ReadAsync(AccessTestHost host, string id)
+    {
+        using var response = await host.SendWithTokenAsync(HttpMethod.Get, $"/access/requests/{id}", TestTokens.Karin());
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
         return await ApiBody.DataAsync(response);
     }
 
@@ -30,11 +39,16 @@ public sealed class AutomaticApprovalTests
         var decision = created.GetProperty("decision");
         Assert.IsTrue(decision.GetProperty("automatic").GetBoolean());
         Assert.AreEqual("approved", decision.GetProperty("outcome").GetString());
-        Assert.AreEqual("", decision.GetProperty("comment").GetString());
-        Assert.AreEqual(AccessTestHost.From, decision.GetProperty("by").GetProperty("email").GetString());
-        Assert.AreEqual("Toegangsbeleid", decision.GetProperty("by").GetProperty("name").GetString());
         Assert.IsTrue(decision.GetProperty("notified").GetBoolean());
-        var history = created.GetProperty("history").EnumerateArray().ToArray();
+        Assert.IsFalse(decision.TryGetProperty("by", out _), "the member is not told who decided");
+        Assert.IsFalse(decision.TryGetProperty("comment", out _));
+        Assert.IsFalse(created.TryGetProperty("history", out _));
+        var managed = await ReadAsync(host, id);
+        var recorded = managed.GetProperty("decision");
+        Assert.AreEqual("", recorded.GetProperty("comment").GetString());
+        Assert.AreEqual(AccessTestHost.From, recorded.GetProperty("by").GetProperty("email").GetString());
+        Assert.AreEqual("Toegangsbeleid", recorded.GetProperty("by").GetProperty("name").GetString());
+        var history = managed.GetProperty("history").EnumerateArray().ToArray();
         Assert.HasCount(2, history);
         Assert.IsFalse(history[0].TryGetProperty("automatic", out _), "left out when not automatic");
         Assert.AreEqual("approved", history[1].GetProperty("event").GetString());
@@ -155,8 +169,68 @@ public sealed class AutomaticApprovalTests
 
         Assert.IsTrue(decided);
         Assert.AreEqual("rejected", created.GetProperty("status").GetString());
+        var raw = created.GetRawText();
+        foreach (var managers in new[] { "karin@scpp.nl", "Karin", "Toch niet" }) {
+            Assert.DoesNotContain(managers, raw);
+        }
+
+        Assert.IsFalse(created.TryGetProperty("history", out _));
+        var decision = created.GetProperty("decision");
+        Assert.AreEqual("rejected", decision.GetProperty("outcome").GetString());
+        Assert.IsFalse(decision.GetProperty("notified").GetBoolean());
+        Assert.IsFalse(decision.TryGetProperty("automatic", out _));
+        var shared = created.GetProperty("lockAccess").GetProperty("locks").EnumerateArray().Single();
+        Assert.AreEqual("removed", shared.GetProperty("state").GetString());
+        Assert.AreEqual("Toch niet", (await ReadAsync(host, created.GetProperty("id").GetString()!)).GetProperty("decision").GetProperty("comment").GetString());
         Assert.IsEmpty(host.Gmail.Mail);
         Assert.IsEmpty(host.Bold.Shares);
+    }
+
+    /// <summary>The form accepts a start of a few minutes ago, so a short period can be over by the time it is sent.</summary>
+    [TestMethod]
+    public async Task ARequestWhosePeriodHasEndedIsLeftToTheBoard()
+    {
+        var clock = new FixedAccessClock(PolicyScenario.At(4, 6, 10, 3));
+        await using var host = await PolicyScenario.StartAsync(configure: builder => builder.Services.AddSingleton<TimeProvider>(clock));
+
+        var status = await PolicyScenario.StatusOfAsync(host, PolicyScenario.Json(PolicyScenario.At(4, 6, 10), TimeSpan.FromMinutes(2)));
+
+        Assert.AreEqual("pending", status);
+        Assert.IsEmpty(host.Bold.Shares);
+        var mail = host.Gmail.Mail.Single();
+        Assert.Contains(AccessTestHost.BoardTo, mail.To);
+        Assert.AreEqual("Nieuwe toegangsaanvraag van Mila Koster", mail.Subject);
+        Assert.Contains("period-ended", host.LogText());
+    }
+
+    [TestMethod]
+    public async Task APeriodThatEndsBeforeTheLocksAreSharedIsMailedToNobody()
+    {
+        var clock = new FixedAccessClock(PolicyScenario.At(4, 6, 10, 1));
+        await using var host = await PolicyScenario.StartAsync(configure: builder => builder.Services.AddSingleton<TimeProvider>(clock));
+        // The commit comes after the decision to approve and before the shares.
+        host.Cloud.BeforeCommitAsync = () => {
+            clock.Now = PolicyScenario.At(4, 6, 10, 3);
+            return Task.CompletedTask;
+        };
+
+        using var response = await PolicyScenario.SubmitAsync(host, PolicyScenario.Json(PolicyScenario.At(4, 6, 10), TimeSpan.FromMinutes(2)));
+
+        Assert.AreEqual(HttpStatusCode.Created, response.StatusCode);
+        var created = await ApiBody.DataAsync(response);
+        var id = created.GetProperty("id").GetString()!;
+        Assert.AreEqual("approved", created.GetProperty("status").GetString(), "it was approved while the period still ran");
+        Assert.IsFalse(created.GetProperty("decision").GetProperty("notified").GetBoolean());
+        Assert.AreEqual("removed", created.GetProperty("lockAccess").GetProperty("locks").EnumerateArray().Single().GetProperty("state").GetString());
+        Assert.IsEmpty(host.Gmail.Mail);
+        Assert.IsEmpty(host.Bold.Shares);
+        var line = host.Sink.Events.Single(logged => logged.MessageTemplate.Text.Contains("its period ended"));
+        Assert.AreEqual(LogEventLevel.Information, line.Level);
+        Assert.Contains(id, line.RenderMessage());
+        var logs = host.LogText();
+        foreach (var personal in new[] { PolicyScenario.Requester, "Mila", AccessTestHost.Reason }) {
+            Assert.DoesNotContain(personal, logs);
+        }
     }
 
     [TestMethod]

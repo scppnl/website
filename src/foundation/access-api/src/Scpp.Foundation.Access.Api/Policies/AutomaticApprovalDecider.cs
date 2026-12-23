@@ -29,7 +29,13 @@ internal sealed class AutomaticApprovalDecider(
             return LeftToTheBoard(pending, PolicyReasonCodes.MonthLimit);
         }
 
-        var decided = AccessRequestDecisions.ApproveAutomatically(pending, new(settings.From, ActorName), clock.GetUtcNow());
+        // A period that just passed is still accepted as a request, but nothing can be shared for it any more.
+        var now = clock.GetUtcNow();
+        if (pending.End <= now) {
+            return LeftToTheBoard(pending, PolicyReasonCodes.PeriodEnded);
+        }
+
+        var decided = AccessRequestDecisions.ApproveAutomatically(pending, new(settings.From, ActorName), now);
         // No locks yet: the user is stored before the first share is made, as for a manager's approval.
         return decided with { LockAccess = new AccessRequestLockAccessRecord { BoldUserId = approval.BoldUserId, Locks = [] } };
     }

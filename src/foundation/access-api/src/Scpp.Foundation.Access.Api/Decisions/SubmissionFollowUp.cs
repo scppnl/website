@@ -43,6 +43,13 @@ internal sealed class SubmissionFollowUp(
             return latest;
         }
 
+        // The period ended while the request was handled: the access is not there to announce, and there is nothing left to retry.
+        if (!sync.GrantsEveryLock) {
+            logger.LogInformation("Access request {AccessRequestId}: its period ended before its locks were shared, so nobody is mailed",
+                approved.Request.Id);
+            return latest;
+        }
+
         // Together, to stay within the time Cloud Run gives a request.
         var requester = notifier.NotifyAsync(latest.Request, CancellationToken.None);
         var board = MailBoardOnceAsync(latest.Request,

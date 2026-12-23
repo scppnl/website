@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Submitting reads the category's policy first, and answers `503` when it cannot.
+- `POST /access/requests` answers a `SubmittedAccessRequestDto`: without the history and the reserved periods, and with a decision that has neither who decided nor the comment.
+- A request whose period has already ended is never approved automatically, and a period that ends while the locks are shared is mailed to nobody.
 - The service account needs the Workspace admin role Groups Reader before an `auto` policy can be saved.
 
 ## [1.1.5] - 2026-12-20

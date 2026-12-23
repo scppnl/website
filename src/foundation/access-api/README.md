@@ -23,7 +23,7 @@ for the contract and the tracing setup. `GET /` is plain text.
 | Method and path | Who | Behaviour |
 | --- | --- | --- |
 | `GET /` | anyone | plain text `Access API` (deployment smoke check) |
-| `POST /access/requests` | any signed-in user | creates a request (`SubmitAccessRequestDto`: `category`, `locks`, `start`, `end`, `reason`), pending or approved by the [access policy](#toegangsbeleid), and mails the board: `201` with `Location` and an `AccessRequestDto`; `400` for an invalid body; `409` `period-reserved` when the period overlaps a time in which the clubhouse is rented and `503` when that could not be checked (nothing is stored, mailed or sent to Bold), see [Reservations](#reservations); `409` `bold-user-not-found` when Bold has no user with the requester's e-mail address (nothing is stored or mailed), see [Bold](#bold-smart-locks); `409` `category-blocked` when the policy blocks the category; `503` when the policy could not be read or the request could not be stored |
+| `POST /access/requests` | any signed-in user | creates a request (`SubmitAccessRequestDto`: `category`, `locks`, `start`, `end`, `reason`), pending or approved by the [access policy](#toegangsbeleid), and mails the board: `201` with `Location` and a `SubmittedAccessRequestDto`; `400` for an invalid body; `409` `period-reserved` when the period overlaps a time in which the clubhouse is rented and `503` when that could not be checked (nothing is stored, mailed or sent to Bold), see [Reservations](#reservations); `409` `bold-user-not-found` when Bold has no user with the requester's e-mail address (nothing is stored or mailed), see [Bold](#bold-smart-locks); `409` `category-blocked` when the policy blocks the category; `503` when the policy could not be read or the request could not be stored |
 | `GET /access/blocked-periods?from=&to=` | any signed-in user | the times in which the clubhouse is rented and no access can be requested (`BlockedPeriodsDto`: `periods`, each with `start` and `end` as UTC instants), the ones that start first first, for the days `from` to `to` (`yyyy-MM-dd`, days in Amsterdam, both included); `400` keyed `from` and `to` for a date that is missing or not valid, for `to` before `from`, for more than 731 days from `from` to `to` or for a date before 2000-01-01 or after 2999-12-31; `503` when they could not be read, see [Reservations](#reservations) |
 | `GET /access/requests?status=` | managers | the requests, optionally filtered by `pending`, `approved` or `rejected`, soonest `start` first; `400` for another status; `503` |
 | `GET /access/requests/{id}` | managers | one request; `404` when unknown; `503` |
@@ -67,7 +67,10 @@ still open must reload it before submitting.
 
 The API sets `status`, `submittedAt` and a `history` with a `submitted` entry, and answers `201`
 with `Location: /access/requests/{id}`. The status is `pending`, or `approved` when the
-[access policy](#toegangsbeleid) approved it. A pending one looks like this:
+[access policy](#toegangsbeleid) approved it. The answer is a `SubmittedAccessRequestDto`: what the
+member may know, so without the history, without the reserved periods and without who decided or
+what they wrote. A manager can decide while the locks of an automatic approval are being shared, so
+the status can be `rejected` too. A pending one looks like this:
 
 ```json
 { "id": "BBVjr4TU7Jtyj5c47tWd",
@@ -77,11 +80,13 @@ with `Location: /access/requests/{id}`. The status is `pending`, or `approved` w
   "start": "2026-12-28T16:00:00Z", "end": "2026-12-28T22:00:00Z",
   "reason": "Winterkamp welpen: opbouw.", "status": "pending",
   "submittedAt": "2026-12-03T18:10:00Z",
-  "history": [{ "event": "submitted", "at": "2026-12-03T18:10:00Z", "revised": false }] }
+  "revision": "2026-12-03T18:10:00.000001Z" }
 ```
 
-`name` is `null` when the session has none. `decision` (`outcome`, `by`, `at`, `comment`,
-`notified`) is left out while the request is pending and holds the latest decision otherwise.
+`name` is `null` when the session has none. `decision` is left out while the request is pending and
+holds the latest decision otherwise: `outcome`, `at`, `notified` and, only when the policy approved
+it, `automatic`. The managers' routes answer an `AccessRequestDto`, whose `decision` also has `by`
+and `comment`, and which has the `history`.
 `revision` is the version of the request the answer shows (Firestore's `updateTime`): opaque, to be
 compared and sent back, never parsed. Every answer that carries a request carries its current `revision`.
 
@@ -222,7 +227,8 @@ checked, so a category can be blocked while Google is down.
 Only `block` refuses. Everything else that stops an automatic approval gives a normal pending
 request: an unfinished rule, a request outside the rules, somebody outside the groups, Google
 failing or not answering within 5 seconds (one warning in the log), Bold not giving exactly one
-user, or a policy saved while the request was being checked. The log holds the category, the mode
+user, a policy saved while the request was being checked, or a period that has ended by the time the
+request is stored (the form accepts a start of a few minutes ago). The log holds the category, the mode
 and reason codes, never groups, addresses or names. Only a policy that cannot be read at all is a
 `503`, with nothing stored.
 
@@ -236,12 +242,15 @@ over the limit is stored as pending in that same commit.
 
 The request is created as approved, with the Bold user. Its `decision` and history entry carry
 `automatic: true`, an empty comment and as `by` the fixed actor `Toegangsbeleid` with the sender's
-address; `automatic` is left out everywhere else. Then the locks are shared and the answer holds the
+address; `automatic` is left out everywhere else. The member who submitted is told neither `by` nor
+the comment. Then the locks are shared and the answer holds the
 request as it is by then, so `lockAccess` shows `granted` or `failed`. A failed share is still
 `201`. A manager can revise or withdraw the decision like any other.
 
 The requester gets the usual approval mail, with `Automatisch goedgekeurd volgens het
-toegangsbeleid.` where a manager's name would be, once the locks are in place. The board is told
+toegangsbeleid.` where a manager's name would be, once every lock is shared. When the period ends
+while that is being done, there is no access to announce and nothing to try again: nobody is mailed,
+and the log says so. The board is told
 that the request was approved and needs no action, at most once per member per hour, counted apart
 from the mail about pending requests. When the locks failed, the board is instead always mailed that
 they need another try on the request page (`PUT .../lock-access`), and the requester is not mailed.

@@ -19,7 +19,7 @@ internal sealed class AccessRequestsEndpoint(
     TimeProvider clock, ILogger<AccessRequestsEndpoint> logger)
 {
     /// <summary>The requester is the signed-in user, never the body, and is the only address ever looked up in Bold (read-only). Bold being unreachable does not stop the request: the check at approval still applies.</summary>
-    internal async Task<Results<ApiResult<AccessRequestDto>, ApiErrorResult>> PostAsync(
+    internal async Task<Results<ApiResult<SubmittedAccessRequestDto>, ApiErrorResult>> PostAsync(
         SubmitAccessRequestDto request, ClaimsPrincipal user, CancellationToken cancellationToken)
     {
         if (user.ToPerson() is not { } requester || user.FindFirstValue(JwtRegisteredClaimNames.Sub) is not { Length: > 0 } memberId) {
@@ -38,7 +38,7 @@ internal sealed class AccessRequestsEndpoint(
 
         logger.LogInformation("Access request {AccessRequestId} submitted for {LockCount} locks", created.Request.Id, created.Request.Locks.Count);
         var latest = await followUp.CompleteAsync(created, memberId);
-        return ApiResults.Created($"/access/requests/{created.Request.Id}", latest.ToDto(), AccessJsonContext.Default.ApiResponseAccessRequestDto);
+        return ApiResults.Created($"/access/requests/{created.Request.Id}", latest.ToSubmittedDto(), AccessJsonContext.Default.ApiResponseSubmittedAccessRequestDto);
     }
 
     /// <summary>The stored request, or why there is none.</summary>
