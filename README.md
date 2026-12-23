@@ -444,7 +444,7 @@ curl -i http://localhost:5080/bookings \
 The API validates required name/email, email format, building (`groot`, `klein`,
 `beide`, `terrein`), group type (`family`, `school`, `business`, `other`), date
 (today or later in Europe/Amsterdam), distinct nonempty dayparts (`ochtend`,
-`middag`, `avond`), and an integer guest count from 1 to 45. Organisation, phone,
+`middag`, `avond`), and an integer guest count from 1 to 65. Organisation, phone,
 and remarks are optional. Invalid requests return HTTP 400 without logging a
 booking payload. Rule validation returns a problem response with camel-case field
 keys under `errors`; malformed JSON and incompatible JSON types also return 400.

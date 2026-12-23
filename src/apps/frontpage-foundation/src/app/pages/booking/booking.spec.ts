@@ -328,11 +328,11 @@ describe('Booking', () => {
   it('rejects more guests than the clubhouse holds', async () => {
     const { element, fillValidForm, setValue, submitForm } = await setup();
     fillValidForm();
-    setValue('guests', '46');
+    setValue('guests', '66');
     await submitForm();
 
     expect(element.textContent).toContain(
-      'Er kunnen maximaal 45 personen tegelijk op het terrein.',
+      'Er kunnen maximaal 65 personen tegelijk op het terrein.',
     );
     expect(submit).not.toHaveBeenCalled();
   });

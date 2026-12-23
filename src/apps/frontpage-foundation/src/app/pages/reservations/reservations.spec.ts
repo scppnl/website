@@ -847,7 +847,7 @@ describe('foundation /beheer/reserveringen page', () => {
 
       await type('#res-name', '  ');
       await type('#res-email', 'geen-adres');
-      await type('#res-guests', '46');
+      await type('#res-guests', '66');
       await tick('.dayparts label:nth-child(1) input', false);
       await tick('.dayparts label:nth-child(2) input', false);
       await submit();
@@ -856,7 +856,7 @@ describe('foundation /beheer/reserveringen page', () => {
       const form = text($('app-reservation-form'));
       expect(form).toContain('Vul een naam in.');
       expect(form).toContain('Vul een geldig e-mailadres in.');
-      expect(form).toContain('Vul een aantal tussen 1 en 45 in.');
+      expect(form).toContain('Vul een aantal tussen 1 en 65 in.');
       expect(form).toContain('Kies minstens één dagdeel.');
       expect(form).toContain('Controleer de gegevens.');
       expect($('#res-name')!.getAttribute('aria-invalid')).toBe('true');

@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.19] - 2026-12-23
+
+### Changed
+
+- The maximum group size is 65 people instead of 45, in the texts, the booking form and the form managers use to edit a
+  reservation. All of them now take the number from one place. Groups over 45 need booking API 1.3.12 or later.
+
 ## [1.2.18] - 2026-12-23
 
 ### Added
