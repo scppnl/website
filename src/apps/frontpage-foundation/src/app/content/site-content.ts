@@ -1,5 +1,3 @@
-/** Everything marked "TODO: verify" is placeholder data and has to be replaced with the real numbers, rates and rules before the site goes live. */
-
 import type { LockId } from '../lock-access/lock-access-request';
 import type { IconName } from '../shared/icon/icon';
 
@@ -93,7 +91,6 @@ export interface RentalOption {
   readonly photo: PhotoSlot;
 }
 
-// TODO: verify
 export const rentalOptions = [
   {
     id: 'groot',
@@ -147,7 +144,6 @@ export interface Daypart {
   readonly to: string;
 }
 
-// TODO: verify
 export const dayparts = [
   { id: 'ochtend', label: 'Ochtend', from: '08:00', to: '12:00' },
   { id: 'middag', label: 'Middag', from: '12:00', to: '17:00' },
@@ -602,7 +598,6 @@ export const bookingPage = {
       title: 'Bevestiging',
       text: 'Wij controleren de datum en sturen u de overeenkomst.',
     },
-    // TODO: verify when the rent is due. Assumed: after signing.
     signed: { title: 'Na ondertekening', rentLabel: 'Huur', rentPending: 'U betaalt de huur' },
     cancelPrefix: 'Kosteloos annuleren tot en met',
   },
