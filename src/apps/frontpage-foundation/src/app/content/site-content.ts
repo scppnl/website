@@ -529,16 +529,17 @@ export const ratesPage = {
     {
       question: 'Hoe krijgen we de sleutel?',
       answer: {
-        long: 'U krijgt een digitale sleutel. Zodra wij uw betaling en de ondertekende overeenkomst hebben ontvangen, mailen we u een link. Daarmee opent u tijdens uw huurperiode de voordeur van het gebouw dat u huurt.',
+        long: 'U krijgt een digitale sleutel. Zodra wij uw betaling en de ondertekende overeenkomst hebben ontvangen, mailen we u een link. Daarmee opent u tijdens uw huurperiode de voordeur van het gebouw dat u huurt. Huurt u beide gebouwen? Dan opent u met dezelfde link beide voordeuren.',
         short:
-          'Na uw betaling en de ondertekende overeenkomst mailen we u een link waarmee u tijdens uw huurperiode de voordeur opent.',
+          'Na uw betaling en de ondertekende overeenkomst mailen we u een link waarmee u tijdens uw huurperiode de voordeur opent. Huurt u beide gebouwen? Dan opent dezelfde link beide voordeuren.',
       },
     },
     {
       question: 'Is er een beheerder aanwezig?',
       answer: {
-        long: 'De staat van de gebouwen wordt voor en na afloop met u doorgenomen. Tijdens uw huurperiode bent u telefonisch of per e-mail bereikbaar voor vragen.',
-        short: 'De staat van de gebouwen wordt voor en na afloop met u doorgenomen.',
+        long: 'Voor en na afloop wel: dan wordt de staat van de gebouwen met u doorgenomen. Tijdens uw huurperiode kunt u de beheerder telefonisch of per e-mail bereiken.',
+        short:
+          'Voor en na afloop wel. Tijdens uw huurperiode kunt u de beheerder telefonisch of per e-mail bereiken.',
       },
     },
     {

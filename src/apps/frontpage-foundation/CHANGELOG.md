@@ -10,11 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - The FAQ on Tarieven & info answers "Hoe krijgen we de sleutel?": the renter gets a digital key by email once the payment
-  and the signed agreement are in.
+  and the signed agreement are in, and one link opens both front doors for a rental of both buildings.
 
 ### Changed
 
-- The FAQ answer about the manager no longer mentions handing over a key.
+- The FAQ answer about the manager says that the manager is there before and after the rental and can be reached by phone or
+  email during it. It no longer mentions handing over a key, nor says that the renter is the one who can be reached.
 
 ### Removed
 
