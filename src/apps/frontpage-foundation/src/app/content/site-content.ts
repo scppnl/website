@@ -78,7 +78,6 @@ export const navItems: readonly NavItem[] = [
   { path: '/contact', label: 'Contact' },
 ];
 
-// TODO: verify
 export const building = {
   capacity: 65,
   earliestStart: '08:00',
