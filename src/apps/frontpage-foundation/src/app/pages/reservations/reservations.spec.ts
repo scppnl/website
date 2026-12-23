@@ -800,7 +800,7 @@ describe('foundation /beheer/reserveringen page', () => {
       await render();
       await startEdit();
 
-      await type('#res-guests', '12');
+      await type('#res-guests', '65');
       await type('#res-remarks', 'Alleen de ochtend');
       await tick('.dayparts label:nth-child(2) input', false);
       await submit();
@@ -818,13 +818,13 @@ describe('foundation /beheer/reserveringen page', () => {
             groupType: 'school',
             date: '2027-03-13',
             dayparts: ['ochtend'],
-            guests: 12,
+            guests: 65,
             remarks: 'Alleen de ochtend',
           },
         },
       ]);
       expect(toast()).toContain('De gegevens van Anna de Vries zijn gewijzigd.');
-      expect(text($('app-reservation-panel'))).toContain('12 personen');
+      expect(text($('app-reservation-panel'))).toContain('65 personen');
       expect(text($('app-reservation-panel'))).toContain('wijzigde de gegevens');
       expect($('app-reservation-form')).toBeNull();
     });

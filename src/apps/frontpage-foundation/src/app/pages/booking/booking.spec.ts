@@ -556,8 +556,9 @@ describe('Booking', () => {
   });
 
   it('submits a valid request and shows the success message', async () => {
-    const { element, fillValidForm, submitForm } = await setup();
+    const { element, fillValidForm, setValue, submitForm } = await setup();
     fillValidForm();
+    setValue('guests', '65');
     await submitForm();
 
     expect(submit).toHaveBeenCalledOnce();
@@ -567,7 +568,7 @@ describe('Booking', () => {
       groupType: 'business',
       date: RENTAL_DATE,
       dayparts: ['ochtend', 'middag'],
-      guests: 20,
+      guests: 65,
     });
     expect(submit.mock.calls[0][0]).not.toHaveProperty('startTime');
     expect(submit.mock.calls[0][0].submissionId).toMatch(UUID);
