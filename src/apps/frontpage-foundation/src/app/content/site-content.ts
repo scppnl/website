@@ -78,9 +78,8 @@ export const navItems: readonly NavItem[] = [
   { path: '/contact', label: 'Contact' },
 ];
 
-// TODO: verify
 export const building = {
-  capacity: 45,
+  capacity: 65,
   earliestStart: '08:00',
   latestEnd: '22:00',
 } as const;
@@ -117,7 +116,7 @@ export const rentalOptions = [
     label: 'Beide gebouwen',
     shortLabel: 'Beide',
     amount: 150,
-    description: 'Het hele clubhuis, voor groepen tot 45 personen.',
+    description: `Het hele clubhuis, voor groepen tot ${building.capacity} personen.`,
     photo: {
       src: 'images/terrein-gebouwen',
       alt: 'De twee gebouwen van het clubhuis tussen de herfstbomen',
@@ -1043,7 +1042,7 @@ export const reservationsPage = {
     saving: 'Opslaan…',
     cancel: 'Annuleren',
     problems: 'Controleer de gegevens.',
-    maxGuests: 45,
+    maxGuests: building.capacity,
     errors: {
       name: 'Vul een naam in.',
       email: 'Vul een geldig e-mailadres in.',
@@ -1054,7 +1053,7 @@ export const reservationsPage = {
       dayparts: 'Kies minstens één dagdeel.',
       daypartsGap:
         'Kies dagdelen die op elkaar aansluiten: ochtend en avond zonder middag kan niet.',
-      guests: 'Vul een aantal tussen 1 en 45 in.',
+      guests: `Vul een aantal tussen 1 en ${building.capacity} in.`,
     },
   },
   errors: {

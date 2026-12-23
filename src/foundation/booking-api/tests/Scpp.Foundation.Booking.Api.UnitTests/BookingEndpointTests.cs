@@ -150,12 +150,12 @@ public sealed class BookingEndpointTests
     [TestMethod]
     [DataRow(0)]
     [DataRow(-1)]
-    [DataRow(46)]
+    [DataRow(66)]
     public void GuestsOutsideCapacityAreRejected(int guests) => AssertInvalid(Request(guests: guests), "guests");
 
     [TestMethod]
     [DataRow(1)]
-    [DataRow(45)]
+    [DataRow(65)]
     public void GuestBoundariesAndOptionalContactFieldsAreAccepted(int guests)
     {
         var request = new BookingRequestDto

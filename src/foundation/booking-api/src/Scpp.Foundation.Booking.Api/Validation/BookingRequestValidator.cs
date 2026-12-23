@@ -92,8 +92,8 @@ internal sealed partial class BookingRequestValidator(TimeProvider clock)
             errors["dayparts"] = [daypartsError];
         }
 
-        if (details.Guests is < 1 or > 45) {
-            errors["guests"] = ["Guests must be between 1 and 45."];
+        if (details.Guests is < 1 or > 65) {
+            errors["guests"] = ["Guests must be between 1 and 65."];
         }
     }
 
