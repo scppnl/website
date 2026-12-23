@@ -527,17 +527,19 @@ export const ratesPage = {
       },
     },
     {
-      question: 'Is er een beheerder aanwezig?',
+      question: 'Hoe krijgen we de sleutel?',
       answer: {
-        long: 'De sleutel en de staat van de gebouwen worden voor en na afloop met u doorgenomen. Tijdens uw huurperiode bent u telefonisch of per e-mail bereikbaar voor vragen.',
-        short: 'De sleutel en de staat van de gebouwen worden voor en na afloop met u doorgenomen.',
+        long: 'U krijgt een digitale sleutel. Zodra wij uw betaling en de ondertekende overeenkomst hebben ontvangen, mailen we u een link. Daarmee opent u tijdens uw huurperiode de voordeur van het gebouw dat u huurt. Huurt u beide gebouwen? Dan opent u met dezelfde link beide voordeuren.',
+        short:
+          'Na uw betaling en de ondertekende overeenkomst mailen we u een link waarmee u tijdens uw huurperiode de voordeur opent. Huurt u beide gebouwen? Dan opent dezelfde link beide voordeuren.',
       },
     },
     {
-      question: 'Mogen wij een eigen kok of cateraar meenemen?',
+      question: 'Is er een beheerder aanwezig?',
       answer: {
-        long: 'Ja, de keukens mogen gebruikt worden door uw eigen kok of cateraar. Houd er rekening mee dat kookgerei en servies niet aanwezig zijn.',
-        short: 'Ja. Kookgerei en servies zijn niet aanwezig.',
+        long: 'Voor en na afloop wel: dan wordt de staat van de gebouwen met u doorgenomen. Tijdens uw huurperiode kunt u de beheerder telefonisch of per e-mail bereiken.',
+        short:
+          'Voor en na afloop wel. Tijdens uw huurperiode kunt u de beheerder telefonisch of per e-mail bereiken.',
       },
     },
     {

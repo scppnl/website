@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.18] - 2026-12-23
+
+### Added
+
+- The FAQ on Tarieven & info answers "Hoe krijgen we de sleutel?": the renter gets a digital key by email once the payment
+  and the signed agreement are in, and one link opens both front doors for a rental of both buildings.
+
+### Changed
+
+- The FAQ answer about the manager says that the manager is there before and after the rental and can be reached by phone or
+  email during it. It no longer mentions handing over a key, nor says that the renter is the one who can be reached.
+
+### Removed
+
+- The FAQ question about bringing a cook or caterer.
+
 ## [1.2.17] - 2026-12-22
 
 ### Added
