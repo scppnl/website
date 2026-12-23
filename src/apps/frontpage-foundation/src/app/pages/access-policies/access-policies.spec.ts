@@ -1,5 +1,6 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { EnvironmentProviders, Provider, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -7,7 +8,10 @@ import { AccessPolicyDto } from '../../access-policies/access-policy-dto';
 import { policyDto, policyDtos, unsaved } from '../../access-policies/access-policy-testing';
 import { apiBody, apiErrorBody } from '../../api/api-response-testing';
 import { routes } from '../../app.routes';
+import { accessTokenInterceptor } from '../../auth/access-token.interceptor';
+import { AccessTokenService } from '../../auth/access-token.service';
 import { AUTH_API_BASE_URL } from '../../auth/auth-api-config';
+import { AuthSessionService } from '../../auth/auth-session.service';
 import {
   bookingManagerSession,
   managerSession,
@@ -37,7 +41,10 @@ async function settle(harness: RouterTestingHarness) {
 describe('Toegangsbeleid in the management area', () => {
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
-  async function open(session = managerSession) {
+  async function open(
+    session = managerSession,
+    providers: (Provider | EnvironmentProviders)[] = [],
+  ) {
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
@@ -46,6 +53,7 @@ describe('Toegangsbeleid in the management area', () => {
         provideSessionStatus('signed-in', session),
         { provide: ACCESS_API_BASE_URL, useValue: 'https://api.example.org' },
         { provide: AUTH_API_BASE_URL, useValue: 'https://auth.example.org' },
+        ...providers,
       ],
     });
     const harness = await RouterTestingHarness.create(policyUrl);
@@ -57,8 +65,11 @@ describe('Toegangsbeleid in the management area', () => {
     };
   }
 
-  async function visit(policies: AccessPolicyDto[] = policyDtos()) {
-    const opened = await open();
+  async function visit(
+    policies: AccessPolicyDto[] = policyDtos(),
+    providers: (Provider | EnvironmentProviders)[] = [],
+  ) {
+    const opened = await open(managerSession, providers);
     opened.http.expectOne(policiesUrl).flush(apiBody(policies));
     await settle(opened.harness);
     const { harness, page, http } = opened;
@@ -673,4 +684,152 @@ describe('Toegangsbeleid in the management area', () => {
     await category(0);
     expect(chosen()).toBe('materiaal@scpp.nl');
   });
+
+  /**
+   * The real interceptor, with a sign-in that another tab can change: `signIn` swaps the session cookie, which the page only
+   * learns about when it checks the session again. A token is cached until it is refused, like the real one.
+   */
+  function otherTab() {
+    let cookie = managerSession;
+    let cached: string | null = null;
+    const shown = signal(managerSession);
+    const providers = [
+      provideHttpClient(withInterceptors([accessTokenInterceptor])),
+      provideHttpClientTesting(),
+      {
+        provide: AuthSessionService,
+        useValue: {
+          available: true,
+          status: signal('signed-in'),
+          session: shown,
+          signedOut: signal(false),
+          load: async () => {
+            shown.set(cookie);
+            return cookie;
+          },
+          ensureLoaded: async () => shown(),
+          current: async () => shown(),
+        },
+      },
+      {
+        provide: AccessTokenService,
+        useValue: {
+          get: async () =>
+            (cached ??= `header.${btoa(JSON.stringify({ email: cookie.email }))}.signature`),
+          invalidate: () => (cached = null),
+        },
+      },
+    ];
+    return {
+      providers,
+      signIn: () => (cookie = { ...managerSession, email: 'piet@scpp.nl', name: 'Piet Peters' }),
+      expireToken: () => (cached = null),
+    };
+  }
+
+  it.each(['the cached token has run out', 'the save is answered with a 401'])(
+    "does not save one manager's change as another when %s",
+    async (moment) => {
+      const tab = otherTab();
+      const { harness, page, button, text, limit, category, one, put, http } = await visit(
+        policyDtos(),
+        tab.providers,
+      );
+      await limit('5');
+      tab.signIn();
+
+      if (moment === 'the cached token has run out') {
+        tab.expireToken();
+        button('Opslaan').click();
+      } else {
+        button('Opslaan').click();
+        await settle(harness);
+        put('kamp').flush(apiErrorBody(401, 'unauthorized'), {
+          status: 401,
+          statusText: 'Unauthorized',
+        });
+      }
+      await settle(harness);
+
+      // Nothing more is sent: only the rules are read, for the manager who is signed in now.
+      http.expectNone(`${policiesUrl}/kamp`);
+      http.expectOne(policiesUrl).flush(apiBody(policyDtos()));
+      await settle(harness);
+      expect(text('.account-changed')).toBe(
+        'Je bent nu ingelogd met een ander account. Je wijzigingen zijn niet opgeslagen en zijn vervallen.',
+      );
+      expect(one('.account-changed').getAttribute('role')).toBe('alert');
+      expect(document.activeElement).toBe(one('.account-changed'));
+      expect(one<HTMLInputElement>('.month-limit input').value).toBe('2');
+      expect(page.querySelector('.unsaved')).toBeNull();
+
+      await category(0);
+      expect(page.querySelector('.account-changed')).toBeNull();
+    },
+  );
+
+  it('forgets the message about another account when the page is left', async () => {
+    const tab = otherTab();
+    const { harness, page, button, limit, http } = await visit(policyDtos(), tab.providers);
+    await limit('5');
+    tab.signIn();
+    tab.expireToken();
+    button('Opslaan').click();
+    await settle(harness);
+    http.expectOne(policiesUrl).flush(apiBody(policyDtos()));
+    await settle(harness);
+    expect(page.querySelector('.account-changed')).toBeTruthy();
+
+    await harness.navigateByUrl('/beheer/toegangsaanvragen');
+    await settle(harness);
+    http
+      .match((request) => request.url.endsWith('/access/requests'))
+      .forEach((call) => call.flush(apiBody([])));
+    await harness.navigateByUrl(policyUrl);
+    await settle(harness);
+    http.expectOne(policiesUrl).flush(apiBody(policyDtos()));
+    await settle(harness);
+
+    expect(harness.routeNativeElement!.querySelector('.policy-card')).toBeTruthy();
+    expect(harness.routeNativeElement!.querySelector('.account-changed')).toBeNull();
+  });
+
+  it.each(['succeeds', 'fails'])(
+    'closes the editor while the stored rule is loaded, and opens it again when that %s',
+    async (ending) => {
+      const { harness, button, click, limit, category, one, put, http } = await visit();
+      await limit('5');
+      await click('Opslaan');
+      put('kamp').flush(apiErrorBody(412, 'precondition-failed'), {
+        status: 412,
+        statusText: 'Precondition Failed',
+      });
+      await settle(harness);
+      const rules = () => one<HTMLFieldSetElement>('fieldset.rules-lock');
+      expect(rules().disabled).toBe(false);
+      expect(rules().getAttribute('aria-label')).toBe('Regels voor Kamp');
+
+      await click('Opgeslagen regel laden');
+      expect(rules().disabled).toBe(true);
+      expect(one<HTMLInputElement>('.month-limit input').matches(':disabled')).toBe(true);
+      expect(button('Laden…').disabled).toBe(true);
+      // Another category stays open.
+      await category(0);
+      expect(rules().disabled).toBe(false);
+      await category(2);
+      expect(rules().disabled).toBe(true);
+
+      const read = http.expectOne(policiesUrl);
+      if (ending === 'succeeds') {
+        read.flush(apiBody(policyDtos({ kamp: { monthlyLimit: 3, revision: 'kamp-r9' } })));
+      } else {
+        read.flush(apiErrorBody(503, 'unavailable'), { status: 503, statusText: 'Unavailable' });
+      }
+      await settle(harness);
+      expect(rules().disabled).toBe(false);
+      await limit('6');
+      expect(one<HTMLInputElement>('.month-limit input').value).toBe('6');
+      expect(one('.category-slot--changed')).toBeTruthy();
+    },
+  );
 });

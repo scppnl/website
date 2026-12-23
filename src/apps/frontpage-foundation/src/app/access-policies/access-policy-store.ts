@@ -1,10 +1,11 @@
-import { computed, effect, inject, Injectable, linkedSignal } from '@angular/core';
+import { computed, effect, inject, Injectable, linkedSignal, signal } from '@angular/core';
 import {
   ConflictError,
   ForbiddenError,
   UnavailableError,
   ValidationError,
 } from '../access-requests/access-request-errors';
+import { AccountChangedError } from '../auth/account-changed-error';
 import { AuthSessionService } from '../auth/auth-session.service';
 import { canManageAccessRequests } from '../auth/permissions';
 import { AccessRequestCategory } from '../lock-access/access-request-category';
@@ -83,6 +84,9 @@ export class AccessPolicyStore {
   private readonly auth = inject(AuthSessionService);
   /** The session that a refresh is under way for. */
   private refreshing: object | null = null;
+  private readonly accountChangedState = signal(false);
+  /** A save was not sent because somebody else had signed in. It outlives the reset that drops the changes. */
+  readonly accountChanged = this.accountChangedState.asReadonly();
 
   /** A session that could not be checked keeps its owner: only signing out, another account or losing the permission end it. */
   private readonly owner = linkedSignal<
@@ -194,9 +198,15 @@ export class AccessPolicyStore {
     }
   }
 
+  dismissAccountChanged(): void {
+    this.accountChangedState.set(false);
+  }
+
   edit(id: AccessRequestCategory, rule: AccessPolicy): void {
+    this.dismissAccountChanged();
     const { saved } = this.state();
-    if (!saved) return;
+    // While the stored rule is read, what it will replace cannot be changed.
+    if (!saved || this.category(id).pending === 'reload') return;
     const current = this.category(id);
     // A refusal of groups is about the groups that were sent.
     const keepsRefusal =
@@ -218,12 +228,14 @@ export class AccessPolicyStore {
   /** Whether there is an outcome to show: not when nothing was sent, or the account changed meanwhile. */
   async save(id: AccessRequestCategory): Promise<boolean> {
     const { saved } = this.state();
-    if (!saved || !this.canSave(id)) return false;
+    const account = this.owner();
+    if (!account || !saved || !this.canSave(id)) return false;
     const sent = this.category(id).draft!;
     const session = this.session();
+    this.dismissAccountChanged();
     this.patch(id, { pending: 'save', failure: null, notice: null });
     try {
-      const stored = await this.service.save(id, sent, saved[id].revision);
+      const stored = await this.service.save(id, sent, saved[id].revision, account);
       if (session !== this.session()) return false;
       const { draft } = this.category(id);
       // What was changed while the save was running stays, on top of the rule that is saved now.
@@ -236,10 +248,23 @@ export class AccessPolicyStore {
       });
     } catch (error) {
       if (session !== this.session()) return false;
+      if (error instanceof AccountChangedError) return this.recheckAccount(id, session);
       const conflict = error instanceof ConflictError;
       this.patch(id, { pending: null, conflict, failure: conflict ? null : toFailure(error) });
     }
     return true;
+  }
+
+  /** The token was somebody else's than the page shows, so nothing was sent: asks whose session this is now. */
+  private async recheckAccount(id: AccessRequestCategory, session: object): Promise<boolean> {
+    await this.auth.load();
+    if (session === this.session()) {
+      this.patch(id, { pending: null, failure: { kind: 'unavailable', traceId: null } });
+      return true;
+    }
+    // The change went with the former account. Signing out needs no words: it leaves this page.
+    this.accountChangedState.set(this.auth.status() === 'signed-in');
+    return false;
   }
 
   /**

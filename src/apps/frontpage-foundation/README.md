@@ -240,7 +240,11 @@ Changes are only held in memory, per category, until **Opslaan** stores them
 requests, and dropped on signing out, on a change of account and on losing the permission.
 A category with a change is marked "Niet opgeslagen". When a colleague saved it first
 (`412`), nothing is saved until the manager loads the stored rule, which drops the change of
-that category only. Groups the API refuses are listed with the reason: they do not exist,
+that category only; the editor of the category is disabled until the answer is there.
+A change is saved as the account that made it or not at all. The save names that account
+(`EXPECTED_ACCOUNT`), and `accessTokenInterceptor` sends it only with a token of that account, also
+when it repeats the request after a `401`. After signing in as somebody else in another tab,
+nothing is sent, the changes are dropped and the page says so. Groups the API refuses are listed with the reason: they do not exist,
 are not security groups, or cannot be read (the access API needs the Groups Reader role,
 see [infra](../../../infra/README.md)). The page takes at most ten groups per category and a
 monthly maximum of 1 to 999; an empty maximum can be saved and leaves the rule incomplete.

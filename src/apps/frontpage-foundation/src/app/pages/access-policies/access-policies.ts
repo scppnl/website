@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
+  afterRenderEffect,
   Component,
   computed,
   DestroyRef,
@@ -156,10 +157,15 @@ export class AccessPolicies {
   private readonly noticeElement = viewChild<ElementRef<HTMLElement>>('noticeElement');
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
   private readonly retryButton = viewChild<ElementRef<HTMLElement>>('retryButton');
+  private readonly accountAlert = viewChild<ElementRef<HTMLElement>>('accountAlert');
   private destroyed = false;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => (this.destroyed = true));
+    inject(DestroyRef).onDestroy(() => {
+      this.destroyed = true;
+      this.store.dismissAccountChanged();
+    });
+    afterRenderEffect(() => this.accountAlert()?.nativeElement.focus());
     // Opening the page again tries a failed load once more, and looks for what colleagues have saved since.
     if (this.store.loadState() === 'failed') void this.store.load();
     else void this.store.refresh();
@@ -181,7 +187,9 @@ export class AccessPolicies {
 
   protected select(id: string): void {
     const category = policyCategories.find((item) => item === id);
-    if (category) this.category.set(category);
+    if (!category) return;
+    this.store.dismissAccountChanged();
+    this.category.set(category);
   }
 
   protected describedBy(id: AccessRequestCategory): string | null {

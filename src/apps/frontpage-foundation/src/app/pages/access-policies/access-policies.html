@@ -3,6 +3,13 @@
   <h1 #heading tabindex="-1">Toegangsbeleid</h1>
 </header>
 
+@if (store.accountChanged()) {
+  <p #accountAlert class="alert alert--error account-changed" role="alert" tabindex="-1">
+    Je bent nu ingelogd met een ander account. Je wijzigingen zijn niet opgeslagen en zijn
+    vervallen.
+  </p>
+}
+
 @if (!authorized()) {
   <p class="alert alert--error" role="alert">Je hebt geen toegang tot het toegangsbeleid.</p>
   <a class="btn btn--outline" routerLink="/beheer">Terug naar beheer</a>
@@ -145,12 +152,19 @@
             </div>
             @for (id of [category()]; track id) {
               <div id="policy-rules" [hidden]="view() !== 'rules'">
-                <app-access-policy-editor
-                  [category]="id"
-                  [policy]="policies[id]"
-                  [groups]="store.groups()"
-                  (policyChange)="edit(id, $event)"
-                />
+                <!-- Closed while the stored rule is read: a change made then would be on a rule that is being replaced. -->
+                <fieldset
+                  class="rules-lock"
+                  [attr.aria-label]="'Regels voor ' + definitions[id].label"
+                  [disabled]="current().pending === 'reload'"
+                >
+                  <app-access-policy-editor
+                    [category]="id"
+                    [policy]="policies[id]"
+                    [groups]="store.groups()"
+                    (policyChange)="edit(id, $event)"
+                  />
+                </fieldset>
               </div>
             }
             <div id="policy-simulation" [hidden]="view() !== 'simulation'">
@@ -175,7 +189,7 @@
                       [disabled]="current().pending !== null"
                       (click)="reload()"
                     >
-                      Opgeslagen regel laden
+                      {{ current().pending === 'reload' ? 'Laden…' : 'Opgeslagen regel laden' }}
                     </button>
                   }
                   @if (current().failure; as failure) {

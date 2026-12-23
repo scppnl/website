@@ -1,6 +1,7 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { throwError } from 'rxjs';
 import {
   ConflictError,
   ForbiddenError,
@@ -9,6 +10,8 @@ import {
   ValidationError,
 } from '../access-requests/access-request-errors';
 import { apiBody, apiErrorBody } from '../api/api-response-testing';
+import { EXPECTED_ACCOUNT } from '../auth/access-token.interceptor';
+import { AccountChangedError } from '../auth/account-changed-error';
 import { ACCESS_API_BASE_URL } from '../lock-access/access-api-config';
 import { SessionExpiredError } from '../lock-access/lock-access-request.service';
 import { examplePolicies, policyDto, policyDtos, unsaved } from './access-policy-testing';
@@ -32,7 +35,7 @@ describe('HttpAccessPolicyService', () => {
     };
   }
 
-  afterEach(() => TestBed.inject(HttpTestingController).verify());
+  afterEach(() => TestBed.inject(HttpTestingController, null, { optional: true })?.verify());
 
   it('reads the rule, revision and last change of every category', async () => {
     const { service, http } = setup();
@@ -74,10 +77,11 @@ describe('HttpAccessPolicyService', () => {
     const { service, http } = setup();
 
     const rule = { ...examplePolicies().kamp, category: 'kamp', revision: 'kamp-r1' };
-    const result = service.save('kamp', rule, 'kamp-r1');
+    const result = service.save('kamp', rule, 'kamp-r1', 'jan@scpp.nl');
     const call = http.expectOne(`${base}/kamp`);
     expect(call.request.method).toBe('PUT');
     expect(call.request.headers.get('If-Match')).toBe('"kamp-r1"');
+    expect(call.request.context.get(EXPECTED_ACCOUNT)).toBe('jan@scpp.nl');
     expect(call.request.body).toEqual(examplePolicies().kamp);
     call.flush(apiBody(policyDto('kamp', { revision: 'kamp-r2' })));
 
@@ -87,7 +91,7 @@ describe('HttpAccessPolicyService', () => {
   it('does not take an answer for another category as the saved rule', async () => {
     const { service, http } = setup();
 
-    const result = service.save('kamp', examplePolicies().kamp, 'kamp-r1');
+    const result = service.save('kamp', examplePolicies().kamp, 'kamp-r1', 'jan@scpp.nl');
     http.expectOne(`${base}/kamp`).flush(apiBody(policyDto('overig')));
 
     await expect(result).rejects.toBeInstanceOf(UnavailableError);
@@ -104,7 +108,7 @@ describe('HttpAccessPolicyService', () => {
   ])('turns a %i into the matching error', async (status, code, type) => {
     const { service, http } = setup();
 
-    const result = service.save('kamp', examplePolicies().kamp, 'kamp-r1');
+    const result = service.save('kamp', examplePolicies().kamp, 'kamp-r1', 'jan@scpp.nl');
     http
       .expectOne(`${base}/kamp`)
       .flush(apiErrorBody(status, code), { status, statusText: 'Error' });
@@ -115,7 +119,7 @@ describe('HttpAccessPolicyService', () => {
   it('keeps the refused groups by the reason for refusing them', async () => {
     const { service, http } = setup();
 
-    const result = service.save('kamp', examplePolicies().kamp, 'kamp-r1');
+    const result = service.save('kamp', examplePolicies().kamp, 'kamp-r1', 'jan@scpp.nl');
     http
       .expectOne(`${base}/kamp`)
       .flush(apiErrorBody(400, 'validation-failed', { 'groups-unknown': ['weg@scpp.nl'] }), {
@@ -124,6 +128,21 @@ describe('HttpAccessPolicyService', () => {
       });
 
     await expect(result).rejects.toMatchObject({ fields: { 'groups-unknown': ['weg@scpp.nl'] } });
+  });
+
+  it('passes on that the request was not sent for another account', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([() => throwError(() => new AccountChangedError())])),
+        HttpAccessPolicyService,
+        { provide: ACCESS_API_BASE_URL, useValue: 'https://api.example.org' },
+      ],
+    });
+    const service = TestBed.inject(HttpAccessPolicyService);
+
+    await expect(
+      service.save('kamp', examplePolicies().kamp, 'kamp-r1', 'jan@scpp.nl'),
+    ).rejects.toBeInstanceOf(AccountChangedError);
   });
 
   it('keeps the trace id of an unavailable API to quote', async () => {

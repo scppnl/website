@@ -283,3 +283,11 @@
     display: none;
   }
 }
+
+// Only there to disable the editor, so it takes no room of its own.
+.rules-lock {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}

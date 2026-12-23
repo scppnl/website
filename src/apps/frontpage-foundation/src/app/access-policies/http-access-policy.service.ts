@@ -1,10 +1,11 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom, Observable } from 'rxjs';
 import { ApiResponse, unwrapApiData } from '../api/api-response';
 import { ifMatch, toAccessError } from '../access-requests/access-api-http';
 import { personName } from '../access-requests/access-request-mapping';
 import { UnavailableError } from '../access-requests/access-request-errors';
+import { EXPECTED_ACCOUNT } from '../auth/access-token.interceptor';
 import { ACCESS_API_BASE_URL } from '../lock-access/access-api-config';
 import { AccessRequestCategory } from '../lock-access/access-request-category';
 import {
@@ -62,12 +63,13 @@ export class HttpAccessPolicyService extends AccessPolicyService {
     category: AccessRequestCategory,
     rule: AccessPolicy,
     revision: string,
+    account: string,
   ): Promise<SavedAccessPolicy> {
     const policy = await this.send(
       this.http.put<ApiResponse<AccessPolicyDto> | AccessPolicyDto>(
         this.url(category),
         ruleFields(rule),
-        { headers: ifMatch(revision) },
+        { headers: ifMatch(revision), context: new HttpContext().set(EXPECTED_ACCOUNT, account) },
       ),
     );
     return toSavedPolicy(policy, category);

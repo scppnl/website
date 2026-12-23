@@ -7,9 +7,14 @@ import { ACCESS_API_BASE_URL } from '../lock-access/access-api-config';
 import {
   accessTokenInterceptor,
   ANONYMOUS_REQUEST,
+  EXPECTED_ACCOUNT,
   MANAGEMENT_REQUEST,
 } from './access-token.interceptor';
 import { AccessTokenService } from './access-token.service';
+import { AccountChangedError } from './account-changed-error';
+
+/** Only the payload matters: the interceptor reads the address from it. */
+const tokenOf = (email: string) => `header.${btoa(JSON.stringify({ email }))}.signature`;
 
 describe('accessTokenInterceptor', () => {
   const get = vi.fn<() => Promise<string>>();
@@ -48,9 +53,7 @@ describe('accessTokenInterceptor', () => {
 
   it('leaves an anonymous request alone, even on the access API origin', async () => {
     const context = new HttpContext().set(ANONYMOUS_REQUEST, true);
-    const result = firstValueFrom(
-      http().post('https://api.example.org/bookings', {}, { context }),
-    );
+    const result = firstValueFrom(http().post('https://api.example.org/bookings', {}, { context }));
 
     const request = controller().expectOne('https://api.example.org/bookings');
     expect(request.request.headers.has('Authorization')).toBe(false);
@@ -186,5 +189,63 @@ describe('accessTokenInterceptor', () => {
       firstValueFrom(http().post('https://api.example.org/access/requests', {})),
     ).rejects.toMatchObject({ status: 401 });
     controller().expectNone('https://api.example.org/access/requests');
+  });
+
+  describe('a request bound to an account', () => {
+    const url = 'https://api.example.org/access/policies/kamp';
+    const jan = tokenOf('Jan@SCPP.nl ');
+    const piet = tokenOf('piet@scpp.nl');
+    const put = () => {
+      const context = new HttpContext().set(EXPECTED_ACCOUNT, ' jan@scpp.nl');
+      return firstValueFrom(http().put(url, {}, { context }));
+    };
+
+    it('is sent with a token of that account', async () => {
+      get.mockResolvedValue(jan);
+      const result = put();
+      await settle();
+
+      const request = controller().expectOne(url);
+      expect(request.request.headers.get('Authorization')).toBe(`Bearer ${jan}`);
+      request.flush({});
+      await result;
+      expect(invalidate).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['another account', piet],
+      ['no readable address', 'not-a-token'],
+    ])('is not sent with a token of %s', async (_, token) => {
+      get.mockResolvedValue(token);
+      const failed = expect(put()).rejects.toBeInstanceOf(AccountChangedError);
+      await failed;
+
+      expect(invalidate).toHaveBeenCalledOnce();
+      expect(get).toHaveBeenCalledTimes(2);
+      controller().expectNone(url);
+    });
+
+    it('is sent with a fresh token when the cached one is of an earlier account', async () => {
+      get.mockResolvedValueOnce(piet).mockResolvedValueOnce(jan);
+      const result = put();
+      await settle();
+
+      expect(invalidate).toHaveBeenCalledOnce();
+      const request = controller().expectOne(url);
+      expect(request.request.headers.get('Authorization')).toBe(`Bearer ${jan}`);
+      request.flush({});
+      await result;
+    });
+
+    it('is not sent again after a 401 when another account is signed in by then', async () => {
+      get.mockResolvedValueOnce(jan).mockResolvedValue(piet);
+      const failed = expect(put()).rejects.toBeInstanceOf(AccountChangedError);
+      await settle();
+
+      controller().expectOne(url).flush('', { status: 401, statusText: 'Unauthorized' });
+
+      await failed;
+      controller().expectNone(url);
+    });
   });
 });

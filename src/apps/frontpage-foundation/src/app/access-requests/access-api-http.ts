@@ -1,5 +1,6 @@
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { apiErrorCode, apiFieldErrors, apiTraceId } from '../api/api-response';
+import { AccountChangedError } from '../auth/account-changed-error';
 import { SessionExpiredError } from '../lock-access/lock-access-request.service';
 import {
   BoldUnavailableError,
@@ -17,6 +18,8 @@ import {
 
 /** What the management calls of the access API have in common. */
 export function toAccessError(error: unknown): Error {
+  // Nothing was sent, so this is not an answer of the API.
+  if (error instanceof AccountChangedError) return error;
   if (error instanceof HttpErrorResponse) {
     switch (error.status) {
       case 400:

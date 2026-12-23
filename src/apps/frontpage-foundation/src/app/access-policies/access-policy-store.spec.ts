@@ -6,6 +6,7 @@ import {
   UnavailableError,
   ValidationError,
 } from '../access-requests/access-request-errors';
+import { AccountChangedError } from '../auth/account-changed-error';
 import { AuthSession } from '../auth/auth-session';
 import { AuthSessionService, AuthStatus } from '../auth/auth-session.service';
 import { managerSession, testSession } from '../auth/auth-session-testing';
@@ -43,6 +44,7 @@ describe('AccessPolicyStore', () => {
         category: AccessRequestCategory,
         rule: AccessPolicy,
         revision: string,
+        account: string,
       ) => Promise<SavedAccessPolicy>
     >();
 
@@ -149,6 +151,7 @@ describe('AccessPolicyStore', () => {
       'kamp',
       { ...examplePolicies().kamp, monthlyLimit: 5 },
       'r1',
+      'jan@scpp.nl',
     );
     expect(store.saved()!.kamp.revision).toBe('r2');
     expect([...store.changed()]).toEqual([]);
@@ -186,7 +189,7 @@ describe('AccessPolicyStore', () => {
     expect([...store.changed()]).toEqual(['kamp']);
     expect(store.category('kamp').notice).toBe('saved-with-edits');
     await store.save('kamp');
-    expect(save).toHaveBeenLastCalledWith('kamp', expect.anything(), 'r2');
+    expect(save).toHaveBeenLastCalledWith('kamp', expect.anything(), 'r2', 'jan@scpp.nl');
   });
 
   it('refuses to save after a conflict until the stored rule was loaded, which drops only that change', async () => {
@@ -477,4 +480,111 @@ describe('AccessPolicyStore', () => {
 
     expect(store.saved()!.kamp.revision).toBe('r5');
   });
+
+  const piet = { ...managerSession, email: 'piet@scpp.nl' };
+
+  async function savedForAnotherAccount(sessionCheck: () => void) {
+    save.mockRejectedValueOnce(new AccountChangedError());
+    load.mockImplementationOnce(async () => sessionCheck());
+    const { store, change } = await setup();
+    change('kamp', { monthlyLimit: 5 });
+    const shown = await store.save('kamp');
+    TestBed.tick();
+    return { store, change, shown };
+  }
+
+  it.each([
+    ['another manager', () => current.set(piet)],
+    [
+      'somebody without the permission',
+      () => current.set({ ...testSession, email: 'piet@scpp.nl' }),
+    ],
+  ])('drops the change and says so when %s is signed in', async (_, check) => {
+    const { store, shown } = await savedForAnotherAccount(check);
+
+    expect(load).toHaveBeenCalledOnce();
+    expect(shown).toBe(false);
+    expect(store.accountChanged()).toBe(true);
+    expect(store.saved()).toBeNull();
+    expect([...store.changed()]).toEqual([]);
+
+    // It outlives loading the rules for the new account.
+    current.set(piet);
+    TestBed.tick();
+    await store.load();
+    expect(store.accountChanged()).toBe(true);
+    expect(store.policies()!.kamp.monthlyLimit).toBe(2);
+  });
+
+  it.each([
+    ['the session cannot be read', () => (status.set('unavailable'), current.set(null))],
+    ['it is the same account again', () => current.set({ ...managerSession })],
+  ])('keeps the change when %s', async (_, check) => {
+    const { store, shown } = await savedForAnotherAccount(check);
+
+    expect(shown).toBe(true);
+    expect(store.accountChanged()).toBe(false);
+    expect(store.category('kamp')).toMatchObject({
+      pending: null,
+      failure: { kind: 'unavailable', traceId: null },
+    });
+    expect(store.policies()!.kamp.monthlyLimit).toBe(5);
+    expect(store.canSave('kamp')).toBe(true);
+  });
+
+  it('says nothing about another account after signing out', async () => {
+    const { store } = await savedForAnotherAccount(() => {
+      status.set('signed-out');
+      current.set(null);
+    });
+
+    expect(store.saved()).toBeNull();
+    expect(store.accountChanged()).toBe(false);
+  });
+
+  it.each([
+    ['the next change', (store: AccessPolicyStore) => store.edit('kamp', examplePolicies().kamp)],
+    [
+      'the next save',
+      async (store: AccessPolicyStore) => {
+        store.edit('kamp', { ...examplePolicies().kamp, monthlyLimit: 4 });
+        await store.save('kamp');
+      },
+    ],
+  ])('takes the message about another account away on %s', async (_, next) => {
+    const { store } = await savedForAnotherAccount(() => current.set(piet));
+    await store.load();
+
+    await next(store);
+
+    expect(store.accountChanged()).toBe(false);
+  });
+
+  it.each(['succeeds', 'fails'])(
+    'takes no change of a category while its stored rule is read, and does again when that %s',
+    async (ending) => {
+      save.mockRejectedValueOnce(new ConflictError());
+      const { store, change } = await setup();
+      change('kamp', { monthlyLimit: 5 });
+      await store.save('kamp');
+      const answer = deferred<SavedAccessPolicies>();
+      list.mockReturnValueOnce(answer.promise);
+      const reading = store.reload('kamp');
+
+      change('kamp', { monthlyLimit: 9 });
+      change('overig', { monthlyLimit: 7 });
+      expect(store.policies()!.kamp.monthlyLimit).toBe(5);
+      expect(store.policies()!.overig.monthlyLimit).toBe(7);
+
+      if (ending === 'succeeds') {
+        answer.resolve(savedPolicies('r9'));
+      } else {
+        answer.reject(new UnavailableError('abc'));
+      }
+      await reading;
+      expect(store.policies()!.kamp.monthlyLimit).toBe(ending === 'succeeds' ? 2 : 5);
+      change('kamp', { monthlyLimit: 8 });
+      expect(store.policies()!.kamp.monthlyLimit).toBe(8);
+    },
+  );
 });
