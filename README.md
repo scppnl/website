@@ -349,6 +349,10 @@ validates the request and stores it in Firestore with the requester from the tok
 read, decide and withdraw decisions, which the foundation site's `/beheer/toegangsaanvragen` page uses.
 Changing a decision names the request's `revision` in `If-Match` and is refused (`412`) when the request
 changed since.
+An access policy per category (`GET /access/policies`, `PUT /access/policies/{category}`), which managers set on the
+site's Toegangsbeleid page, can approve a request at once or take no requests in a category; see
+[Toegangsbeleid](src/foundation/access-api/README.md#toegangsbeleid) and, for the Workspace role and groups it needs,
+[infra](infra/README.md#roll-out-the-access-policy).
 See the
 [access API guide](src/foundation/access-api/README.md). Run it locally on port 5083 (it needs a
 Firestore emulator on port 8085, see the guide):
@@ -371,6 +375,8 @@ The four APIs share one library, `src/shared/api-hosting` (`Scpp.Shared.Api.Host
 APIs. It holds the response contract, error handling, Serilog setup and OpenTelemetry tracing.
 The booking API also uses `src/shared/firestore` (`Scpp.Shared.Firestore`, see its
 [README](src/shared/firestore/README.md)), its client for the Firestore REST API.
+The auth and access APIs share `src/shared/google-groups` (`Scpp.Shared.GoogleGroups`, see its
+[README](src/shared/google-groups/README.md)), the lookup of Google Workspace security groups.
 
 Every JSON response has the same envelope, whether it succeeds or fails:
 

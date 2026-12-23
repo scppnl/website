@@ -107,6 +107,33 @@ describe('access request mapping', () => {
     ]);
   });
 
+  it('keeps that the access policy approved a request, in the decision and in the history', () => {
+    const policy = { email: 'noreply@scpp.nl', name: 'Toegangsbeleid' };
+    const at = '2026-12-21T09:00:00.000Z';
+    const approved: AccessRequestDto = {
+      ...pending,
+      status: 'approved',
+      decision: {
+        outcome: 'approved',
+        by: policy,
+        at,
+        comment: '',
+        notified: true,
+        automatic: true,
+      },
+      history: [
+        ...pending.history,
+        { event: 'approved', at, revised: false, by: policy, notified: true, automatic: true },
+      ],
+    };
+
+    const request = toAccessRequest(approved);
+
+    expect(request.automatic).toBe(true);
+    expect(request.history.map((entry) => entry.automatic)).toEqual([undefined, true]);
+    expect(toAccessRequest(pending)).not.toHaveProperty('automatic');
+  });
+
   it('maps what Bold was told, per lock, and leaves it out for a request that never reached Bold', () => {
     expect(toAccessRequest(pending)).not.toHaveProperty('lockAccess');
 

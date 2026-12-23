@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.17] - 2026-12-22
+
+### Added
+
+- Toegangsbeleid is stored and enforced by the access API (1.1.6 or later). The page reads the rules, saves one category at a
+  time, marks categories with unsaved changes, shows who changed a rule last, explains refused groups and a save that a
+  colleague got in ahead of, and keeps changes while you look at the requests. Opening the page again reads the rules again.
+  A change is only saved by the account that made it, and a category cannot be edited while its stored rule is loaded.
+- The request form confirms a request that is approved automatically, says when the locks are not ready yet or a manager
+  rejected it right away, and shows on the category that no requests are taken in it.
+- The management page says that a request was approved automatically by the access policy.
+
+### Changed
+
+- The "Proefversie" notice and the drafts in the browser tab are gone. The group list holds the groups of the rules instead of
+  example addresses, only security groups count, and a category takes at most ten of them.
+- "Zo werkt het" says that some requests are approved right away.
+
 ## [1.2.16] - 2026-12-21
 
 ### Fixed

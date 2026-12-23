@@ -13,6 +13,8 @@ export type AccessDecisionRecordDto = {
   readonly at: string;
   readonly comment: string;
   readonly notified: boolean;
+  /** Approved by the access policy instead of a manager. Left out when not. */
+  readonly automatic?: boolean;
 };
 
 export type AccessRequestHistoryEntryDto = {
@@ -21,6 +23,7 @@ export type AccessRequestHistoryEntryDto = {
   readonly revised: boolean;
   readonly by?: AccessRequestPersonDto;
   readonly notified?: boolean;
+  readonly automatic?: boolean;
 };
 
 export type AccessLockShareState = 'granted' | 'removed' | 'failed';

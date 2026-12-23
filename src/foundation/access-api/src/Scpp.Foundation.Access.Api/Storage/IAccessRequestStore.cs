@@ -7,6 +7,9 @@ internal interface IAccessRequestStore
 {
     Task<bool> TryClaimBoardNotificationAsync(string memberId, DateTimeOffset submittedAt, CancellationToken cancellationToken);
 
+    /// <summary>The hourly claim of the mail about an automatic approval, apart from the one of new requests, so neither silences the other.</summary>
+    Task<bool> TryClaimApprovalNotificationAsync(string memberId, DateTimeOffset submittedAt, CancellationToken cancellationToken);
+
     Task<StoredAccessRequest?> GetAsync(string id, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<StoredAccessRequest>> ListAsync(AccessRequestStatus? status, CancellationToken cancellationToken);

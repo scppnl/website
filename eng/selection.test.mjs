@@ -8,7 +8,7 @@ import { affectsImages, changedFiles } from './select-projects.mjs';
 const env = { ...process.env };
 delete env.NODE_TEST_CONTEXT;
 const both = ['frontpage-association', 'frontpage-foundation'];
-const all = ['access-api', 'api-authentication', 'api-gateway', 'api-hosting', 'auth-api', 'booking-api', 'contact-api', 'firestore', ...both, 'gmail'];
+const all = ['access-api', 'api-authentication', 'api-gateway', 'api-hosting', 'auth-api', 'booking-api', 'contact-api', 'firestore', ...both, 'gmail', 'google-groups'];
 const accessRoot = 'src/foundation/access-api';
 const authRoot = 'src/foundation/auth-api';
 const bookingRoot = 'src/foundation/booking-api';
@@ -16,6 +16,7 @@ const contactRoot = 'src/shared/contact-api';
 const hostingRoot = 'src/shared/api-hosting';
 const authenticationRoot = 'src/shared/api-authentication';
 const firestoreRoot = 'src/shared/firestore';
+const googleGroupsRoot = 'src/shared/google-groups';
 for (const [files, expected] of [
   [['src/apps/frontpage-association/src/app.ts'], [both[0]]],
   [['src/apps/frontpage-association/package-lock.json'], [both[0]]],
@@ -35,6 +36,8 @@ for (const [files, expected] of [
   [[`${accessRoot}/tests/Scpp.Foundation.Access.Api.UnitTests/Endpoints/RootTests.cs`], ['access-api']],
   [[`${accessRoot}/project.json`], ['access-api']],
   [[`${accessRoot}/Dockerfile`], ['access-api']],
+  // The site's simulator runs the same evaluator cases as the access API.
+  [[`${accessRoot}/tests/policy-cases.json`], ['access-api', both[1]]],
   [[`${accessRoot}/Scpp.Foundation.Access.Api.slnx`], ['access-api']],
   [[`${authRoot}/src/Scpp.Foundation.Auth.Api/Program.cs`], ['auth-api']],
   [[`${authRoot}/src/Scpp.Foundation.Auth.Api/Scpp.Foundation.Auth.Api.csproj`], ['auth-api']],
@@ -57,7 +60,7 @@ for (const [files, expected] of [
   [[`${contactRoot}/project.json`], ['contact-api']],
   [[`${contactRoot}/Dockerfile`], ['contact-api']],
   [[`${contactRoot}/Scpp.Shared.Contact.slnx`], ['contact-api']],
-  [['Scpp.slnx'], ['access-api', 'api-authentication', 'api-hosting', 'auth-api', 'booking-api', 'contact-api', 'firestore', 'gmail']],
+  [['Scpp.slnx'], ['access-api', 'api-authentication', 'api-hosting', 'auth-api', 'booking-api', 'contact-api', 'firestore', 'gmail', 'google-groups']],
   [[`${hostingRoot}/src/Scpp.Shared.Api.Hosting/Results/ApiResults.cs`], ['access-api', 'api-hosting', 'auth-api', 'booking-api', 'contact-api', 'firestore']],
   [[`${hostingRoot}/tests/Scpp.Shared.Api.Hosting.UnitTests/Errors/ErrorHandlingTests.cs`], ['access-api', 'api-hosting', 'auth-api', 'booking-api', 'contact-api', 'firestore']],
   [[`${hostingRoot}/project.json`], ['access-api', 'api-hosting', 'auth-api', 'booking-api', 'contact-api', 'firestore']],
@@ -70,6 +73,10 @@ for (const [files, expected] of [
   [[`${firestoreRoot}/tests/Scpp.Shared.Firestore.UnitTests/FirestoreClientTests.cs`], ['access-api', 'booking-api', 'firestore']],
   [[`${firestoreRoot}/project.json`], ['access-api', 'booking-api', 'firestore']],
   [[`${firestoreRoot}/README.md`, `${firestoreRoot}/CHANGELOG.md`], []],
+  [[`${googleGroupsRoot}/src/Scpp.Shared.GoogleGroups/GoogleGroupsClient.cs`], ['access-api', 'auth-api', 'google-groups']],
+  [[`${googleGroupsRoot}/tests/Scpp.Shared.GoogleGroups.UnitTests/GoogleGroupsClientTests.cs`], ['access-api', 'auth-api', 'google-groups']],
+  [[`${googleGroupsRoot}/project.json`], ['access-api', 'auth-api', 'google-groups']],
+  [[`${googleGroupsRoot}/README.md`, `${googleGroupsRoot}/CHANGELOG.md`], []],
   [['eng/ci.mjs'], all],
   [['.github/workflows/ci.yml'], all],
   [['.github/workflows/terraform.yml', 'infra/production/apis.tf', 'infra/production/imports.tf', 'infra/README.md', 'infra/ci/plan-summary.py', 'infra/billing-guard/budget.tf', 'infra/billing-guard/function/main.py'], []],

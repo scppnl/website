@@ -20,13 +20,19 @@ internal sealed class FirestoreAccessRequestStore(
     internal const string Collection = "access-requests";
     private const string BoardNotificationClaims = "access-request-board-notifications";
 
-    public async Task<bool> TryClaimBoardNotificationAsync(string memberId, DateTimeOffset submittedAt, CancellationToken cancellationToken)
+    public Task<bool> TryClaimBoardNotificationAsync(string memberId, DateTimeOffset submittedAt, CancellationToken cancellationToken) =>
+        TryClaimHourAsync("", memberId, submittedAt, cancellationToken);
+
+    public Task<bool> TryClaimApprovalNotificationAsync(string memberId, DateTimeOffset submittedAt, CancellationToken cancellationToken) =>
+        TryClaimHourAsync("automatic:", memberId, submittedAt, cancellationToken);
+
+    private async Task<bool> TryClaimHourAsync(string kind, string memberId, DateTimeOffset submittedAt, CancellationToken cancellationToken)
     {
         const long secondsPerHour = 3600;
         var hour = submittedAt.ToUnixTimeSeconds() / secondsPerHour;
         var expiresAt = DateTimeOffset.FromUnixTimeSeconds((hour + 1) * secondsPerHour);
         // Every API instance competes to create the same document without storing the member ID.
-        var key = string.Create(CultureInfo.InvariantCulture, $"{hour}:{memberId}");
+        var key = string.Create(CultureInfo.InvariantCulture, $"{kind}{hour}:{memberId}");
         var id = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
         return await TryCreateAsync(BoardNotificationClaims, id, FirestoreAccessRequestDocument.ToExpirationContent(expiresAt), cancellationToken) is not null;
     }

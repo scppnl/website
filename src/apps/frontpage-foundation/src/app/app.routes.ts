@@ -1,6 +1,9 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './auth/auth.guard';
 import { requireSession } from './auth/require-session.guard';
+import { AccessPolicyStore } from './access-policies/access-policy-store';
+import { AccessPolicyService } from './access-policies/access-policy.service';
+import { HttpAccessPolicyService } from './access-policies/http-access-policy.service';
 import { AdminLayout } from './layout/admin-layout/admin-layout';
 import { SiteLayout } from './layout/site-layout/site-layout';
 import { AccessRequestService } from './access-requests/access-request.service';
@@ -61,7 +64,11 @@ export const routes: Routes = [
         // Older links name the request in the query: they are sent on to the address of the request.
         canActivate: [legacyRequestLink],
         runGuardsAndResolvers: 'always',
-        providers: [{ provide: AccessRequestService, useClass: HttpAccessRequestService }],
+        providers: [
+          { provide: AccessRequestService, useClass: HttpAccessRequestService },
+          { provide: AccessPolicyService, useClass: HttpAccessPolicyService },
+          AccessPolicyStore,
+        ],
         loadComponent: () =>
           import('./pages/access-requests/access-management').then((m) => m.AccessManagement),
         // One component for the list and for every request: opening another request does not rebuild the page. The

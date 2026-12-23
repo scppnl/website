@@ -10,6 +10,7 @@ using Scpp.Foundation.Access.Contracts;
 using Scpp.Shared.Api.Authentication;
 using Scpp.Shared.Firestore;
 using Scpp.Shared.Gmail;
+using Scpp.Shared.GoogleGroups;
 using Serilog.Core;
 
 namespace Scpp.Foundation.Access.Api.UnitTests.Testing;
@@ -37,10 +38,13 @@ internal sealed class AccessTestHost : IAsyncDisposable
 
     internal const string DecisionBody = """{"outcome":"approved","comment":"Veel plezier","notify":true}""";
 
+    internal const string PolicyBody =
+        """{"mode":"review","groups":[],"monthlyLimit":2,"days":[0,1,2],"start":540,"end":1020,"maximumDuration":240,"locks":["voordeur-grote-gebouw"],"allowOvernight":false}""";
+
     private readonly WebApplication app;
     private readonly HttpClient client;
 
-    private AccessTestHost(WebApplication app, HttpClient client, (JwksStub Jwks, GoogleCloudStub Cloud, GmailStub Gmail, BoldStub Bold, CollectingSink Sink, FakeBookedSlots Slots) stubs)
+    private AccessTestHost(WebApplication app, HttpClient client, (JwksStub Jwks, GoogleCloudStub Cloud, GmailStub Gmail, BoldStub Bold, CollectingSink Sink, FakeBookedSlots Slots, GroupsStub Groups) stubs)
     {
         this.app = app;
         this.client = client;
@@ -50,6 +54,7 @@ internal sealed class AccessTestHost : IAsyncDisposable
         Bold = stubs.Bold;
         Sink = stubs.Sink;
         Slots = stubs.Slots;
+        Groups = stubs.Groups;
     }
 
     internal static string SubmitBody => SubmitJson(DateTimeOffset.UtcNow.AddDays(7), TimeSpan.FromHours(2));
@@ -71,6 +76,8 @@ internal sealed class AccessTestHost : IAsyncDisposable
 
     internal CollectingSink Sink { get; }
 
+    internal GroupsStub Groups { get; }
+
     internal string LogText() => string.Join('\n', Sink.Events.Select(logEvent =>
         logEvent.RenderMessage() + " " + string.Join(' ', logEvent.Properties.Select(pair => $"{pair.Key}={pair.Value}")) + " " + logEvent.Exception));
 
@@ -88,6 +95,7 @@ internal sealed class AccessTestHost : IAsyncDisposable
         var bold = new BoldStub();
         var sink = new CollectingSink();
         var slots = new FakeBookedSlots();
+        var groups = new GroupsStub();
         var app = AccessApi.Build(["--urls", "http://127.0.0.1:0", "--environment", "Testing"], builder => {
             Configure(builder);
             builder.Services.AddSingleton<ILogEventSink>(sink);
@@ -100,6 +108,7 @@ internal sealed class AccessTestHost : IAsyncDisposable
             builder.Services.AddHttpClient(GmailClients.OAuth).ConfigurePrimaryHttpMessageHandler(() => gmail);
             builder.Services.AddHttpClient(GmailClients.Send).ConfigurePrimaryHttpMessageHandler(() => gmail);
             builder.Services.AddHttpClient(BoldEndpoints.Client).ConfigurePrimaryHttpMessageHandler(() => bold);
+            builder.Services.AddHttpClient(GoogleGroupsClients.Cloud).ConfigurePrimaryHttpMessageHandler(() => groups);
             configure?.Invoke(builder);
         });
         await app.StartAsync();
@@ -107,7 +116,7 @@ internal sealed class AccessTestHost : IAsyncDisposable
         {
             BaseAddress = new Uri(app.Urls.Single()),
         };
-        return new(app, client, (jwks, cloud, gmail, bold, sink, slots));
+        return new(app, client, (jwks, cloud, gmail, bold, sink, slots, groups));
     }
 
     public async ValueTask DisposeAsync()
@@ -147,6 +156,10 @@ internal sealed class AccessTestHost : IAsyncDisposable
 
     internal string? CurrentIfMatch(HttpMethod method, string path)
     {
+        if (method == HttpMethod.Put && path.StartsWith("/access/policies/", StringComparison.Ordinal)) {
+            return Quoted(Cloud.Policies.Revision(path.Split('/')[^1]) ?? "unsaved");
+        }
+
         if ((method != HttpMethod.Put && method != HttpMethod.Delete) ||
             !(path.EndsWith("/decision", StringComparison.Ordinal) || path.EndsWith("/lock-access", StringComparison.Ordinal))) {
             return null;
@@ -171,7 +184,8 @@ internal sealed class AccessTestHost : IAsyncDisposable
     /// <summary>So a test about access is not answered by a binding error first.</summary>
     internal static string? BodyFor(HttpMethod method, string path) =>
         method == HttpMethod.Post && path == "/access/requests" ? SubmitBody :
-        method == HttpMethod.Put && path.EndsWith("/decision", StringComparison.Ordinal) ? DecisionBody : null;
+        method == HttpMethod.Put && path.EndsWith("/decision", StringComparison.Ordinal) ? DecisionBody :
+        method == HttpMethod.Put && path.StartsWith("/access/policies/", StringComparison.Ordinal) ? PolicyBody : null;
 
     private static void Configure(WebApplicationBuilder builder)
     {

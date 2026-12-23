@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Scpp.Shared.GoogleGroups/Scpp.Shared.GoogleGroups.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Scpp.Shared.GoogleGroups.UnitTests/Scpp.Shared.GoogleGroups.UnitTests.csproj" />
+  </Folder>
+</Solution>

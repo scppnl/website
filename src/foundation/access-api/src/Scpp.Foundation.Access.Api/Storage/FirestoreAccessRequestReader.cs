@@ -49,6 +49,7 @@ internal static class FirestoreAccessRequestReader
         At = Instant(fields, "at"),
         Comment = Text(fields, "comment"),
         Notified = Flag(fields, "notified"),
+        Automatic = IsAutomatic(fields),
     };
 
     private static AccessRequestLockAccessRecord LockAccess(JsonElement fields) => new()
@@ -72,7 +73,11 @@ internal static class FirestoreAccessRequestReader
         By = fields.TryGetProperty("by", out var by) ? Person(by.GetProperty("mapValue").GetProperty("fields")) : null,
         Notified = fields.TryGetProperty("notified", out var notified) ? notified.GetProperty("booleanValue").GetBoolean() : null,
         NotificationClaim = fields.TryGetProperty("notificationClaim", out var claim) ? claim.GetProperty("stringValue").GetString() : null,
+        Automatic = IsAutomatic(fields),
     };
+
+    // Written only when true, so older decisions have no such field.
+    private static bool IsAutomatic(JsonElement fields) => fields.TryGetProperty("automatic", out _) && Flag(fields, "automatic");
 
     private static AccessRequestPerson Person(JsonElement fields) =>
         new(Text(fields, "email"), fields.GetProperty("name").TryGetProperty("stringValue", out var name) ? name.GetString() : null);

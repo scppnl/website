@@ -17,6 +17,12 @@ internal sealed class GmailAccessRequestEmailSender(
     public Task<AccessEmailDelivery> SendSubmittedAsync(AccessRequestRecord request, CancellationToken cancellationToken) =>
         SendAsync(request.Id, "submitted", AccessRequestEmails.Submitted(request, settings), cancellationToken);
 
+    public Task<AccessEmailDelivery> SendApprovedAutomaticallyAsync(AccessRequestRecord request, CancellationToken cancellationToken) =>
+        SendAsync(request.Id, "approved-automatically", AccessRequestEmails.ApprovedAutomatically(request, settings), cancellationToken);
+
+    public Task<AccessEmailDelivery> SendLockAccessFailedAsync(AccessRequestRecord request, CancellationToken cancellationToken) =>
+        SendAsync(request.Id, "lock-access-failed", AccessRequestEmails.LockAccessFailed(request, settings), cancellationToken);
+
     private async Task<AccessEmailDelivery> SendAsync(string requestId, string kind, GmailMessage message, CancellationToken cancellationToken)
     {
         // The requester's address comes from their sign-in token: a person who cannot be written to is not an error of the API.

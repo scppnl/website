@@ -6,7 +6,6 @@ import {
   AccessPolicy,
   clockTime,
   durationLabel,
-  exampleGroups,
   minuteOptions,
   minutesPerDay,
   saturday,
@@ -47,7 +46,7 @@ export class AccessPolicySimulator {
 
   private readonly fb = inject(FormBuilder).nonNullable;
   protected readonly form = this.fb.group({
-    group: this.fb.control<string>(exampleGroups[0]),
+    group: this.fb.control(''),
     approvedThisMonth: new FormControl<number | null>(0),
     day: this.fb.group({ startDay: saturday, start: 9 * 60, end: 10 * 60 }),
     camp: this.fb.group({ startDay: 4, start: 18 * 60, end: 12 * 60, departureOffset: 2 }),
@@ -156,10 +155,16 @@ export class AccessPolicySimulator {
           : 10 * 60;
       this.form.controls.day.setValue({ startDay: rule.days[0] ?? saturday, start, end });
     });
+    // The shown rule seeds the group until the manager picks one, which then stays for as long as it is listed.
     effect(() => {
       const groups = this.groups();
+      const first = this.policy().groups[0] ?? '';
       const input = this.form.controls.group;
-      if (input.value && !groups.includes(input.value)) input.setValue('');
+      untracked(() => {
+        if (input.dirty && (!input.value || groups.includes(input.value))) return;
+        input.markAsPristine();
+        if (input.value !== first) input.setValue(first);
+      });
     });
   }
 

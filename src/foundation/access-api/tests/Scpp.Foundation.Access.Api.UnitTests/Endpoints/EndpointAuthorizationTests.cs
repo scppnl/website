@@ -59,5 +59,8 @@ public sealed class EndpointAuthorizationTests
         return methods.Select(method => $"{method} {endpoint.RoutePattern.RawText!.TrimEnd('/').PadLeft(1, '/')}");
     }
 
-    private static string Template(string path) => path.Replace(AccessRequestRoutes.UnknownId, "{id}", StringComparison.Ordinal);
+    private static string Template(string path) =>
+        path == AccessRequestRoutes.Policy
+            ? "/access/policies/{category}"
+            : path.Replace(AccessRequestRoutes.UnknownId, "{id}", StringComparison.Ordinal);
 }

@@ -14,4 +14,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Scpp.Foundation.Access.Api/Scpp.Foundation.Access.Api.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="../policy-cases.json" Link="policy-cases.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

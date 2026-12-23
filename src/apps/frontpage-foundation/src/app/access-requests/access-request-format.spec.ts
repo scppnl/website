@@ -125,4 +125,20 @@ describe('historyLabel', () => {
       'Besluit ingetrokken door Ruud Hermans',
     );
   });
+
+  it('names the access policy for a request it approved', () => {
+    const entry = {
+      event: 'approved',
+      at: at(11, 20, 14),
+      revised: false,
+      by: 'Toegangsbeleid',
+      automatic: true,
+    } as const;
+    expect(historyLabel({ ...entry, notified: true })).toBe(
+      'Automatisch goedgekeurd volgens het toegangsbeleid · e-mail verstuurd',
+    );
+    expect(historyLabel({ ...entry, notified: false })).toBe(
+      'Automatisch goedgekeurd volgens het toegangsbeleid',
+    );
+  });
 });

@@ -24,6 +24,7 @@ function toHistoryEntry(entry: AccessRequestHistoryEntryDto): AccessRequestHisto
     revised: entry.revised,
     ...(entry.by ? { by: personName(entry.by) } : {}),
     ...(entry.notified === undefined ? {} : { notified: entry.notified }),
+    ...(entry.automatic ? { automatic: true as const } : {}),
   };
 }
 
@@ -47,6 +48,7 @@ export function toAccessRequest(dto: AccessRequestDto): AccessRequest {
           decidedAt: decision.at,
           comment: decision.comment,
           notified: decision.notified,
+          ...(decision.automatic ? { automatic: true as const } : {}),
         }
       : {}),
     ...(dto.lockAccess

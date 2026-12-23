@@ -1,12 +1,34 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { apiErrorCode } from '../api/api-response';
+import { apiErrorCode, ApiResponse, unwrapApiData } from '../api/api-response';
 import { AccessTokenService } from '../auth/access-token.service';
-import { BoldUserNotFoundError, PeriodReservedError } from '../access-requests/access-request-errors';
+import { AccessRequestDto } from '../access-requests/access-request-dto';
+import {
+  BoldUserNotFoundError,
+  CategoryBlockedError,
+  PeriodReservedError,
+} from '../access-requests/access-request-errors';
 import { ACCESS_API_BASE_URL } from './access-api-config';
-import { LockAccessRequest } from './lock-access-request';
+import { LockAccessRequest, LockAccessSubmission } from './lock-access-request';
 import { LockAccessRequestService, SessionExpiredError } from './lock-access-request.service';
+
+/** An older API answers without the request, which leaves it for a manager. */
+function toSubmission(
+  stored: Partial<AccessRequestDto> | null | undefined,
+  { locks }: LockAccessRequest,
+): LockAccessSubmission {
+  if (stored?.status !== 'approved' && stored?.status !== 'rejected') {
+    return { outcome: 'pending', mailed: false };
+  }
+  const mailed = stored.decision?.notified === true;
+  if (stored.status === 'rejected') return { outcome: 'rejected', mailed };
+  const shares = stored.lockAccess?.locks ?? [];
+  const ready = locks.every((lock) =>
+    shares.some((share) => share.lock === lock && share.state === 'granted'),
+  );
+  return { outcome: ready ? 'approved' : 'approved-without-locks', mailed };
+}
 
 /** The bearer token is added by `accessTokenInterceptor`, and the API takes who asks from it, so the body holds no requester. */
 @Injectable()
@@ -16,10 +38,16 @@ export class HttpLockAccessRequestService extends LockAccessRequestService {
   private readonly baseUrl = inject(ACCESS_API_BASE_URL).trim().replace(/\/+$/, '');
   readonly available = this.baseUrl.length > 0;
 
-  async submit(request: LockAccessRequest): Promise<void> {
+  async submit(request: LockAccessRequest): Promise<LockAccessSubmission> {
     if (!this.available) throw new Error('Access API is not configured');
     try {
-      await firstValueFrom(this.http.post<unknown>(`${this.baseUrl}/access/requests`, request));
+      const answer = await firstValueFrom(
+        this.http.post<ApiResponse<Partial<AccessRequestDto>> | Partial<AccessRequestDto>>(
+          `${this.baseUrl}/access/requests`,
+          request,
+        ),
+      );
+      return toSubmission(unwrapApiData(answer), request);
     } catch (error) {
       // From the access API (the token was refused twice) or from the auth API (no session).
       if (error instanceof HttpErrorResponse && error.status === 401) {
@@ -39,6 +67,13 @@ export class HttpLockAccessRequestService extends LockAccessRequestService {
         apiErrorCode(error) === 'period-reserved'
       ) {
         throw new PeriodReservedError();
+      }
+      if (
+        error instanceof HttpErrorResponse &&
+        error.status === 409 &&
+        apiErrorCode(error) === 'category-blocked'
+      ) {
+        throw new CategoryBlockedError();
       }
       throw error;
     }

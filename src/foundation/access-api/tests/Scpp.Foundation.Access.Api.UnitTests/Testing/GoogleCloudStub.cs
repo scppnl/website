@@ -25,7 +25,14 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
     private int deleteBeforeUpdate;
     private int updatesToSkip;
 
+    private readonly List<StubTransactionRead> transactionReads = [];
+
     internal BookingSlotStub Slots { get; } = new();
+
+    internal AccessPolicyStub Policies { get; } = new();
+
+    /// <summary>Runs before a commit is applied, so a test can line up two transactions or change something in between.</summary>
+    internal Func<Task>? BeforeCommitAsync { get; set; }
 
     internal ConcurrentQueue<FirestoreCall> FirestoreCalls { get; } = new();
 
@@ -150,6 +157,14 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
             return Transaction(target);
         }
 
+        if (IsAboutPolicies(target, body)) {
+            return Policy(request, uri, target, query, body);
+        }
+
+        if (target == ":commit" && BeforeCommitAsync is { } beforeCommit) {
+            await beforeCommit();
+        }
+
         var documentId = query.TryGetValue("documentId", out var found) ? found.ToString() : null;
         FirestoreCalls.Enqueue(target == ":commit" ? CommittedCreate(uri, request, body) : new(
             documentId,
@@ -170,7 +185,7 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
             return target switch
             {
                 ":runQuery" when Slots.Handles(body) => Json(HttpStatusCode.OK, Slots.Query(body)),
-                ":runQuery" => RunQuery(body),
+                ":runQuery" => Recorded(body, RunQuery),
                 ":commit" => Commit(body),
                 "/access-requests" when request.Method == HttpMethod.Post => Create(documentId!, body),
                 _ when request.Method == HttpMethod.Get => Read(IdOf(target)),
@@ -180,7 +195,53 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
         }
     }
 
-    /// <summary>Nothing is locked, because the stub is answering one request at a time.</summary>
+    private static bool IsAboutPolicies(string target, string body) =>
+        target.StartsWith($"/{AccessPolicyStub.Collection}", StringComparison.Ordinal) ||
+        (target == ":runQuery" &&
+            JsonNode.Parse(body)?["structuredQuery"]?["from"]?[0]?["collectionId"]?.GetValue<string>() == AccessPolicyStub.Collection);
+
+    private HttpResponseMessage Policy(
+        HttpRequestMessage request, Uri uri, string target, Dictionary<string, Microsoft.Extensions.Primitives.StringValues> query, string body)
+    {
+        Policies.Calls.Enqueue(new(null, uri.AbsolutePath, request.Headers.Authorization?.ToString(), body, request.Method.Method, uri.Query));
+        if (Policies.Failure is not null) {
+            throw Policies.Failure;
+        }
+
+        if (Policies.Status is { } status) {
+            return Json(status, "{}");
+        }
+
+        lock (gate) {
+            if (target == ":runQuery") {
+                return Recorded(body, policyQuery => Json(HttpStatusCode.OK, Policies.Query(policyQuery)));
+            }
+
+            return request.Method == HttpMethod.Patch ? Policies.Patch(IdOf(target), query, body) : Policies.Get(IdOf(target));
+        }
+    }
+
+    /// <summary>Notes what a query in a transaction answered. The caller holds the lock.</summary>
+    private HttpResponseMessage Recorded(string body, Func<string, HttpResponseMessage> run)
+    {
+        var response = run(body);
+        if (JsonNode.Parse(body)!["transaction"]?.GetValue<string>() is { } transaction) {
+            transactionReads.Add(new(transaction, body, response.Content.ReadAsStringAsync().GetAwaiter().GetResult()));
+        }
+
+        return response;
+    }
+
+    /// <summary>As Firestore: a commit is aborted when what the transaction read has changed since.</summary>
+    private bool IsOutdated(string transaction) =>
+        transactionReads.Where(read => read.Transaction == transaction).Any(read => {
+            var now = IsAboutPolicies(":runQuery", read.Query)
+                ? Policies.Query(read.Query)
+                : RunQuery(read.Query).Content.ReadAsStringAsync().GetAwaiter().GetResult();
+            return now != read.Answer;
+        });
+
+    /// <summary>Nothing is locked: a transaction that read what another changed is aborted at its commit.</summary>
     private HttpResponseMessage Transaction(string target)
     {
         if (target == ":rollback") {
@@ -206,7 +267,12 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
 
     private HttpResponseMessage Commit(string body)
     {
-        var write = JsonNode.Parse(body)!["writes"]![0]!;
+        var commit = JsonNode.Parse(body)!;
+        if (commit["transaction"]?.GetValue<string>() is { } transaction && IsOutdated(transaction)) {
+            return Json(HttpStatusCode.Conflict, """{"error":{"code":409,"status":"ABORTED"}}""");
+        }
+
+        var write = commit["writes"]![0]!;
         var id = write["update"]!["name"]!.GetValue<string>().Split('/')[^1];
         if (documents.ContainsKey(id)) {
             return Json(HttpStatusCode.Conflict, """{"error":{"code":409,"status":"ALREADY_EXISTS"}}""");
@@ -242,7 +308,7 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
         var filter = JsonNode.Parse(body)!["structuredQuery"]!["where"]?["fieldFilter"];
         var results = new JsonArray();
         foreach (var (id, document) in documents.OrderBy(pair => pair.Key, StringComparer.Ordinal)) {
-            if (filter is null || document.Fields[filter["field"]!["fieldPath"]!.GetValue<string>()]?["stringValue"]?.GetValue<string>() == filter["value"]!["stringValue"]!.GetValue<string>()) {
+            if (filter is null || TextAt(document.Fields, filter["field"]!["fieldPath"]!.GetValue<string>()) == filter["value"]!["stringValue"]!.GetValue<string>()) {
                 results.Add(new JsonObject { ["document"] = Wire(id, document), ["readTime"] = "2026-12-05T10:00:00Z" });
             }
         }
@@ -252,6 +318,18 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
         }
 
         return Json(HttpStatusCode.OK, results.ToJsonString());
+    }
+
+    /// <summary>A field path such as <c>requester.email</c> goes through the maps.</summary>
+    private static string? TextAt(JsonObject fields, string path)
+    {
+        var parts = path.Split('.');
+        JsonNode? value = fields[parts[0]];
+        foreach (var part in parts.Skip(1)) {
+            value = value?["mapValue"]?["fields"]?[part];
+        }
+
+        return value?["stringValue"]?.GetValue<string>();
     }
 
     private HttpResponseMessage Update(string id, Dictionary<string, Microsoft.Extensions.Primitives.StringValues> query, string body)
@@ -313,6 +391,6 @@ internal sealed class GoogleCloudStub : HttpMessageHandler
 
     private int transactionsRolledBack;
 
-    private static HttpResponseMessage Json(HttpStatusCode status, string body) =>
+    internal static HttpResponseMessage Json(HttpStatusCode status, string body) =>
         new(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
 }

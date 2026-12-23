@@ -20,4 +20,12 @@ internal static class ConditionalRequests
     internal static ApiErrorResult Stale() =>
         ApiResults.Error(StatusCodes.Status412PreconditionFailed, "precondition-failed",
             "The request was changed by someone else since you loaded it; reload it and decide again");
+
+    internal static ApiErrorResult PolicyPreconditionRequired() =>
+        ApiResults.Error(StatusCodes.Status428PreconditionRequired, "precondition-required",
+            "Send the revision of the policy you saw in the If-Match header.");
+
+    internal static ApiErrorResult PolicyStale() =>
+        ApiResults.Error(StatusCodes.Status412PreconditionFailed, "precondition-failed",
+            "The policy was changed by someone else since you loaded it; reload it and save again");
 }

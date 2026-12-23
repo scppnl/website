@@ -1,5 +1,6 @@
 using Scpp.Foundation.Auth.Api.Configuration;
 using Scpp.Foundation.Auth.Api.Google;
+using Scpp.Shared.GoogleGroups;
 
 namespace Scpp.Foundation.Auth.Api.Access;
 
@@ -29,9 +30,18 @@ internal sealed class PermissionResolver(AuthSettings settings, GroupMembershipC
             return [];
         }
 
-        var memberOf = await groups.GetSecurityGroupsAsync(email, configuredGroups, cancellationToken);
+        var memberOf = await LookUpAsync(email, cancellationToken);
         cache.Set(email, memberOf);
         return Map(memberOf);
+    }
+
+    private async Task<IReadOnlySet<string>> LookUpAsync(string email, CancellationToken cancellationToken)
+    {
+        try {
+            return await groups.GetSecurityGroupsAsync(email, configuredGroups, cancellationToken);
+        } catch (GoogleGroupsException exception) {
+            throw GoogleUnavailableException.From(exception);
+        }
     }
 
     private string[] Map(IReadOnlySet<string> memberOf) =>

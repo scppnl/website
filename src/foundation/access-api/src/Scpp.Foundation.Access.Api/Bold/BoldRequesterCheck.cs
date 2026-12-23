@@ -3,7 +3,7 @@ namespace Scpp.Foundation.Access.Api.Bold;
 /// <summary>It only looks users up and never creates anything, and it answers "no user" only when Bold clearly says so. Bold being unreachable or giving an odd answer lets the request through, because the check at approval still catches a requester Bold does not know.</summary>
 internal sealed class BoldRequesterCheck(BoldClient bold, ILogger<BoldRequesterCheck> logger)
 {
-    internal async Task<bool> HasNoUserAsync(string email, CancellationToken cancellationToken)
+    internal async Task<BoldRequester> CheckAsync(string email, CancellationToken cancellationToken)
     {
         try {
             var found = await bold.FindUserIdsByEmailAsync(email, cancellationToken);
@@ -16,11 +16,11 @@ internal sealed class BoldRequesterCheck(BoldClient bold, ILogger<BoldRequesterC
                 logger.LogInformation("Bold has no user for the requester; the request is refused");
             }
 
-            return found.Count == 0;
+            return new() { HasNoUser = found.Count == 0, UserId = found.Count == 1 ? found[0] : null };
         } catch (BoldUnavailableException exception) {
             logger.LogWarning(exception, "Bold could not be asked whether the requester has an account; the request is let through ({FailureCategory}, status {BoldStatus}, code {BoldErrorCode})",
                 exception.Category, exception.ProviderStatus, exception.ProviderCode);
-            return false;
+            return new() { HasNoUser = false };
         }
     }
 }

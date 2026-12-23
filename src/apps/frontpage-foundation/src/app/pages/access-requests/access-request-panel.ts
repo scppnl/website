@@ -21,6 +21,7 @@ import {
   accessRequestPath,
 } from '../../access-requests/access-request-links';
 import {
+  AUTOMATIC_APPROVAL_LABEL,
   formatDateTime,
   formatLength,
   formatMoment,
@@ -240,7 +241,11 @@ const MAX_TIMER_MS = 2 ** 31 - 1;
                   [size]="20"
                   [strokeWidth]="2.6"
                 />
-                {{ statusLabel() }} door {{ request().decidedBy }}
+                @if (request().automatic) {
+                  {{ automaticLabel }}
+                } @else {
+                  {{ statusLabel() }} door {{ request().decidedBy }}
+                }
               </p>
               <p class="record__at">{{ decidedAt() }}</p>
             </div>
@@ -324,6 +329,7 @@ export class AccessRequestPanel {
   protected readonly formatPeriod = formatPeriod;
   protected readonly displayName = displayName;
   protected readonly historyLabel = historyLabel;
+  protected readonly automaticLabel = AUTOMATIC_APPROVAL_LABEL;
   protected readonly moment = formatMoment;
   protected readonly period = (request: AccessRequest) => formatPeriod(request.start, request.end);
 

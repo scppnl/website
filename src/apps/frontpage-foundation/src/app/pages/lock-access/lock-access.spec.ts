@@ -4,11 +4,13 @@ import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import {
   BoldUserNotFoundError,
+  CategoryBlockedError,
   PeriodReservedError,
 } from '../../access-requests/access-request-errors';
 import { AUTH_API_BASE_URL } from '../../auth/auth-api-config';
 import { addDays, addMonths } from '../../lock-access/blocked-period';
 import { BlockedPeriodsService } from '../../lock-access/blocked-periods.service';
+import { LockAccessSubmission } from '../../lock-access/lock-access-request';
 import {
   LockAccessRequestService,
   SessionExpiredError,
@@ -30,7 +32,7 @@ describe('LockAccess', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2098-12-01T10:00:00Z'));
     vi.clearAllMocks();
-    submit.mockResolvedValue(undefined);
+    submit.mockResolvedValue({ outcome: 'pending', mailed: false });
     listBlocked.mockResolvedValue([]);
     await TestBed.configureTestingModule({
       imports: [LockAccess],
@@ -339,6 +341,78 @@ describe('LockAccess', () => {
     expect(text('.sent__status')).toContain('Ingediend vandaag om');
   });
 
+  it.each([
+    [
+      'approved',
+      true,
+      'Aanvraag goedgekeurd',
+      'Je krijgt de bevestiging ook per e-mail.',
+      'Goedgekeurd',
+    ],
+    ['approved', false, 'Aanvraag goedgekeurd', 'Er is geen bevestigingsmail', 'Goedgekeurd'],
+    [
+      'approved-without-locks',
+      false,
+      'Aanvraag goedgekeurd',
+      'staat nog niet klaar. Heb je die binnenkort nodig? Neem dan contact op met het bestuur.',
+      'Goedgekeurd, sloten nog niet klaar',
+    ],
+    ['pending', false, 'Aanvraag verstuurd', 'Het bestuur bekijkt hem', 'Openstaand'],
+    [
+      'rejected',
+      false,
+      'Aanvraag afgewezen',
+      'Een beheerder heeft je aanvraag meteen bekeken en afgewezen.',
+      'Afgewezen',
+    ],
+    ['rejected', true, 'Aanvraag afgewezen', 'Je krijgt hierover ook een e-mail.', 'Afgewezen'],
+  ])(
+    'confirms a request that is %s (mailed: %s)',
+    async (outcome, mailed, title, message, status) => {
+      submit.mockResolvedValue({ outcome, mailed });
+      const { fillValidForm, submitForm, text, element } = await setup();
+      await fillValidForm();
+      await submitForm();
+
+      expect(text('.sent h2')).toBe(title);
+      expect(text('.sent__head p')).toContain(message);
+      expect(text('.sent__status .pill')).toBe(status);
+      expect(element.querySelector('.pill--green') !== null).toBe(outcome === 'approved');
+      expect(document.activeElement).toBe(element.querySelector('.sent h2'));
+      if (!mailed) {
+        expect(text('.sent__head p')).not.toContain('per e-mail.');
+        expect(text('.sent__head p')).not.toContain('ook een e-mail');
+      }
+      // Nobody may have been told, and retrying the locks mails nobody, so neither is promised.
+      if (outcome === 'approved-without-locks') {
+        expect(text('.sent__head p')).not.toMatch(/e-mail|bericht gekregen/);
+      }
+      const rejected = outcome === 'rejected';
+      expect(element.querySelector('.pill--red') !== null).toBe(rejected);
+      expect(element.querySelector('.sent__icon--rejected') !== null).toBe(rejected);
+    },
+  );
+
+  it('shows on the category that no requests are taken in it, until another is chosen', async () => {
+    submit.mockRejectedValue(new CategoryBlockedError());
+    const { fillValidForm, submitForm, choose, setPeriod, element, field, text } = await setup();
+    await fillValidForm();
+    await submitForm();
+
+    expect(text('#field-category .error')).toContain('geen aanvragen aangenomen');
+    expect(text('.summary')).toContain('geen aanvragen aangenomen');
+    expect(document.activeElement).toBe(element.querySelector('.summary'));
+    expect(field('#reason').value).toBe('Tenten drogen en opbergen na het najaarskamp.');
+
+    await submitForm();
+    expect(submit).toHaveBeenCalledOnce();
+
+    await choose('overig');
+    expect(element.querySelector('#field-category .error')).toBeNull();
+    await setPeriod();
+    expect(element.querySelector('#field-category .error')).toBeNull();
+  });
+
   it('keeps the locks for a new period', async () => {
     const { fillValidForm, submitForm, click, locks, field, element } = await setup();
     await fillValidForm();
@@ -550,8 +624,8 @@ describe('LockAccess', () => {
   });
 
   it('confirms what was sent, even if the form changes while sending', async () => {
-    let finish!: () => void;
-    submit.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+    let finish!: (answer: LockAccessSubmission) => void;
+    submit.mockReturnValue(new Promise<LockAccessSubmission>((resolve) => (finish = resolve)));
     const { fixture, fillValidForm, submitForm, element, text } = await setup();
     await fillValidForm();
     await submitForm();
@@ -568,7 +642,7 @@ describe('LockAccess', () => {
       'magazijn-binnendeur': true,
       'magazijn-buitendeur': true,
     });
-    finish();
+    finish({ outcome: 'pending', mailed: false });
     await fixture.whenStable();
 
     expect(submit.mock.calls[0][0].locks).toEqual(['magazijn-binnendeur', 'magazijn-buitendeur']);

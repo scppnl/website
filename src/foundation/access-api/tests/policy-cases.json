@@ -1,0 +1,2276 @@
+[
+  {
+    "name": "A request inside every rule",
+    "category": "overig",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "start": 540,
+      "end": 1020,
+      "maximumDuration": 240,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": false
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 0,
+      "start": 600,
+      "end": 720,
+      "departureOffset": 0,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "approved",
+      "reasons": []
+    }
+  },
+  {
+    "name": "A regular meeting on Saturday",
+    "category": "draaidag",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 4,
+      "days": [
+        5
+      ],
+      "start": 540,
+      "end": 1020,
+      "maximumDuration": 240,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": false
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 5,
+      "start": 600,
+      "end": 720,
+      "departureOffset": 0,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "approved",
+      "reasons": []
+    }
+  },
+  {
+    "name": "A member of the second group",
+    "category": "overig",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "start": 540,
+      "end": 1020,
+      "maximumDuration": 240,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": false
+    },
+    "request": {
+      "group": "bestuur@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 0,
+      "start": 600,
+      "end": 720,
+      "departureOffset": 0,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "approved",
+      "reasons": []
+    }
+  },
+  {
+    "name": "Not a member of a chosen group",
+    "category": "overig",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "start": 540,
+      "end": 1020,
+      "maximumDuration": 240,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": false
+    },
+    "request": {
+      "group": "materiaal@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 0,
+      "start": 600,
+      "end": 720,
+      "departureOffset": 0,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "review",
+      "reasons": [
+        "group-ineligible"
+      ]
+    }
+  },
+  {
+    "name": "One approval below the month limit",
+    "category": "overig",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "start": 540,
+      "end": 1020,
+      "maximumDuration": 240,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": false
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 1,
+      "startDay": 0,
+      "start": 600,
+      "end": 720,
+      "departureOffset": 0,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "approved",
+      "reasons": []
+    }
+  },
+  {
+    "name": "At the month limit",
+    "category": "overig",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "start": 540,
+      "end": 1020,
+      "maximumDuration": 240,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": false
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 2,
+      "startDay": 0,
+      "start": 600,
+      "end": 720,
+      "departureOffset": 0,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "review",
+      "reasons": [
+        "month-limit"
+      ]
+    }
+  },
+  {
+    "name": "Over the month limit",
+    "category": "overig",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "start": 540,
+      "end": 1020,
+      "maximumDuration": 240,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": false
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 3,
+      "startDay": 0,
+      "start": 600,
+      "end": 720,
+      "departureOffset": 0,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "review",
+      "reasons": [
+        "month-limit"
+      ]
+    }
+  },
+  {
+    "name": "From the first to the last minute of the window",
+    "category": "overig",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "start": 540,
+      "end": 1020,
+      "maximumDuration": 480,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": false
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 0,
+      "start": 540,
+      "end": 1020,
+      "departureOffset": 0,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "approved",
+      "reasons": []
+    }
+  },
+  {
+    "name": "A quarter before the window opens",
+    "category": "overig",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "start": 540,
+      "end": 1020,
+      "maximumDuration": 240,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": false
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 0,
+      "start": 525,
+      "end": 720,
+      "departureOffset": 0,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "review",
+      "reasons": [
+        "window"
+      ]
+    }
+  },
+  {
+    "name": "A quarter after the window closes",
+    "category": "overig",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "start": 540,
+      "end": 1020,
+      "maximumDuration": 240,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": false
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 0,
+      "start": 840,
+      "end": 1035,
+      "departureOffset": 0,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "review",
+      "reasons": [
+        "window"
+      ]
+    }
+  },
+  {
+    "name": "Exactly the longest duration",
+    "category": "overig",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "start": 540,
+      "end": 1020,
+      "maximumDuration": 240,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": false
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 0,
+      "start": 540,
+      "end": 780,
+      "departureOffset": 0,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "approved",
+      "reasons": []
+    }
+  },
+  {
+    "name": "A quarter longer than the longest duration",
+    "category": "overig",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "start": 540,
+      "end": 1020,
+      "maximumDuration": 240,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": false
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 0,
+      "start": 540,
+      "end": 795,
+      "departureOffset": 0,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "review",
+      "reasons": [
+        "duration"
+      ]
+    }
+  },
+  {
+    "name": "A day outside the rule",
+    "category": "overig",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        0,
+        2
+      ],
+      "start": 540,
+      "end": 1020,
+      "maximumDuration": 240,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": false
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 1,
+      "start": 600,
+      "end": 720,
+      "departureOffset": 0,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "review",
+      "reasons": [
+        "day"
+      ]
+    }
+  },
+  {
+    "name": "A lock outside the rule",
+    "category": "overig",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "start": 540,
+      "end": 1020,
+      "maximumDuration": 240,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": false
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 0,
+      "start": 600,
+      "end": 720,
+      "departureOffset": 0,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "magazijn-buitendeur"
+      ]
+    },
+    "expected": {
+      "outcome": "review",
+      "reasons": [
+        "lock"
+      ]
+    }
+  },
+  {
+    "name": "Two locks outside the rule",
+    "category": "overig",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "start": 540,
+      "end": 1020,
+      "maximumDuration": 240,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": false
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 0,
+      "start": 600,
+      "end": 720,
+      "departureOffset": 0,
+      "locks": [
+        "magazijn-binnendeur",
+        "magazijn-buitendeur"
+      ]
+    },
+    "expected": {
+      "outcome": "review",
+      "reasons": [
+        "lock",
+        "lock"
+      ]
+    }
+  },
+  {
+    "name": "Arrival at 08:00",
+    "category": "overig",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "start": 480,
+      "end": 1320,
+      "maximumDuration": 840,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": false
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 0,
+      "start": 480,
+      "end": 600,
+      "departureOffset": 0,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "approved",
+      "reasons": []
+    }
+  },
+  {
+    "name": "Arrival before 08:00",
+    "category": "overig",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "start": 480,
+      "end": 1320,
+      "maximumDuration": 840,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": false
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 0,
+      "start": 465,
+      "end": 600,
+      "departureOffset": 0,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "review",
+      "reasons": [
+        "window",
+        "night-time"
+      ]
+    }
+  },
+  {
+    "name": "Departure at 22:00",
+    "category": "overig",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "start": 480,
+      "end": 1320,
+      "maximumDuration": 840,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": false
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 0,
+      "start": 1200,
+      "end": 1320,
+      "departureOffset": 0,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "approved",
+      "reasons": []
+    }
+  },
+  {
+    "name": "Departure after 22:00",
+    "category": "overig",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "start": 480,
+      "end": 1320,
+      "maximumDuration": 840,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": false
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 0,
+      "start": 1200,
+      "end": 1335,
+      "departureOffset": 0,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "review",
+      "reasons": [
+        "window",
+        "night-time"
+      ]
+    }
+  },
+  {
+    "name": "A departure at midnight stays on its day",
+    "category": "overig",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        0
+      ],
+      "start": 480,
+      "end": 1320,
+      "maximumDuration": 840,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": false
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 0,
+      "start": 1200,
+      "end": 1440,
+      "departureOffset": 0,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "review",
+      "reasons": [
+        "window",
+        "night-time"
+      ]
+    }
+  },
+  {
+    "name": "A camp from Friday evening to Sunday afternoon",
+    "category": "kamp",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        4,
+        5,
+        6
+      ],
+      "start": 540,
+      "end": 1080,
+      "maximumDuration": 5760,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": true
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 4,
+      "start": 1020,
+      "end": 960,
+      "departureOffset": 2,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "approved",
+      "reasons": []
+    }
+  },
+  {
+    "name": "A camp that stays the night without that being allowed",
+    "category": "kamp",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        4,
+        5,
+        6
+      ],
+      "start": 540,
+      "end": 1080,
+      "maximumDuration": 5760,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": false
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 4,
+      "start": 1020,
+      "end": 960,
+      "departureOffset": 1,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "review",
+      "reasons": [
+        "overnight"
+      ]
+    }
+  },
+  {
+    "name": "A camp within one day needs no overnight stays",
+    "category": "kamp",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        4,
+        5,
+        6
+      ],
+      "start": 540,
+      "end": 1080,
+      "maximumDuration": 5760,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": false
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 5,
+      "start": 600,
+      "end": 960,
+      "departureOffset": 0,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "approved",
+      "reasons": []
+    }
+  },
+  {
+    "name": "A camp until midnight stays no night",
+    "category": "kamp",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        4,
+        5,
+        6
+      ],
+      "start": 540,
+      "end": 1320,
+      "maximumDuration": 5760,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": false
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 5,
+      "start": 1200,
+      "end": 1440,
+      "departureOffset": 0,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "review",
+      "reasons": [
+        "window",
+        "night-time"
+      ]
+    }
+  },
+  {
+    "name": "A camp that begins a day early",
+    "category": "kamp",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        4,
+        5,
+        6
+      ],
+      "start": 540,
+      "end": 1080,
+      "maximumDuration": 5760,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": true
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 3,
+      "start": 1020,
+      "end": 960,
+      "departureOffset": 2,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "review",
+      "reasons": [
+        "day"
+      ]
+    }
+  },
+  {
+    "name": "A camp that runs into the next week",
+    "category": "kamp",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        4,
+        5,
+        6
+      ],
+      "start": 540,
+      "end": 1080,
+      "maximumDuration": 5760,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": true
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 6,
+      "start": 600,
+      "end": 720,
+      "departureOffset": 1,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "review",
+      "reasons": [
+        "day"
+      ]
+    }
+  },
+  {
+    "name": "A day in the middle of a camp counts too",
+    "category": "kamp",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        4,
+        6
+      ],
+      "start": 540,
+      "end": 1080,
+      "maximumDuration": 5760,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": true
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 4,
+      "start": 1020,
+      "end": 960,
+      "departureOffset": 2,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "review",
+      "reasons": [
+        "day"
+      ]
+    }
+  },
+  {
+    "name": "Every day of a long camp is named once",
+    "category": "kamp",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "start": 540,
+      "end": 1080,
+      "maximumDuration": 5760,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": true
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 5,
+      "start": 600,
+      "end": 600,
+      "departureOffset": 8,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "review",
+      "reasons": [
+        "day",
+        "day",
+        "duration"
+      ]
+    }
+  },
+  {
+    "name": "A camp of exactly 96 hours",
+    "category": "kamp",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "start": 540,
+      "end": 1080,
+      "maximumDuration": 5760,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": true
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 0,
+      "start": 600,
+      "end": 600,
+      "departureOffset": 4,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "approved",
+      "reasons": []
+    }
+  },
+  {
+    "name": "A camp of just over 96 hours",
+    "category": "kamp",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "start": 540,
+      "end": 1080,
+      "maximumDuration": 5760,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": true
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 0,
+      "start": 600,
+      "end": 615,
+      "departureOffset": 4,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "review",
+      "reasons": [
+        "duration"
+      ]
+    }
+  },
+  {
+    "name": "A camp window may close before it opens",
+    "category": "kamp",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        4,
+        5,
+        6
+      ],
+      "start": 1080,
+      "end": 720,
+      "maximumDuration": 5760,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": true
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 4,
+      "start": 1110,
+      "end": 690,
+      "departureOffset": 2,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "approved",
+      "reasons": []
+    }
+  },
+  {
+    "name": "A camp that arrives before its window opens",
+    "category": "kamp",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        4,
+        5,
+        6
+      ],
+      "start": 1080,
+      "end": 720,
+      "maximumDuration": 5760,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": true
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 4,
+      "start": 1065,
+      "end": 690,
+      "departureOffset": 2,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "review",
+      "reasons": [
+        "window"
+      ]
+    }
+  },
+  {
+    "name": "A camp departure at 08:00",
+    "category": "kamp",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        4,
+        5,
+        6
+      ],
+      "start": 540,
+      "end": 1080,
+      "maximumDuration": 5760,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": true
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 4,
+      "start": 1020,
+      "end": 480,
+      "departureOffset": 1,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "approved",
+      "reasons": []
+    }
+  },
+  {
+    "name": "A camp departure before 08:00 is at night, inside the window or not",
+    "category": "kamp",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        4,
+        5,
+        6
+      ],
+      "start": 540,
+      "end": 1080,
+      "maximumDuration": 5760,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": true
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 4,
+      "start": 1020,
+      "end": 465,
+      "departureOffset": 1,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "review",
+      "reasons": [
+        "night-time"
+      ]
+    }
+  },
+  {
+    "name": "A camp arrival just before 22:00",
+    "category": "kamp",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        4,
+        5,
+        6
+      ],
+      "start": 540,
+      "end": 1080,
+      "maximumDuration": 5760,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": true
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 4,
+      "start": 1305,
+      "end": 720,
+      "departureOffset": 1,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "approved",
+      "reasons": []
+    }
+  },
+  {
+    "name": "A camp arrival at 22:00 is at night",
+    "category": "kamp",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        4,
+        5,
+        6
+      ],
+      "start": 540,
+      "end": 1080,
+      "maximumDuration": 5760,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": true
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 4,
+      "start": 1320,
+      "end": 720,
+      "departureOffset": 1,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "review",
+      "reasons": [
+        "night-time"
+      ]
+    }
+  },
+  {
+    "name": "A blocked category",
+    "category": "overig",
+    "policy": {
+      "mode": "block",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "start": 540,
+      "end": 1020,
+      "maximumDuration": 240,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": false
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 0,
+      "start": 600,
+      "end": 720,
+      "departureOffset": 0,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "blocked",
+      "reasons": [
+        "blocked"
+      ]
+    }
+  },
+  {
+    "name": "A blocked category with an unfinished rule",
+    "category": "overig",
+    "policy": {
+      "mode": "block",
+      "groups": [],
+      "monthlyLimit": null,
+      "days": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "start": 540,
+      "end": 1020,
+      "maximumDuration": 240,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": false
+    },
+    "request": {
+      "group": "",
+      "approvedThisMonth": 5,
+      "startDay": 0,
+      "start": 600,
+      "end": 720,
+      "departureOffset": 0,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "blocked",
+      "reasons": [
+        "blocked"
+      ]
+    }
+  },
+  {
+    "name": "A category a manager decides",
+    "category": "overig",
+    "policy": {
+      "mode": "review",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "start": 540,
+      "end": 1020,
+      "maximumDuration": 240,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": false
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 0,
+      "start": 600,
+      "end": 720,
+      "departureOffset": 0,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "review",
+      "reasons": [
+        "manual"
+      ]
+    }
+  },
+  {
+    "name": "A category a manager decides says nothing about the rules",
+    "category": "kamp",
+    "policy": {
+      "mode": "review",
+      "groups": [],
+      "monthlyLimit": 2,
+      "days": [
+        4,
+        5,
+        6
+      ],
+      "start": 540,
+      "end": 1080,
+      "maximumDuration": 5760,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": true
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 9,
+      "startDay": 0,
+      "start": 420,
+      "end": 720,
+      "departureOffset": 0,
+      "locks": [
+        "magazijn-buitendeur"
+      ]
+    },
+    "expected": {
+      "outcome": "review",
+      "reasons": [
+        "manual"
+      ]
+    }
+  },
+  {
+    "name": "A rule without groups",
+    "category": "overig",
+    "policy": {
+      "mode": "auto",
+      "groups": [],
+      "monthlyLimit": 2,
+      "days": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "start": 540,
+      "end": 1020,
+      "maximumDuration": 240,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": false
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 0,
+      "start": 600,
+      "end": 720,
+      "departureOffset": 0,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "review",
+      "reasons": [
+        "groups-required",
+        "group-ineligible"
+      ]
+    }
+  },
+  {
+    "name": "A rule without a month limit",
+    "category": "overig",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": null,
+      "days": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "start": 540,
+      "end": 1020,
+      "maximumDuration": 240,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": false
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 9,
+      "startDay": 0,
+      "start": 600,
+      "end": 720,
+      "departureOffset": 0,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "review",
+      "reasons": [
+        "limit-invalid"
+      ]
+    }
+  },
+  {
+    "name": "A rule without days",
+    "category": "overig",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [],
+      "start": 540,
+      "end": 1020,
+      "maximumDuration": 240,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": false
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 0,
+      "start": 600,
+      "end": 720,
+      "departureOffset": 0,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "review",
+      "reasons": [
+        "days-required",
+        "day"
+      ]
+    }
+  },
+  {
+    "name": "A rule without locks",
+    "category": "overig",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "start": 540,
+      "end": 1020,
+      "maximumDuration": 240,
+      "locks": [],
+      "allowOvernight": false
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 0,
+      "start": 600,
+      "end": 720,
+      "departureOffset": 0,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "review",
+      "reasons": [
+        "locks-required",
+        "lock",
+        "lock"
+      ]
+    }
+  },
+  {
+    "name": "A window that ends where it starts",
+    "category": "overig",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "start": 600,
+      "end": 600,
+      "maximumDuration": 240,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": false
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 0,
+      "start": 600,
+      "end": 720,
+      "departureOffset": 0,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "review",
+      "reasons": [
+        "window-invalid",
+        "window"
+      ]
+    }
+  },
+  {
+    "name": "A window that ends before it starts",
+    "category": "overig",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "start": 780,
+      "end": 540,
+      "maximumDuration": 240,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": false
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 0,
+      "start": 600,
+      "end": 720,
+      "departureOffset": 0,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "review",
+      "reasons": [
+        "window-invalid",
+        "window"
+      ]
+    }
+  },
+  {
+    "name": "A duration off its step",
+    "category": "overig",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "start": 540,
+      "end": 1020,
+      "maximumDuration": 45,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": false
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 0,
+      "start": 600,
+      "end": 630,
+      "departureOffset": 0,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "review",
+      "reasons": [
+        "duration-invalid"
+      ]
+    }
+  },
+  {
+    "name": "A duration over the longest a rule may hold",
+    "category": "overig",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "start": 540,
+      "end": 1020,
+      "maximumDuration": 900,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": false
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 0,
+      "start": 600,
+      "end": 720,
+      "departureOffset": 0,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "review",
+      "reasons": [
+        "duration-invalid"
+      ]
+    }
+  },
+  {
+    "name": "A camp duration in half hours",
+    "category": "kamp",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        4,
+        5,
+        6
+      ],
+      "start": 540,
+      "end": 1080,
+      "maximumDuration": 270,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": true
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 5,
+      "start": 600,
+      "end": 720,
+      "departureOffset": 0,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "review",
+      "reasons": [
+        "duration-invalid"
+      ]
+    }
+  },
+  {
+    "name": "A camp duration over 96 hours",
+    "category": "kamp",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        4,
+        5,
+        6
+      ],
+      "start": 540,
+      "end": 1080,
+      "maximumDuration": 5820,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": true
+    },
+    "request": {
+      "group": "leiding@scpp.nl",
+      "approvedThisMonth": 0,
+      "startDay": 5,
+      "start": 600,
+      "end": 720,
+      "departureOffset": 0,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "review",
+      "reasons": [
+        "duration-invalid"
+      ]
+    }
+  },
+  {
+    "name": "Everything unfinished at once",
+    "category": "overig",
+    "policy": {
+      "mode": "auto",
+      "groups": [],
+      "monthlyLimit": null,
+      "days": [],
+      "start": 1020,
+      "end": 540,
+      "maximumDuration": 0,
+      "locks": [],
+      "allowOvernight": false
+    },
+    "request": {
+      "group": "",
+      "approvedThisMonth": 9,
+      "startDay": 0,
+      "start": 600,
+      "end": 720,
+      "departureOffset": 0,
+      "locks": [
+        "voordeur-grote-gebouw"
+      ]
+    },
+    "expected": {
+      "outcome": "review",
+      "reasons": [
+        "groups-required",
+        "limit-invalid",
+        "days-required",
+        "window-invalid",
+        "duration-invalid",
+        "locks-required",
+        "group-ineligible",
+        "day",
+        "window",
+        "duration",
+        "lock"
+      ]
+    }
+  },
+  {
+    "name": "Every reason about one request, in order",
+    "category": "kamp",
+    "policy": {
+      "mode": "auto",
+      "groups": [
+        "leiding@scpp.nl",
+        "bestuur@scpp.nl"
+      ],
+      "monthlyLimit": 2,
+      "days": [
+        3
+      ],
+      "start": 540,
+      "end": 1080,
+      "maximumDuration": 240,
+      "locks": [
+        "voordeur-grote-gebouw",
+        "voordeur-kleine-gebouw"
+      ],
+      "allowOvernight": false
+    },
+    "request": {
+      "group": "materiaal@scpp.nl",
+      "approvedThisMonth": 2,
+      "startDay": 3,
+      "start": 420,
+      "end": 420,
+      "departureOffset": 1,
+      "locks": [
+        "magazijn-buitendeur"
+      ]
+    },
+    "expected": {
+      "outcome": "review",
+      "reasons": [
+        "group-ineligible",
+        "month-limit",
+        "day",
+        "overnight",
+        "window",
+        "night-time",
+        "duration",
+        "lock"
+      ]
+    }
+  }
+]

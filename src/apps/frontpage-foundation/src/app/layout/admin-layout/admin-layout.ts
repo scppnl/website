@@ -19,7 +19,6 @@ import {
 } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { isPolicyUrl, policyQueryParams } from '../../access-policies/access-policy-links';
-import { AccessPolicyService } from '../../access-policies/access-policy.service';
 import { AuthSessionService } from '../../auth/auth-session.service';
 import { canManageAccessRequests, canManageBookings } from '../../auth/permissions';
 import { returnQuery } from '../../auth/return-paths';
@@ -149,8 +148,6 @@ export class AdminLayout {
   );
 
   constructor() {
-    // Keep the tab-scoped draft tied to the active account, including when leaving the policy page.
-    inject(AccessPolicyService);
     this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
       if (event instanceof NavigationStart) this.menuOpen.set(false);
     });

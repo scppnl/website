@@ -30,6 +30,10 @@
     <Project Path="src/shared/gmail/src/Scpp.Shared.Gmail/Scpp.Shared.Gmail.csproj" />
     <Project Path="src/shared/gmail/tests/Scpp.Shared.Gmail.UnitTests/Scpp.Shared.Gmail.UnitTests.csproj" />
   </Folder>
+  <Folder Name="/src/shared/google-groups/">
+    <Project Path="src/shared/google-groups/src/Scpp.Shared.GoogleGroups/Scpp.Shared.GoogleGroups.csproj" />
+    <Project Path="src/shared/google-groups/tests/Scpp.Shared.GoogleGroups.UnitTests/Scpp.Shared.GoogleGroups.UnitTests.csproj" />
+  </Folder>
   <Folder Name="/src/shared/contact-api/">
     <Project Path="src/shared/contact-api/src/Scpp.Shared.Contact.Api/Scpp.Shared.Contact.Api.csproj" />
     <Project Path="src/shared/contact-api/src/Scpp.Shared.Contact.Domain/Scpp.Shared.Contact.Domain.csproj" />

@@ -8,6 +8,7 @@ import { LockAccessRequest } from './lock-access-request';
 import { SessionExpiredError } from './lock-access-request.service';
 import {
   BoldUserNotFoundError,
+  CategoryBlockedError,
   PeriodReservedError,
 } from '../access-requests/access-request-errors';
 import { apiBody, apiErrorBody } from '../api/api-response-testing';
@@ -55,7 +56,73 @@ describe('HttpLockAccessRequestService', () => {
     ]);
     call.flush(apiBody({ id: 'abc' }), { status: 201, statusText: 'Created' });
 
-    await expect(result).resolves.toBeUndefined();
+    await expect(result).resolves.toEqual({ outcome: 'pending', mailed: false });
+  });
+
+  const granted = [
+    { lock: 'voordeur-grote-gebouw', state: 'granted' },
+    { lock: 'magazijn-buitendeur', state: 'granted' },
+  ];
+
+  it.each([
+    ['a request that waits', { status: 'pending' }, 'pending', false],
+    ['an answer without data', null, 'pending', false],
+    [
+      'an approval with every lock granted',
+      { status: 'approved', lockAccess: { locks: granted }, decision: { notified: true } },
+      'approved',
+      true,
+    ],
+    [
+      'an approval that was not mailed',
+      { status: 'approved', lockAccess: { locks: granted }, decision: { notified: false } },
+      'approved',
+      false,
+    ],
+    [
+      'an approval with a lock that failed',
+      {
+        status: 'approved',
+        lockAccess: { locks: [granted[0], { lock: 'magazijn-buitendeur', state: 'failed' }] },
+        decision: { notified: false },
+      },
+      'approved-without-locks',
+      false,
+    ],
+    [
+      'an approval without a record of a requested lock',
+      { status: 'approved', lockAccess: { locks: [granted[0]] } },
+      'approved-without-locks',
+      false,
+    ],
+    [
+      'a rejection that was mailed',
+      { status: 'rejected', lockAccess: { locks: [] }, decision: { notified: true } },
+      'rejected',
+      true,
+    ],
+    ['a rejection that was not mailed', { status: 'rejected' }, 'rejected', false],
+    ['a status it does not know', { status: 'withdrawn' }, 'pending', false],
+  ])('reads %s', async (_, data, outcome, mailed) => {
+    const { service, http } = setup();
+
+    const result = service.submit(request);
+    http
+      .expectOne('https://api.example.org/access/requests')
+      .flush(apiBody(data), { status: 201, statusText: 'Created' });
+
+    await expect(result).resolves.toEqual({ outcome, mailed });
+  });
+
+  it('reports a category that the access policy takes no requests in', async () => {
+    const { service, http } = setup();
+
+    const result = service.submit(request);
+    http
+      .expectOne('https://api.example.org/access/requests')
+      .flush(apiErrorBody(409, 'category-blocked'), { status: 409, statusText: 'Conflict' });
+
+    await expect(result).rejects.toBeInstanceOf(CategoryBlockedError);
   });
 
   it('rejects when the API refuses the request', async () => {

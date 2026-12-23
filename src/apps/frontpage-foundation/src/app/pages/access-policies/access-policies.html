@@ -1,7 +1,14 @@
 <header class="intro">
   <p class="eyebrow">Toegangsaanvragen</p>
-  <h1>Toegangsbeleid</h1>
+  <h1 #heading tabindex="-1">Toegangsbeleid</h1>
 </header>
+
+@if (store.accountChanged()) {
+  <p #accountAlert class="alert alert--error account-changed" role="alert" tabindex="-1">
+    Je bent nu ingelogd met een ander account. Je wijzigingen zijn niet opgeslagen en zijn
+    vervallen.
+  </p>
+}
 
 @if (!authorized()) {
   <p class="alert alert--error" role="alert">Je hebt geen toegang tot het toegangsbeleid.</p>
@@ -15,129 +22,284 @@
       }
     }
   </ng-template>
-  <p class="notice">
-    <strong>Proefversie</strong>
-    Je wijzigingen worden bewaard in dit browsertabblad en hebben geen effect op echte aanvragen.
-  </p>
-  @if (store.storageUnavailable()) {
-    <p class="alert alert--error" role="status">
-      Opslag is niet beschikbaar. Wijzigingen blijven open tot je de pagina vernieuwt of sluit.
-    </p>
-  }
-  <div class="policy-layout">
-    <aside class="categories" aria-label="Categorieën en algemene regels">
-      <div class="category-cards" role="group" aria-label="Aanvraagcategorieën">
-        @for (id of categories; track id) {
-          <button
-            type="button"
-            class="category"
-            [attr.aria-pressed]="category() === id"
-            [attr.aria-describedby]="categoryStatuses().get(id)?.id"
-            (click)="select(id)"
-          >
-            <app-icon [name]="definitions[id].icon" [size]="20" />
-            <strong>
-              <ng-container
-                *ngTemplateOutlet="categoryName; context: { $implicit: definitions[id].label }"
-              />
-            </strong>
-          </button>
-        }
-      </div>
-      @if (statusOverview().length) {
-        <section class="status-overview" aria-labelledby="policy-status-title">
-          <p class="eyebrow" id="policy-status-title">Regelstatus per categorie</p>
-          <dl>
-            @for (status of statusOverview(); track status.id) {
-              <div>
-                <dt [id]="status.id">{{ status.label }}</dt>
-                <dd>{{ status.names.join(', ') }}</dd>
+  @switch (store.loadState()) {
+    @case ('ready') {
+      @if (store.policies(); as policies) {
+        <div class="policy-layout">
+          <aside class="categories" aria-label="Categorieën en algemene regels">
+            <div class="category-cards" role="group" aria-label="Aanvraagcategorieën">
+              @for (id of categories; track id) {
+                <div class="category-slot" [class.category-slot--changed]="store.changed().has(id)">
+                  <button
+                    type="button"
+                    class="category"
+                    [attr.aria-pressed]="category() === id"
+                    [attr.aria-describedby]="describedBy(id)"
+                    (click)="select(id)"
+                  >
+                    <app-icon [name]="definitions[id].icon" [size]="20" />
+                    <strong>
+                      <ng-container
+                        *ngTemplateOutlet="
+                          categoryName;
+                          context: { $implicit: definitions[id].label }
+                        "
+                      />
+                    </strong>
+                  </button>
+                  @if (store.changed().has(id)) {
+                    <span class="unsaved" [id]="'policy-unsaved-' + id">Niet opgeslagen</span>
+                  }
+                </div>
+              }
+            </div>
+            @if (statusOverview().length) {
+              <section class="status-overview" aria-labelledby="policy-status-title">
+                <p class="eyebrow" id="policy-status-title">Regelstatus per categorie</p>
+                <dl>
+                  @for (status of statusOverview(); track status.id) {
+                    <div>
+                      <dt [id]="status.id">{{ status.label }}</dt>
+                      <dd>{{ status.names.join(', ') }}</dd>
+                    </div>
+                  }
+                </dl>
+              </section>
+            }
+            <div class="shared-rules">
+              <p class="eyebrow">Voor alle categorieën</p>
+              <p>Tijdens verhuur en in het uur ervoor en erna kan niemand een aanvraag indienen.</p>
+              <p>
+                Tussen 22:00 en 08:00 beslist een beheerder, tenzij de stichting de tussenliggende
+                nachten van een kamp toestaat.
+              </p>
+            </div>
+          </aside>
+          <section class="policy-card" aria-labelledby="policy-category">
+            <div class="policy-heading">
+              <label class="field mobile-category">
+                <span id="policy-category-label">Categorie</span>
+                <span class="category-picker">
+                  <select
+                    #categoryPicker
+                    aria-labelledby="policy-category-label"
+                    [attr.aria-describedby]="
+                      changed() ? 'policy-summary policy-unsaved-picker' : 'policy-summary'
+                    "
+                    (change)="select(categoryPicker.value)"
+                  >
+                    @for (id of categories; track id) {
+                      <option
+                        [value]="id"
+                        [selected]="id === category()"
+                        [attr.aria-describedby]="categoryStatuses().get(id)?.id"
+                      >
+                        {{ optionLabel(id) }}
+                      </option>
+                    }
+                  </select>
+                  <span class="category-picker-value" aria-hidden="true">
+                    <span>
+                      <ng-container
+                        *ngTemplateOutlet="
+                          categoryName;
+                          context: { $implicit: definitions[category()].label }
+                        "
+                      />
+                    </span>
+                    <app-icon name="chevron-down" [size]="20" [strokeWidth]="2.2" />
+                  </span>
+                </span>
+              </label>
+              @if (changed()) {
+                <span class="unsaved unsaved--picker" id="policy-unsaved-picker"
+                  >Niet opgeslagen</span
+                >
+              }
+              <h2 id="policy-category">{{ definitions[category()].label }}</h2>
+              <p id="policy-summary" class="policy-summary">{{ summary() }}</p>
+              @if (store.saved()?.[category()]; as saved) {
+                <p class="policy-changed">
+                  @if (saved.revision === unsavedRevision) {
+                    Nog niemand heeft een regel ingesteld: een beheerder beslist over elke aanvraag.
+                  } @else if (saved.updatedAt) {
+                    Laatst gewijzigd
+                    @if (saved.updatedBy) {
+                      door {{ saved.updatedBy }}
+                    }
+                    op {{ moment(saved.updatedAt) }}
+                  }
+                </p>
+              }
+            </div>
+            <div class="switch" role="group" aria-label="Weergave">
+              <button
+                type="button"
+                [attr.aria-pressed]="view() === 'rules'"
+                aria-controls="policy-rules"
+                (click)="view.set('rules')"
+              >
+                Regels
+              </button>
+              <button
+                type="button"
+                [attr.aria-pressed]="view() === 'simulation'"
+                aria-controls="policy-simulation"
+                (click)="view.set('simulation')"
+              >
+                Proefaanvraag
+              </button>
+            </div>
+            @for (id of [category()]; track id) {
+              <div id="policy-rules" [hidden]="view() !== 'rules'">
+                <!-- Closed while the stored rule is read: a change made then would be on a rule that is being replaced. -->
+                <fieldset
+                  class="rules-lock"
+                  [attr.aria-label]="'Regels voor ' + definitions[id].label"
+                  [disabled]="current().pending === 'reload'"
+                >
+                  <app-access-policy-editor
+                    [category]="id"
+                    [policy]="policies[id]"
+                    [groups]="store.groups()"
+                    (policyChange)="edit(id, $event)"
+                  />
+                </fieldset>
               </div>
             }
-          </dl>
-        </section>
-      }
-      <div class="shared-rules">
-        <p class="eyebrow">Voor alle categorieën</p>
-        <p>Tijdens verhuur en in het uur ervoor en erna kan niemand een aanvraag indienen.</p>
-        <p>
-          Tussen 22:00 en 08:00 beslist een beheerder, tenzij de stichting de tussenliggende nachten
-          van een kamp toestaat.
-        </p>
-      </div>
-    </aside>
-    <section class="policy-card" aria-labelledby="policy-category">
-      <div class="policy-heading">
-        <label class="field mobile-category">
-          <span id="policy-category-label">Categorie</span>
-          <span class="category-picker">
-            <select
-              #categoryPicker
-              aria-labelledby="policy-category-label"
-              aria-describedby="policy-summary"
-              (change)="select(categoryPicker.value)"
-            >
-              @for (id of categories; track id) {
-                <option
-                  [value]="id"
-                  [selected]="id === category()"
-                  [attr.aria-describedby]="categoryStatuses().get(id)?.id"
-                >
-                  {{ definitions[id].label }}
-                </option>
+            <div id="policy-simulation" [hidden]="view() !== 'simulation'">
+              <app-access-policy-simulator
+                [category]="category()"
+                [policy]="policies[category()]"
+                [groups]="store.groups()"
+              />
+            </div>
+            <div class="save">
+              @if (current().conflict || current().failure) {
+                <div #problem class="alert alert--error save__problem" role="alert" tabindex="-1">
+                  @if (current().conflict) {
+                    <p>
+                      Iemand anders heeft deze regel intussen opgeslagen, dus jouw wijzigingen zijn
+                      niet opgeslagen. Laad de opgeslagen regel; je wijzigingen in deze categorie
+                      vervallen dan.
+                    </p>
+                    <button
+                      type="button"
+                      class="btn btn--outline"
+                      [disabled]="current().pending !== null"
+                      (click)="reload()"
+                    >
+                      {{ current().pending === 'reload' ? 'Laden…' : 'Opgeslagen regel laden' }}
+                    </button>
+                  }
+                  @if (current().failure; as failure) {
+                    @switch (failure.kind) {
+                      @case ('session-expired') {
+                        <p>
+                          Je bent niet meer ingelogd, dus er is niets opgeslagen. Log opnieuw in en
+                          sla daarna nog een keer op.
+                          @if (signInHref; as href) {
+                            <a [href]="href" target="_blank" rel="noopener">{{
+                              errors.signInAgain
+                            }}</a>
+                          }
+                        </p>
+                      }
+                      @case ('forbidden') {
+                        <p>Je mag het toegangsbeleid niet wijzigen. Er is niets opgeslagen.</p>
+                      }
+                      @case ('unavailable') {
+                        <p>
+                          Het opslaan kon niet worden bevestigd. Probeer het opnieuw.
+                          @if (failure.traceId; as code) {
+                            Blijft het misgaan, geef dan deze code door aan de beheerder van de
+                            site:
+                            {{ code }}
+                          }
+                        </p>
+                      }
+                      @case ('load') {
+                        <p>
+                          De opgeslagen regel kon niet worden geladen. Probeer het opnieuw.
+                          @if (failure.traceId; as code) {
+                            Blijft het misgaan, geef dan deze code door aan de beheerder van de
+                            site:
+                            {{ code }}
+                          }
+                        </p>
+                      }
+                      @case ('groups') {
+                        <p>De regel is niet opgeslagen. Pas de groepen aan.</p>
+                        <ul>
+                          @for (item of failure.refused; track item.reason) {
+                            <li>{{ refusals[item.reason] }}: {{ item.addresses.join(', ') }}</li>
+                          }
+                        </ul>
+                      }
+                      @case ('validation') {
+                        <p>
+                          De regel is niet aangenomen en niet opgeslagen.
+                          @if (failure.fields.length) {
+                            Controleer {{ fieldNames(failure.fields) }}.
+                          } @else {
+                            Vernieuw de pagina en probeer het opnieuw.
+                          }
+                        </p>
+                      }
+                    }
+                  }
+                </div>
               }
-            </select>
-            <span class="category-picker-value" aria-hidden="true">
-              <span>
-                <ng-container
-                  *ngTemplateOutlet="
-                    categoryName;
-                    context: { $implicit: definitions[category()].label }
-                  "
-                />
-              </span>
-              <app-icon name="chevron-down" [size]="20" [strokeWidth]="2.2" />
-            </span>
-          </span>
-        </label>
-        <h2 id="policy-category">{{ definitions[category()].label }}</h2>
-        <p id="policy-summary" class="policy-summary">{{ summary() }}</p>
-      </div>
-      <div class="switch" role="group" aria-label="Weergave">
-        <button
-          type="button"
-          [attr.aria-pressed]="view() === 'rules'"
-          aria-controls="policy-rules"
-          (click)="view.set('rules')"
-        >
-          Regels
-        </button>
-        <button
-          type="button"
-          [attr.aria-pressed]="view() === 'simulation'"
-          aria-controls="policy-simulation"
-          (click)="view.set('simulation')"
-        >
-          Proefaanvraag
-        </button>
-      </div>
-      @for (id of [category()]; track id) {
-        <div id="policy-rules" [hidden]="view() !== 'rules'">
-          <app-access-policy-editor
-            [category]="id"
-            [policy]="store.policies()[id]"
-            [groups]="store.groups()"
-            (policyChange)="save(id, $event)"
-          />
+              @if (limitBlocksSaving()) {
+                <p class="save__hint" id="policy-save-hint">
+                  Het maximum per persoon per maand is ongeldig, dus je kunt niet opslaan.
+                </p>
+              }
+              <div class="save__actions">
+                <button
+                  type="button"
+                  class="btn save__button"
+                  [disabled]="!store.canSave(category())"
+                  [attr.aria-describedby]="limitBlocksSaving() ? 'policy-save-hint' : null"
+                  (click)="save()"
+                >
+                  {{ current().pending === 'save' ? 'Opslaan…' : 'Opslaan' }}
+                </button>
+                <button
+                  type="button"
+                  class="btn btn--outline undo__button"
+                  [disabled]="!changed() || current().pending !== null"
+                  (click)="undo()"
+                >
+                  Wijzigingen ongedaan maken
+                </button>
+              </div>
+              <p #noticeElement class="save__notice" role="status" tabindex="-1">{{ notice() }}</p>
+            </div>
+          </section>
         </div>
       }
-      <div id="policy-simulation" [hidden]="view() !== 'simulation'">
-        <app-access-policy-simulator
-          [category]="category()"
-          [policy]="store.policies()[category()]"
-          [groups]="store.groups()"
-        />
+    }
+    @case ('failed') {
+      <div class="state" role="alert">
+        <h2>Het toegangsbeleid kon niet worden geladen</h2>
+        <p>
+          Er is niets gewijzigd. Probeer het opnieuw.
+          @if (store.traceId()) {
+            Blijft het misgaan, geef dan deze code door aan de beheerder van de site:
+          }
+        </p>
+        @if (store.traceId(); as code) {
+          <p>Code: {{ code }}</p>
+        }
+        <button #retryButton type="button" class="btn" (click)="retry()">Opnieuw proberen</button>
       </div>
-    </section>
-  </div>
+    }
+    @case ('forbidden') {
+      <p class="alert alert--error" role="alert">Je hebt geen toegang tot het toegangsbeleid.</p>
+    }
+    @default {
+      <p class="loading" role="status">Toegangsbeleid laden…</p>
+    }
+  }
 }

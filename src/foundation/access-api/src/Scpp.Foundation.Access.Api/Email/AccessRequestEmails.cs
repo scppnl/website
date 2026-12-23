@@ -35,7 +35,9 @@ internal static class AccessRequestEmails
         text.AppendLine($"Periode: {DutchDateTime.Period(request.Start, request.End)}");
         text.AppendLine($"Categorie: {AccessRequestCategoryNames.Label(request.Category)}");
         text.AppendLine($"Reden: {request.Reason}");
-        if (decision.By.Name is { } decidedBy) {
+        if (decision.Automatic) {
+            text.AppendLine("Automatisch goedgekeurd volgens het toegangsbeleid.");
+        } else if (decision.By.Name is { } decidedBy) {
             text.AppendLine($"Besloten door: {decidedBy}");
         }
 
@@ -47,25 +49,45 @@ internal static class AccessRequestEmails
         return text.AppendLine().AppendLine("Met vriendelijke groet,").Append($"Het bestuur van {Foundation}").ToString();
     }
 
-    internal static GmailMessage Submitted(AccessRequestRecord request, AccessEmailSettings settings)
+    internal static GmailMessage Submitted(AccessRequestRecord request, AccessEmailSettings settings) =>
+        ToBoard(request, settings, $"Nieuwe toegangsaanvraag van {Who(request)}",
+            $"{Who(request)} ({request.Requester.Email}) vraagt toegang aan.",
+            $"Bekijk de aanvraag en keur hem goed of af op {settings.RequestUrl(request.Id).AbsoluteUri}");
+
+    internal static GmailMessage ApprovedAutomatically(AccessRequestRecord request, AccessEmailSettings settings) =>
+        ToBoard(request, settings, $"Toegangsaanvraag van {Who(request)} automatisch goedgekeurd",
+            $"De aanvraag van {Who(request)} ({request.Requester.Email}) is automatisch goedgekeurd volgens het toegangsbeleid. " +
+            "Je hoeft niets te doen.",
+            $"Bekijk de aanvraag op {settings.RequestUrl(request.Id).AbsoluteUri}");
+
+    internal static GmailMessage LockAccessFailed(AccessRequestRecord request, AccessEmailSettings settings) =>
+        ToBoard(request, settings, $"Actie nodig: sloten niet ingesteld voor {Who(request)}",
+            $"De aanvraag van {Who(request)} ({request.Requester.Email}) is automatisch goedgekeurd volgens het toegangsbeleid, " +
+            "maar de toegang in Bold is nog niet ingesteld. De aanvrager heeft nog geen bericht gekregen.",
+            $"Probeer de sloten opnieuw in te stellen op {settings.RequestUrl(request.Id).AbsoluteUri}{Environment.NewLine}" +
+            "Dat mailt niemand: laat het de aanvrager daarna zelf weten, of keur de aanvraag opnieuw goed met e-mail.");
+
+    private static GmailMessage ToBoard(
+        AccessRequestRecord request, AccessEmailSettings settings, string subject, string introduction, string action)
     {
-        var who = request.Requester.Name ?? request.Requester.Email;
         var text = new StringBuilder();
-        text.AppendLine($"{who} ({request.Requester.Email}) vraagt toegang aan.").AppendLine();
+        text.AppendLine(introduction).AppendLine();
         text.AppendLine($"Sloten: {AccessLockNames.List(request.Locks)}");
         text.AppendLine($"Periode: {DutchDateTime.Period(request.Start, request.End)}");
         text.AppendLine($"Categorie: {AccessRequestCategoryNames.Label(request.Category)}");
         text.AppendLine($"Reden: {request.Reason}").AppendLine();
-        text.AppendLine($"Bekijk de aanvraag en keur hem goed of af op {settings.RequestUrl(request.Id).AbsoluteUri}");
+        text.AppendLine(action);
         text.AppendLine().Append("Beantwoord deze e-mail om de aanvrager te bereiken.");
 
         return new()
         {
             From = settings.From, FromName = AccessEmailSettings.FromName, To = settings.BoardTo,
             ReplyTo = MailboxAddress.IsValid(request.Requester.Email) ? request.Requester.Email : null,
-            Subject = $"Nieuwe toegangsaanvraag van {who}", Text = text.ToString(),
+            Subject = subject, Text = text.ToString(),
         };
     }
+
+    private static string Who(AccessRequestRecord request) => request.Requester.Name ?? request.Requester.Email;
 
     private static string FirstName(string name) => name.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? name;
 }
