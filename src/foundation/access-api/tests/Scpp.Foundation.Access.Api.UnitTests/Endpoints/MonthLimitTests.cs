@@ -93,11 +93,19 @@ public sealed class MonthLimitTests
             await both.Task.WaitAsync(TimeSpan.FromSeconds(5));
         };
 
-        var statuses = await Task.WhenAll(PolicyScenario.StatusOfAsync(host), PolicyScenario.StatusOfAsync(host));
+        // The approved request waits for its locks until the other is stored: every change to it would abort the other's retry, and
+        // after a few of those the API gives up.
+        var otherStored = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.Bold.BeforeCreateAsync = () => otherStored.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
+        Task<string>[] requests = [PolicyScenario.StatusOfAsync(host), PolicyScenario.StatusOfAsync(host)];
+        var first = await await Task.WhenAny(requests);
+        otherStored.TrySetResult();
+        var statuses = await Task.WhenAll(requests);
+
+        Assert.AreEqual("pending", first, "the approved request is still waiting for its locks");
         CollectionAssert.AreEquivalent(new[] { "approved", "pending" }, statuses);
-        // At least once more: the stub also aborts a retry when the approved request gets its locks in the meantime.
-        Assert.IsGreaterThanOrEqualTo(3, host.Cloud.TransactionsBegun, "one of the two started again");
+        Assert.AreEqual(3, host.Cloud.TransactionsBegun, "one of the two started again");
         Assert.AreEqual(1, host.Bold.Shares.Count);
     }
 }
