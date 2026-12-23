@@ -696,8 +696,14 @@ export const lockAccessPage = {
     },
     notReady: {
       title: 'Aanvraag goedgekeurd',
-      text: 'Je aanvraag is goedgekeurd, maar de toegang tot de sloten staat nog niet klaar. Het bestuur heeft hiervan bericht gekregen en laat het je weten zodra het in orde is.',
+      text: 'Je aanvraag is goedgekeurd, maar de toegang tot de sloten staat nog niet klaar. Heb je die binnenkort nodig? Neem dan contact op met het bestuur.',
       status: 'Goedgekeurd, sloten nog niet klaar',
+    },
+    rejected: {
+      title: 'Aanvraag afgewezen',
+      text: 'Een beheerder heeft je aanvraag meteen bekeken en afgewezen. Neem contact op met het bestuur als je vragen hebt.',
+      mailed: 'Je krijgt hierover ook een e-mail.',
+      status: 'Afgewezen',
     },
     again: 'Nog een aanvraag indienen',
     sameLocks: 'Zelfde sloten, andere periode',

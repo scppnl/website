@@ -258,8 +258,10 @@ overlap makes submission impossible regardless of the category's mode. The simul
 the access API run the same cases (`policy-cases.json` in the access API's tests), so their
 evaluators cannot drift apart.
 
-The request form confirms an automatic approval at once, and says when the locks are not
-ready yet. The management page names the access policy as the one who approved such a
+The request form confirms an automatic approval at once. When not every lock is ready, it says
+so and asks a member who needs the access soon to contact the board; it does not say that the
+board was told, because nobody is when the period has already ended. A request that a manager
+rejected while its locks were being shared is confirmed as rejected. The management page names the access policy as the one who approved such a
 request; a manager can revise it like any other decision.
 
 ## Turnstile protection

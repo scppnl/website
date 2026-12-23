@@ -354,10 +354,18 @@ describe('LockAccess', () => {
       'approved-without-locks',
       false,
       'Aanvraag goedgekeurd',
-      'Het bestuur heeft hiervan bericht gekregen en laat het je weten zodra het in orde is.',
+      'staat nog niet klaar. Heb je die binnenkort nodig? Neem dan contact op met het bestuur.',
       'Goedgekeurd, sloten nog niet klaar',
     ],
     ['pending', false, 'Aanvraag verstuurd', 'Het bestuur bekijkt hem', 'Openstaand'],
+    [
+      'rejected',
+      false,
+      'Aanvraag afgewezen',
+      'Een beheerder heeft je aanvraag meteen bekeken en afgewezen.',
+      'Afgewezen',
+    ],
+    ['rejected', true, 'Aanvraag afgewezen', 'Je krijgt hierover ook een e-mail.', 'Afgewezen'],
   ])(
     'confirms a request that is %s (mailed: %s)',
     async (outcome, mailed, title, message, status) => {
@@ -371,11 +379,17 @@ describe('LockAccess', () => {
       expect(text('.sent__status .pill')).toBe(status);
       expect(element.querySelector('.pill--green') !== null).toBe(outcome === 'approved');
       expect(document.activeElement).toBe(element.querySelector('.sent h2'));
-      if (!mailed) expect(text('.sent__head p')).not.toContain('per e-mail.');
-      // Retrying the locks mails nobody, so no mail is promised.
-      if (outcome === 'approved-without-locks') {
-        expect(text('.sent__head p')).not.toContain('e-mail');
+      if (!mailed) {
+        expect(text('.sent__head p')).not.toContain('per e-mail.');
+        expect(text('.sent__head p')).not.toContain('ook een e-mail');
       }
+      // Nobody may have been told, and retrying the locks mails nobody, so neither is promised.
+      if (outcome === 'approved-without-locks') {
+        expect(text('.sent__head p')).not.toMatch(/e-mail|bericht gekregen/);
+      }
+      const rejected = outcome === 'rejected';
+      expect(element.querySelector('.pill--red') !== null).toBe(rejected);
+      expect(element.querySelector('.sent__icon--rejected') !== null).toBe(rejected);
     },
   );
 

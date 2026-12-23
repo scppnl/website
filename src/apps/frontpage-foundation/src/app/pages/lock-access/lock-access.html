@@ -15,8 +15,16 @@
         } @else if (sent(); as done) {
           <div class="sent" role="status">
             <div class="sent__head">
-              <span class="sent__icon" aria-hidden="true">
-                <app-icon name="check" [size]="28" [strokeWidth]="2.6" />
+              <span
+                class="sent__icon"
+                [class.sent__icon--rejected]="confirmation().tone === 'red'"
+                aria-hidden="true"
+              >
+                <app-icon
+                  [name]="confirmation().tone === 'red' ? 'close' : 'check'"
+                  [size]="28"
+                  [strokeWidth]="2.6"
+                />
               </span>
               <div>
                 <h2 #sentHeading tabindex="-1">{{ confirmation().title }}</h2>
@@ -36,12 +44,12 @@
               <dd class="sent__reason">{{ done.reason }}</dd>
             </dl>
             <p class="sent__status">
-              <span class="pill" [class.pill--green]="!confirmation().waiting">
-                <app-icon
-                  [name]="confirmation().waiting ? 'clock' : 'check'"
-                  [size]="15"
-                  [strokeWidth]="2.4"
-                />
+              <span
+                class="pill"
+                [class.pill--green]="confirmation().tone === 'green'"
+                [class.pill--red]="confirmation().tone === 'red'"
+              >
+                <app-icon [name]="confirmation().icon" [size]="15" [strokeWidth]="2.4" />
                 {{ confirmation().status }}
               </span>
               <span>Ingediend vandaag om {{ done.submittedAt }}</span>

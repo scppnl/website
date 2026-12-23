@@ -95,6 +95,14 @@ describe('HttpLockAccessRequestService', () => {
       'approved-without-locks',
       false,
     ],
+    [
+      'a rejection that was mailed',
+      { status: 'rejected', lockAccess: { locks: [] }, decision: { notified: true } },
+      'rejected',
+      true,
+    ],
+    ['a rejection that was not mailed', { status: 'rejected' }, 'rejected', false],
+    ['a status it does not know', { status: 'withdrawn' }, 'pending', false],
   ])('reads %s', async (_, data, outcome, mailed) => {
     const { service, http } = setup();
 

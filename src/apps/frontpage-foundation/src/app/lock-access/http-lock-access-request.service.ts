@@ -18,15 +18,16 @@ function toSubmission(
   stored: Partial<AccessRequestDto> | null | undefined,
   { locks }: LockAccessRequest,
 ): LockAccessSubmission {
-  if (stored?.status !== 'approved') return { outcome: 'pending', mailed: false };
+  if (stored?.status !== 'approved' && stored?.status !== 'rejected') {
+    return { outcome: 'pending', mailed: false };
+  }
+  const mailed = stored.decision?.notified === true;
+  if (stored.status === 'rejected') return { outcome: 'rejected', mailed };
   const shares = stored.lockAccess?.locks ?? [];
   const ready = locks.every((lock) =>
     shares.some((share) => share.lock === lock && share.state === 'granted'),
   );
-  return {
-    outcome: ready ? 'approved' : 'approved-without-locks',
-    mailed: stored.decision?.notified === true,
-  };
+  return { outcome: ready ? 'approved' : 'approved-without-locks', mailed };
 }
 
 /** The bearer token is added by `accessTokenInterceptor`, and the API takes who asks from it, so the body holds no requester. */

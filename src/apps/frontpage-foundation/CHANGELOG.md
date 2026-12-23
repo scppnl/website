@@ -13,8 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   time, marks categories with unsaved changes, shows who changed a rule last, explains refused groups and a save that a
   colleague got in ahead of, and keeps changes while you look at the requests. Opening the page again reads the rules again.
   A change is only saved by the account that made it, and a category cannot be edited while its stored rule is loaded.
-- The request form confirms a request that is approved automatically, says when the locks are not ready yet, and shows on the
-  category that no requests are taken in it.
+- The request form confirms a request that is approved automatically, says when the locks are not ready yet or a manager
+  rejected it right away, and shows on the category that no requests are taken in it.
 - The management page says that a request was approved automatically by the access policy.
 
 ### Changed

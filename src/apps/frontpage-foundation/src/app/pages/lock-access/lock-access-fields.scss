@@ -134,8 +134,13 @@
   }
 }
 
-// Here because the main stylesheet is at its size budget. It has to outweigh the amber pill of the same place.
+// Here because the main stylesheet is at its size budget. These have to outweigh the amber pill and the green mark there.
 .sent__status .pill--green {
   background: var(--color-approved-bg);
   color: var(--color-primary-dark);
+}
+.sent__head .sent__icon--rejected,
+.sent__status .pill--red {
+  background: var(--color-rejected-bg);
+  color: var(--color-rejected);
 }

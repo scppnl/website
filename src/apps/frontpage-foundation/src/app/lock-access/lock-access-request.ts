@@ -17,8 +17,11 @@ export interface LockAccessRequest {
 
 /** What became of a request that was just sent. */
 export interface LockAccessSubmission {
-  /** `approved-without-locks`: approved by the access policy, but Bold does not have the access ready yet. */
-  readonly outcome: 'pending' | 'approved' | 'approved-without-locks';
-  /** Whether the requester was mailed about an approval. */
+  /**
+   * `approved-without-locks`: approved by the access policy, but Bold does not have the access ready. `rejected`: a manager
+   * turned it down while the request was still being handled.
+   */
+  readonly outcome: 'pending' | 'approved' | 'approved-without-locks' | 'rejected';
+  /** Whether the requester was mailed about the decision. */
   readonly mailed: boolean;
 }

@@ -145,18 +145,32 @@ export class LockAccess {
     return email ? boldUserNotFoundFor.replace('{email}', email) : boldUserNotFound;
   });
   protected readonly sent = signal<SentRequest | null>(null);
-  /** The words of the confirmation: whether the request waits for the board or is approved already. */
+  /** The words and the look of the confirmation: whether the request waits for the board or was decided already. */
   protected readonly confirmation = computed(() => {
-    const { approved, notReady, title, text, status } = this.content.sent;
+    const { approved, notReady, rejected, title, text, status } = this.content.sent;
     const done = this.sent();
-    if (done?.outcome === 'approved-without-locks') return { ...notReady, waiting: true };
-    if (done?.outcome !== 'approved') return { title, text, status, waiting: true };
-    return {
-      title: approved.title,
-      text: `${approved.text} ${done.mailed ? approved.mailed : approved.notMailed}`,
-      status: approved.status,
-      waiting: false,
-    };
+    switch (done?.outcome) {
+      case 'approved':
+        return {
+          title: approved.title,
+          text: `${approved.text} ${done.mailed ? approved.mailed : approved.notMailed}`,
+          status: approved.status,
+          tone: 'green',
+          icon: 'check',
+        } as const;
+      case 'rejected':
+        return {
+          title: rejected.title,
+          text: done.mailed ? `${rejected.text} ${rejected.mailed}` : rejected.text,
+          status: rejected.status,
+          tone: 'red',
+          icon: 'close',
+        } as const;
+      case 'approved-without-locks':
+        return { ...notReady, tone: 'amber', icon: 'clock' } as const;
+      default:
+        return { title, text, status, tone: 'amber', icon: 'clock' } as const;
+    }
   });
   protected readonly blocked = signal<readonly BlockedPeriod[]>([]);
   protected readonly blockedState = signal<BlockedState>('loading');
