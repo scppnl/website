@@ -97,6 +97,8 @@ export const routes: Routes = [
         // page reads which reservation is open from the child route's `reservering`.
         children: [
           { path: '', children: [], data: { robots: 'noindex' } },
+          // Before `:reservering`, which would read `nieuw` as an id.
+          { path: 'nieuw', children: [], data: { robots: 'noindex' } },
           { path: ':reservering', children: [], data: { robots: 'noindex' } },
         ],
       },

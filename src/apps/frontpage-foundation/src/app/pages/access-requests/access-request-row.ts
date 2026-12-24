@@ -11,7 +11,6 @@ import { Icon } from '../../shared/icon/icon';
 import { FROM_LIST_STATE, openedFromList } from '../../shared/list-navigation';
 import { AccessStatusBadge } from './access-status-badge';
 
-
 /** One request in the list: a row of the table, shown as a card on a narrow screen. The name links to it, over the whole row. */
 @Component({
   selector: 'tr[app-access-request-row]',

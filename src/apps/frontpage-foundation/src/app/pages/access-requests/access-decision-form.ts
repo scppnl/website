@@ -25,10 +25,7 @@ import {
   AccessRequest,
   MAX_COMMENT_LENGTH,
 } from '../../access-requests/access-request';
-import {
-  firstName,
-  SeriesMember,
-} from '../../access-requests/access-request-queries';
+import { firstName, SeriesMember } from '../../access-requests/access-request-queries';
 import { AUTH_API_BASE_URL } from '../../auth/auth-api-config';
 import { returnQuery } from '../../auth/return-paths';
 import { signInUrl } from '../../auth/sign-in-url';

@@ -22,6 +22,7 @@ import { signInUrl } from '../../auth/sign-in-url';
 import { newSubmissionId } from '../../booking/submission-id';
 import { reservationsPage } from '../../content/site-content';
 import {
+  RESERVATION_NEW_PATH,
   RESERVATIONS_PATH,
   reservationLink,
   reservationPath,
@@ -57,7 +58,13 @@ import { ReservationService } from '../../reservations/reservation.service';
 import { Icon } from '../../shared/icon/icon';
 import { ItemPager } from '../../shared/item-pager/item-pager';
 import { pagerOf } from '../../shared/item-pager/pager';
-import { focusListRow, followBackToList, openedFromList } from '../../shared/list-navigation';
+import {
+  focusListRow,
+  followBackToList,
+  FROM_LIST_STATE,
+  goBackToList,
+  openedFromList,
+} from '../../shared/list-navigation';
 import { ReservationForm } from './reservation-form';
 import { ReservationPanel } from './reservation-panel';
 import { ReservationRow } from './reservation-row';
@@ -124,13 +131,24 @@ export class Reservations {
     ),
     { initialValue: this.openId() },
   );
+  /** The address says that a reservation is being added. Editing has no address of its own. */
+  private readonly adding = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map(() => this.isAdding()),
+    ),
+    { initialValue: this.isAdding() },
+  );
+  private readonly editing = signal(false);
 
   protected readonly loadState = signal<LoadState>('loading');
   protected readonly traceId = signal<string | null>(null);
   protected readonly all = signal<readonly Reservation[]>([]);
   protected readonly tab = signal<ReservationTab>('requested');
   protected readonly selectedId = signal<string | null>(null);
-  protected readonly view = signal<View>('detail');
+  protected readonly view = computed<View>(() =>
+    this.adding() ? 'add' : this.editing() ? 'edit' : 'detail',
+  );
   protected readonly saving = signal(false);
   protected readonly toast = signal<Toast | null>(null);
   protected readonly alert = signal<ActionAlert | null>(null);
@@ -211,9 +229,9 @@ export class Reservations {
     };
   });
   protected readonly alertText = computed(() => this.textOf(this.alert()));
-  /** Opens in a new tab, so what was typed stays. While a reservation is being added the previous one is still selected, so that cancelling can show it again, but it is not what the manager is working on: that leads to the list. */
+  /** Opens in a new tab, so what was typed stays. Adding a reservation leads back to the list. */
   protected readonly signInHref = computed(() => {
-    const id = this.view() === 'add' ? null : this.selectedId();
+    const id = this.selectedId();
     return signInUrl(this.authApiBaseUrl, {
       returnTo: (id ? returnQuery(reservationPath(id)).return : undefined) ?? RESERVATIONS_PATH,
     });
@@ -228,13 +246,23 @@ export class Reservations {
       const id = this.reservering() ?? null;
       untracked(() => {
         if (id === this.selectedId()) return;
-        this.view.set('detail');
+        this.editing.set(false);
         this.selectedId.set(id);
         // A link or the back button can name a reservation outside the status tab that is open: show the tab it is in, so its row
         // is in the list next to it. (The first load does this too, for an address that is opened before the list is there.)
         const linked = this.all().find((item) => item.id === id);
         if (linked && this.tab() !== 'all' && this.tab() !== linked.status)
           this.tab.set(linked.status);
+      });
+    });
+
+    // Opening the form for a new reservation leaves the messages behind. Leaving it keeps the confirmation of what was added.
+    effect(() => {
+      const adding = this.adding();
+      untracked(() => {
+        this.alert.set(null);
+        this.fieldErrors.set({});
+        if (adding) this.toast.set(null);
       });
     });
 
@@ -336,25 +364,35 @@ export class Reservations {
       });
     });
 
-    // Back on the list, focus the row of the reservation that was open.
+    // Back on the list, focus the row of the reservation that was open, or the button that opened the empty form.
     let openedId: string | null = null;
+    let wasAdding = false;
     afterRenderEffect(() => {
       const id = this.selectedId();
+      const adding = this.adding();
       const shown = this.showDetail();
       const ready = this.loadState() === 'ready';
-      if (id) openedId = id;
-      if (shown || !ready || !openedId) return;
+      if (adding) {
+        openedId = null;
+        wasAdding = true;
+      } else if (id) {
+        openedId = id;
+        wasAdding = false;
+      }
+      if (shown || !ready || (!openedId && !wasAdding)) return;
       const from = openedId;
       openedId = null;
+      wasAdding = false;
       untracked(() => {
-        if (!this.toast() && !this.alert() && !this.listStale()) {
-          focusListRow(this.host.nativeElement, from);
-        }
+        if (this.toast() || this.alert() || this.listStale()) return;
+        const host = this.host.nativeElement;
+        if (from) focusListRow(host, from);
+        else host.querySelector<HTMLElement>('.intro__add')?.focus({ preventScroll: true });
       });
     });
   }
 
-  /** Back to the list from a reservation. */
+  /** Back to the list from a reservation or from the empty form. */
   protected backToList(event: MouseEvent): void {
     followBackToList(event, this.location, this.router, reservationLink());
   }
@@ -392,33 +430,52 @@ export class Reservations {
   }
 
   private select(id: string): void {
-    this.view.set('detail');
+    this.editing.set(false);
     this.selectedId.set(id);
     void this.router.navigate(reservationLink(id));
+  }
+
+  /**
+   * The reservation that was added takes the place of the empty form, so Back returns to the list and not to a form that
+   * was already sent. When the form was left while it was saving, this is a step forward from wherever the manager went.
+   */
+  private selectAdded(id: string): void {
+    if (!this.isAdding()) {
+      const onList = !this.openId();
+      this.selectedId.set(id);
+      void this.router.navigate(reservationLink(id), onList ? { state: FROM_LIST_STATE } : {});
+      return;
+    }
+    const state = openedFromList(this.location) ? FROM_LIST_STATE : undefined;
+    this.selectedId.set(id);
+    void this.router.navigate(reservationLink(id), { replaceUrl: true, state });
   }
 
   private openId(): string | undefined {
     return this.route.snapshot.firstChild?.paramMap.get('reservering') ?? undefined;
   }
 
+  private isAdding(): boolean {
+    return this.route.snapshot.firstChild?.routeConfig?.path === 'nieuw';
+  }
+
   protected startAdd(): void {
     this.toast.set(null);
-    this.alert.set(null);
-    this.fieldErrors.set({});
-    this.view.set('add');
+    void this.router.navigate([RESERVATION_NEW_PATH], { state: FROM_LIST_STATE });
   }
 
   protected startEdit(): void {
     this.alert.set(null);
     this.fieldErrors.set({});
     this.editRevision = this.selected()?.revision ?? '';
-    this.view.set('edit');
+    this.editing.set(true);
   }
 
   protected cancelForm(): void {
     this.alert.set(null);
     this.fieldErrors.set({});
-    this.view.set('detail');
+    if (this.adding()) goBackToList(this.location, this.router, reservationLink());
+    else this.editing.set(false);
   }
 
   protected async changeStatus(shown: Reservation, change: StatusChange): Promise<void> {
@@ -494,8 +551,10 @@ export class Reservations {
     if (adding) {
       this.submissionId = newSubmissionId();
       this.tab.set(updated.status);
+      this.selectAdded(updated.id);
+    } else {
+      this.select(updated.id);
     }
-    this.select(updated.id);
     this.toast.set({
       about: updated.id,
       text: (adding ? this.content.toast.added : this.content.toast.edited)
@@ -577,7 +636,7 @@ export class Reservations {
       this.alert.set('submission-conflict');
     else this.alert.set('unavailable');
     // What was typed belongs to an older version of the reservation: look at the new one first.
-    if (this.view() === 'edit' && this.alert() !== 'unavailable') this.view.set('detail');
+    if (this.view() === 'edit' && this.alert() !== 'unavailable') this.editing.set(false);
     await this.reload();
   }
 

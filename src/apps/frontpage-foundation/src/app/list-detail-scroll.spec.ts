@@ -79,7 +79,8 @@ describe('provideListDetailScroll', () => {
     setup();
   });
 
-  const top = () => expect(scrollToPosition).toHaveBeenLastCalledWith([0, 0], { behavior: 'instant' });
+  const top = () =>
+    expect(scrollToPosition).toHaveBeenLastCalledWith([0, 0], { behavior: 'instant' });
 
   describe.each(['/beheer/reserveringen', '/beheer/toegangsaanvragen'])('on %s', (list) => {
     it('starts at the top when an item is opened, and again when the next one is', async () => {

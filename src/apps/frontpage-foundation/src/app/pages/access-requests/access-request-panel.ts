@@ -15,10 +15,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AccessDecisionDraft, AccessRequest } from '../../access-requests/access-request';
-import {
-  accessRequestLink,
-  accessRequestPath,
-} from '../../access-requests/access-request-links';
+import { accessRequestLink, accessRequestPath } from '../../access-requests/access-request-links';
 import {
   AUTOMATIC_APPROVAL_LABEL,
   formatLength,
@@ -42,7 +39,6 @@ import { Icon } from '../../shared/icon/icon';
 import { openedFromList } from '../../shared/list-navigation';
 import { AccessDecisionForm, DecisionError, ReversalPrefill } from './access-decision-form';
 import { AccessStatusBadge } from './access-status-badge';
-
 
 /** The longest a timer can wait; a period that ends later than this is not waited for. */
 const MAX_TIMER_MS = 2 ** 31 - 1;
@@ -159,7 +155,8 @@ const MAX_TIMER_MS = 2 ** 31 - 1;
               </p>
               @for (overlap of overlaps(); track overlap.request.id) {
                 <p>
-                  <strong>{{ displayName(overlap.request) }}</strong> · {{ period(overlap.request) }} ·
+                  <strong>{{ displayName(overlap.request) }}</strong> ·
+                  {{ period(overlap.request) }} ·
                   {{ overlap.locks.join(', ') }}
                 </p>
               }
@@ -413,8 +410,12 @@ export class AccessRequestPanel {
     const count = this.members().length;
     const { siblings, siblingsOne, others, othersOne } = this.panelContent;
     const title = this.reversal()
-      ? count === 1 ? othersOne : others
-      : count === 1 ? siblingsOne : siblings;
+      ? count === 1
+        ? othersOne
+        : others
+      : count === 1
+        ? siblingsOne
+        : siblings;
     return title.replace('{count}', String(count)).replace('{name}', firstName(this.request()));
   });
   /** The access in Bold is not (or may not be) as the decision says: the retry is offered, whatever the rows say. */

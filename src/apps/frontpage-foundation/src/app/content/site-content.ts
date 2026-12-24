@@ -985,6 +985,8 @@ export const reservationsPage = {
     history: 'Verloop',
     remarks: 'Opmerkingen',
     noRemarks: 'Geen opmerkingen',
+    received: '{source}, binnengekomen op {moment}',
+    dayparts: 'Dagdelen',
     edit: 'Gegevens wijzigen',
     guests: 'personen',
     building: 'Gebouw',
@@ -992,8 +994,6 @@ export const reservationsPage = {
     organisation: 'Organisatie',
     email: 'E-mailadres',
     phone: 'Telefoonnummer',
-    submitted: 'Binnengekomen op',
-    source: 'Hoe',
     holds: 'Deze reservering houdt de dagdelen vast.',
     holdsNothing: 'Deze reservering houdt geen dagdelen vast.',
     lastChange: 'Laatste wijziging',
@@ -1008,6 +1008,15 @@ export const reservationsPage = {
     mailSent: 'Huurder gemaild',
     mailFailed: 'Mail aan huurder niet verstuurd',
     unknownBy: 'Beheer',
+  },
+  decision: {
+    title: 'Besluit',
+    next: 'Volgende stap',
+    save: 'Besluit opslaan',
+    choose: 'Kies eerst of je de reservering goedkeurt of afwijst.',
+    cancel: 'Reservering annuleren',
+    completeHint:
+      'Rond af zodra de huurovereenkomst is ondertekend en de huur volledig is betaald.',
   },
   status: {
     legend: 'Nieuwe status',

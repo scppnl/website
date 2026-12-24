@@ -57,7 +57,13 @@ export function returnQuery(url: string): { return?: ReturnPath } {
   const legacyId =
     path === '/beheer/toegangsaanvragen' ? new URLSearchParams(query).get('aanvraag') : null;
   const request = `${ACCESS_REQUEST_RETURN_PREFIX}${legacyId}`;
-  // An id the auth API would not accept leaves the list itself.
-  const page = legacyId && isReturnPath(request) ? request : path;
+  // An id the auth API would not accept leaves the list itself. Adding a reservation returns to the list too: the auth
+  // API only knows the pages above.
+  const page =
+    path === `${RESERVATION_RETURN_PREFIX}nieuw`
+      ? '/beheer/reserveringen'
+      : legacyId && isReturnPath(request)
+        ? request
+        : path;
   return isReturnPath(page) ? { return: page } : {};
 }

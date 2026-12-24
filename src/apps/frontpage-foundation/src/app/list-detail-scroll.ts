@@ -87,7 +87,9 @@ export function provideListDetailScroll(): EnvironmentProviders {
         transition.page !== null &&
         transition.previous === transition.page;
       // Instant like the router's own scrolling: the global smooth scrolling must not animate the jump.
-      viewportScroller.scrollToPosition(restore ? event.position! : [0, 0], { behavior: 'instant' });
+      viewportScroller.scrollToPosition(restore ? event.position! : [0, 0], {
+        behavior: 'instant',
+      });
     });
   });
 }

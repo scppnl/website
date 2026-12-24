@@ -7,11 +7,6 @@ export function openedFromList(location: Location): boolean {
   return (location.getState() as { fromList?: boolean } | null)?.fromList === true;
 }
 
-/**
- * Follows a "back to the list" link. Opened from the list, this goes back in history, so the browser's own Back button does
- * not return to the details afterwards and the list gets its scroll position back. A direct link replaces itself with the list.
- * A click that would open a new tab is left to the browser.
- */
 /** Puts the focus back on the row of the item that was open, or on the list caption when that left the list. */
 export function focusListRow(host: HTMLElement, id: string): void {
   const row = Array.from(host.querySelectorAll<HTMLElement>('[data-id]')).find(
@@ -23,6 +18,19 @@ export function focusListRow(host: HTMLElement, id: string): void {
   target?.focus({ preventScroll: true });
 }
 
+/**
+ * Returns to the list. Opened from the list, this goes back in history, so the browser's own Back button does not return to
+ * the details afterwards and the list gets its scroll position back. A direct link replaces itself with the list.
+ */
+export function goBackToList(location: Location, router: Router, list: readonly string[]): void {
+  if (openedFromList(location)) {
+    location.back();
+    return;
+  }
+  void router.navigate(list, { replaceUrl: true });
+}
+
+/** Follows a "back to the list" link. A click that would open a new tab is left to the browser. */
 export function followBackToList(
   event: MouseEvent,
   location: Location,
@@ -33,9 +41,5 @@ export function followBackToList(
     return;
   }
   event.preventDefault();
-  if (openedFromList(location)) {
-    location.back();
-    return;
-  }
-  void router.navigate(list, { replaceUrl: true });
+  goBackToList(location, router, list);
 }

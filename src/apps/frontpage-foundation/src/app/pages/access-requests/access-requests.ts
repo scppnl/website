@@ -66,7 +66,6 @@ import { DecisionError, ReversalPrefill } from './access-decision-form';
 import { AccessRequestPanel } from './access-request-panel';
 import { AccessRequestRow } from './access-request-row';
 
-
 type LoadState = 'loading' | 'ready' | 'failed' | 'forbidden';
 
 type PageAlert = 'conflict' | 'not-found' | 'lock-access' | Exclude<DecisionError, 'comment'>;

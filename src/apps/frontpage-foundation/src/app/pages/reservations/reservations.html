@@ -33,7 +33,7 @@
     }
   </div>
 
-  @if (selected() && view() !== 'add') {
+  @if (view() === 'add' || selected()) {
     <div class="detail-bar">
       <a class="back-link" [href]="listUrl" (click)="backToList($event)">
         <app-icon name="chevron-left" [size]="22" [strokeWidth]="2.2" />

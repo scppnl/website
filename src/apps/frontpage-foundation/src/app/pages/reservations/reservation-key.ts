@@ -20,7 +20,7 @@ const doorLabels = {
   template: `
     <section class="key" aria-labelledby="reservation-key-title">
       <div class="key-header">
-        <h3 id="reservation-key-title">Digitale sleutel</h3>
+        <h2 id="reservation-key-title">Digitale sleutel</h2>
         <span class="key-status" [class]="'key-status--' + tone()" role="status">
           @if (tone() === 'ok') {
             <app-icon name="check" [size]="14" [strokeWidth]="2.4" />
