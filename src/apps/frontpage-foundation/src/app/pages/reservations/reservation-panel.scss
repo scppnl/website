@@ -9,25 +9,6 @@
   background: var(--color-surface);
 }
 
-.panel__back {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  min-height: 2.75rem;
-  margin: -0.5rem 0 0.5rem -0.5rem;
-  padding-inline: 0.5rem;
-  border: 0;
-  background: none;
-  color: var(--color-primary);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-
-  @media (min-width: 64rem) {
-    display: none;
-  }
-}
-
 .panel__head {
   display: flex;
   align-items: center;
@@ -40,9 +21,8 @@
   }
 }
 
-h2 {
+h1 {
   margin: 0;
-  font-size: 1.75rem;
   outline: none;
 }
 

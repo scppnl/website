@@ -13,10 +13,9 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { AccessDecisionDraft, AccessRequest } from '../../access-requests/access-request';
 import {
-  ACCESS_REQUESTS_PATH,
   accessRequestLink,
   accessRequestPath,
 } from '../../access-requests/access-request-links';
@@ -39,9 +38,10 @@ import {
 import { accessRequestsPage } from '../../content/site-content';
 import { reservationLink } from '../../reservations/reservation-links';
 import { Icon } from '../../shared/icon/icon';
+import { openedFromList } from '../../shared/list-navigation';
 import { AccessDecisionForm, DecisionError, ReversalPrefill } from './access-decision-form';
 import { AccessStatusBadge } from './access-status-badge';
-import { openedFromList } from './list-navigation';
+
 
 /** The longest a timer can wait; a period that ends later than this is not waited for. */
 const MAX_TIMER_MS = 2 ** 31 - 1;
@@ -52,16 +52,11 @@ const MAX_TIMER_MS = 2 ** 31 - 1;
   styleUrl: './access-request-panel.scss',
   template: `
     <aside class="panel" aria-labelledby="panel-title">
-      <a class="panel__back" [href]="listUrl" (click)="backToList($event)">
-        <app-icon name="chevron-left" [size]="22" [strokeWidth]="2.2" />
-        Aanvragen
-      </a>
-
       <div class="panel__head">
         <p class="eyebrow">{{ eyebrow() }}</p>
         <app-access-status-badge [status]="request().status" />
       </div>
-      <h2 id="panel-title" #title tabindex="-1">{{ name() }}</h2>
+      <h1 id="panel-title" #title tabindex="-1">{{ name() }}</h1>
       @if (request().name) {
         <a class="panel__mail" [href]="'mailto:' + request().email">
           <app-icon name="mail" [size]="16" [strokeWidth]="2" />
@@ -334,10 +329,8 @@ export class AccessRequestPanel {
   protected readonly period = (request: AccessRequest) => formatPeriod(request.start, request.end);
 
   private readonly title = viewChild<ElementRef<HTMLElement>>('title');
-  private readonly router = inject(Router);
   private readonly location = inject(Location);
 
-  protected readonly listUrl = ACCESS_REQUESTS_PATH;
   protected readonly link = accessRequestLink;
   protected readonly copyContent = accessRequestsPage.copyLink;
   protected readonly copyState = signal<'idle' | 'copied' | 'failed'>('idle');
@@ -427,21 +420,5 @@ export class AccessRequestPanel {
     } catch {
       if (this.request().id === id) this.copyState.set('failed');
     }
-  }
-
-  /**
-   * Back to the list. Opened from the list, this goes back in history, so the browser's own Back
-   * button does not return to these details afterwards. A direct link replaces itself with the list.
-   */
-  protected backToList(event: MouseEvent): void {
-    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
-      return;
-    }
-    event.preventDefault();
-    if (openedFromList(this.location)) {
-      this.location.back();
-      return;
-    }
-    void this.router.navigate(accessRequestLink(), { replaceUrl: true });
   }
 }

@@ -7,6 +7,8 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
+  ElementRef,
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -47,16 +49,11 @@ import { ReservationStatusBadge } from './reservation-status-badge';
   styleUrl: './reservation-panel.scss',
   template: `
     <section class="panel" aria-labelledby="reservation-title">
-      <button type="button" class="panel__back" (click)="back.emit()">
-        <app-icon name="chevron-left" [size]="20" [strokeWidth]="2.2" />
-        {{ content.back }}
-      </button>
-
       <div class="panel__head">
         <p class="eyebrow">{{ source() }}</p>
         <app-reservation-status-badge [status]="reservation().status" />
       </div>
-      <h2 id="reservation-title" tabindex="-1">{{ reservation().renter.name }}</h2>
+      <h1 id="reservation-title" #title tabindex="-1">{{ reservation().renter.name }}</h1>
       <p class="panel__when">{{ longDate() }} · {{ times() }}</p>
 
       @if (reservation().accessConflicts; as conflicts) {
@@ -305,7 +302,13 @@ export class ReservationPanel {
   readonly webKey = input<ReservationWebKey>();
   readonly webKeyRequested = output<boolean>();
   readonly edit = output<void>();
-  readonly back = output<void>();
+
+  private readonly title = viewChild<ElementRef<HTMLElement>>('title');
+
+  /** Called by the page, which decides whether something else should have the focus. */
+  focusTitle(): void {
+    this.title()?.nativeElement.focus();
+  }
 
   protected readonly content = reservationsPage;
   private readonly fb = inject(FormBuilder);

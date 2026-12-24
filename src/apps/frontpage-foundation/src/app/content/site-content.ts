@@ -938,10 +938,6 @@ export const reservationsPage = {
     text: 'Er is hier niets te zien.',
     adjectiveTitle: 'Geen {adjective} reserveringen',
   },
-  noSelection: {
-    title: 'Geen reservering geselecteerd',
-    text: 'Kies een reservering in de lijst om de details te zien en de status te wijzigen.',
-  },
   notFound: {
     title: 'Deze reservering bestaat niet meer',
     text: 'De lijst is bijgewerkt.',

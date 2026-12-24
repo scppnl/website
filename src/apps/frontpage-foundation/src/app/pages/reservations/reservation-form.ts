@@ -61,7 +61,7 @@ function atLeastOneDaypart(group: AbstractControl): ValidationErrors | null {
   styleUrl: './reservation-form.scss',
   template: `
     <form class="panel" [formGroup]="form" (ngSubmit)="submit()" novalidate>
-      <h2 #heading tabindex="-1">{{ mode() === 'add' ? content.addTitle : content.editTitle }}</h2>
+      <h1 #heading tabindex="-1">{{ mode() === 'add' ? content.addTitle : content.editTitle }}</h1>
       <p class="lead">{{ mode() === 'add' ? content.addLead : content.editLead }}</p>
 
       @if (mode() === 'add') {

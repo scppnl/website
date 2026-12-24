@@ -8,13 +8,15 @@ import { formatLength, formatPeriod } from '../../access-requests/access-request
 import { displayName, firstName, hasAllLocks } from '../../access-requests/access-request-queries';
 import { accessRequestsPage } from '../../content/site-content';
 import { Icon } from '../../shared/icon/icon';
+import { FROM_LIST_STATE, openedFromList } from '../../shared/list-navigation';
 import { AccessStatusBadge } from './access-status-badge';
-import { FROM_LIST_STATE, openedFromList } from './list-navigation';
+
 
 @Component({
   selector: 'app-access-request-row',
   imports: [RouterLink, Icon, AccessStatusBadge],
   styleUrl: './access-request-row.scss',
+  host: { '[attr.data-id]': 'request().id' },
   template: `
     <a
       class="row"

@@ -1,4 +1,6 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Location } from '@angular/common';
+import { Component, computed, inject, input } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { Icon } from '../../shared/icon/icon';
 import { reservationsPage } from '../../content/site-content';
 import { Reservation } from '../../reservations/reservation';
@@ -10,18 +12,22 @@ import {
   timeLabel,
 } from '../../reservations/reservation-format';
 import { webKeyLabels } from '../../reservations/reservation-web-key';
+import { reservationLink } from '../../reservations/reservation-links';
+import { FROM_LIST_STATE, openedFromList } from '../../shared/list-navigation';
 import { ReservationStatusBadge } from './reservation-status-badge';
 
 @Component({
   selector: 'app-reservation-row',
-  imports: [Icon, ReservationStatusBadge],
+  imports: [RouterLink, Icon, ReservationStatusBadge],
   styleUrl: './reservation-row.scss',
+  host: { '[attr.data-id]': 'reservation().id' },
   template: `
-    <button
-      type="button"
+    <a
       class="row"
+      [routerLink]="link()"
+      [replaceUrl]="replaceUrl()"
+      [state]="linkState()"
       [attr.aria-current]="selected() ? 'true' : null"
-      (click)="opened.emit()"
     >
       <span class="row__who">
         <span class="row__name">{{ name() }}</span>
@@ -47,13 +53,23 @@ import { ReservationStatusBadge } from './reservation-status-badge';
           </span>
         }
       </span>
-    </button>
+    </a>
   `,
 })
 export class ReservationRow {
   readonly reservation = input.required<Reservation>();
   readonly selected = input(false);
-  readonly opened = output<void>();
+  /** Switching between reservations should not fill the browser history. */
+  readonly replaceUrl = input(false);
+
+  private readonly location = inject(Location);
+
+  /** So the details can go back to the list instead of adding another entry. */
+  protected linkState() {
+    return this.replaceUrl() ? { fromList: openedFromList(this.location) } : FROM_LIST_STATE;
+  }
+
+  protected readonly link = computed(() => reservationLink(this.reservation().id));
 
   protected readonly keyLabels = webKeyLabels;
   protected readonly conflictText = reservationsPage.conflicts.short;

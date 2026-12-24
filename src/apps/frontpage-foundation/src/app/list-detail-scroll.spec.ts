@@ -18,6 +18,7 @@ const listDetail = (path: string): Routes[number] => ({
   data: { listDetail: true },
   children: [
     { path: '', children: [] },
+    { path: 'nieuw', children: [] },
     { path: ':id', children: [] },
   ],
 });
@@ -35,15 +36,7 @@ describe('provideListDetailScroll', () => {
   /** The position the browser restores for the next navigation, as after going back. */
   let restored: [number, number] | null;
 
-  function setup(wide: boolean) {
-    vi.stubGlobal(
-      'matchMedia',
-      vi.fn((query: string) => ({
-        matches: wide && query === '(min-width: 64rem)',
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-      })),
-    );
+  function setup() {
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
@@ -83,135 +76,110 @@ describe('provideListDetailScroll', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    setup();
   });
 
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
+  const top = () => expect(scrollToPosition).toHaveBeenLastCalledWith([0, 0], { behavior: 'instant' });
 
-  describe('on a wide screen', () => {
-    beforeEach(() => setup(true));
-
-    it('keeps the position when another item of the same list is opened', async () => {
-      await go('/beheer/reserveringen');
+  describe.each(['/beheer/reserveringen', '/beheer/toegangsaanvragen'])('on %s', (list) => {
+    it('starts at the top when an item is opened, and again when the next one is', async () => {
+      await go(list);
       scrollToPosition.mockClear();
 
-      await go('/beheer/reserveringen/a');
-      await go('/beheer/reserveringen/b');
-      await go('/beheer/reserveringen');
-
-      expect(scrollToPosition).not.toHaveBeenCalled();
-    });
-
-    it('keeps the position for the access requests too', async () => {
-      await go('/beheer/toegangsaanvragen');
-      scrollToPosition.mockClear();
-
-      await go('/beheer/toegangsaanvragen/a');
-      await go('/beheer/toegangsaanvragen/b');
-
-      expect(scrollToPosition).not.toHaveBeenCalled();
-    });
-
-    it('keeps the position when the item that is already open is opened again', async () => {
-      await go('/beheer/reserveringen/a');
-      scrollToPosition.mockClear();
-
-      await go('/beheer/reserveringen/a');
-
-      expect(scrollToPosition).not.toHaveBeenCalled();
-    });
-
-    it('scrolls to the top, instantly, when a list is entered from another page', async () => {
-      await go('/plain');
-      scrollToPosition.mockClear();
-
-      await go('/beheer/reserveringen/a');
-
-      expect(scrollToPosition).toHaveBeenCalledOnce();
-      expect(scrollToPosition).toHaveBeenCalledWith([0, 0], { behavior: 'instant' });
-    });
-
-    it('scrolls to the top when a list is left', async () => {
-      await go('/beheer/reserveringen/a');
-      scrollToPosition.mockClear();
-
-      await go('/plain');
-
-      expect(scrollToPosition).toHaveBeenCalledOnce();
-    });
-
-    it('scrolls to the top when going from one list to the other', async () => {
-      await go('/beheer/reserveringen/a');
-      scrollToPosition.mockClear();
-
-      await go('/beheer/toegangsaanvragen/a');
-
-      expect(scrollToPosition).toHaveBeenCalledOnce();
-    });
-
-    it('leaves a navigation to an anchor to the router', async () => {
-      await go('/plain');
-      scrollToPosition.mockClear();
-
-      await go('/plain#onderaan');
-      await go('/beheer/reserveringen#onderaan');
-
-      expect(scrollToPosition).not.toHaveBeenCalled();
-    });
-
-    it('scrolls to the top after going back to another page', async () => {
-      await go('/plain');
-      scrollToPosition.mockClear();
-
-      restored = [0, 800];
-      await go('/beheer/reserveringen/a');
-
-      expect(scrollToPosition).toHaveBeenCalledWith([0, 0], { behavior: 'instant' });
-    });
-
-    it('keeps the position after going back within a list', async () => {
-      await go('/beheer/reserveringen/a');
-      scrollToPosition.mockClear();
-
-      restored = [0, 800];
-      await go('/beheer/reserveringen/b');
-
-      expect(scrollToPosition).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('on a narrow screen', () => {
-    beforeEach(() => setup(false));
-
-    it('scrolls to the top when another item of the same list is opened', async () => {
-      await go('/beheer/reserveringen');
-      scrollToPosition.mockClear();
-
-      await go('/beheer/reserveringen/a');
+      await go(`${list}/a`);
       expect(scrollToPosition).toHaveBeenCalledTimes(1);
-      expect(scrollToPosition).toHaveBeenLastCalledWith([0, 0], { behavior: 'instant' });
+      top();
 
-      await go('/beheer/reserveringen/b');
+      await go(`${list}/b`);
       expect(scrollToPosition).toHaveBeenCalledTimes(2);
+      top();
     });
 
-    it('scrolls to the top for the access requests as well', async () => {
-      await go('/beheer/toegangsaanvragen');
+    it('restores the position of the list after going back to it', async () => {
+      await go(list);
+      await go(`${list}/a`);
       scrollToPosition.mockClear();
 
-      await go('/beheer/toegangsaanvragen/a');
+      restored = [0, 800];
+      await go(list);
 
       expect(scrollToPosition).toHaveBeenCalledOnce();
+      expect(scrollToPosition).toHaveBeenCalledWith([0, 800], { behavior: 'instant' });
     });
 
-    it('does not scroll to the top for an anchor', async () => {
-      await go('/plain');
+    it('starts at the top when the list is reached through a link', async () => {
+      await go(`${list}/a`);
       scrollToPosition.mockClear();
 
-      await go('/plain#onderaan');
+      await go(list);
 
-      expect(scrollToPosition).not.toHaveBeenCalled();
+      top();
     });
+
+    it('starts at the top when going back or forward to an item', async () => {
+      await go(list);
+      await go(`${list}/a`);
+      scrollToPosition.mockClear();
+
+      restored = [0, 800];
+      await go(`${list}/b`);
+
+      top();
+    });
+
+    it('starts at the top for a direct link to an item', async () => {
+      await go(`${list}/a`);
+      top();
+    });
+
+    it('starts at the top for the adding page', async () => {
+      await go(list);
+      scrollToPosition.mockClear();
+
+      restored = [0, 800];
+      await go(`${list}/nieuw`);
+
+      top();
+    });
+  });
+
+  it('starts at the top when going back to a list from another page', async () => {
+    await go('/plain');
+    scrollToPosition.mockClear();
+
+    restored = [0, 800];
+    await go('/beheer/reserveringen');
+
+    top();
+  });
+
+  it('starts at the top when going from one list to the other', async () => {
+    await go('/beheer/reserveringen/a');
+    scrollToPosition.mockClear();
+
+    restored = [0, 800];
+    await go('/beheer/toegangsaanvragen');
+
+    top();
+  });
+
+  it('starts at the top when a list is left', async () => {
+    await go('/beheer/reserveringen/a');
+    scrollToPosition.mockClear();
+
+    restored = [0, 800];
+    await go('/plain');
+
+    top();
+  });
+
+  it('leaves a navigation to an anchor to the router', async () => {
+    await go('/plain');
+    scrollToPosition.mockClear();
+
+    await go('/plain#onderaan');
+    await go('/beheer/reserveringen#onderaan');
+
+    expect(scrollToPosition).not.toHaveBeenCalled();
   });
 });

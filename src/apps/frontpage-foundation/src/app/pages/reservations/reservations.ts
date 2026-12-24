@@ -10,6 +10,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { Location } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, map } from 'rxjs';
@@ -53,6 +54,7 @@ import { latestEntry } from '../../reservations/reservation-rules';
 import { ReservationWebKey } from '../../reservations/reservation-web-key';
 import { ReservationService } from '../../reservations/reservation.service';
 import { Icon } from '../../shared/icon/icon';
+import { focusListRow, followBackToList } from '../../shared/list-navigation';
 import { ReservationForm } from './reservation-form';
 import { ReservationPanel } from './reservation-panel';
 import { ReservationRow } from './reservation-row';
@@ -103,11 +105,14 @@ interface Toast {
 })
 export class Reservations {
   protected readonly content = reservationsPage;
+  protected readonly listUrl = RESERVATIONS_PATH;
   private readonly service = inject(ReservationService);
   private readonly authSession = inject(AuthSessionService);
   private readonly authApiBaseUrl = inject(AUTH_API_BASE_URL);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly location = inject(Location);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   private readonly reservering = toSignal(
     this.router.events.pipe(
@@ -138,7 +143,7 @@ export class Reservations {
   private readonly toastElement = viewChild<ElementRef<HTMLElement>>('toastElement');
   private readonly alertElement = viewChild<ElementRef<HTMLElement>>('alertElement');
   private readonly staleElement = viewChild<ElementRef<HTMLElement>>('staleElement');
-  private readonly detailElement = viewChild<ElementRef<HTMLElement>>('detailElement');
+  private readonly panel = viewChild(ReservationPanel);
 
   protected readonly email = computed(() => this.authSession.session()?.email ?? '');
   protected readonly canOpenAccessRequests = computed(() =>
@@ -294,16 +299,41 @@ export class Reservations {
     afterRenderEffect(() => {
       if (this.listStale()) this.staleElement()?.nativeElement.focus();
     });
-    // On a wide screen the detail column scrolls by itself and is reused for every reservation. Another reservation starts at
-    // its top, with the renter's name and date in view, while the window keeps its position next to the list.
-    let shownId: string | null | undefined;
+    // Opening a reservation moves focus to its name, so keyboard and screen reader users land on it. A message that takes the
+    // focus comes first.
+    let titled: string | null = null;
     afterRenderEffect(() => {
       const id = this.selectedId();
-      const detail = this.detailElement()?.nativeElement;
-      if (!detail || id === shownId) return;
-      shownId = id;
-      detail.scrollTop = 0;
+      const panel = this.panel();
+      if (!id) titled = null;
+      if (!id || !panel || id === titled) return;
+      titled = id;
+      untracked(() => {
+        if (!this.toast() && !this.alert() && !this.listStale()) panel.focusTitle();
+      });
     });
+
+    // Back on the list, focus the row of the reservation that was open.
+    let openedId: string | null = null;
+    afterRenderEffect(() => {
+      const id = this.selectedId();
+      const shown = this.showDetail();
+      const ready = this.loadState() === 'ready';
+      if (id) openedId = id;
+      if (shown || !ready || !openedId) return;
+      const from = openedId;
+      openedId = null;
+      untracked(() => {
+        if (!this.toast() && !this.alert() && !this.listStale()) {
+          focusListRow(this.host.nativeElement, from);
+        }
+      });
+    });
+  }
+
+  /** Back to the list from a reservation. */
+  protected backToList(event: MouseEvent): void {
+    followBackToList(event, this.location, this.router, reservationLink());
   }
 
   protected async load(): Promise<void> {
@@ -338,15 +368,7 @@ export class Reservations {
     return this.reload();
   }
 
-  protected open(reservation: Reservation): void {
-    this.select(reservation.id);
-  }
-
-  protected closeDetail(): void {
-    this.select(null);
-  }
-
-  private select(id: string | null): void {
+  private select(id: string): void {
     this.view.set('detail');
     this.selectedId.set(id);
     void this.router.navigate(reservationLink(id));

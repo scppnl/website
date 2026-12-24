@@ -33,6 +33,15 @@
     }
   </div>
 
+  @if (selected() && view() !== 'add') {
+    <div class="detail-bar">
+      <a class="back-link" [href]="listUrl" (click)="backToList($event)">
+        <app-icon name="chevron-left" [size]="22" [strokeWidth]="2.2" />
+        {{ content.title }}
+      </a>
+    </div>
+  }
+
   @if (toast(); as message) {
     <div #toastElement class="toast" role="status" tabindex="-1" (keydown.escape)="closeToast()">
       <span class="toast__text">
@@ -122,14 +131,13 @@
       </div>
     }
     @case ('ready') {
-      <div class="layout">
         <section class="list" aria-label="Reserveringen">
-          <p class="list__caption">{{ caption() }}</p>
+          <p class="list__caption" tabindex="-1">{{ caption() }}</p>
           @for (reservation of rows(); track reservation.id) {
             <app-reservation-row
               [reservation]="reservation"
               [selected]="reservation.id === selectedId()"
-              (opened)="open(reservation)"
+              [replaceUrl]="showDetail()"
             />
           } @empty {
             <div class="empty">
@@ -139,7 +147,7 @@
           }
         </section>
 
-        <div #detailElement class="detail">
+        <div class="detail">
           @if (view() === 'add') {
             <app-reservation-form
               mode="add"
@@ -173,24 +181,17 @@
               (retryMail)="retryMail(reservation)"
               (webKeyRequested)="updateWebKey(reservation, $event)"
               (edit)="startEdit()"
-              (back)="closeDetail()"
             />
           } @else if (missing()) {
             <aside class="detail__empty" aria-labelledby="reservation-not-found" role="alert">
               <h2 id="reservation-not-found">{{ content.notFound.title }}</h2>
               <p>{{ content.notFound.text }}</p>
-              <button type="button" class="btn btn--outline" (click)="closeDetail()">
+              <a class="btn btn--outline" [href]="listUrl" (click)="backToList($event)">
                 {{ content.back }}
-              </button>
-            </aside>
-          } @else {
-            <aside class="detail__empty" aria-labelledby="no-selection">
-              <h2 id="no-selection">{{ content.noSelection.title }}</h2>
-              <p>{{ content.noSelection.text }}</p>
+              </a>
             </aside>
           }
         </div>
-      </div>
     }
   }
 </div>

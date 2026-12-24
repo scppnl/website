@@ -475,6 +475,27 @@ select {
   }
 }
 
+/* The management pages that show a list or one of its items. */
+.detail-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2.75rem;
+  margin-left: -0.5rem;
+  padding-inline: 0.5rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
 html.menu-open {
   overflow: hidden;
 }

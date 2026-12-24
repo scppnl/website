@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { Meta } from '@angular/platform-browser';
 import { provideRouter, Router, Routes, TitleStrategy } from '@angular/router';
@@ -118,6 +119,8 @@ describe('foundation /beheer/reserveringen page', () => {
       ],
     });
     harness = await RouterTestingHarness.create(options.url ?? '/beheer/reserveringen');
+    // The harness does not do the initial navigation that makes the router follow the history.
+    TestBed.inject(Router).setUpLocationChangeListener();
     await settle(harness);
     page = harness.routeNativeElement as HTMLElement;
   }
@@ -163,10 +166,17 @@ describe('foundation /beheer/reserveringen page', () => {
 
   async function open(name: string) {
     const row = rows().find((item) => text(item).includes(name))!;
-    await click(row.querySelector('button')!);
+    await click(row.querySelector('a')!);
   }
 
   const submit = () => click($<HTMLButtonElement>('button[type="submit"]')!);
+
+  /** The back link goes back in history, which jsdom and the router follow a moment later. */
+  async function back() {
+    await click($('.back-link')!);
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/beheer/reserveringen'));
+    await settle(harness);
+  }
 
   it('is prerenderable: the heading is there before any data, and the page is not indexed', async () => {
     await render();
@@ -218,33 +228,8 @@ describe('foundation /beheer/reserveringen page', () => {
     expect(rows()).toHaveLength(4);
   });
 
-  /** jsdom has no layout, so it keeps no scroll offset: give the element one that it keeps. */
-  function scrollable(element: HTMLElement, top: number): HTMLElement {
-    Object.defineProperty(element, 'scrollTop', { value: top, writable: true, configurable: true });
-    return element;
-  }
-
   describe('the address of a reservation', () => {
     const address = () => TestBed.inject(Router).url;
-
-    it('shows another reservation from the top of the detail column, also through the address', async () => {
-      await render();
-      await open('Anna');
-      const detail = scrollable($('.detail')!, 624);
-
-      await click(rows().find((item) => text(item).includes('Anna'))!.querySelector('button')!);
-      expect(detail.scrollTop).toBe(624);
-
-      await open('Bram');
-      expect($('.detail')).toBe(detail);
-      expect(detail.scrollTop).toBe(0);
-
-      detail.scrollTop = 624;
-      await TestBed.inject(Router).navigateByUrl('/beheer/reserveringen/r-anna');
-      await settle(harness);
-      expect(text($('app-reservation-panel'))).toContain('Anna de Vries');
-      expect(detail.scrollTop).toBe(0);
-    });
 
     it('is where opening a reservation goes, and the list is where closing it goes back to', async () => {
       await render();
@@ -253,26 +238,26 @@ describe('foundation /beheer/reserveringen page', () => {
       await open('Anna');
       expect(address()).toBe('/beheer/reserveringen/r-anna');
 
-      await click(button('Terug'));
+      await back();
       expect(address()).toBe('/beheer/reserveringen');
-      expect($('.detail__empty')).toBeTruthy();
+      expect($('app-reservation-panel')).toBeNull();
     });
 
     it('opens the reservation it names, in the tab that holds it', async () => {
       await render({ url: '/beheer/reserveringen/r-carla' });
 
-      expect(text($('app-reservation-panel h2'))).toBe('Carla Wolters');
+      expect(text($('#reservation-title'))).toBe('Carla Wolters');
       expect(rows().map((row) => text(row.querySelector('.row__name')))).toEqual(['Carla Wolters']);
-      expect(rows()[0].querySelector('button')!.getAttribute('aria-current')).toBe('true');
+      expect(rows()[0].querySelector('a')!.getAttribute('aria-current')).toBe('true');
     });
 
     it('opens another reservation when the address changes, and none when it goes back to the list', async () => {
       await render({ url: '/beheer/reserveringen/r-anna' });
-      expect(text($('app-reservation-panel h2'))).toBe('Anna de Vries');
+      expect(text($('#reservation-title'))).toBe('Anna de Vries');
 
       await harness.navigateByUrl('/beheer/reserveringen/r-bram');
       await settle(harness);
-      expect(text($('app-reservation-panel h2'))).toBe('Bram Smit');
+      expect(text($('#reservation-title'))).toBe('Bram Smit');
 
       await harness.navigateByUrl('/beheer/reserveringen');
       await settle(harness);
@@ -289,9 +274,9 @@ describe('foundation /beheer/reserveringen page', () => {
       await harness.navigateByUrl('/beheer/reserveringen/r-carla');
       await settle(harness);
 
-      expect(text($('app-reservation-panel h2'))).toBe('Carla Wolters');
+      expect(text($('#reservation-title'))).toBe('Carla Wolters');
       expect(rows().map((row) => text(row.querySelector('.row__name')))).toEqual(['Carla Wolters']);
-      expect(rows()[0].querySelector('button')!.getAttribute('aria-current')).toBe('true');
+      expect(rows()[0].querySelector('a')!.getAttribute('aria-current')).toBe('true');
     });
 
     it('stays on the tab Alle when the address changes', async () => {
@@ -302,7 +287,7 @@ describe('foundation /beheer/reserveringen page', () => {
       await settle(harness);
 
       expect(rows()).toHaveLength(4);
-      expect(text($('app-reservation-panel h2'))).toBe('Carla Wolters');
+      expect(text($('#reservation-title'))).toBe('Carla Wolters');
     });
 
     it('says so when it names a reservation that is not there', async () => {
@@ -378,7 +363,7 @@ describe('foundation /beheer/reserveringen page', () => {
   describe('a reservation', () => {
     it('shows the renter, the rental and the history of the reservation that was opened', async () => {
       await render();
-      expect($('.detail__empty')).toBeTruthy();
+      expect($('app-reservation-panel')).toBeNull();
 
       await open('Anna');
 
@@ -392,7 +377,7 @@ describe('foundation /beheer/reserveringen page', () => {
       expect(panel).toContain('Schoolreisje');
       expect(panel).toContain('Aangevraagd via het formulier');
       expect(panel).toContain('houdt geen dagdelen vast');
-      expect(rows()[0].querySelector('button')!.getAttribute('aria-current')).toBe('true');
+      expect(rows()[0].querySelector('a')!.getAttribute('aria-current')).toBe('true');
     });
 
     it('offers what the status allows: approve, reject or cancel a request', async () => {
@@ -426,15 +411,59 @@ describe('foundation /beheer/reserveringen page', () => {
       expect(text($('app-reservation-panel'))).toContain('geen volgende stap');
     });
 
-    it('goes back to the list on a phone', async () => {
+    it('goes back to the list with the back link', async () => {
       await render();
       await open('Anna');
       expect($('.page')!.classList.contains('page--detail')).toBe(true);
 
-      await click(button('Terug naar de lijst'));
+      await back();
 
       expect($('.page')!.classList.contains('page--detail')).toBe(false);
-      expect($('.detail__empty')).toBeTruthy();
+      expect($('app-reservation-panel')).toBeNull();
+    });
+
+    it('goes back in history to the list it came from, so Back does not reopen the reservation', async () => {
+      await render();
+      const back = vi.spyOn(TestBed.inject(Location), 'back');
+      await open('Anna');
+
+      await click($('.back-link')!);
+
+      expect(back).toHaveBeenCalledTimes(1);
+    });
+
+    it('replaces a directly opened reservation with the list instead of going back', async () => {
+      await render({ url: '/beheer/reserveringen/r-anna' });
+      const back = vi.spyOn(TestBed.inject(Location), 'back');
+
+      await click($('.back-link')!);
+
+      expect(back).not.toHaveBeenCalled();
+      expect(TestBed.inject(Router).url).toBe('/beheer/reserveringen');
+    });
+
+    it('focuses the name of the reservation that is opened, and its row when the list is back', async () => {
+      await render();
+      await open('Anna');
+      expect(document.activeElement).toBe($('#reservation-title'));
+
+      const link = rows()[0].querySelector('a')!;
+      const focus = vi.spyOn(link, 'focus');
+      await back();
+
+      expect(document.activeElement).toBe(link);
+      expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    });
+
+    it('focuses the list caption when the reservation that was open left the tab', async () => {
+      await render();
+      await open('Anna');
+      await click(button('Afwijzen'));
+      await submit();
+
+      await back();
+
+      expect(document.activeElement).toBe($('.list__caption'));
     });
   });
 
@@ -1000,7 +1029,7 @@ describe('foundation /beheer/reserveringen page', () => {
       await render();
       await click(button('Reservering toevoegen'));
 
-      expect(text($('app-reservation-form h2'))).toBe('Reservering toevoegen');
+      expect(text($('app-reservation-form h1'))).toBe('Reservering toevoegen');
       expect($<HTMLInputElement>('#res-name')!.value).toBe('');
       expect(Array.from(page.querySelectorAll('#res-status option')).map((el) => text(el))).toEqual(
         ['Aangevraagd', 'Goedgekeurd (houdt de dagdelen vast)'],
@@ -1032,7 +1061,7 @@ describe('foundation /beheer/reserveringen page', () => {
       expect(toast()).toContain('De reservering van Els Peters is toegevoegd als goedgekeurd.');
       // The list shows the tab of its status, with the new reservation, open.
       expect(caption()).toBe('2 goedgekeurde reserveringen');
-      expect(text($('app-reservation-panel h2'))).toBe('Els Peters');
+      expect(text($('#reservation-title'))).toBe('Els Peters');
       expect(text($('app-reservation-panel'))).toContain('Door beheer toegevoegd');
       expect($('.toast__undo')).toBeNull();
     });
@@ -1221,7 +1250,7 @@ describe('foundation /beheer/reserveringen page', () => {
       await click(button('Goedgekeurd'));
       const get = vi.spyOn(service, 'get').mockResolvedValue(detailed(item, end));
       vi.useFakeTimers();
-      $<HTMLButtonElement>('app-reservation-row button')!.click();
+      $<HTMLAnchorElement>('app-reservation-row a')!.click();
       await advance(1);
       return get;
     }
@@ -1290,7 +1319,7 @@ describe('foundation /beheer/reserveringen page', () => {
         webKey: { ...summary, doors: ['large-front-door'], periods: [{ start: '2099-06-04T06:00:00Z', end }], url: 'https://keys.example.org/abc' },
       });
       vi.useFakeTimers();
-      $<HTMLButtonElement>('app-reservation-row button')!.click();
+      $<HTMLAnchorElement>('app-reservation-row a')!.click();
       await vi.advanceTimersByTimeAsync(1);
       await harness.fixture.whenStable();
       harness.detectChanges();
@@ -1330,7 +1359,7 @@ describe('foundation /beheer/reserveringen page', () => {
         webKey: answers[Math.min(call++, answers.length - 1)],
       }));
       vi.useFakeTimers();
-      $<HTMLButtonElement>('app-reservation-row button')!.click();
+      $<HTMLAnchorElement>('app-reservation-row a')!.click();
       await advance(1);
       return get;
     }

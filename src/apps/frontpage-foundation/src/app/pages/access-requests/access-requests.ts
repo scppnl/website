@@ -37,7 +37,10 @@ import {
   ValidationError,
 } from '../../access-requests/access-request-errors';
 import { formatPeriod } from '../../access-requests/access-request-format';
-import { accessRequestLink } from '../../access-requests/access-request-links';
+import {
+  ACCESS_REQUESTS_PATH,
+  accessRequestLink,
+} from '../../access-requests/access-request-links';
 import {
   countByStatus,
   displayName,
@@ -55,10 +58,11 @@ import { canManageAccessRequests, canManageBookings } from '../../auth/permissio
 import { accessRequestsPage } from '../../content/site-content';
 import { SessionExpiredError } from '../../lock-access/lock-access-request.service';
 import { Icon } from '../../shared/icon/icon';
+import { focusListRow, followBackToList, openedFromList } from '../../shared/list-navigation';
 import { DecisionError, ReversalPrefill } from './access-decision-form';
 import { AccessRequestPanel } from './access-request-panel';
 import { AccessRequestRow } from './access-request-row';
-import { openedFromList } from './list-navigation';
+
 
 type LoadState = 'loading' | 'ready' | 'failed' | 'forbidden';
 
@@ -115,6 +119,7 @@ function asOpen(request: AccessRequest): AccessRequest {
 export class AccessRequests {
   protected readonly content = accessRequestsPage;
   protected readonly link = accessRequestLink;
+  protected readonly listUrl = ACCESS_REQUESTS_PATH;
   protected readonly locks = accessLocks;
   protected readonly period = (request: AccessRequest) => formatPeriod(request.start, request.end);
 
@@ -128,7 +133,6 @@ export class AccessRequests {
   private readonly toastElement = viewChild<ElementRef<HTMLElement>>('toastElement');
   private readonly alertElement = viewChild<ElementRef<HTMLElement>>('alertElement');
   private readonly staleElement = viewChild<ElementRef<HTMLElement>>('staleElement');
-  private readonly detailElement = viewChild<ElementRef<HTMLElement>>('detailElement');
 
   protected readonly aanvraag = toSignal(
     this.router.events.pipe(
@@ -296,16 +300,26 @@ export class AccessRequests {
     afterRenderEffect(() => {
       if (this.listStale()) this.staleElement()?.nativeElement.focus();
     });
-    // On a wide screen the detail column scrolls by itself and is reused for every request. Another request starts at its top,
-    // with the requester's name and period in view, while the window keeps its position next to the list.
-    let shownId: string | null | undefined;
+    // Back on the list, focus the row of the request that was open. A message that takes the focus comes first.
+    let openedId: string | null = null;
     afterRenderEffect(() => {
       const id = this.aanvraag() ?? null;
-      const detail = this.detailElement()?.nativeElement;
-      if (!detail || id === shownId) return;
-      shownId = id;
-      detail.scrollTop = 0;
+      const ready = this.loadState() === 'ready';
+      if (id) openedId = id;
+      if (id || !ready || !openedId) return;
+      const from = openedId;
+      openedId = null;
+      untracked(() => {
+        if (!this.toast() && !this.alert() && !this.listStale()) {
+          focusListRow(this.host.nativeElement, from);
+        }
+      });
     });
+  }
+
+  /** Back to the list from a request. */
+  protected backToList(event: MouseEvent): void {
+    followBackToList(event, this.location, this.router, accessRequestLink());
   }
 
   private openId(): string | undefined {

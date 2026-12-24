@@ -48,6 +48,15 @@
     }
   </div>
 
+  @if (selected()) {
+    <div class="detail-bar">
+      <a class="back-link" [href]="listUrl" (click)="backToList($event)">
+        <app-icon name="chevron-left" [size]="22" [strokeWidth]="2.2" />
+        {{ content.title }}
+      </a>
+    </div>
+  }
+
   @if (toast(); as message) {
     <div
       #toastElement
@@ -170,7 +179,6 @@
       </div>
     }
     @case ('ready') {
-      <div class="layout">
         <section class="list" aria-label="Aanvragen">
           <p class="list__caption" tabindex="-1">{{ caption() }}</p>
           @for (row of rows(); track row.request.id) {
@@ -190,7 +198,7 @@
           }
         </section>
 
-        <div #detailElement class="detail">
+        <div class="detail">
           @if (selected(); as request) {
             <app-access-request-panel
               [request]="request"
@@ -218,14 +226,8 @@
                 content.requestNotFound.back
               }}</a>
             </aside>
-          } @else {
-            <aside class="detail__empty" aria-labelledby="no-selection">
-              <h2 id="no-selection">Geen aanvraag geselecteerd</h2>
-              <p>Kies een aanvraag in de lijst om de details te zien en een besluit te nemen.</p>
-            </aside>
           }
         </div>
-      </div>
     }
   }
 </div>

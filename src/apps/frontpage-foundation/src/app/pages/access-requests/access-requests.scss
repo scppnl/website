@@ -271,19 +271,6 @@
   color: var(--color-muted);
 }
 
-.layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-  gap: 1.5rem;
-}
-
-@media (min-width: 64rem) {
-  .layout {
-    grid-template-columns: minmax(0, 1fr) 25rem;
-  }
-}
-
 .list {
   display: flex;
   flex-direction: column;
@@ -299,20 +286,6 @@
 
 .detail {
   min-width: 0;
-}
-
-@media (min-width: 64rem) {
-  /* Stays in view while the list scrolls, 1rem below the sticky admin header. If the detail is taller than the window it
-     scrolls inside. The padding, undone by the negative margin, keeps focus rings from being clipped by the overflow. */
-  .detail {
-    position: sticky;
-    top: calc(var(--admin-header-height, 4.5rem) + 0.5rem);
-    max-height: calc(100dvh - var(--admin-header-height, 4.5rem) - 1rem);
-    margin: -0.5rem;
-    padding: 0.5rem;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
 }
 
 .empty,
@@ -346,6 +319,16 @@
   font-size: 1.375rem;
 }
 
+/* The list and the opened item each have the whole page: one of them is hidden. */
+.page--detail .browse,
+.page--detail .list {
+  display: none;
+}
+
+.page:not(.page--detail) .detail {
+  display: none;
+}
+
 @media (max-width: 63.9375rem) {
   /* Scrolls sideways, edge to edge. A flex item does not grow by its negative margins. */
   .tabs {
@@ -357,14 +340,5 @@
     scroll-padding-inline: 1.25rem;
     scrollbar-width: thin;
     scrollbar-color: var(--color-border) transparent;
-  }
-
-  .page--detail .browse,
-  .page--detail .list {
-    display: none;
-  }
-
-  .page:not(.page--detail) .detail {
-    display: none;
   }
 }

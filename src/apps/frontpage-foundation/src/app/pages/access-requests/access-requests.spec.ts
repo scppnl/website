@@ -81,6 +81,8 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       ],
     });
     harness = await RouterTestingHarness.create(url);
+    // The harness does not do the initial navigation that makes the router follow the history.
+    TestBed.inject(Router).setUpLocationChangeListener();
     await settle(harness);
     page = harness.routeNativeElement as HTMLElement;
   }
@@ -118,6 +120,13 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
 
   const submit = () => click($<HTMLButtonElement>('button[type="submit"]')!);
 
+  /** The back link goes back in history, which jsdom and the router follow a moment later. */
+  async function back() {
+    await click($<HTMLAnchorElement>('.back-link')!);
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/beheer/toegangsaanvragen'));
+    await settle(harness);
+  }
+
   it('is prerenderable: the heading is there before any data, and the page is not indexed', async () => {
     await render();
     expect(text($('h1'))).toBe('Toegangsaanvragen');
@@ -135,25 +144,6 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     expect(tabCount('Afgewezen')).toBe('1');
     expect(tabCount('Alle')).toBe('10');
     expect(button('Openstaand').getAttribute('aria-pressed')).toBe('true');
-  });
-
-  /** jsdom has no layout, so it keeps no scroll offset: give the element one that it keeps. */
-  function scrollable(element: HTMLElement, top: number): HTMLElement {
-    Object.defineProperty(element, 'scrollTop', { value: top, writable: true, configurable: true });
-    return element;
-  }
-
-  it('shows another request from the top of the detail column', async () => {
-    await render();
-    await open('d1');
-    const detail = scrollable($('.detail')!, 624);
-
-    await open('d1');
-    expect(detail.scrollTop).toBe(624);
-
-    await open('d2');
-    expect($('.detail')).toBe(detail);
-    expect(detail.scrollTop).toBe(0);
   });
 
   it('shows who has more open requests, and an address without a name', async () => {
@@ -234,6 +224,28 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     expect(names.join(' ')).not.toContain('Daan Smit');
   });
 
+  it('focuses the row it opened when the list is back, without moving the page', async () => {
+    await render();
+    await click(rows()[1].querySelector('a')!);
+    const link = rows()[1].querySelector('a')!;
+    const focus = vi.spyOn(link, 'focus');
+
+    await back();
+
+    expect(document.activeElement).toBe(link);
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+  });
+
+  it('focuses the list caption when the request that was open left the tab', async () => {
+    await render('/beheer/toegangsaanvragen/d1');
+    await click(button('Goedkeuren'));
+    await submit();
+
+    await back();
+
+    expect(document.activeElement).toBe($('.list__caption'));
+  });
+
   it('says everything is done when no request is open', async () => {
     await render();
     await open('d1');
@@ -248,18 +260,18 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
 
   it('opens a request through its link and shows it in the address', async () => {
     await render();
-    expect($('.detail__empty')).toBeTruthy();
+    expect($('app-access-request-panel')).toBeNull();
 
     await click(rows()[0].querySelector('a')!);
 
     expect(url()).toContain('/beheer/toegangsaanvragen/d1');
-    expect(text($('app-access-request-panel h2'))).toBe('Daan Smit');
+    expect(text($('#panel-title'))).toBe('Daan Smit');
     expect(rows()[0].querySelector('a')!.getAttribute('aria-current')).toBe('true');
   });
 
   it('opens the request named in the address and ignores an unknown one', async () => {
     await render('/beheer/toegangsaanvragen/m2');
-    expect(text($('app-access-request-panel h2'))).toBe('Mila Koster');
+    expect(text($('#panel-title'))).toBe('Mila Koster');
 
     await open('onbekend');
     expect($('app-access-request-panel')).toBeNull();
@@ -277,7 +289,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
 
       await click(message.querySelector<HTMLElement>('a')!);
       expect(url()).toBe('/beheer/toegangsaanvragen');
-      expect(text($('.detail__empty'))).toContain('Geen aanvraag geselecteerd');
+      expect($('.detail__empty')).toBeNull();
       expect($('.page')!.classList).not.toContain('page--detail');
     });
 
@@ -286,7 +298,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
 
       await click(rows()[0].querySelector('a')!);
       expect(url()).toBe('/beheer/toegangsaanvragen/d1');
-      await click($<HTMLAnchorElement>('.panel__back')!);
+      await click($<HTMLAnchorElement>('.back-link')!);
 
       expect(url()).toBe('/beheer/toegangsaanvragen');
       expect($('#request-not-found')).toBeNull();
@@ -295,13 +307,13 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     it('lets the request in the path win over a stale ?aanvraag=', async () => {
       await render('/beheer/toegangsaanvragen/d1?aanvraag=m1');
 
-      expect(text($('app-access-request-panel h2'))).toBe('Daan Smit');
+      expect(text($('#panel-title'))).toBe('Daan Smit');
       expect(url()).toContain('/beheer/toegangsaanvragen/d1');
     });
 
     it('does not say a request is missing while the list is loading', async () => {
       await render();
-      expect($('.detail__empty')!.textContent).not.toContain('niet gevonden');
+      expect($('#request-not-found')).toBeNull();
     });
 
     it('opens on the status the request has, so its row is in the list', async () => {
@@ -309,7 +321,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
 
       expect(button('Goedgekeurd').getAttribute('aria-pressed')).toBe('true');
       expect(rows().some((row) => text(row).includes('Lotte Jansen'))).toBe(true);
-      expect(text($('app-access-request-panel h2'))).toBe('Lotte Jansen');
+      expect(text($('#panel-title'))).toBe('Lotte Jansen');
       expect(
         rows().find((row) => row.querySelector('a')!.getAttribute('aria-current') === 'true'),
       ).toBeTruthy();
@@ -341,7 +353,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       await render('/beheer/toegangsaanvragen/m2');
 
       expect(url()).toBe('/beheer/toegangsaanvragen/m2');
-      expect(text($('app-access-request-panel h2'))).toBe('Mila Koster');
+      expect(text($('#panel-title'))).toBe('Mila Koster');
     });
 
     it('is not indexed', async () => {
@@ -689,7 +701,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
   it('asks nothing about a name it does not have', async () => {
     await render('/beheer/toegangsaanvragen/d3');
 
-    expect(text($('app-access-request-panel h2'))).toBe('materiaalmeester@scpp.nl');
+    expect(text($('#panel-title'))).toBe('materiaalmeester@scpp.nl');
     expect(text($('app-access-request-panel'))).toContain(
       'Bij dit e-mailadres is geen naam gevonden.',
     );
@@ -771,14 +783,14 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     await click(button('Volgende openstaande'));
 
     expect(url()).toContain('/beheer/toegangsaanvragen/d1');
-    expect(text($('app-access-request-panel h2'))).toBe('Daan Smit');
+    expect(text($('#panel-title'))).toBe('Daan Smit');
   });
 
   it('leaves the details with the back link, for the one-screen layout', async () => {
     await render('/beheer/toegangsaanvragen/d1');
     expect($('.page')!.classList).toContain('page--detail');
 
-    await click($<HTMLAnchorElement>('.panel__back')!);
+    await click($<HTMLAnchorElement>('.back-link')!);
     expect(url()).toBe('/beheer/toegangsaanvragen');
     expect($('.page')!.classList).not.toContain('page--detail');
   });
@@ -806,7 +818,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
 
     await click(rows()[0].querySelector('a')!);
     expect(url()).toContain('/beheer/toegangsaanvragen/d1');
-    await click($<HTMLAnchorElement>('.panel__back')!);
+    await click($<HTMLAnchorElement>('.back-link')!);
 
     expect(back).toHaveBeenCalledTimes(1);
   });
@@ -819,7 +831,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     // Switching rows replaces this directly opened entry; it must not claim to come from the list.
     await click(rows()[1].querySelector('a')!);
     expect(url()).toContain('/beheer/toegangsaanvragen/d2');
-    await click($<HTMLAnchorElement>('.panel__back')!);
+    await click($<HTMLAnchorElement>('.back-link')!);
 
     expect(back).not.toHaveBeenCalled();
     expect(url()).toBe('/beheer/toegangsaanvragen');
@@ -2253,7 +2265,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       await approveD1();
       expect($('.toast')).toBeTruthy();
 
-      await click($<HTMLAnchorElement>('.panel__back')!);
+      await click($<HTMLAnchorElement>('.back-link')!);
       expect(url()).toBe('/beheer/toegangsaanvragen');
       expect($('.toast')).toBeNull();
     });
