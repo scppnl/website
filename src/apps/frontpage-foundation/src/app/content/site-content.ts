@@ -764,6 +764,20 @@ export const accessRequestsPage = {
     approved: 'Goedgekeurd',
     rejected: 'Afgewezen',
   } as const,
+  columns: {
+    requester: 'Aanvrager',
+    period: 'Periode',
+    locks: 'Sloten',
+    reason: 'Categorie en reden',
+    attention: 'Let op',
+  },
+  series: '{count} aanvragen',
+  pager: {
+    label: 'Bladeren door de aanvragen',
+    position: '{index} van {count}',
+    previous: 'Vorige aanvraag',
+    next: 'Volgende aanvraag',
+  },
   loading: 'Aanvragen laden…',
   loadFailed: {
     title: 'De aanvragen konden niet worden geladen',
@@ -918,6 +932,19 @@ export const reservationsPage = {
     business: 'Bedrijf',
     other: 'Anders',
   } as const,
+  columns: {
+    renter: 'Huurder',
+    date: 'Datum',
+    building: 'Gebouw',
+    group: 'Groep',
+    attention: 'Let op',
+  },
+  pager: {
+    label: 'Bladeren door de reserveringen',
+    position: '{index} van {count}',
+    previous: 'Vorige reservering',
+    next: 'Volgende reservering',
+  },
   loading: 'Reserveringen laden…',
   loadFailed: {
     title: 'De reserveringen konden niet worden geladen',

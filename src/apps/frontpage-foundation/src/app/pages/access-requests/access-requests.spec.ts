@@ -91,7 +91,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
   const $ = <T extends HTMLElement>(selector: string) => page.querySelector<T>(selector);
   const $$ = (selector: string) => Array.from(page.querySelectorAll<HTMLElement>(selector));
-  const rows = () => Array.from(page.querySelectorAll<HTMLElement>('app-access-request-row'));
+  const rows = () => Array.from(page.querySelectorAll<HTMLElement>('[app-access-request-row]'));
   const caption = () => text($('.list__caption'));
   const url = () => TestBed.inject(Router).url;
 
@@ -149,7 +149,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
   it('shows who has more open requests, and an address without a name', async () => {
     await render();
     const list = text($('.list'));
-    expect(list).toContain('3 aanvragen van Mila');
+    expect(list).toContain('3 aanvragen');
     expect(list).toContain('Alle sloten');
     expect(list).toContain('materiaalmeester@scpp.nl');
     expect(list).toContain('Naam niet gevonden');
@@ -505,13 +505,13 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
 
     expect(text($('app-access-request-panel .reserved-unavailable'))).toContain('niet');
     expect($('app-access-request-panel .reserved')).toBeNull();
-    expect($('app-access-request-row .row__reserved')).toBeNull();
+    expect($('[app-access-request-row] .row__reserved')).toBeNull();
   });
 
   it('shows no warning on a request without rented periods, and keeps the decision form', async () => {
     await render('/beheer/toegangsaanvragen/m2');
 
-    expect($('app-access-request-row .row__reserved')).toBeNull();
+    expect($('[app-access-request-row] .row__reserved')).toBeNull();
     expect($('app-access-request-panel .reserved')).toBeNull();
     expect($('app-access-decision-form')).toBeTruthy();
   });
@@ -836,6 +836,108 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     expect(back).not.toHaveBeenCalled();
     expect(url()).toBe('/beheer/toegangsaanvragen');
   });
+  describe('the list as a table', () => {
+    it('names its columns and rows for screen readers, also where the rows are shown as cards', async () => {
+      await render();
+
+      expect($('table')!.getAttribute('role')).toBe('table');
+      expect($$('th[role="columnheader"]').map(text)).toEqual([
+        'Aanvrager',
+        'Periode',
+        'Sloten',
+        'Categorie en reden',
+        'Let op',
+      ]);
+      expect(rows().every((row) => row.getAttribute('role') === 'row')).toBe(true);
+      expect(rows()[0].querySelectorAll('td[role="cell"]')).toHaveLength(5);
+      // One link per row, so one tab stop.
+      expect(rows()[0].querySelectorAll('a, button')).toHaveLength(1);
+    });
+
+    it('shows the status only in the tab that holds all of them', async () => {
+      await render();
+      expect($$('app-access-status-badge')).toHaveLength(0);
+
+      await click(button('Alle'));
+      expect(rows()).toHaveLength(10);
+      expect($$('app-access-status-badge')).toHaveLength(10);
+    });
+  });
+
+  describe('the arrows to the previous and next request', () => {
+    const position = () => text($('.pager__position'));
+    const previous = () => $('.pager__previous')!;
+    const next = () => $('.pager__next')!;
+    const href = (element: HTMLElement) => element.getAttribute('href');
+
+    it('count the open tab in the order of the list, with a disabled arrow at each end', async () => {
+      await render('/beheer/toegangsaanvragen/d1');
+      expect(position()).toBe('1 van 6 openstaand');
+      expect(previous().getAttribute('aria-disabled')).toBe('true');
+      expect(href(previous())).toBeNull();
+      expect(href(next())).toBe('/beheer/toegangsaanvragen/d2');
+      expect(next().getAttribute('aria-label')).toBe('Volgende aanvraag');
+
+      await click(next());
+      expect(position()).toBe('2 van 6 openstaand');
+      expect(href(previous())).toBe('/beheer/toegangsaanvragen/d1');
+      expect(document.activeElement).toBe($('#panel-title'));
+
+      await open('m3');
+      expect(position()).toBe('6 van 6 openstaand');
+      expect(next().getAttribute('aria-disabled')).toBe('true');
+      expect(href(previous())).toBe('/beheer/toegangsaanvragen/m2');
+    });
+
+    it('follow the search and the lock filter', async () => {
+      await render();
+      await type('input[type="search"]', 'winterkamp');
+      await click(rows()[0].querySelector('a')!);
+      expect(position()).toBe('1 van 3 openstaand');
+      expect(href(next())).toBe('/beheer/toegangsaanvragen/m2');
+
+      await back();
+      await type('input[type="search"]', '');
+      const select = $<HTMLSelectElement>('.search__lock select')!;
+      select.value = 'Voordeur grote gebouw';
+      select.dispatchEvent(new Event('change'));
+      await settle(harness);
+      await click(rows()[0].querySelector('a')!);
+      expect(position()).toBe('1 van 4 openstaand');
+      expect(href(next())).toBe('/beheer/toegangsaanvragen/m1');
+    });
+
+    it('say nothing of a status in the tab with all of them', async () => {
+      await render();
+      await click(button('Alle'));
+      await click(rows()[0].querySelector('a')!);
+
+      expect(position()).toBe('1 van 10');
+    });
+
+    it('are gone once a decision moves the request out of the tab', async () => {
+      await render('/beheer/toegangsaanvragen/d1');
+      await click(button('Goedkeuren'));
+      await submit();
+
+      expect($('app-item-pager')).toBeNull();
+    });
+
+    it('replace the address, so Back still returns to the list', async () => {
+      await render();
+      await click(rows()[0].querySelector('a')!);
+      const replace = vi.spyOn(TestBed.inject(Location), 'replaceState');
+
+      await click(next());
+      await click(next());
+      expect(url()).toContain('/beheer/toegangsaanvragen/d3');
+      expect(replace).toHaveBeenCalledTimes(2);
+
+      await back();
+      expect(url()).toBe('/beheer/toegangsaanvragen');
+    });
+  });
+
   describe('your own requests', () => {
     /** Earlier than every example, so it is the first open request. */
     const ownRequest = (patch: Partial<AccessRequest> = {}): AccessRequest => ({

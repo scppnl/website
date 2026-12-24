@@ -54,6 +54,15 @@
         <app-icon name="chevron-left" [size]="22" [strokeWidth]="2.2" />
         {{ content.title }}
       </a>
+      @if (pager(); as position) {
+        <app-item-pager
+          [pager]="position"
+          [label]="content.pager.label"
+          [previousLabel]="content.pager.previous"
+          [nextLabel]="content.pager.next"
+          [fromList]="fromList()"
+        />
+      }
     </div>
   }
 
@@ -180,17 +189,45 @@
     }
     @case ('ready') {
         <section class="list" aria-label="Aanvragen">
-          <p class="list__caption" tabindex="-1">{{ caption() }}</p>
-          @for (row of rows(); track row.request.id) {
-            <app-access-request-row
-              [request]="row.request"
-              [seriesSize]="row.seriesSize"
-              [own]="row.own"
-              [selected]="row.request.id === selected()?.id"
-              [replaceUrl]="!!selected() || notFound()"
-              [now]="now()"
-            />
-          } @empty {
+          <p id="access-list-caption" class="list__caption" tabindex="-1">{{ caption() }}</p>
+          @if (rows().length > 0) {
+            <table
+              class="list-table list-table--requests"
+              role="table"
+              aria-labelledby="access-list-caption"
+            >
+              <colgroup>
+                <col style="width: 20%" />
+                <col style="width: 21%" />
+                <col style="width: 22%" />
+                <col style="width: 23%" />
+                <col style="width: 14%" />
+              </colgroup>
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader" scope="col">{{ content.columns.requester }}</th>
+                  <th role="columnheader" scope="col">{{ content.columns.period }}</th>
+                  <th role="columnheader" scope="col">{{ content.columns.locks }}</th>
+                  <th role="columnheader" scope="col">{{ content.columns.reason }}</th>
+                  <th role="columnheader" scope="col">{{ content.columns.attention }}</th>
+                </tr>
+              </thead>
+              <tbody role="rowgroup">
+                @for (row of rows(); track row.request.id) {
+                  <tr
+                    app-access-request-row
+                    [request]="row.request"
+                    [seriesSize]="row.seriesSize"
+                    [own]="row.own"
+                    [showStatus]="tab() === 'all'"
+                    [selected]="row.request.id === selected()?.id"
+                    [replaceUrl]="!!selected() || notFound()"
+                    [now]="now()"
+                  ></tr>
+                }
+              </tbody>
+            </table>
+          } @else {
             <div class="empty">
               <p class="empty__title">{{ empty().title }}</p>
               <p>{{ empty().text }}</p>

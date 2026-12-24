@@ -21,6 +21,7 @@ import {
   accessLocks,
   AccessOutcome,
   AccessRequest,
+  AccessRequestStatus,
   StatusTab,
 } from '../../access-requests/access-request';
 import {
@@ -58,6 +59,8 @@ import { canManageAccessRequests, canManageBookings } from '../../auth/permissio
 import { accessRequestsPage } from '../../content/site-content';
 import { SessionExpiredError } from '../../lock-access/lock-access-request.service';
 import { Icon } from '../../shared/icon/icon';
+import { ItemPager } from '../../shared/item-pager/item-pager';
+import { pagerOf } from '../../shared/item-pager/pager';
 import { focusListRow, followBackToList, openedFromList } from '../../shared/list-navigation';
 import { DecisionError, ReversalPrefill } from './access-decision-form';
 import { AccessRequestPanel } from './access-request-panel';
@@ -112,7 +115,7 @@ function asOpen(request: AccessRequest): AccessRequest {
 
 @Component({
   selector: 'app-access-requests',
-  imports: [AccessRequestRow, AccessRequestPanel, Icon, RouterLink],
+  imports: [AccessRequestRow, AccessRequestPanel, Icon, ItemPager, RouterLink],
   styleUrl: './access-requests.scss',
   templateUrl: './access-requests.html',
 })
@@ -204,6 +207,24 @@ export class AccessRequests {
       seriesSize: seriesOf(request, this.all()).length + (request.status === 'pending' ? 1 : 0),
     })),
   );
+
+  /** Where the open request stands in the list: the tab, the search and the lock filter. */
+  protected readonly pager = computed(() =>
+    pagerOf({
+      ids: this.visible().map((request) => request.id),
+      openId: this.selected()?.id,
+      link: accessRequestLink,
+      position: this.content.pager.position,
+      status:
+        this.tab() === 'all'
+          ? ''
+          : this.content.statusLabels[this.tab() as AccessRequestStatus].toLowerCase(),
+    }),
+  );
+
+  protected fromList(): boolean {
+    return openedFromList(this.location);
+  }
 
   protected readonly selected = computed(() => {
     const id = this.aanvraag();

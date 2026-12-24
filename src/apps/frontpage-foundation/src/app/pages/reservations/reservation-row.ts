@@ -8,6 +8,7 @@ import {
   buildingLabel,
   daypartNames,
   dateLabel,
+  groupLabel,
   renterName,
   timeLabel,
 } from '../../reservations/reservation-format';
@@ -16,49 +17,57 @@ import { reservationLink } from '../../reservations/reservation-links';
 import { FROM_LIST_STATE, openedFromList } from '../../shared/list-navigation';
 import { ReservationStatusBadge } from './reservation-status-badge';
 
+/** One reservation in the list: a row of the table, shown as a card on a narrow screen. The name links to it, over the whole row. */
 @Component({
-  selector: 'app-reservation-row',
+  selector: 'tr[app-reservation-row]',
   imports: [RouterLink, Icon, ReservationStatusBadge],
   styleUrl: './reservation-row.scss',
-  host: { '[attr.data-id]': 'reservation().id' },
+  host: { role: 'row', '[attr.data-id]': 'reservation().id' },
   template: `
-    <a
-      class="row"
-      [routerLink]="link()"
-      [replaceUrl]="replaceUrl()"
-      [state]="linkState()"
-      [attr.aria-current]="selected() ? 'true' : null"
-    >
-      <span class="row__who">
-        <span class="row__name">{{ name() }}</span>
-        <span class="row__sub">{{ sub() }}</span>
+    <td role="cell" class="row__who">
+      <a
+        class="row__link row__name"
+        [routerLink]="link()"
+        [replaceUrl]="replaceUrl()"
+        [state]="linkState()"
+        [attr.aria-current]="selected() ? 'true' : null"
+        >{{ name() }}</a
+      >
+      <span class="row__sub">{{ sub() }}</span>
+      @if (showStatus()) {
+        <app-reservation-status-badge [status]="reservation().status" />
+      }
+    </td>
+    <td role="cell" class="row__when">
+      <span class="row__period">
+        <app-icon name="calendar" [size]="18" [strokeWidth]="2" />
+        {{ date() }}
       </span>
-      <span class="row__when">
-        <span class="row__date">
-          <app-icon name="calendar" [size]="18" [strokeWidth]="2" />
-          {{ date() }}
+      <span class="row__meta">{{ meta() }}</span>
+    </td>
+    <td role="cell" class="row__building">{{ building() }}</td>
+    <td role="cell" class="row__group">
+      <span class="row__guests">{{ guests() }}</span>
+      <span class="row__grouptype">{{ group() }}</span>
+    </td>
+    <td role="cell" class="row__attention">
+      @if (conflicted()) {
+        <span class="row__conflict">
+          <app-icon name="alert-circle" [size]="16" [strokeWidth]="2.2" />
+          {{ conflictText }}
         </span>
-        <span class="row__meta">{{ meta() }}</span>
-      </span>
-      <app-reservation-status-badge [status]="reservation().status" />
-      <span class="row__foot">
-        {{ foot() }}
-        @if (reservation().webKey; as key) {
-          <span> · {{ keyLabels[key.status] }}</span>
-        }
-        @if (conflicted()) {
-          <span class="row__conflict">
-            <app-icon name="alert-circle" [size]="16" [strokeWidth]="2.2" />
-            {{ conflictText }}
-          </span>
-        }
-      </span>
-    </a>
+      }
+      @if (reservation().webKey; as key) {
+        <span class="row__key">{{ keyLabels[key.status] }}</span>
+      }
+    </td>
   `,
 })
 export class ReservationRow {
   readonly reservation = input.required<Reservation>();
   readonly selected = input(false);
+  /** Only the tab with every status says which status a reservation has. */
+  readonly showStatus = input(false);
   /** Switching between reservations should not fill the browser history. */
   readonly replaceUrl = input(false);
 
@@ -86,7 +95,9 @@ export class ReservationRow {
     () =>
       `${daypartNames(this.reservation().dayparts)} · ${timeLabel(this.reservation().dayparts)}`,
   );
-  protected readonly foot = computed(
-    () => `${buildingLabel(this.reservation().building)} · ${this.reservation().guests} personen`,
+  protected readonly building = computed(() => buildingLabel(this.reservation().building));
+  protected readonly guests = computed(
+    () => `${this.reservation().guests} ${reservationsPage.panel.guests}`,
   );
+  protected readonly group = computed(() => groupLabel(this.reservation().groupType));
 }

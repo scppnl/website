@@ -496,6 +496,212 @@ select {
   text-decoration: none;
 }
 
+/* The list of a management page: a table, shown as cards below 64rem. The link with the name covers its whole row. */
+.list-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  overflow: hidden;
+
+  th {
+    padding: 0.625rem 1.25rem;
+    border-bottom: 1px solid var(--color-border);
+    color: var(--color-muted);
+    font-size: 0.875rem;
+    text-align: left;
+  }
+
+  tbody tr {
+    position: relative;
+  }
+
+  tbody tr:hover {
+    background: var(--color-tint);
+  }
+
+  td {
+    padding: 0.875rem 1.25rem;
+    vertical-align: top;
+  }
+
+  tbody tr + tr td {
+    border-top: 1px solid var(--color-border);
+  }
+
+  .row__who,
+  .row__when,
+  .row__why,
+  .row__group {
+    overflow-wrap: break-word;
+  }
+
+  .row__link {
+    display: block;
+    color: var(--color-text);
+    font-weight: 700;
+    text-decoration: none;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+    }
+
+    &:focus-visible {
+      outline: none;
+    }
+
+    &:focus-visible::after {
+      outline: 3px solid var(--color-primary-dark);
+      outline-offset: -3px;
+    }
+  }
+
+  .row__sub,
+  .row__meta {
+    display: block;
+    color: var(--color-muted);
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+  }
+
+  .row__period {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 600;
+
+    app-icon {
+      color: var(--color-primary);
+    }
+  }
+
+  .row__category,
+  .row__reason,
+  .row__guests,
+  .row__grouptype,
+  .row__key,
+  .row__attention > * {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+  }
+
+  .row__attention > * + * {
+    margin-top: 0.375rem;
+  }
+
+  app-access-status-badge,
+  app-reservation-status-badge {
+    display: inline-flex;
+    margin-top: 0.375rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  .list-table .row__period app-icon {
+    display: none;
+  }
+}
+
+@media (max-width: 63.9375rem) {
+  .list-table,
+  .list-table tbody {
+    display: block;
+    border: 0;
+    background: none;
+    overflow: visible;
+  }
+
+  /* The column names stay for screen readers. */
+  .list-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .list-table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .list-table tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.75rem 1.5rem;
+    padding: 1.125rem 1.25rem;
+    border: 2px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+  }
+
+  .list-table tbody tr:hover {
+    border-color: var(--color-field-border);
+  }
+
+  .list-table tbody tr:has([aria-current='true']) {
+    border-color: var(--color-primary);
+    background: var(--color-tint);
+  }
+
+  .list-table tbody td {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .list-table .row__who {
+    flex: 2 1 11.875rem;
+  }
+
+  .list-table .row__when {
+    flex: 2 1 13.75rem;
+  }
+
+  .list-table .row__locks {
+    flex: 2 1 12.5rem;
+    flex-direction: row;
+  }
+
+  .list-table .row__why {
+    flex: 1 1 100%;
+  }
+
+  .list-table tbody .row__attention {
+    flex: 1 1 100%;
+    flex-flow: row wrap;
+    gap: 0.375rem 0.75rem;
+  }
+
+  .list-table tbody .row__attention > * + * {
+    margin-top: 0;
+  }
+
+  /* A card without anything to note has no empty line. */
+  .list-table tbody .row__attention:empty {
+    display: none;
+  }
+
+  .list-table .row__meta {
+    padding-left: 1.625rem;
+  }
+
+  .list-table .row__link {
+    font-size: 1.0625rem;
+  }
+}
+
 html.menu-open {
   overflow: hidden;
 }

@@ -39,6 +39,15 @@
         <app-icon name="chevron-left" [size]="22" [strokeWidth]="2.2" />
         {{ content.title }}
       </a>
+      @if (pager(); as position) {
+        <app-item-pager
+          [pager]="position"
+          [label]="content.pager.label"
+          [previousLabel]="content.pager.previous"
+          [nextLabel]="content.pager.next"
+          [fromList]="fromList()"
+        />
+      }
     </div>
   }
 
@@ -132,14 +141,42 @@
     }
     @case ('ready') {
         <section class="list" aria-label="Reserveringen">
-          <p class="list__caption" tabindex="-1">{{ caption() }}</p>
-          @for (reservation of rows(); track reservation.id) {
-            <app-reservation-row
-              [reservation]="reservation"
-              [selected]="reservation.id === selectedId()"
-              [replaceUrl]="showDetail()"
-            />
-          } @empty {
+          <p id="reservation-list-caption" class="list__caption" tabindex="-1">{{ caption() }}</p>
+          @if (rows().length > 0) {
+            <table
+              class="list-table list-table--reservations"
+              role="table"
+              aria-labelledby="reservation-list-caption"
+            >
+              <colgroup>
+                <col style="width: 23%" />
+                <col style="width: 24%" />
+                <col style="width: 16%" />
+                <col style="width: 17%" />
+                <col style="width: 20%" />
+              </colgroup>
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader" scope="col">{{ content.columns.renter }}</th>
+                  <th role="columnheader" scope="col">{{ content.columns.date }}</th>
+                  <th role="columnheader" scope="col">{{ content.columns.building }}</th>
+                  <th role="columnheader" scope="col">{{ content.columns.group }}</th>
+                  <th role="columnheader" scope="col">{{ content.columns.attention }}</th>
+                </tr>
+              </thead>
+              <tbody role="rowgroup">
+                @for (reservation of rows(); track reservation.id) {
+                  <tr
+                    app-reservation-row
+                    [reservation]="reservation"
+                    [showStatus]="tab() === 'all'"
+                    [selected]="reservation.id === selectedId()"
+                    [replaceUrl]="showDetail()"
+                  ></tr>
+                }
+              </tbody>
+            </table>
+          } @else {
             <div class="empty">
               <p class="empty__title">{{ empty().title }}</p>
               <p>{{ empty().text }}</p>

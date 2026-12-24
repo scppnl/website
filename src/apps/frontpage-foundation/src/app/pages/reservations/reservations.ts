@@ -31,6 +31,7 @@ import {
   NewReservation,
   Reservation,
   ReservationDetails,
+  ReservationStatus,
   StatusChange,
 } from '../../reservations/reservation';
 import {
@@ -54,7 +55,9 @@ import { latestEntry } from '../../reservations/reservation-rules';
 import { ReservationWebKey } from '../../reservations/reservation-web-key';
 import { ReservationService } from '../../reservations/reservation.service';
 import { Icon } from '../../shared/icon/icon';
-import { focusListRow, followBackToList } from '../../shared/list-navigation';
+import { ItemPager } from '../../shared/item-pager/item-pager';
+import { pagerOf } from '../../shared/item-pager/pager';
+import { focusListRow, followBackToList, openedFromList } from '../../shared/list-navigation';
 import { ReservationForm } from './reservation-form';
 import { ReservationPanel } from './reservation-panel';
 import { ReservationRow } from './reservation-row';
@@ -99,7 +102,7 @@ interface Toast {
 
 @Component({
   selector: 'app-reservations',
-  imports: [ReservationRow, ReservationPanel, ReservationForm, Icon, RouterLink],
+  imports: [ReservationRow, ReservationPanel, ReservationForm, Icon, ItemPager, RouterLink],
   styleUrl: './reservations.scss',
   templateUrl: './reservations.html',
 })
@@ -169,6 +172,26 @@ export class Reservations {
 
   protected readonly missing = computed(() => !!this.selectedId() && !this.selected());
   protected readonly showDetail = computed(() => this.view() !== 'detail' || !!this.selectedId());
+  /** Where the open reservation stands in the list of the tab. Not while it is edited: the arrows would drop what is typed. */
+  protected readonly pager = computed(() =>
+    this.view() === 'detail'
+      ? pagerOf({
+          ids: this.rows().map((item) => item.id),
+          openId: this.selected()?.id,
+          link: reservationLink,
+          position: this.content.pager.position,
+          status:
+            this.tab() === 'all'
+              ? ''
+              : statusLabel(this.tab() as ReservationStatus).toLowerCase(),
+        })
+      : null,
+  );
+
+  protected fromList(): boolean {
+    return openedFromList(this.location);
+  }
+
   protected readonly editable = computed(() => {
     const reservation = this.selected();
     return reservation ? detailsOf(reservation) : null;

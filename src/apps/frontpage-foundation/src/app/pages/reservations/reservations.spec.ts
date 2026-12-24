@@ -128,7 +128,7 @@ describe('foundation /beheer/reserveringen page', () => {
   const text = (el: Element | null | undefined) =>
     (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
   const $ = <T extends HTMLElement>(selector: string) => page.querySelector<T>(selector);
-  const rows = () => Array.from(page.querySelectorAll<HTMLElement>('app-reservation-row'));
+  const rows = () => Array.from(page.querySelectorAll<HTMLElement>('[app-reservation-row]'));
   const caption = () => text($('.list__caption'));
   const alert = () => text($('main > * .alert, .page > .alert'));
   const toast = () => text($('.toast'));
@@ -207,10 +207,17 @@ describe('foundation /beheer/reserveringen page', () => {
     const first = text(rows()[0]);
     expect(first).toContain('Basisschool De Bosrand');
     expect(first).toContain('Ochtend en middag · 08:00 – 17:00');
-    expect(first).toContain('Groot gebouw · 30 personen');
-    expect(first).toContain('Aangevraagd');
+    expect(text(rows()[0].querySelector('.row__building'))).toBe('Groot gebouw');
+    expect(text(rows()[0].querySelector('.row__group'))).toBe('30 personenSchool');
+    // Every row of this tab has the same status, so only the tab with all of them names it.
+    expect(rows()[0].querySelector('app-reservation-status-badge')).toBeNull();
     // Without an organisation the address says who it is.
     expect(text(rows()[1])).toContain('bram@example.org');
+
+    await click(button('Alle'));
+    const statuses = rows().map((row) => text(row.querySelector('app-reservation-status-badge')));
+    expect(statuses).toContain('Goedgekeurd');
+    expect(statuses).toContain('Aangevraagd');
   });
 
   it('switches status and says when there is nothing in it', async () => {
@@ -298,6 +305,63 @@ describe('foundation /beheer/reserveringen page', () => {
     });
   });
 
+  describe('the arrows to the previous and next reservation', () => {
+    const position = () => text($('.pager__position'));
+    const previous = () => $('.pager__previous')!;
+    const next = () => $('.pager__next')!;
+
+    it('count the open tab in the order of the list, with a disabled arrow at each end', async () => {
+      await render();
+      await open('Anna');
+      expect(position()).toBe('1 van 2 aangevraagd');
+      expect(previous().getAttribute('aria-disabled')).toBe('true');
+      expect(previous().getAttribute('href')).toBeNull();
+      expect(next().getAttribute('href')).toBe('/beheer/reserveringen/r-bram');
+
+      await click(next());
+      expect(text($('#reservation-title'))).toBe('Bram Smit');
+      expect(position()).toBe('2 van 2 aangevraagd');
+      expect(next().getAttribute('aria-disabled')).toBe('true');
+      expect(previous().getAttribute('href')).toBe('/beheer/reserveringen/r-anna');
+      expect(document.activeElement).toBe($('#reservation-title'));
+    });
+
+    it('say nothing of a status in the tab with all of them', async () => {
+      await render();
+      await click(button('Alle'));
+      await open('Carla');
+
+      expect(position()).toBe('3 van 4');
+    });
+
+    it('are gone once a decision moves the reservation out of the tab, and while it is edited', async () => {
+      await render();
+      await open('Anna');
+      await click(button('Gegevens wijzigen'));
+      expect($('app-item-pager')).toBeNull();
+      await click(button('Annuleren'));
+      expect($('app-item-pager')).toBeTruthy();
+
+      await click(button('Afwijzen'));
+      await submit();
+      expect($('app-item-pager')).toBeNull();
+    });
+
+    it('replace the address, so Back still returns to the list', async () => {
+      await render();
+      await open('Anna');
+      const replace = vi.spyOn(TestBed.inject(Location), 'replaceState');
+
+      await click(next());
+      await click(previous());
+      await click(next());
+      expect(replace).toHaveBeenCalledTimes(3);
+
+      await back();
+      expect(TestBed.inject(Router).url).toBe('/beheer/reserveringen');
+    });
+  });
+
   describe('access that overlaps a reservation', () => {
     const conflict = {
       requestId: 'req-1',
@@ -356,7 +420,7 @@ describe('foundation /beheer/reserveringen page', () => {
 
       expect(text($('app-reservation-panel .conflicts-unavailable'))).toContain('niet');
       expect($('app-reservation-panel .conflicts')).toBeNull();
-      expect($('app-reservation-row .row__conflict')).toBeNull();
+      expect($('[app-reservation-row] .row__conflict')).toBeNull();
     });
   });
 
@@ -1250,7 +1314,7 @@ describe('foundation /beheer/reserveringen page', () => {
       await click(button('Goedgekeurd'));
       const get = vi.spyOn(service, 'get').mockResolvedValue(detailed(item, end));
       vi.useFakeTimers();
-      $<HTMLAnchorElement>('app-reservation-row a')!.click();
+      $<HTMLAnchorElement>('[app-reservation-row] a')!.click();
       await advance(1);
       return get;
     }
@@ -1319,7 +1383,7 @@ describe('foundation /beheer/reserveringen page', () => {
         webKey: { ...summary, doors: ['large-front-door'], periods: [{ start: '2099-06-04T06:00:00Z', end }], url: 'https://keys.example.org/abc' },
       });
       vi.useFakeTimers();
-      $<HTMLAnchorElement>('app-reservation-row a')!.click();
+      $<HTMLAnchorElement>('[app-reservation-row] a')!.click();
       await vi.advanceTimersByTimeAsync(1);
       await harness.fixture.whenStable();
       harness.detectChanges();
@@ -1341,7 +1405,7 @@ describe('foundation /beheer/reserveringen page', () => {
       expect(text($('app-reservation-panel'))).not.toContain('automatisch gemaild');
       expect($('input[type="checkbox"]')).not.toBeNull();
       expect($<HTMLTextAreaElement>('#status-comment')!.value).toBe('Tot ziens');
-      expect(text($('app-reservation-row'))).toContain('Verlopen');
+      expect(text($('[app-reservation-row]'))).toContain('Verlopen');
     });
   });
 
@@ -1359,7 +1423,7 @@ describe('foundation /beheer/reserveringen page', () => {
         webKey: answers[Math.min(call++, answers.length - 1)],
       }));
       vi.useFakeTimers();
-      $<HTMLAnchorElement>('app-reservation-row a')!.click();
+      $<HTMLAnchorElement>('[app-reservation-row] a')!.click();
       await advance(1);
       return get;
     }
