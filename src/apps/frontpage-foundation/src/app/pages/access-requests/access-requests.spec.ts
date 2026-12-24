@@ -840,7 +840,44 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       expect(text($('.series'))).toBe('Ook de 2 andere aanvragen van Mila goedkeuren');
     });
 
-    it('are not listed without a form to decide them with', async () => {
+    const statusOf = (id: string) => service.stored.find((request) => request.id === id)!.status;
+
+    it('stay listed, with their overlaps, beside a request that was just decided on its own', async () => {
+      await render('/beheer/toegangsaanvragen/m1');
+      await click(button('Goedkeuren'));
+      await submit();
+
+      expect($('form')).toBeNull();
+      expect($('.series')).toBeNull();
+      expect(text(card().querySelector('h2'))).toBe('Nog 2 openstaande aanvragen van Mila');
+      expect(card().querySelectorAll('li')).toHaveLength(2);
+      expect(overlaps()).toHaveLength(1);
+      expect(overlaps()[0]).toContain('Ook toegang: Wouter Bos');
+      expect([statusOf('m2'), statusOf('m3')]).toEqual(['pending', 'pending']);
+    });
+
+    it('are not offered again when that decision is reconsidered, and are left as they are', async () => {
+      await render('/beheer/toegangsaanvragen/m1');
+      await click(button('Goedkeuren'));
+      await submit();
+
+      await click(button('Besluit herzien'));
+      expect($('.siblings')).toBeNull();
+      expect($('.series')).toBeNull();
+      await click(button('Annuleren'));
+      expect(card().querySelectorAll('li')).toHaveLength(2);
+
+      await click(button('Besluit herzien'));
+      await click(button('Afwijzen'));
+      await type('#decision-comment', 'Toch niet.');
+      await submit();
+
+      expect(statusOf('m1')).toBe('rejected');
+      expect([statusOf('m2'), statusOf('m3')]).toEqual(['pending', 'pending']);
+      expect(card().querySelectorAll('li')).toHaveLength(2);
+    });
+
+    it('are not listed beside a decided request of someone with nothing else open', async () => {
       await render('/beheer/toegangsaanvragen/a1');
       expect($('.siblings')).toBeNull();
       expect($('.series')).toBeNull();
@@ -1030,6 +1067,23 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       expect(panel).toContain('Goedgekeurd door Karin Willems');
       expect(panel).not.toContain('Besluit herzien');
       expect($('form')).toBeNull();
+    });
+
+    it('lists nothing beside a decided request of your own, also with another one still open', async () => {
+      const decided = ownRequest({
+        id: 'own2',
+        status: 'approved',
+        decidedBy: 'Karin Willems',
+        decidedAt: '1999-12-31T12:00:00.000Z',
+        comment: '',
+        notified: false,
+      });
+      await render('/beheer/toegangsaanvragen/own2', {
+        configure: withOwn(ownRequest(), decided),
+      });
+
+      expect($('.record')).not.toBeNull();
+      expect($('.siblings')).toBeNull();
     });
 
     it('skips it when continuing with the next open request', async () => {

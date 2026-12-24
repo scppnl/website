@@ -49,6 +49,7 @@ import {
   firstName,
   isOwnRequest,
   nextPending,
+  openRequestsBeside,
   overlapsOf,
   seriesMembers,
   seriesOf,
@@ -242,6 +243,13 @@ export class AccessRequests {
   protected readonly siblings = computed(() => {
     const request = this.selected();
     return request && !this.selectedIsOwn() ? seriesMembers(request, this.all()) : [];
+  });
+  /** Shown beside a decision that is already taken. The form and a save only ever take `siblings`. */
+  protected readonly stillOpen = computed(() => {
+    const request = this.selected();
+    return request && request.status !== 'pending' && !this.selectedIsOwn()
+      ? openRequestsBeside(request, this.all())
+      : [];
   });
   protected readonly overlaps = computed(() => {
     const request = this.selected();

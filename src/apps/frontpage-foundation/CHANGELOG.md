@@ -16,7 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Back returns from an opened item to the list at the position it was left, also after using the arrows. A reservation row
   is a link, so it can be opened in a new tab.
 - The other open requests of the same person, with their overlaps, are listed beside the form instead of inside it, also
-  while a decision for them is taken back.
+  while a decision for them is taken back. They stay listed beside a request that is decided, without being decided with
+  it.
 - A requested reservation can be approved or rejected right away. Cancelling it is a separate link, and *Gegevens
   wijzigen* moved to the top.
 - *Reservering toevoegen* has its own address, `/beheer/reserveringen/nieuw`.

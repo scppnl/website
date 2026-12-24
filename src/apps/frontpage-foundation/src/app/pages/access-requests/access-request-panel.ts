@@ -203,12 +203,12 @@ const MAX_TIMER_MS = 2 ** 31 - 1;
             </div>
           }
 
-          <!-- The same requests the "Ook de andere" box of the form decides, with the overlap of each. -->
-          @if (members().length > 0) {
+          <!-- With a form: the requests its "Ook de andere" box decides. Without one: what is still open. -->
+          @if (listed().length > 0) {
             <section class="card siblings" aria-labelledby="siblings-title">
               <h2 id="siblings-title">{{ siblingsTitle() }}</h2>
               <ul>
-                @for (member of members(); track member.request.id) {
+                @for (member of listed(); track member.request.id) {
                   <li>
                     <div class="siblings__summary">
                       <div>
@@ -346,6 +346,8 @@ export class AccessRequestPanel {
   protected readonly categoryLabel = categoryLabel;
   readonly request = input.required<AccessRequest>();
   readonly siblings = input<readonly SeriesMember[]>([]);
+  /** The person's open requests beside a decided one. */
+  readonly stillOpen = input<readonly SeriesMember[]>([]);
   readonly overlaps = input<readonly AccessOverlap[]>([]);
   readonly nextId = input<string | undefined>();
   readonly reconsidering = input(false);
@@ -399,15 +401,17 @@ export class AccessRequestPanel {
     if (this.reversal()) return accessRequestsPage.reversal.eyebrow;
     return this.reconsidering() && this.request().status !== 'pending' ? 'Besluit herzien' : '';
   });
-  /** The other requests the form can decide along with this one. The card with them and the form's box use this one list. */
+  /** The other requests the form can decide along with this one. */
   protected readonly members = computed<readonly SeriesMember[]>(() => {
     if (!this.editing()) return [];
     const taken = this.reversal();
     if (taken) return taken.others;
     return this.reconsidering() ? [] : this.siblings();
   });
+  /** The requests in the card. While there is a form, these are exactly the ones it can decide. */
+  protected readonly listed = computed(() => (this.editing() ? this.members() : this.stillOpen()));
   protected readonly siblingsTitle = computed(() => {
-    const count = this.members().length;
+    const count = this.listed().length;
     const { siblings, siblingsOne, others, othersOne } = this.panelContent;
     const title = this.reversal()
       ? count === 1

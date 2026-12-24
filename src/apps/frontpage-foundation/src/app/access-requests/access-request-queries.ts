@@ -93,17 +93,24 @@ export function countByStatus(requests: readonly AccessRequest[]): Record<Status
   };
 }
 
-export function seriesOf(
+function otherPendingOf(
   request: AccessRequest,
   requests: readonly AccessRequest[],
 ): AccessRequest[] {
-  if (request.status !== 'pending') return [];
   return sortRequests(
     requests.filter(
       (r) => r.id !== request.id && r.email === request.email && r.status === 'pending',
     ),
     'pending',
   );
+}
+
+/** The requests that can be decided along with this one: none once it is decided. */
+export function seriesOf(
+  request: AccessRequest,
+  requests: readonly AccessRequest[],
+): AccessRequest[] {
+  return request.status === 'pending' ? otherPendingOf(request, requests) : [];
 }
 
 export interface AccessOverlap {
@@ -145,10 +152,22 @@ export function seriesMembers(
   request: AccessRequest,
   requests: readonly AccessRequest[],
 ): SeriesMember[] {
-  return seriesOf(request, requests).map((member) => ({
-    request: member,
-    overlaps: overlapsOf(member, requests),
-  }));
+  return withOverlaps(seriesOf(request, requests), requests);
+}
+
+/** The person's open requests, whatever the status of this one. To show beside a decision, never to decide with it. */
+export function openRequestsBeside(
+  request: AccessRequest,
+  requests: readonly AccessRequest[],
+): SeriesMember[] {
+  return withOverlaps(otherPendingOf(request, requests), requests);
+}
+
+function withOverlaps(
+  members: readonly AccessRequest[],
+  requests: readonly AccessRequest[],
+): SeriesMember[] {
+  return members.map((member) => ({ request: member, overlaps: overlapsOf(member, requests) }));
 }
 
 export function isOwnRequest(request: AccessRequest, ownEmail: string | undefined): boolean {

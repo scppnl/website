@@ -9,6 +9,7 @@ import {
   lockAccessDisplayState,
   lockAccessOutOfLine,
   nextPending,
+  openRequestsBeside,
   overlapsOf,
   seriesOf,
 } from './access-request-queries';
@@ -67,6 +68,17 @@ describe('access request queries', () => {
     expect(ids(seriesOf(byId('m2'), requests))).toEqual(['m1', 'm3']);
     expect(seriesOf(byId('d1'), requests)).toEqual([]);
     expect(seriesOf(byId('a1'), requests)).toEqual([]);
+  });
+
+  it('shows what is still open beside a decided request, which has no series to decide', () => {
+    const decided: AccessRequest = { ...byId('m1'), status: 'approved' };
+    const list = requests.map((request) => (request.id === 'm1' ? decided : request));
+
+    expect(seriesOf(decided, list)).toEqual([]);
+    const beside = openRequestsBeside(decided, list);
+    expect(beside.map((member) => member.request.id)).toEqual(['m2', 'm3']);
+    expect(beside[0].overlaps.map((overlap) => overlap.request.id)).toEqual(['a2']);
+    expect(openRequestsBeside(byId('a1'), requests)).toEqual([]);
   });
 
   it('finds approved access from others in the same period on a shared lock', () => {

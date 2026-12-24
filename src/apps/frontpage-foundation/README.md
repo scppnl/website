@@ -135,7 +135,8 @@ Each request has its own address: `/beheer/toegangsaanvragen/{id}`. The board's 
 and "Link kopiëren" in the details of a request copies it for another manager. The list and the requests are one route
 (`AccessRequests` with an empty and an `:aanvraag` child), so moving from one request to another keeps the page, the
 filters and the messages. The details list the other open requests of the same person, with the overlaps of each; the form
-has the box that applies the decision to them. Opening a link switches to the status tab the request has; an id that is not in the list shows
+has the box that applies the decision to them. A decided request still lists what the person has open, unless its
+decision is being changed. Opening a link switches to the status tab the request has; an id that is not in the list shows
 "Aanvraag niet gevonden" with a link to the list. Older `?aanvraag={id}` links are sent on to the new address.
 
 The host has no page for such an address: `public/_redirects` answers `/beheer/toegangsaanvragen/*` with the

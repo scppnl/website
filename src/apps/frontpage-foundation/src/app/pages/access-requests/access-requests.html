@@ -239,6 +239,7 @@
           <app-access-request-panel
             [request]="request"
             [siblings]="siblings()"
+            [stillOpen]="stillOpen()"
             [overlaps]="overlaps()"
             [nextId]="nextId()"
             [reconsidering]="editingId() === request.id"
