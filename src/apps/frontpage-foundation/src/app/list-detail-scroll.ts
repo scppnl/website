@@ -8,28 +8,21 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Route, Router, Scroll } from '@angular/router';
-import { isPolicyUrl } from './access-policies/access-policy-links';
 
 /** From this width the list and the detail of a list-detail page sit side by side. */
 const SIDE_BY_SIDE = '(min-width: 64rem)';
 
-/** A list-detail page, and which of its views is open: the access requests page also shows the policies. */
-interface Page {
-  readonly route: Route;
-  readonly policy: boolean;
-}
-
 interface Transition {
-  readonly previous: Page | null;
-  readonly current: Page | null;
+  readonly previous: Route | null;
+  readonly current: Route | null;
 }
 
 /** The route that is marked `listDetail` in its data, if the router is on one. */
-function listDetailPage(router: Router): Page | null {
+function listDetailRoute(router: Router): Route | null {
   for (let snapshot = router.routerState.snapshot.root; ;) {
     const route = snapshot.routeConfig;
     if (route?.data?.['listDetail']) {
-      return { route, policy: isPolicyUrl(router.url) };
+      return route;
     }
     if (!snapshot.firstChild) {
       return null;
@@ -38,14 +31,8 @@ function listDetailPage(router: Router): Page | null {
   }
 }
 
-function samePage(transition: Transition): boolean {
-  const { previous, current } = transition;
-  return (
-    !!previous &&
-    !!current &&
-    previous.route === current.route &&
-    previous.policy === current.policy
-  );
+function samePage({ previous, current }: Transition): boolean {
+  return !!previous && previous === current;
 }
 
 /**
@@ -68,11 +55,11 @@ export function provideListDetailScroll(): EnvironmentProviders {
     // A Scroll event follows its NavigationEnd after a timeout, so another navigation may have ended in between: remember what
     // each navigation went from and to instead of reading the latest.
     const transitions = new Map<number, Transition>();
-    let page: Page | null = null;
+    let page: Route | null = null;
 
     router.events.pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe((event) => {
       if (event instanceof NavigationEnd) {
-        const current = listDetailPage(router);
+        const current = listDetailRoute(router);
         transitions.set(event.id, { previous: page, current });
         page = current;
         return;

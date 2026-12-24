@@ -524,7 +524,7 @@ In this order:
    whoever can add a member can give that person automatic access to the building. Check nested groups
    too, since their members count. The Security label cannot be removed from a group again, so choose
    the groups first.
-4. **First rule.** On `/beheer/toegangsaanvragen?weergave=beleid`, save one category's rule. A refused
+4. **First rule.** On `/beheer/toegangsbeleid`, save one category's rule. A refused
    group is listed with its reason: it does not exist, lacks the Security label, or cannot be read
    (check the address and step 2). A new role assignment can take a while to apply.
 5. **Check.** Submit a request that fits the rule as a member of one of its groups. It is approved at

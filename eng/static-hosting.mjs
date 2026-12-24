@@ -9,7 +9,7 @@ const sites = {
   },
   'scpp-foundation': {
     directory: 'dist/frontpage-foundation/browser',
-    routes: ['', 'gebouw', 'ligging', 'tarieven', 'reserveren', 'contact', 'inloggen', 'inloggen/geen-toegang', 'toegang-aanvragen', 'beheer/toegangsaanvragen', 'beheer/reserveringen'],
+    routes: ['', 'gebouw', 'ligging', 'tarieven', 'reserveren', 'contact', 'inloggen', 'inloggen/geen-toegang', 'toegang-aanvragen', 'beheer/toegangsaanvragen', 'beheer/toegangsbeleid', 'beheer/reserveringen'],
     rewrites: [
       ['/beheer/toegangsaanvragen/:aanvraag', '/beheer/toegangsaanvragen'],
       ['/beheer/reserveringen/:reservering', '/beheer/reserveringen'],

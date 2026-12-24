@@ -19,7 +19,7 @@ import {
 } from '../../auth/auth-session-testing';
 import { ACCESS_API_BASE_URL } from '../../lock-access/access-api-config';
 
-const policyUrl = '/beheer/toegangsaanvragen?weergave=beleid';
+const policyUrl = '/beheer/toegangsbeleid';
 const policiesUrl = 'https://api.example.org/access/policies';
 const categoryNames = [
   'Draaidag',
@@ -169,7 +169,7 @@ describe('Toegangsbeleid in the management area', () => {
     );
     await harness.navigateByUrl(policyUrl);
     expect(TestBed.inject(Router).url).toBe(policyUrl);
-    expect(page.querySelector('app-access-requests')?.hasAttribute('hidden')).toBe(true);
+    expect(page.querySelector('app-access-requests')).toBeNull();
     // Opened again, the page reads the rules once more.
     await settle(harness);
     http.expectOne(policiesUrl).flush(apiBody(policyDtos()));
@@ -609,6 +609,12 @@ describe('Toegangsbeleid in the management area', () => {
     expect(page.querySelector('.save__problem a')?.getAttribute('target') ?? null).toBe(
       status === 401 ? '_blank' : null,
     );
+    if (status === 401) {
+      // Signing in again leads back to this page.
+      expect(page.querySelector('.save__problem a')?.getAttribute('href')).toContain(
+        'return=%2Fbeheer%2Ftoegangsbeleid',
+      );
+    }
     expect(page.querySelector('#policy-unsaved-kamp')).toBeTruthy();
     expect(button('Opslaan').disabled).toBe(false);
   });

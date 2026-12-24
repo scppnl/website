@@ -53,7 +53,7 @@ are all the current pages of the foundation site except the sign-in pages (retur
 only loop) and the 404 page:
 
 `/`, `/gebouw`, `/ligging`, `/tarieven`, `/reserveren`, `/contact`, `/toegang-aanvragen`,
-`/beheer`, `/beheer/toegangsaanvragen` and `/beheer/reserveringen`.
+`/beheer`, `/beheer/toegangsaanvragen`, `/beheer/toegangsbeleid` and `/beheer/reserveringen`.
 
 One access request of the manager page is also accepted, so a link to it survives signing in:
 `/beheer/toegangsaanvragen/` directly followed by exactly 20 ASCII letters and digits (the shape of

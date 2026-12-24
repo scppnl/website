@@ -88,6 +88,7 @@ public sealed class GoogleCallbackSuccessTests
     [DataRow("/toegang-aanvragen")]
     [DataRow("/beheer")]
     [DataRow("/beheer/toegangsaanvragen")]
+    [DataRow("/beheer/toegangsbeleid")]
     [DataRow("/beheer/reserveringen")]
     public async Task EveryWhitelistedPageIsAnAcceptedLandingPage(string page)
     {
@@ -101,12 +102,12 @@ public sealed class GoogleCallbackSuccessTests
     }
 
     [TestMethod]
-    public void TheWhitelistHoldsExactlyTheNinePagesOfTheSite()
+    public void TheWhitelistHoldsExactlyThePagesOfTheSite()
     {
         string[] pages =
         [
             "/", "/gebouw", "/ligging", "/tarieven", "/reserveren", "/contact", "/toegang-aanvragen", "/beheer",
-            "/beheer/toegangsaanvragen", "/beheer/reserveringen",
+            "/beheer/toegangsaanvragen", "/beheer/toegangsbeleid", "/beheer/reserveringen",
         ];
 
         CollectionAssert.AreEquivalent(pages, AuthSettings.ReturnPages.ToArray());

@@ -133,6 +133,20 @@ describe('foundation /beheer protection', () => {
     expect(TestBed.inject(Router).url).toBe('/inloggen?return=%2Fbeheer%2Ftoegangsaanvragen');
   });
 
+  it('leads a signed-out visitor of the access policy back to it after signing in', async () => {
+    const harness = await RouterTestingHarness.create('/');
+    await harness.fixture.whenStable();
+    const http = TestBed.inject(HttpTestingController);
+
+    const navigation = TestBed.inject(Router).navigateByUrl('/beheer/toegangsbeleid');
+    await new Promise((resolve) => setTimeout(resolve));
+    answer(http, 'signed-out');
+    await navigation;
+    await settle(harness);
+
+    expect(TestBed.inject(Router).url).toBe('/inloggen?return=%2Fbeheer%2Ftoegangsbeleid');
+  });
+
   it('keeps the request a link names when it sends a visitor to the sign-in page', async () => {
     const harness = await RouterTestingHarness.create('/');
     await harness.fixture.whenStable();
@@ -248,6 +262,18 @@ describe('foundation /beheer navigation and landing', () => {
     const { element } = await visit('/beheer/toegangsaanvragen', 'signed-in', [access]);
 
     expect(links(element)).toEqual(['Toegangsaanvragen', 'Toegangsbeleid', 'Naar de website']);
+  });
+
+  it('marks only the access requests as current while a request is open', async () => {
+    const { element } = await visit('/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr09', 'signed-in', [
+      access,
+    ]);
+
+    expect(
+      [...element.querySelectorAll('#admin-nav [aria-current="page"]')].map((link) =>
+        link.textContent?.trim(),
+      ),
+    ).toEqual(['Toegangsaanvragen']);
   });
 
   it('links the reservations for the rental team, and not the access requests', async () => {

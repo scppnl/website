@@ -24,6 +24,7 @@ import {
   weekdays,
 } from '../../access-policies/access-policy';
 import { policyIssues } from '../../access-policies/access-policy-evaluator';
+import { ACCESS_POLICIES_PATH } from '../../access-policies/access-policy-links';
 import {
   AccessPolicyStore,
   PolicyNotice,
@@ -103,7 +104,7 @@ export class AccessPolicies {
   protected readonly errors = accessRequestsPage.errors;
   /** Opens in a new tab, so the changes on this page stay. */
   protected readonly signInHref = signInUrl(inject(AUTH_API_BASE_URL), {
-    returnTo: '/beheer/toegangsaanvragen',
+    returnTo: ACCESS_POLICIES_PATH,
   });
   protected readonly categoryStatuses = computed(() => {
     const policies = this.store.policies();

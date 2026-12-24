@@ -33,6 +33,7 @@ internal sealed record AuthSettings(
         "/toegang-aanvragen",
         "/beheer",
         "/beheer/toegangsaanvragen",
+        "/beheer/toegangsbeleid",
         "/beheer/reserveringen",
     }.ToFrozenSet(StringComparer.Ordinal);
 
