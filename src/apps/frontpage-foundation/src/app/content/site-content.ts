@@ -772,6 +772,15 @@ export const accessRequestsPage = {
     attention: 'Let op',
   },
   series: '{count} aanvragen',
+  panel: {
+    decision: 'Besluit',
+    history: 'Geschiedenis',
+    siblingsOne: 'Nog 1 openstaande aanvraag van {name}',
+    siblings: 'Nog {count} openstaande aanvragen van {name}',
+    /** After a decision that is taken back, the others are decided already. */
+    othersOne: 'Nog 1 andere aanvraag van {name}',
+    others: 'Nog {count} andere aanvragen van {name}',
+  },
   pager: {
     label: 'Bladeren door de aanvragen',
     position: '{index} van {count}',

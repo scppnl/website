@@ -46,6 +46,12 @@ export function formatDateTime(instant: string): string {
   return `${longDay.format(date)}, ${clock.format(date)}`;
 }
 
+/** A period in words: "zaterdag 9 januari, 11:00 – 15:00", with both days when it ends on another one. */
+export function formatSpan(start: string, end: string): string {
+  const to = sameDay(start, end) ? clock.format(new Date(end)) : formatDateTime(end);
+  return `${formatDateTime(start)} – ${to}`;
+}
+
 export function formatMoment(instant: string): string {
   const date = new Date(instant);
   return `${dateWithYear.format(date)} om ${clock.format(date)}`;

@@ -410,7 +410,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     await render('/beheer/toegangsaanvragen/m2');
     const panel = text($('app-access-request-panel'));
 
-    expect(panel).toContain('Aanvraag beoordelen');
+    expect(text($('.decision__outcome legend'))).toBe('Besluit');
     expect(panel).toContain('Sloten · alle vier');
     expect(panel).toContain('Winterkamp welpen.');
     expect(panel).toContain('Ook toegang in deze periode');
@@ -799,10 +799,52 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     await render('/beheer/toegangsaanvragen/m1');
     expect(text($('app-access-request-panel .overlaps'))).toBe('');
 
-    const series = text($('.series'));
+    const series = text($('.siblings'));
     expect(series).toContain('Alle sloten');
     expect(series).toContain('Ook toegang: Wouter Bos');
     expect(series).toContain('Voordeur kleine gebouw, Magazijn buitendeur');
+  });
+
+  describe('the other requests of a series', () => {
+    const card = () => $('app-access-request-panel .siblings')!;
+    const box = () => $<HTMLInputElement>('.series input[type="checkbox"]')!;
+    const overlaps = () => $$('.siblings__overlap').map(text);
+
+    it('are listed beside the form, with the overlap of each, before the series is approved', async () => {
+      await render('/beheer/toegangsaanvragen/m1');
+
+      expect(text(card().querySelector('h2'))).toBe('Nog 2 openstaande aanvragen van Mila');
+      expect(card().querySelectorAll('li')).toHaveLength(2);
+      expect(overlaps()).toHaveLength(1);
+      expect(overlaps()[0]).toContain('Ook toegang: Wouter Bos');
+      expect(text($('.series'))).toBe('Ook de 2 andere openstaande aanvragen van Mila toepassen');
+      // The form holds the box only: the requests are not listed a second time.
+      expect($('app-access-decision-form ul')).toBeNull();
+    });
+
+    it('show their overlap again when a rejection of the series is taken back', async () => {
+      await render('/beheer/toegangsaanvragen/m1');
+      await click(button('Afwijzen'));
+      await click(box());
+      await type('#decision-comment', 'Dicht.');
+      await submit();
+      expect($('.siblings')).toBeNull();
+
+      await click(button('Ongedaan maken'));
+
+      expect(box().checked).toBe(true);
+      expect(text(card().querySelector('h2'))).toBe('Nog 2 andere aanvragen van Mila');
+      expect(card().querySelectorAll('li')).toHaveLength(2);
+      expect(overlaps()).toHaveLength(1);
+      expect(overlaps()[0]).toContain('Ook toegang: Wouter Bos');
+      expect(text($('.series'))).toBe('Ook de 2 andere aanvragen van Mila goedkeuren');
+    });
+
+    it('are not listed without a form to decide them with', async () => {
+      await render('/beheer/toegangsaanvragen/a1');
+      expect($('.siblings')).toBeNull();
+      expect($('.series')).toBeNull();
+    });
   });
 
   it('no longer says it shows example data', async () => {

@@ -6,6 +6,7 @@ import {
   formatMoment,
   formatPeriod,
   formatRelativeStart,
+  formatSpan,
   historyLabel,
 } from './access-request-format';
 
@@ -48,6 +49,13 @@ describe('formatPeriod', () => {
 describe('moments', () => {
   it('writes the long date with the time', () => {
     expect(formatDateTime(at(12, 19, 8))).toBe('zaterdag 19 december, 08:00');
+  });
+
+  it('writes a period in words, with the second day only when it ends on another one', () => {
+    expect(formatSpan(at(12, 19, 8), at(12, 19, 12))).toBe('zaterdag 19 december, 08:00 – 12:00');
+    expect(formatSpan(at(12, 19, 19), at(12, 20, 8))).toBe(
+      'zaterdag 19 december, 19:00 – zondag 20 december, 08:00',
+    );
   });
 
   it('writes when something happened', () => {

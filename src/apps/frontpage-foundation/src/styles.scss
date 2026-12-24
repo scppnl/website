@@ -485,6 +485,122 @@ select {
   margin-bottom: 1rem;
 }
 
+/* An opened item: its name and facts about it on top, then the content with the actions beside it. Neither column scrolls
+   by itself; when they do not fit beside each other the actions go below the content. */
+.detail-head {
+  margin-bottom: 1.5rem;
+
+  h1 {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.detail-head__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.detail-head__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.25rem;
+  margin-top: 0.25rem;
+}
+
+.detail-columns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1.5rem;
+}
+
+.detail-columns__main,
+.detail-columns__side {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  min-width: 0;
+}
+
+.detail-columns__main {
+  flex: 999 1 34rem;
+}
+
+.detail-columns__side {
+  flex: 1 1 clamp(23rem, 29vw, 26rem);
+}
+
+.detail-columns .card h2 {
+  margin-bottom: 0.75rem;
+  font-size: 1.25rem;
+}
+
+/* When an item is: the date and time large, with what follows from it below. */
+.detail-when {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.875rem;
+
+  app-icon {
+    margin-top: 0.25rem;
+    color: var(--color-primary);
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.detail-when__title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+.detail-when__sub {
+  color: var(--color-muted);
+}
+
+/* Goedkeuren and Afwijzen: the two outcomes of a request, side by side. */
+.decision__choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 3.25rem;
+  padding: 0 0.75rem;
+  border: 2px solid var(--color-field-border);
+  border-radius: 0.75rem;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+
+  &[aria-pressed='true'].choice--approved {
+    border-color: var(--color-primary);
+    background: var(--color-approved-bg);
+    color: var(--color-primary-dark);
+  }
+
+  &[aria-pressed='true'].choice--rejected {
+    border-color: var(--color-error);
+    background: var(--color-rejected-bg);
+    color: var(--color-rejected);
+  }
+}
+
 .back-link {
   display: inline-flex;
   align-items: center;
