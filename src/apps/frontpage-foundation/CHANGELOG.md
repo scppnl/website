@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The status tabs of the reservations page no longer reach past the page on a narrow desktop screen: they wrap.
+- The placeholder of the search in the access request list is no longer cut off.
 
 ## [1.2.21] - 2026-12-24
 

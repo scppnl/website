@@ -103,6 +103,11 @@
   input {
     padding-left: 2.75rem;
   }
+
+  /* Smaller than typed text, so all of what is searched fits. */
+  input::placeholder {
+    font-size: 0.9375rem;
+  }
 }
 
 .search__lock {
@@ -324,6 +329,25 @@
 
 .page:not(.page--detail) .detail {
   display: none;
+}
+
+/* Narrower tabs, so the search beside them has room for its placeholder. It goes to its own line before it gets too
+   narrow for that. */
+@media (min-width: 64rem) {
+  .tabs {
+    gap: 0.375rem;
+  }
+
+  .tab {
+    gap: 0.5rem;
+    padding: 0 0.75rem 0 0.875rem;
+    font-size: 0.9375rem;
+  }
+
+  .search {
+    flex-basis: 36rem;
+    max-width: 40rem;
+  }
 }
 
 @media (max-width: 63.9375rem) {
