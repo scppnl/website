@@ -119,12 +119,23 @@ Periods are clubhouse time (`Europe/Amsterdam`) whatever the browser's time zone
 check, the summary and the confirmation use that zone, and the request sends the matching UTC
 instants (`2026-12-28T16:00:00.000Z`).
 
+### The list and an opened item
+
+`/beheer/toegangsaanvragen` and `/beheer/reserveringen` show either their list or one item, at every width, and only the
+page scrolls. The list is a table with a "Let op" column, and cards below 64rem; the whole row is the link to the item, and
+the status is shown per row only in the *Alle* tab. An opened item has its facts on the left and what can be done with it on
+the right (below them when they do not fit), a link back to the list, and "1 van 4 openstaand" with arrows to the item before
+and after it in the current tab, search and lock filter. The arrows replace the address, so Back returns to the list, which
+gets its scroll position back and focuses the row that was open (`list-detail-scroll.ts`, `shared/list-navigation.ts`,
+`shared/item-pager/`).
+
 ### A link to one request
 
 Each request has its own address: `/beheer/toegangsaanvragen/{id}`. The board's e-mail about a new request links to it,
 and "Link kopiëren" in the details of a request copies it for another manager. The list and the requests are one route
 (`AccessRequests` with an empty and an `:aanvraag` child), so moving from one request to another keeps the page, the
-filters and the messages. Opening a link switches to the status tab the request has; an id that is not in the list shows
+filters and the messages. The details list the other open requests of the same person, with the overlaps of each; the form
+has the box that applies the decision to them. Opening a link switches to the status tab the request has; an id that is not in the list shows
 "Aanvraag niet gevonden" with a link to the list. Older `?aanvraag={id}` links are sent on to the new address.
 
 The host has no page for such an address: `public/_redirects` answers `/beheer/toegangsaanvragen/*` with the
@@ -136,12 +147,13 @@ well (auth API 1.0.6 and later; before that the visitor lands on the default pag
 ### A link to one reservation, and the conflict warnings
 
 Each reservation has its own address too: `/beheer/reserveringen/{id}`, built like the one for requests (`Reservations` with an
-empty and a `:reservering` child; opening or closing a reservation changes the address, and the browser's back button works).
+empty, a `nieuw` and a `:reservering` child; opening or closing a reservation changes the address, and the browser's back
+button works).
 Opening a link switches to the status tab the reservation has; an unknown id shows "Reservering niet gevonden". The host
 answers `/beheer/reserveringen/*` with the prerendered list page (`public/_redirects`, `app.routes.server.ts`, and
 `npm run check:hosting` checks the rule). Signing in leads back to the reservation: `/inloggen?return=` carries the address when
-it is `/beheer/reserveringen/` and a lowercase UUID, and so does the "log opnieuw in" link of the page while a reservation is open
-(not while one is being added: that leads to the list). The auth API accepts that address from 1.1.2 on (`AuthSettings.ReservationReturnPrefix`;
+it is `/beheer/reserveringen/` and a lowercase UUID, and so does the "log opnieuw in" link of the page while a reservation is open.
+From `/beheer/reserveringen/nieuw` signing in leads to the list: the auth API does not know that address. The auth API accepts that address from 1.1.2 on (`AuthSettings.ReservationReturnPrefix`;
 `eng/return-pages.test.mjs` checks the prefix and the id shape against the site's `RESERVATION_RETURN_PREFIX`). With an older auth API,
 a visitor who had to sign in lands on `Auth:PostSignInPath` (the home page by default).
 
@@ -163,16 +175,19 @@ page still redirects to the access requests, which say when the account has no a
 APIs enforce access.
 
 The page lists all reservations (`GET /bookings`) with a tab and a count per status (Aangevraagd, Goedgekeurd, Afgerond,
-Afgewezen, Geannuleerd, Alle). Opening one shows the renter, the rental, the history and what the status allows
+Afgewezen, Geannuleerd, Alle). An opened reservation shows the renter, the rental, the history and what the status allows
 (`reservations/reservation-rules.ts`, the same moves as the API): approve, reject or cancel a request; complete or cancel
-an approved reservation; cancel a completed one. A change has a comment (at most 1,000 characters) and a checkbox to mail
+an approved reservation; cancel a completed one. A request has its form open at once, with *Goedkeuren* and *Afwijzen*
+(neither chosen) and "Besluit opslaan"; *Reservering annuleren* and the steps of an approved or completed reservation open
+their own form. A change has a comment (at most 1,000 characters) and a checkbox to mail
 the renter, which is ticked by default; the mail is the API's Dutch text per status. After saving, the banner has
 *Ongedaan maken*, which saves the previous status at once (`PUT /bookings/{id}/status`) on the revision the change
-returned, without a mail. The panel also offers to take the latest change back with the form (so a comment and a mail are
+returned, without a mail. The details also offer to take the latest change back with the form (so a comment and a mail are
 possible), and, when the API reports that the renter's mail was not accepted, to try that mail again (the same change
-with *notify*). *Gegevens wijzigen* replaces all details (`PUT /bookings/{id}`), and *Reservering toevoegen* adds a
-reservation by hand (`POST /bookings`, starting as aangevraagd or goedgekeurd, no mail). Opening a reservation is page
-state, not an address. An edit is a change to the revision the form was opened on, also when the list was read again
+with *notify*). *Gegevens wijzigen* replaces all details (`PUT /bookings/{id}`); it is a state of the reservation's page,
+without an address of its own. *Reservering toevoegen* opens `/beheer/reserveringen/nieuw` and adds a
+reservation by hand (`POST /bookings`, starting as aangevraagd or goedgekeurd, no mail); the address of the new reservation
+then replaces that of the form. An edit is a change to the revision the form was opened on, also when the list was read again
 meanwhile (a save after somebody else's change is `412`, and what was typed is not sent over it). The add form makes one
 `submissionId` and sends it again on a retry, so a save whose answer was lost adds one reservation; `409`
 `submission-conflict` (the id belongs to a reservation with other details) starts the form over with a new id. After a

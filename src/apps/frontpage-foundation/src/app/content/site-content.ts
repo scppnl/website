@@ -750,7 +750,6 @@ export const contactPage = {
 };
 
 export const accessRequestsPage = {
-  eyebrow: 'Beheer',
   title: 'Toegangsaanvragen',
   lead: 'Leden van de vereniging vragen via het formulier toegang aan tot een of meer sloten. Keur een aanvraag goed of wijs hem af, met een toelichting voor de aanvrager.',
   tabs: [
@@ -899,9 +898,8 @@ export const accessRequestsPage = {
 };
 
 export const reservationsPage = {
-  eyebrow: 'Beheer',
   title: 'Reserveringen',
-  lead: 'Aanvragen voor het clubhuis komen binnen via het reserveringsformulier. Keur een aanvraag goed of wijs hem af, rond een reservering af of annuleer hem, en voeg een reservering toe die telefonisch of per e-mail binnenkwam.',
+  lead: 'Aanvragen voor het clubhuis komen binnen via het reserveringsformulier. Voeg zelf een reservering toe als die telefonisch of per e-mail binnenkwam.',
   add: 'Reservering toevoegen',
   tabs: [
     { id: 'requested', label: 'Aangevraagd', adjective: 'aangevraagde' },
