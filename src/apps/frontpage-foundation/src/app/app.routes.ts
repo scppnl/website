@@ -64,19 +64,27 @@ export const routes: Routes = [
         // Older links name the request in the query: they are sent on to the address of the request.
         canActivate: [legacyRequestLink],
         runGuardsAndResolvers: 'always',
-        providers: [
-          { provide: AccessRequestService, useClass: HttpAccessRequestService },
-          { provide: AccessPolicyService, useClass: HttpAccessPolicyService },
-          AccessPolicyStore,
-        ],
+        providers: [{ provide: AccessRequestService, useClass: HttpAccessRequestService }],
         loadComponent: () =>
-          import('./pages/access-requests/access-management').then((m) => m.AccessManagement),
+          import('./pages/access-requests/access-requests').then((m) => m.AccessRequests),
         // One component for the list and for every request: opening another request does not rebuild the page. The
         // children render nothing; the page reads which request is open from the child route's `aanvraag`.
         children: [
           { path: '', children: [], data: { robots: 'noindex' } },
           { path: ':aanvraag', children: [], data: { robots: 'noindex' } },
         ],
+      },
+      {
+        path: 'toegangsbeleid',
+        title: 'Toegangsbeleid',
+        data: { robots: 'noindex' },
+        // The route keeps these after the page is left, so unsaved changes are still there on the next visit.
+        providers: [
+          { provide: AccessPolicyService, useClass: HttpAccessPolicyService },
+          AccessPolicyStore,
+        ],
+        loadComponent: () =>
+          import('./pages/access-policies/access-policies').then((m) => m.AccessPolicies),
       },
       {
         path: 'reserveringen',

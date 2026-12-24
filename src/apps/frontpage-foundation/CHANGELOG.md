@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.21] - 2026-12-24
+
+### Changed
+
+- Toegangsbeleid has its own address, `/beheer/toegangsbeleid`. There is no redirect from the old one, so a bookmark of it
+  opens the access request list.
+- The filters of the access request list, and a decision that is not saved yet, now reset when Toegangsbeleid is opened, as
+  they already did when going to Reserveringen. Unsaved changes to the policy are still kept.
+
+### Fixed
+
+- Signing in from Toegangsbeleid returns to that page instead of the access request list. This needs auth API 1.1.5 or
+  later.
+- Leaving the access request list while a decision, a series or a retry of the lock access was still being saved, and
+  coming back, could show the requests as they were before and let them be decided again. The list now loads when the
+  save is over.
+
 ## [1.2.20] - 2026-12-23
 
 ### Changed

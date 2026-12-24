@@ -2,7 +2,6 @@ import { inject, Injectable } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
 import { ActivatedRouteSnapshot, RouterStateSnapshot, TitleStrategy } from '@angular/router';
 import { foundation } from './content/site-content';
-import { isPolicyUrl } from './access-policies/access-policy-links';
 
 @Injectable({ providedIn: 'root' })
 export class SeoTitleStrategy extends TitleStrategy {
@@ -10,7 +9,7 @@ export class SeoTitleStrategy extends TitleStrategy {
   private readonly meta = inject(Meta);
 
   override updateTitle(snapshot: RouterStateSnapshot): void {
-    const pageTitle = isPolicyUrl(snapshot.url) ? 'Toegangsbeleid' : this.buildTitle(snapshot);
+    const pageTitle = this.buildTitle(snapshot);
     this.title.setTitle(pageTitle ? `${pageTitle} | ${foundation.name}` : foundation.name);
 
     let route: ActivatedRouteSnapshot = snapshot.root;

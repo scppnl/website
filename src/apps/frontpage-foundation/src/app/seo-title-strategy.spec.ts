@@ -22,6 +22,12 @@ describe('SeoTitleStrategy', () => {
     expect(title.getTitle()).toBe('Contact | Stichting Blokhut De Wildert');
   });
 
+  it('gives the access policy page its own title', async () => {
+    const { title } = await navigate('/beheer/toegangsbeleid');
+
+    expect(title.getTitle()).toBe('Toegangsbeleid | Stichting Blokhut De Wildert');
+  });
+
   it('asks search engines to skip the sign-in pages', async () => {
     const { meta } = await navigate('/inloggen');
 

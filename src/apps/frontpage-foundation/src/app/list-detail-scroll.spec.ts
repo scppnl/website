@@ -150,15 +150,6 @@ describe('provideListDetailScroll', () => {
       expect(scrollToPosition).toHaveBeenCalledOnce();
     });
 
-    it('scrolls to the top between the requests and the policies, which share a route', async () => {
-      await go('/beheer/toegangsaanvragen/a');
-      scrollToPosition.mockClear();
-
-      await go('/beheer/toegangsaanvragen?weergave=beleid');
-
-      expect(scrollToPosition).toHaveBeenCalledOnce();
-    });
-
     it('leaves a navigation to an anchor to the router', async () => {
       await go('/plain');
       scrollToPosition.mockClear();

@@ -8,17 +8,14 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
-  NavigationEnd,
   NavigationStart,
   Router,
   RouterLink,
   RouterLinkActive,
   RouterOutlet,
 } from '@angular/router';
-import { filter, map } from 'rxjs';
-import { isPolicyUrl, policyQueryParams } from '../../access-policies/access-policy-links';
 import { AuthSessionService } from '../../auth/auth-session.service';
 import { canManageAccessRequests, canManageBookings } from '../../auth/permissions';
 import { returnQuery } from '../../auth/return-paths';
@@ -58,15 +55,14 @@ import { Logo } from '../../shared/logo/logo';
             @if (canManageAccess()) {
               <a
                 routerLink="/beheer/toegangsaanvragen"
-                [class.active]="accessRequestsActive()"
-                [attr.aria-current]="accessRequestsActive() ? 'page' : null"
+                routerLinkActive="active"
+                ariaCurrentWhenActive="page"
                 >Toegangsaanvragen</a
               >
               <a
-                routerLink="/beheer/toegangsaanvragen"
-                [queryParams]="policyQuery"
-                [class.active]="policyActive()"
-                [attr.aria-current]="policyActive() ? 'page' : null"
+                routerLink="/beheer/toegangsbeleid"
+                routerLinkActive="active"
+                ariaCurrentWhenActive="page"
                 >Toegangsbeleid</a
               >
             }
@@ -127,18 +123,6 @@ export class AdminLayout {
   protected readonly menuOpen = signal(false);
   protected readonly signingOut = signal(false);
   protected readonly signOutFailed = signal(false);
-  protected readonly policyQuery = policyQueryParams;
-  private readonly url = toSignal(
-    this.router.events.pipe(
-      filter((event) => event instanceof NavigationEnd),
-      map(() => this.router.url),
-    ),
-    { initialValue: this.router.url },
-  );
-  protected readonly policyActive = computed(() => isPolicyUrl(this.url()));
-  protected readonly accessRequestsActive = computed(
-    () => /^\/beheer\/toegangsaanvragen(?:[/?#]|$)/.test(this.url()) && !this.policyActive(),
-  );
   /** This only hides links: the APIs enforce access. */
   protected readonly canManageAccess = computed(() =>
     canManageAccessRequests(this.authSession.session()),

@@ -27,6 +27,7 @@ import {
 } from '../../access-requests/access-request-errors';
 import { FakeAccessRequestService } from '../../access-requests/access-request-testing';
 import { AccessRequestService } from '../../access-requests/access-request.service';
+import { ACCESS_API_BASE_URL } from '../../lock-access/access-api-config';
 import { AUTH_API_BASE_URL } from '../../auth/auth-api-config';
 import { AuthSession } from '../../auth/auth-session';
 import { managerSession, provideSessionStatus, testSession } from '../../auth/auth-session-testing';
@@ -74,6 +75,8 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
         ),
         { provide: TitleStrategy, useClass: SeoTitleStrategy },
         { provide: AUTH_API_BASE_URL, useValue: 'https://auth.example.nl' },
+        // For the policy page, which some tests leave for: without an API it says it cannot load.
+        { provide: ACCESS_API_BASE_URL, useValue: '' },
         provideSessionStatus('signed-in', options.session ?? managerSession),
       ],
     });
@@ -2070,6 +2073,134 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       await click(button('Afwijzen'));
       expect($('.reversal__warning')).toBeTruthy();
       expect(text($('.reversal'))).toContain('tegenovergestelde besluit: afwijzen');
+    });
+  });
+
+  describe('a save that is still running when the page is left and opened again', () => {
+    function gate() {
+      let release!: () => void;
+      const opened = new Promise<void>((resolve) => (release = resolve));
+      return { opened, release };
+    }
+
+    /** Holds back the decisions on the named requests until their gates are released. */
+    function holdDecisions(...ids: string[]) {
+      const gates = new Map(ids.map((id) => [id, gate()]));
+      const real = service.decide.bind(service);
+      vi.spyOn(service, 'decide').mockImplementation(async (...args) => {
+        await gates.get(args[0])?.opened;
+        return real(...args);
+      });
+      return (id: string) => gates.get(id)!.release();
+    }
+
+    async function approveSeries() {
+      await click(button('Goedkeuren'));
+      $<HTMLInputElement>('.series input[type="checkbox"]')!.click();
+      await settle(harness);
+      await submit();
+    }
+
+    async function leaveAndReturn(elsewhere = '/beheer/toegangsbeleid') {
+      await harness.navigateByUrl(elsewhere);
+      await settle(harness);
+      expect($('app-access-requests')).toBeNull();
+      await harness.navigateByUrl('/beheer/toegangsaanvragen');
+      await settle(harness);
+    }
+
+    const expectStillLoading = () => {
+      expect(rows()).toHaveLength(0);
+      expect($('app-access-request-panel')).toBeNull();
+      expect(text($('.loading'))).toBeTruthy();
+    };
+
+    it('lists the requests only when the whole series is saved, with the saved statuses', async () => {
+      await render('/beheer/toegangsaanvragen/m2');
+      const release = holdDecisions('m2', 'm3');
+      await approveSeries();
+      await leaveAndReturn();
+
+      expectStillLoading();
+      expect(service.calls).toEqual(['list']);
+
+      // The next request of the series has not been sent yet, or is still on its way: the list waits for the last one too.
+      release('m2');
+      await settle(harness);
+      expectStillLoading();
+      expect(service.calls).toEqual(['list', 'decide:m2', 'decide:m1']);
+
+      release('m3');
+      await settle(harness);
+      expect(service.calls).toEqual(['list', 'decide:m2', 'decide:m1', 'decide:m3', 'list']);
+      expect($('.loading')).toBeNull();
+      expect(tabCount('Openstaand')).toBe('3');
+      expect(tabCount('Goedgekeurd')).toBe('6');
+      expect(rows()).toHaveLength(3);
+    });
+
+    it('also waits for the list that a failed save reads again, and then shows what is saved', async () => {
+      await render('/beheer/toegangsaanvragen/m2', {
+        configure: (fake) => {
+          fake.fail('decide:m2', new UnavailableError(null));
+          fake.fail('decide:m1', new UnavailableError(null));
+          fake.fail('decide:m3', new UnavailableError(null));
+        },
+      });
+      const release = holdDecisions('m2');
+      await approveSeries();
+      await leaveAndReturn('/beheer/reserveringen');
+      expectStillLoading();
+
+      // The read that the failed save makes fails as well.
+      service.fail('list', new UnavailableError(null));
+      release('m2');
+      await settle(harness);
+
+      expect(service.calls).toEqual([
+        'list',
+        'decide:m2',
+        'decide:m1',
+        'decide:m3',
+        'list',
+        'list',
+      ]);
+      expect($('.state[role="alert"]')).toBeNull();
+      expect(tabCount('Openstaand')).toBe('6');
+      expect(rows()).toHaveLength(6);
+    });
+
+    it('waits for a retry of the lock access', async () => {
+      await render('/beheer/toegangsaanvragen/d1', {
+        configure: (fake) =>
+          fake.replace(
+            fake.stored.map((request) =>
+              request.id === 'd1'
+                ? {
+                    ...request,
+                    status: 'approved' as const,
+                    lockAccess: request.locks.map((lock) => ({ lock, state: 'failed' as const })),
+                  }
+                : request,
+            ),
+          ),
+      });
+      const retry = gate();
+      const real = service.syncLockAccess.bind(service);
+      vi.spyOn(service, 'syncLockAccess').mockImplementation(async (...args) => {
+        await retry.opened;
+        return real(...args);
+      });
+      await click(button('Opnieuw proberen'));
+      await leaveAndReturn();
+
+      expectStillLoading();
+      expect(service.calls).toEqual(['list']);
+
+      retry.release();
+      await settle(harness);
+      expect(service.calls).toEqual(['list', 'sync:d1', 'list']);
+      expect(rows().length).toBeGreaterThan(0);
     });
   });
 

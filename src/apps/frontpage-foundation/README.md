@@ -49,7 +49,7 @@ commit the intended custom-domain `routes` configuration after confirming the
 zone and hostname. Use a different domain for each site. Angular does not need a
 hostname allowlist for prerendered static hosting.
 
-The build preserves the Nx output location. Routes `/`, `/gebouw`, `/ligging`, `/tarieven`, `/reserveren`, `/contact`, `/inloggen`, `/inloggen/geen-toegang`, `/toegang-aanvragen`, `/beheer/toegangsaanvragen`, `/beheer/reserveringen` each have real HTML.
+The build preserves the Nx output location. Routes `/`, `/gebouw`, `/ligging`, `/tarieven`, `/reserveren`, `/contact`, `/inloggen`, `/inloggen/geen-toegang`, `/toegang-aanvragen`, `/beheer/toegangsaanvragen`, `/beheer/toegangsbeleid`, `/beheer/reserveringen` each have real HTML.
 The `404` Angular route is copied to root `404.html` for Workers' `404-page`
 handling, so unknown direct URLs return HTTP 404 with the site's own content.
 Client navigation also renders the not-found component. `drop-trailing-slash`
@@ -219,9 +219,8 @@ The page says what the API answers:
 ### Toegangsbeleid
 
 Managers with `access-requests.manage` can open **Toegangsbeleid** from the management
-menu at `/beheer/toegangsaanvragen?weergave=beleid`. The existing sign-in flow returns
-signed-out visitors to the access request list. The policy view can be reopened from
-the menu after sign-in.
+menu at `/beheer/toegangsbeleid`. Signing in from this page returns to it, which needs
+auth API 1.1.5 or later.
 
 Every category of the request form has its own rule. The access API stores and enforces
 them (see its [Toegangsbeleid section](../../foundation/access-api/README.md#toegangsbeleid),
