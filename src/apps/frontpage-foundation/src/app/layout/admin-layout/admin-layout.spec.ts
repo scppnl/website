@@ -147,6 +147,21 @@ describe('foundation /beheer protection', () => {
     expect(TestBed.inject(Router).url).toBe('/inloggen?return=%2Fbeheer%2Ftoegangsbeleid');
   });
 
+  it('leads a signed-out visitor who opens the access policy directly back to it after signing in', async () => {
+    const harness = await RouterTestingHarness.create('/beheer/toegangsbeleid');
+    await harness.fixture.whenStable();
+    answer(TestBed.inject(HttpTestingController), 'signed-out');
+    await settle(harness);
+
+    expect(TestBed.inject(Router).url).toBe('/inloggen?return=%2Fbeheer%2Ftoegangsbeleid');
+    const signIn = (harness.routeNativeElement as HTMLElement).querySelector(
+      'app-google-sign-in-button a',
+    );
+    expect(signIn?.getAttribute('href')).toBe(
+      'https://auth.example.nl/auth/google?return=%2Fbeheer%2Ftoegangsbeleid',
+    );
+  });
+
   it('keeps the request a link names when it sends a visitor to the sign-in page', async () => {
     const harness = await RouterTestingHarness.create('/');
     await harness.fixture.whenStable();

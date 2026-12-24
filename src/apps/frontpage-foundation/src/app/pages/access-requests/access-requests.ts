@@ -320,6 +320,8 @@ export class AccessRequests {
     this.loadState.set('loading');
     this.traceId.set(null);
     try {
+      // Read during a save that an earlier visit started, the list would offer requests that are about to be decided.
+      await this.service.settled();
       const requests = await this.service.list();
       this.requests.set(requests);
       this.now.set(new Date());
@@ -348,8 +350,17 @@ export class AccessRequests {
     this.lock.set((event.target as HTMLSelectElement).value as AccessLock | 'all');
   }
 
+  /** Tracked as a whole: between two saves of a series there is no request under way, but the series is not done. */
+  protected decide(shown: AccessRequest, draft: AccessDecisionDraft): Promise<void> {
+    return this.service.track(this.saveDecision(shown, draft));
+  }
+
+  protected syncLockAccess(request: AccessRequest): Promise<void> {
+    return this.service.track(this.saveLockAccess(request));
+  }
+
   /** What was saved stays saved, so a series can come out partly done. */
-  protected async decide(shown: AccessRequest, draft: AccessDecisionDraft): Promise<void> {
+  private async saveDecision(shown: AccessRequest, draft: AccessDecisionDraft): Promise<void> {
     if (this.saving() || this.listStale()) return;
     // Taking a decision back saves on the revision that decision left, so it never overwrites a later change.
     const reversal = this.reversal();
@@ -551,7 +562,7 @@ export class AccessRequests {
     }
   }
 
-  protected async syncLockAccess(request: AccessRequest): Promise<void> {
+  private async saveLockAccess(request: AccessRequest): Promise<void> {
     if (this.saving() || this.listStale()) return;
     this.toast.set(null);
     this.alert.set(null);

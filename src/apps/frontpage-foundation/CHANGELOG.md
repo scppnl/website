@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Signing in from Toegangsbeleid returns to that page instead of the access request list. This needs auth API 1.1.5 or
   later.
+- Leaving the access request list while a decision, a series or a retry of the lock access was still being saved, and
+  coming back, could show the requests as they were before and let them be decided again. The list now loads when the
+  save is over.
 
 ## [1.2.20] - 2026-12-23
 

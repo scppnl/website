@@ -160,6 +160,7 @@ describe('Toegangsbeleid in the management area', () => {
     expect(policy.querySelector('.result')?.textContent).toContain('Indienen is niet mogelijk');
     http.verify();
     await harness.navigateByUrl('/beheer/toegangsaanvragen');
+    await settle(harness);
     http.expectOne((request) => request.url.endsWith('/access/requests')).flush(apiBody([]));
     await harness.fixture.whenStable();
     harness.detectChanges();
