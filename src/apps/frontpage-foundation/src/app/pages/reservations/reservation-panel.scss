@@ -72,6 +72,16 @@ h3 {
   }
 }
 
+/* Belongs to the link above it: the link's touch height and the card's gap would set it apart. The note runs into that
+   height, so the link is positioned to stay on top and keep all of it clickable. */
+.action .undo-note {
+  margin-top: -1.25rem;
+}
+
+.action .textlink {
+  position: relative;
+}
+
 .links {
   display: flex;
   flex-wrap: wrap;

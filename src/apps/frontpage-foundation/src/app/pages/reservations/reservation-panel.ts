@@ -365,7 +365,7 @@ import { ReservationStatusBadge } from './reservation-status-badge';
 
             @if (deciding() || !formShown()) {
               @if (undo(); as previous) {
-                <p class="panel__note">
+                <p class="panel__note undo-note">
                   {{ content.status.undoNote.replace('{status}', label(previous).toLowerCase()) }}
                 </p>
               }

@@ -115,20 +115,20 @@ function atLeastOneDaypart(group: AbstractControl): ValidationErrors | null {
               </div>
             </div>
 
-          <fieldset class="dayparts" [attr.aria-describedby]="invalid('dayparts') ? 'res-dayparts-error' : null" formGroupName="dayparts">
-            <legend>{{ content.dayparts }}</legend>
-            <div class="dayparts__choices">
-              @for (part of dayparts; track part.id) {
-                <label class="check">
-                  <input type="checkbox" [formControlName]="part.id" />
-                  <span>{{ part.label }} <span class="optional">{{ part.from }} – {{ part.to }}</span></span>
-                </label>
+            <fieldset class="dayparts" [attr.aria-describedby]="invalid('dayparts') ? 'res-dayparts-error' : null" formGroupName="dayparts">
+              <legend>{{ content.dayparts }}</legend>
+              <div class="dayparts__choices">
+                @for (part of dayparts; track part.id) {
+                  <label class="check">
+                    <input type="checkbox" [formControlName]="part.id" />
+                    <span>{{ part.label }} <span class="optional">{{ part.from }} – {{ part.to }}</span></span>
+                  </label>
+                }
+              </div>
+              @if (message('dayparts'); as text) {
+                <p id="res-dayparts-error" class="error" role="alert">{{ text }}</p>
               }
-            </div>
-            @if (message('dayparts'); as text) {
-              <p id="res-dayparts-error" class="error" role="alert">{{ text }}</p>
-            }
-          </fieldset>
+            </fieldset>
           </section>
 
           <section class="card">
@@ -164,12 +164,12 @@ function atLeastOneDaypart(group: AbstractControl): ValidationErrors | null {
               </div>
             </div>
 
-          <div class="field">
-            <label for="res-remarks">
-              {{ content.remarks }} <span class="optional">{{ content.optional }}</span>
-            </label>
-            <textarea id="res-remarks" rows="3" formControlName="remarks"></textarea>
-          </div>
+            <div class="field">
+              <label for="res-remarks">
+                {{ content.remarks }} <span class="optional">{{ content.optional }}</span>
+              </label>
+              <textarea id="res-remarks" rows="3" formControlName="remarks"></textarea>
+            </div>
           </section>
         </div>
 
