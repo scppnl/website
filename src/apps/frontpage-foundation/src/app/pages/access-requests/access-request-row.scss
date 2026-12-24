@@ -9,7 +9,8 @@
   align-items: center;
   gap: 0.3125rem;
   padding: 0.125rem 0.625rem;
-  border-radius: 999px;
+  /* A pill on one line, and still a tidy shape when a long name wraps. */
+  border-radius: 0.875rem;
   background: var(--color-tint);
   color: var(--color-primary-dark);
   font-size: 0.875rem;

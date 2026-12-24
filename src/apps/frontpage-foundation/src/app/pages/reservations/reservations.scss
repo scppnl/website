@@ -34,8 +34,10 @@
   margin-bottom: 1.25rem;
 }
 
+/* Wraps where the six of them do not fit; below 64rem they scroll sideways instead. */
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   max-width: 100%;
 }
@@ -285,6 +287,7 @@
   /* Scrolls sideways, edge to edge. A flex item does not grow by its negative margins. */
   .tabs {
     flex: 0 0 calc(100% + 2.5rem);
+    flex-wrap: nowrap;
     max-width: none;
     margin-inline: -1.25rem;
     padding: 0 1.25rem 0.625rem;

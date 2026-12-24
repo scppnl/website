@@ -100,8 +100,8 @@ import { ReservationStatusBadge } from './reservation-status-badge';
             <div class="detail-when">
               <app-icon name="calendar" [size]="24" [strokeWidth]="2" />
               <div>
-                <p class="detail-when__title">{{ longDate() }}</p>
-                <p class="detail-when__sub">{{ dayparts() }} · {{ times() }}</p>
+                <p class="detail-when__title">{{ longDate() }}, {{ times() }}</p>
+                <p class="detail-when__sub">{{ dayparts() }}</p>
               </div>
             </div>
             <dl class="facts">
@@ -226,7 +226,7 @@ import { ReservationStatusBadge } from './reservation-status-badge';
                   <p id="status-comment-hint" class="hint">{{ content.status.commentHint }}</p>
                   <textarea
                     id="status-comment"
-                    rows="4"
+                    rows="3"
                     formControlName="comment"
                     [attr.aria-invalid]="commentTooLong() ? 'true' : null"
                     aria-describedby="status-comment-hint status-comment-count"

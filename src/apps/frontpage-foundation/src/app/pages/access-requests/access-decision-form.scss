@@ -112,17 +112,6 @@
   margin: 0;
 }
 
-.series {
-  padding: 0.875rem 1rem;
-  border: 1px solid var(--color-border);
-  border-radius: 0.75rem;
-  background: var(--color-bg);
-
-  .check {
-    font-weight: 700;
-  }
-}
-
 .decision__actions {
   display: flex;
   flex-wrap: wrap;

@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - *Reservering toevoegen* has its own address, `/beheer/reserveringen/nieuw`.
 - Shorter introduction on the reservations page, and no "Beheer" label above the two titles.
 
+### Fixed
+
+- The status tabs of the reservations page no longer reach past the page on a narrow desktop screen: they wrap.
+
 ## [1.2.21] - 2026-12-24
 
 ### Changed

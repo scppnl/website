@@ -19,12 +19,6 @@
     color: var(--color-muted);
   }
 
-  /* On a card the building and the number of guests share one line. */
-  .row__group::before {
-    content: '· ';
-    margin-right: 0.375rem;
-  }
-
   .row__grouptype {
     display: none;
   }

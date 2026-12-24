@@ -143,7 +143,7 @@ function decisionRules(group: AbstractControl): ValidationErrors | null {
         <textarea
           #comment
           id="decision-comment"
-          rows="4"
+          rows="3"
           formControlName="comment"
           [attr.aria-invalid]="!!commentError()"
           [attr.aria-describedby]="
@@ -168,12 +168,10 @@ function decisionRules(group: AbstractControl): ValidationErrors | null {
       </div>
 
       @if (members().length > 0) {
-        <div class="series">
-          <label class="check">
-            <input type="checkbox" formControlName="applyAll" />
-            <span>{{ siblingsLabel() }}</span>
-          </label>
-        </div>
+        <label class="check check--plain series">
+          <input type="checkbox" formControlName="applyAll" />
+          <span>{{ siblingsLabel() }}</span>
+        </label>
       }
 
       <div class="mail">

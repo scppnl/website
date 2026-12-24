@@ -591,7 +591,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
 
   it('offers the e-mail, ticked, and says what happens', async () => {
     await render('/beheer/toegangsaanvragen/d1');
-    const box = $<HTMLInputElement>('.check--plain input')!;
+    const box = $<HTMLInputElement>('.mail input')!;
 
     expect(box.disabled).toBe(false);
     expect(box.checked).toBe(true);
@@ -612,7 +612,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
 
   it('sends no e-mail when the box is turned off, and says the manager has to tell them', async () => {
     await render('/beheer/toegangsaanvragen/d1');
-    const box = $<HTMLInputElement>('.check--plain input')!;
+    const box = $<HTMLInputElement>('.mail input')!;
 
     box.click();
     await settle(harness);
@@ -635,7 +635,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
   it('shows that the unchanged decision was already mailed when the box is turned off', async () => {
     await render('/beheer/toegangsaanvragen/a1');
     await click(button('Besluit herzien'));
-    await click($<HTMLInputElement>('.check--plain input')!);
+    await click($<HTMLInputElement>('.mail input')!);
     await submit();
 
     expect(service.notifies).toEqual([false]);
@@ -687,7 +687,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     await click(button('Ongedaan maken'));
 
     // The rejection was mailed, so taking it back is mailed too, until the manager turns it off.
-    const box = $<HTMLInputElement>('.check--plain input')!;
+    const box = $<HTMLInputElement>('.mail input')!;
     expect(box.checked).toBe(true);
     box.click();
     await settle(harness);
@@ -705,7 +705,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     expect(text($('app-access-request-panel'))).toContain(
       'Bij dit e-mailadres is geen naam gevonden.',
     );
-    expect(text($('.check--plain'))).toBe(
+    expect(text($('.mail .check--plain'))).toBe(
       'Stuur de aanvrager een e-mail met het besluit en de toelichting',
     );
   });
@@ -1960,12 +1960,12 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
 
     it('asks for the e-mail only when the decision it takes back was mailed', async () => {
       await render('/beheer/toegangsaanvragen/d1');
-      $<HTMLInputElement>('.check--plain input')!.click();
+      $<HTMLInputElement>('.mail input')!.click();
       await settle(harness);
       await approveD1();
       await click(button('Ongedaan maken'));
 
-      expect($<HTMLInputElement>('.check--plain input')!.checked).toBe(false);
+      expect($<HTMLInputElement>('.mail input')!.checked).toBe(false);
       expect(text($('#decision-mail-note'))).toBe(
         'Er wordt geen e-mail verstuurd. Laat Daan het besluit zelf weten.',
       );
@@ -2099,7 +2099,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       await rejectSeries();
       await click(button('Ongedaan maken'));
       $<HTMLInputElement>('.series input[type="checkbox"]')!.click();
-      $<HTMLInputElement>('.check--plain input')!.click();
+      $<HTMLInputElement>('.mail input')!.click();
       await settle(harness);
       await type('#decision-comment', 'Toch akkoord.');
       service.fail('decide:m2', new UnavailableError(null));
@@ -2108,7 +2108,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       // The failed save reads the list again, which must not put the cleared boxes and the explanation back.
       expect(text($('.decision__alert'))).toContain('Het opslaan kon niet worden bevestigd.');
       expect($<HTMLInputElement>('.series input[type="checkbox"]')!.checked).toBe(false);
-      expect($<HTMLInputElement>('.check--plain input')!.checked).toBe(false);
+      expect($<HTMLInputElement>('.mail input')!.checked).toBe(false);
       expect($<HTMLTextAreaElement>('#decision-comment')!.value).toBe('Toch akkoord.');
 
       const before = service.calls.length;
