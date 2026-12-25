@@ -80,7 +80,8 @@ const policyStatuses = {
 function policyStatus(category: AccessRequestCategory, policy: AccessPolicy) {
   if (policy.mode === 'review') return policyStatuses.review;
   if (policy.mode === 'block') return policyStatuses.blocked;
-  return policyIssues(category, policy).length ? policyStatuses.incomplete : policyStatuses.auto;
+  const complete = savableLimit(policy.monthlyLimit) && policyIssues(category, policy).length === 0;
+  return complete ? policyStatuses.auto : policyStatuses.incomplete;
 }
 
 @Component({

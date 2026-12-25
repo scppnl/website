@@ -351,6 +351,18 @@ describe('Toegangsbeleid in the management area', () => {
     ).toContain('16:45');
   });
 
+  it('lists every category once in the only group when all rules are automatic', async () => {
+    const automatic = Object.fromEntries(
+      policyDtos().map(({ category }) => [category, { mode: 'auto' as const }]),
+    );
+    const { page } = await visit(policyDtos(automatic));
+    const overview = page.querySelector('.categories .status-overview')!;
+    expect([...overview.querySelectorAll('dt')].map((item) => item.id)).toEqual([
+      'policy-status-auto',
+    ]);
+    expect(overviewNames(overview)).toEqual(categoryNames);
+  });
+
   it('keeps an incomplete category visible in the overview until its month limit is fixed', async () => {
     const { harness, page } = await visit();
     const limit = page.querySelector<HTMLInputElement>('.month-limit input')!;
@@ -650,6 +662,11 @@ describe('Toegangsbeleid in the management area', () => {
       expect(button('Opslaan').disabled).toBe(true);
       expect(text('#policy-month-error')).toContain('Vul een positief geheel aantal');
       expect(text('.save__hint')).toContain('dus je kunt niet opslaan');
+      expect(text('#policy-summary'), value).toBe('Regel onvolledig');
+      expect(text('#policy-status-incomplete + dd'), value).toBe('Kamp');
+      expect(text('#policy-status-auto + dd'), value).toBe(
+        'Draaidag, Voorbereiden/opruimen programma',
+      );
     }
     await limit('');
     expect(button('Opslaan').disabled).toBe(false);
