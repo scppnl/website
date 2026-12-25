@@ -120,7 +120,10 @@ test('API workflow deploys only verified main results, including partial publica
   assert.match(apiJob, /github.ref == 'refs\/heads\/main'/);
   assert.match(apiJob, /github.event_name == 'push' \|\| github.event_name == 'workflow_dispatch'/);
   assert.match(apiJob, /needs.docker.outputs.published != '' && needs.docker.outputs.published != '\[\]'/);
-  assert.match(apiJob, /include: \$\{\{ fromJSON\(needs.docker.outputs.published \|\| '\[\]'\) \}\}/);
+  assert.match(apiJob, /^    name: Deploy API$/m);
+  assert.match(apiJob, /service: \$\{\{ fromJSON\(needs.docker.outputs.published \|\| '\[\]'\)\.\*\.service \}\}/);
+  assert.match(apiJob, /select\(\.service == \$service\) \| \.digest/);
+  assert.match(apiJob, /echo "DIGEST=\$digest" >> "\$GITHUB_ENV"/);
   assert.match(apiJob, /fail-fast: false/);
   assert.match(apiJob, /environment:\n      name: production/);
   assert.match(apiJob, /permissions:\n      contents: read\n      id-token: write/);
