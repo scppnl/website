@@ -328,12 +328,13 @@ export class AccessRequests {
     afterRenderEffect(() => {
       if (this.listStale()) this.staleElement()?.nativeElement.focus();
     });
-    // Back on the list, focus the row of the request that was open. A message that takes the focus comes first.
+    // Back on the list, focus the row it was left from, also after the arrows went on to other requests. A message that takes
+    // the focus comes first.
     let openedId: string | null = null;
     afterRenderEffect(() => {
       const id = this.aanvraag() ?? null;
       const ready = this.loadState() === 'ready';
-      if (id) openedId = id;
+      if (id) openedId ??= id;
       if (id || !ready || !openedId) return;
       const from = openedId;
       openedId = null;

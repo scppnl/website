@@ -115,6 +115,7 @@ function decisionRules(group: AbstractControl): ValidationErrors | null {
             type="button"
             class="choice choice--approved"
             [attr.aria-pressed]="outcome() === 'approved'"
+            [disabled]="saving()"
             (click)="choose('approved')"
           >
             <app-icon name="check" [size]="20" [strokeWidth]="2.6" />
@@ -124,6 +125,7 @@ function decisionRules(group: AbstractControl): ValidationErrors | null {
             type="button"
             class="choice choice--rejected"
             [attr.aria-pressed]="outcome() === 'rejected'"
+            [disabled]="saving()"
             (click)="choose('rejected')"
           >
             <app-icon name="close" [size]="20" [strokeWidth]="2.6" />

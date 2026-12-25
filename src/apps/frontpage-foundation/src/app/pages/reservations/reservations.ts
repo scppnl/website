@@ -105,6 +105,8 @@ interface Toast {
   readonly text: string;
   readonly detail: string;
   readonly undo: UndoEntry | null;
+  /** Leaves the focus where it is: the manager is working on something else by now. */
+  readonly quiet?: boolean;
 }
 
 @Component({
@@ -165,6 +167,7 @@ export class Reservations {
   private readonly alertElement = viewChild<ElementRef<HTMLElement>>('alertElement');
   private readonly staleElement = viewChild<ElementRef<HTMLElement>>('staleElement');
   private readonly panel = viewChild(ReservationPanel);
+  private readonly formView = viewChild(ReservationForm);
 
   protected readonly email = computed(() => this.authSession.session()?.email ?? '');
   protected readonly canOpenAccessRequests = computed(() =>
@@ -342,7 +345,7 @@ export class Reservations {
 
     // After saving, the form is gone: move focus to the confirmation so it is announced and found.
     afterRenderEffect(() => {
-      if (this.toast()) this.toastElement()?.nativeElement.focus();
+      if (this.toastTakesFocus()) this.toastElement()?.nativeElement.focus();
     });
     afterRenderEffect(() => {
       if (this.alert()) this.alertElement()?.nativeElement.focus();
@@ -360,11 +363,12 @@ export class Reservations {
       if (!id || !panel || id === titled) return;
       titled = id;
       untracked(() => {
-        if (!this.toast() && !this.alert() && !this.listStale()) panel.focusTitle();
+        if (!this.toastTakesFocus() && !this.alert() && !this.listStale()) panel.focusTitle();
       });
     });
 
-    // Back on the list, focus the row of the reservation that was open, or the button that opened the empty form.
+    // Back on the list, focus the row it was left from (also after the arrows went on to other reservations), or the button
+    // that opened the empty form.
     let openedId: string | null = null;
     let wasAdding = false;
     afterRenderEffect(() => {
@@ -376,7 +380,7 @@ export class Reservations {
         openedId = null;
         wasAdding = true;
       } else if (id) {
-        openedId = id;
+        openedId ??= id;
         wasAdding = false;
       }
       if (shown || !ready || (!openedId && !wasAdding)) return;
@@ -384,12 +388,17 @@ export class Reservations {
       openedId = null;
       wasAdding = false;
       untracked(() => {
-        if (this.toast() || this.alert() || this.listStale()) return;
+        if (this.toastTakesFocus() || this.alert() || this.listStale()) return;
         const host = this.host.nativeElement;
         if (from) focusListRow(host, from);
         else host.querySelector<HTMLElement>('.intro__add')?.focus({ preventScroll: true });
       });
     });
+  }
+
+  private toastTakesFocus(): boolean {
+    const toast = this.toast();
+    return !!toast && !toast.quiet;
   }
 
   /** Back to the list from a reservation or from the empty form. */
@@ -435,17 +444,8 @@ export class Reservations {
     void this.router.navigate(reservationLink(id));
   }
 
-  /**
-   * The reservation that was added takes the place of the empty form, so Back returns to the list and not to a form that
-   * was already sent. When the form was left while it was saving, this is a step forward from wherever the manager went.
-   */
+  /** The reservation that was added takes the place of the empty form, so Back returns to the list and not to a sent form. */
   private selectAdded(id: string): void {
-    if (!this.isAdding()) {
-      const onList = !this.openId();
-      this.selectedId.set(id);
-      void this.router.navigate(reservationLink(id), onList ? { state: FROM_LIST_STATE } : {});
-      return;
-    }
     const state = openedFromList(this.location) ? FROM_LIST_STATE : undefined;
     this.selectedId.set(id);
     void this.router.navigate(reservationLink(id), { replaceUrl: true, state });
@@ -539,6 +539,7 @@ export class Reservations {
     details: Omit<NewReservation, 'submissionId'> | ReservationDetails,
   ): Promise<void> {
     const adding = 'status' in details;
+    const sent = this.formView();
     const updated = await this.save(() =>
       adding || !shown
         ? this.service.add({
@@ -548,11 +549,14 @@ export class Reservations {
         : this.service.edit(shown.id, details, this.editRevision),
     );
     if (!updated) return;
-    if (adding) {
-      this.submissionId = newSubmissionId();
+    if (adding) this.submissionId = newSubmissionId();
+    // The manager may have left while it was saving, and even have opened the form again: what they are doing now stays.
+    const stayed =
+      this.formView() === sent && (adding ? this.isAdding() : this.openId() === updated.id);
+    if (stayed && adding) {
       this.tab.set(updated.status);
       this.selectAdded(updated.id);
-    } else {
+    } else if (stayed) {
       this.select(updated.id);
     }
     this.toast.set({
@@ -562,6 +566,7 @@ export class Reservations {
         .replace('{status}', statusLabel(updated.status).toLowerCase()),
       detail: '',
       undo: null,
+      quiet: !stayed,
     });
   }
 

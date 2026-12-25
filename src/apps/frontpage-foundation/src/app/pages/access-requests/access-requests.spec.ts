@@ -2509,4 +2509,45 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       expect(service.calls).toEqual(['list', 'decide:d1']);
     });
   });
+
+  describe('while a decision is under way', () => {
+    it('does not let the outcome that was sent be switched', async () => {
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      await render('/beheer/toegangsaanvragen/d1');
+      const decide = service.decide.bind(service);
+      vi.spyOn(service, 'decide').mockImplementation(async (...args) => {
+        await gate;
+        return decide(...args);
+      });
+      await click($('.choice--approved')!);
+      await submit();
+
+      const choices = $$('.choice') as HTMLButtonElement[];
+      expect(choices.map((choice) => choice.disabled)).toEqual([true, true]);
+      await click($('.choice--rejected')!);
+      expect($('.choice--approved')!.getAttribute('aria-pressed')).toBe('true');
+
+      release();
+      await settle(harness);
+    });
+  });
+
+  describe('back on the list after using the arrows', () => {
+    it('focuses the row the list was left from, and brings it into view', async () => {
+      await render();
+      await click(rows()[0].querySelector('a')!);
+      await click($('.pager__next')!);
+      const link = rows()[0].querySelector('a')!;
+      const scroll = vi.fn();
+      link.scrollIntoView = scroll;
+
+      await back();
+
+      expect(document.activeElement).toBe(link);
+      await vi.waitFor(() =>
+        expect(scroll).toHaveBeenCalledWith({ block: 'nearest', behavior: 'instant' }),
+      );
+    });
+  });
 });

@@ -598,6 +598,15 @@ select {
   font-weight: 700;
   cursor: pointer;
 
+  /* While the decision is being saved. The one that was sent stays as it was. */
+  &:disabled {
+    cursor: default;
+  }
+
+  &:disabled[aria-pressed='false'] {
+    opacity: 0.55;
+  }
+
   &[aria-pressed='true'].choice--approved {
     border-color: var(--color-primary);
     background: var(--color-approved-bg);
@@ -609,6 +618,12 @@ select {
     background: var(--color-rejected-bg);
     color: var(--color-rejected);
   }
+}
+
+/* What gets the focus back on a list stays clear of the sticky header when it has to be scrolled to. */
+[data-id] a,
+.list__caption {
+  scroll-margin-block: calc(var(--admin-header-height, 4.5rem) + 0.5rem) 1rem;
 }
 
 .back-link {

@@ -192,6 +192,7 @@ import { ReservationStatusBadge } from './reservation-status-badge';
                       type="button"
                       class="choice choice--approved"
                       [attr.aria-pressed]="target() === 'approved'"
+                      [disabled]="saving()"
                       (click)="decide('approved')"
                     >
                       <app-icon name="check" [size]="20" [strokeWidth]="2.6" />
@@ -201,6 +202,7 @@ import { ReservationStatusBadge } from './reservation-status-badge';
                       type="button"
                       class="choice choice--rejected"
                       [attr.aria-pressed]="target() === 'rejected'"
+                      [disabled]="saving()"
                       (click)="decide('rejected')"
                     >
                       <app-icon name="close" [size]="20" [strokeWidth]="2.6" />

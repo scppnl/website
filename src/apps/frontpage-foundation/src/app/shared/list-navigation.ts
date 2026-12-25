@@ -14,8 +14,24 @@ export function focusListRow(host: HTMLElement, id: string): void {
   );
   const target =
     row?.querySelector<HTMLElement>('a') ?? host.querySelector<HTMLElement>('.list__caption');
+  if (!target) return;
   // The list gets its scroll position back from the router: the focus must not move it.
-  target?.focus({ preventScroll: true });
+  target.focus({ preventScroll: true });
+  showAfterScroll(target);
+}
+
+/**
+ * The position the list gets back need not show what has the focus: the row can have left the list, or the rows can have
+ * changed. The router scrolls in a timeout or a frame of its own, so this looks after both, and only then moves the page.
+ */
+function showAfterScroll(target: HTMLElement): void {
+  requestAnimationFrame(() =>
+    setTimeout(() => {
+      if (target === document.activeElement) {
+        target.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
+      }
+    }),
+  );
 }
 
 /**

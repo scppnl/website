@@ -27,6 +27,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The status tabs of the reservations page no longer reach past the page on a narrow desktop screen: they wrap.
 - The placeholder of the search in the access request list is no longer cut off.
+- *Goedkeuren* and *Afwijzen* can no longer be switched while the decision is being saved, so the page does not show
+  another decision than the one that was sent.
+- Adding or editing a reservation that takes long no longer pulls you away from what you opened in the meantime.
 
 ## [1.2.21] - 2026-12-24
 

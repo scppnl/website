@@ -126,7 +126,7 @@ page scrolls. The list is a table with a "Let op" column, and cards below 64rem;
 the status is shown per row only in the *Alle* tab. An opened item has its facts on the left and what can be done with it on
 the right (below them when they do not fit), a link back to the list, and "1 van 4 openstaand" with arrows to the item before
 and after it in the current tab, search and lock filter. The arrows replace the address, so Back returns to the list, which
-gets its scroll position back and focuses the row that was open (`list-detail-scroll.ts`, `shared/list-navigation.ts`,
+gets its scroll position back and focuses the row it was left from (`list-detail-scroll.ts`, `shared/list-navigation.ts`,
 `shared/item-pager/`).
 
 ### A link to one request

@@ -1692,4 +1692,130 @@ describe('foundation /beheer/reserveringen page', () => {
       expect($('.status__keyhint')).toBeNull();
     });
   });
+
+  describe('while a save is under way', () => {
+    /** Holds back the answer of one call to the service until it is released. */
+    function held<K extends 'setStatus' | 'add' | 'edit'>(method: K) {
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      const real = (service[method] as (...args: unknown[]) => Promise<Reservation>).bind(service);
+      vi.spyOn(service, method).mockImplementation((async (...args: unknown[]) => {
+        await gate;
+        return real(...args);
+      }) as never);
+      return async () => {
+        release();
+        await settle(harness);
+      };
+    }
+
+    const comment = () => $<HTMLTextAreaElement>('#status-comment')!;
+
+    async function fill(status = 'requested') {
+      await click(button('Reservering toevoegen'));
+      await choose('#res-status', status);
+      await type('#res-name', 'Els Peters');
+      await type('#res-email', 'els@example.org');
+      await choose('#res-building', 'klein');
+      await choose('#res-group', 'family');
+      await type('#res-date', future);
+      await type('#res-guests', '20');
+      await tick('.dayparts label:nth-child(3) input', true);
+    }
+
+    async function typeElsewhere() {
+      await open('Bram');
+      await type('#status-comment', 'Halverwege');
+      comment().focus();
+    }
+
+    function expectLeftAlone() {
+      expect(TestBed.inject(Router).url).toBe('/beheer/reserveringen/r-bram');
+      expect(comment().value).toBe('Halverwege');
+      expect(document.activeElement).toBe(comment());
+    }
+
+    it('does not let the decision that was sent be switched', async () => {
+      await render({ url: '/beheer/reserveringen/r-anna' });
+      const release = held('setStatus');
+      await click($('.choice--approved')!);
+      await submit();
+
+      const choices = $$('.choice') as HTMLButtonElement[];
+      expect(choices.map((choice) => choice.disabled)).toEqual([true, true]);
+      await click($('.choice--rejected')!);
+      expect($('.choice--approved')!.getAttribute('aria-pressed')).toBe('true');
+
+      await release();
+      expect(service.statusCalls[0].change.status).toBe('approved');
+    });
+
+    it('leaves the reservation alone that was opened after the empty form was left', async () => {
+      await render();
+      const release = held('add');
+      await fill('approved');
+      await submit();
+      await back();
+      await typeElsewhere();
+
+      await release();
+
+      expectLeftAlone();
+      expect(toast()).toContain('Els Peters is toegevoegd');
+      await back();
+      expect(button('Aangevraagd').getAttribute('aria-pressed')).toBe('true');
+      expect(tabCount('Goedgekeurd')).toBe('2');
+    });
+
+    it('keeps a new empty form that was opened meanwhile', async () => {
+      await render();
+      const release = held('add');
+      await fill();
+      await submit();
+      await back();
+      // The button waits for the save; the history of the browser does not.
+      await harness.navigateByUrl('/beheer/reserveringen/nieuw');
+      await settle(harness);
+      await type('#res-name', 'Fatma Kaya');
+
+      await release();
+
+      expect(TestBed.inject(Router).url).toBe('/beheer/reserveringen/nieuw');
+      expect($<HTMLInputElement>('#res-name')!.value).toBe('Fatma Kaya');
+      expect(toast()).toContain('Els Peters is toegevoegd');
+    });
+
+    it('leaves the reservation alone that was opened while another one was being edited', async () => {
+      await render({ url: '/beheer/reserveringen/r-anna' });
+      const release = held('edit');
+      await click(button('Gegevens wijzigen'));
+      await type('#res-name', 'Anna Visser');
+      await submit();
+      await back();
+      await typeElsewhere();
+
+      await release();
+
+      expectLeftAlone();
+      expect(toast()).toContain('Anna Visser');
+    });
+  });
+
+  describe('back on the list after using the arrows', () => {
+    it('focuses the row the list was left from, and brings it into view', async () => {
+      await render();
+      await open('Anna');
+      await click($('.pager__next')!);
+      const link = rows()[0].querySelector('a')!;
+      const scroll = vi.fn();
+      link.scrollIntoView = scroll;
+
+      await back();
+
+      expect(document.activeElement).toBe(link);
+      await vi.waitFor(() =>
+        expect(scroll).toHaveBeenCalledWith({ block: 'nearest', behavior: 'instant' }),
+      );
+    });
+  });
 });
