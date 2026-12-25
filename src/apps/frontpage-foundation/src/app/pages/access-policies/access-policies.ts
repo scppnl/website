@@ -74,12 +74,14 @@ const policyStatuses = {
   incomplete: { id: 'policy-status-incomplete', label: 'Regel onvolledig' },
   blocked: { id: 'policy-status-blocked', label: 'Geblokkeerd' },
   review: { id: 'policy-status-review', label: 'Beheerder beslist' },
+  auto: { id: 'policy-status-auto', label: 'Automatisch binnen de regels' },
 };
 
 function policyStatus(category: AccessRequestCategory, policy: AccessPolicy) {
   if (policy.mode === 'review') return policyStatuses.review;
   if (policy.mode === 'block') return policyStatuses.blocked;
-  return policyIssues(category, policy).length ? policyStatuses.incomplete : null;
+  const complete = savableLimit(policy.monthlyLimit) && policyIssues(category, policy).length === 0;
+  return complete ? policyStatuses.auto : policyStatuses.incomplete;
 }
 
 @Component({
@@ -127,7 +129,8 @@ export class AccessPolicies {
     const category = this.category();
     const status = this.categoryStatuses().get(category);
     const rule = this.store.policies()?.[category];
-    if (status || !rule) return status?.label ?? '';
+    if (!rule) return '';
+    if (status && status !== policyStatuses.auto) return status.label;
     const days =
       rule.days.length === 7
         ? 'Elke dag'

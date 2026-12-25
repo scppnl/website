@@ -53,19 +53,17 @@
                 </div>
               }
             </div>
-            @if (statusOverview().length) {
-              <section class="status-overview" aria-labelledby="policy-status-title">
-                <p class="eyebrow" id="policy-status-title">Regelstatus per categorie</p>
-                <dl>
-                  @for (status of statusOverview(); track status.id) {
-                    <div>
-                      <dt [id]="status.id">{{ status.label }}</dt>
-                      <dd>{{ status.names.join(', ') }}</dd>
-                    </div>
-                  }
-                </dl>
-              </section>
-            }
+            <section class="status-overview" aria-labelledby="policy-status-title">
+              <p class="eyebrow" id="policy-status-title">Regelstatus per categorie</p>
+              <dl>
+                @for (status of statusOverview(); track status.id) {
+                  <div>
+                    <dt [id]="status.id">{{ status.label }}</dt>
+                    <dd>{{ status.names.join(', ') }}</dd>
+                  </div>
+                }
+              </dl>
+            </section>
             <div class="shared-rules">
               <p class="eyebrow">Voor alle categorieën</p>
               <p>Tijdens verhuur en in het uur ervoor en erna kan niemand een aanvraag indienen.</p>
