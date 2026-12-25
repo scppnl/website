@@ -158,7 +158,9 @@ jobs:
           CI_BASELINE: ${{ needs.check.outputs.baseline }}
 
   deploy-api:
-    name: Deploy ${{ matrix.service }}
+    # No matrix expression here: a skipped job would show it unexpanded. GitHub
+    # appends the service itself when the job runs: "Deploy API (contact-api)".
+    name: Deploy API
     needs: [check, docker]
     # A failed batch can still contain verified images. Keep publication failed,
     # but deploy those successes; never deploy a pushed but unverified image.
@@ -176,13 +178,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.docker.outputs.published || '[]') }}
+        # Only the service: every matrix value ends up in the job name.
+        service: ${{ fromJSON(needs.docker.outputs.published || '[]').*.service }}
     environment:
       name: production
       url: ${{ steps.target.outputs.url }}
     env:
       SERVICE: ${{ matrix.service }}
-      DIGEST: ${{ matrix.digest }}
     steps:
       - name: Check out the tested commit
         uses: actions/checkout@v4
@@ -193,6 +195,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
+      - name: Look up the verified image digest
+        env:
+          PUBLISHED: ${{ needs.docker.outputs.published }}
+        run: |
+          digest=$(jq -er --arg service "$SERVICE" '.[] | select(.service == $service) | .digest' <<< "$PUBLISHED")
+          echo "DIGEST=$digest" >> "$GITHUB_ENV"
       - name: Validate production API target
         id: target
         run: node eng/cloud-run.mjs target
