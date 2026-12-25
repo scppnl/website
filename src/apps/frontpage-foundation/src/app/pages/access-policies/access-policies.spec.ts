@@ -38,6 +38,13 @@ async function settle(harness: RouterTestingHarness) {
   harness.detectChanges();
 }
 
+/** The names in all groups of the status overview together. */
+function overviewNames(overview: Element) {
+  return [...overview.querySelectorAll('dd')].flatMap((item) =>
+    item.textContent!.trim().split(', '),
+  );
+}
+
 describe('Toegangsbeleid in the management area', () => {
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
@@ -189,8 +196,13 @@ describe('Toegangsbeleid in the management area', () => {
     );
     expect(categories[1].getAttribute('aria-describedby')).toBe(review.id);
     expect(picker.options[1].getAttribute('aria-describedby')).toBe(review.id);
-    expect(categories[0].hasAttribute('aria-describedby')).toBe(false);
-    expect(picker.options[0].hasAttribute('aria-describedby')).toBe(false);
+    expect(categories[0].getAttribute('aria-describedby')).toBe('policy-status-auto');
+    expect(picker.options[0].getAttribute('aria-describedby')).toBe('policy-status-auto');
+    const automatic = () =>
+      overview.querySelector('#policy-status-auto')?.nextElementSibling?.textContent?.trim();
+    const allOnce = [...categoryNames].sort();
+    expect(automatic()).toBe('Draaidag, Kamp, Voorbereiden/opruimen programma');
+    expect(overviewNames(overview).sort()).toEqual(allOnce);
     picker.value = 'draaidag';
     picker.dispatchEvent(new Event('change'));
     harness.detectChanges();
@@ -218,6 +230,8 @@ describe('Toegangsbeleid in the management area', () => {
     expect(review.nextElementSibling?.textContent?.trim()).toBe(
       'Draaidag, Afwijkende draaidag, Ophalen/uitleen materiaal, Overig',
     );
+    expect(automatic()).toBe('Kamp, Voorbereiden/opruimen programma');
+    expect(overviewNames(overview).sort()).toEqual(allOnce);
     mode.value = 'block';
     mode.dispatchEvent(new Event('change'));
     harness.detectChanges();
@@ -232,6 +246,8 @@ describe('Toegangsbeleid in the management area', () => {
       `${blocked.id} policy-unsaved-draaidag`,
     );
     expect(picker.options[0].getAttribute('aria-describedby')).toBe(blocked.id);
+    expect(automatic()).toBe('Kamp, Voorbereiden/opruimen programma');
+    expect(overviewNames(overview).sort()).toEqual(allOnce);
     expect(categories[0].textContent?.trim()).toBe('Draaidag');
     expect(picker.options[0].textContent?.trim()).toBe('Draaidag · niet opgeslagen');
 
@@ -361,6 +377,11 @@ describe('Toegangsbeleid in the management area', () => {
     expect(campOption.getAttribute('aria-describedby')).toBe(incomplete.id);
     expect(campButton.textContent?.trim()).toBe('Kamp');
     expect(campOption.textContent?.trim()).toBe('Kamp · niet opgeslagen');
+    const automatic = () =>
+      overview.querySelector('#policy-status-auto')?.nextElementSibling?.textContent?.trim();
+    const allOnce = [...categoryNames].sort();
+    expect(automatic()).toBe('Draaidag, Voorbereiden/opruimen programma');
+    expect(overviewNames(overview).sort()).toEqual(allOnce);
 
     picker.value = 'draaidag';
     picker.dispatchEvent(new Event('change'));
@@ -377,8 +398,10 @@ describe('Toegangsbeleid in the management area', () => {
     harness.detectChanges();
     expect(summary.textContent?.trim()).toBe('Max. 96 uur · 2× per maand');
     expect(page.querySelector(`#${incomplete.id}`)).toBeNull();
-    expect(campButton.hasAttribute('aria-describedby')).toBe(false);
-    expect(campOption.hasAttribute('aria-describedby')).toBe(false);
+    expect(campButton.getAttribute('aria-describedby')).toBe('policy-status-auto');
+    expect(campOption.getAttribute('aria-describedby')).toBe('policy-status-auto');
+    expect(automatic()).toBe('Draaidag, Kamp, Voorbereiden/opruimen programma');
+    expect(overviewNames(overview).sort()).toEqual(allOnce);
     expect(page.querySelector('.shared-rules')?.textContent).toContain('Tussen 22:00 en 08:00');
   });
 
@@ -481,7 +504,7 @@ describe('Toegangsbeleid in the management area', () => {
     await limit('5');
     expect(text('#policy-unsaved-kamp')).toBe('Niet opgeslagen');
     expect(one('.category[aria-pressed="true"]').getAttribute('aria-describedby')).toBe(
-      'policy-unsaved-kamp',
+      'policy-status-auto policy-unsaved-kamp',
     );
     expect(one('.mobile-category select').getAttribute('aria-describedby')).toBe(
       'policy-summary policy-unsaved-picker',
