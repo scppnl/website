@@ -59,7 +59,7 @@ export const routes: Routes = [
       {
         path: 'toegangsaanvragen',
         title: 'Toegangsaanvragen',
-        // `listDetail`: the list and the opened request sit side by side on desktop, so opening another does not scroll to the top.
+        // `listDetail`: a list and its items on the same page, so going back to the list restores its scroll position.
         data: { robots: 'noindex', listDetail: true },
         // Older links name the request in the query: they are sent on to the address of the request.
         canActivate: [legacyRequestLink],
@@ -97,6 +97,8 @@ export const routes: Routes = [
         // page reads which reservation is open from the child route's `reservering`.
         children: [
           { path: '', children: [], data: { robots: 'noindex' } },
+          // Before `:reservering`, which would read `nieuw` as an id.
+          { path: 'nieuw', children: [], data: { robots: 'noindex' } },
           { path: ':reservering', children: [], data: { robots: 'noindex' } },
         ],
       },

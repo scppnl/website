@@ -2,7 +2,6 @@
   <div class="browse">
     <header class="intro">
       <div class="intro__text">
-        <p class="eyebrow">{{ content.eyebrow }}</p>
         <h1>{{ content.title }}</h1>
         <p class="lead">{{ content.lead }}</p>
       </div>
@@ -32,6 +31,24 @@
       </div>
     }
   </div>
+
+  @if (view() === 'add' || selected()) {
+    <div class="detail-bar">
+      <a class="back-link" [href]="listUrl" (click)="backToList($event)">
+        <app-icon name="chevron-left" [size]="22" [strokeWidth]="2.2" />
+        {{ content.title }}
+      </a>
+      @if (pager(); as position) {
+        <app-item-pager
+          [pager]="position"
+          [label]="content.pager.label"
+          [previousLabel]="content.pager.previous"
+          [nextLabel]="content.pager.next"
+          [fromList]="fromList()"
+        />
+      }
+    </div>
+  }
 
   @if (toast(); as message) {
     <div #toastElement class="toast" role="status" tabindex="-1" (keydown.escape)="closeToast()">
@@ -122,16 +139,43 @@
       </div>
     }
     @case ('ready') {
-      <div class="layout">
         <section class="list" aria-label="Reserveringen">
-          <p class="list__caption">{{ caption() }}</p>
-          @for (reservation of rows(); track reservation.id) {
-            <app-reservation-row
-              [reservation]="reservation"
-              [selected]="reservation.id === selectedId()"
-              (opened)="open(reservation)"
-            />
-          } @empty {
+          <p id="reservation-list-caption" class="list__caption" tabindex="-1">{{ caption() }}</p>
+          @if (rows().length > 0) {
+            <table
+              class="list-table list-table--reservations"
+              role="table"
+              aria-labelledby="reservation-list-caption"
+            >
+              <colgroup>
+                <col style="width: 23%" />
+                <col style="width: 24%" />
+                <col style="width: 16%" />
+                <col style="width: 17%" />
+                <col style="width: 20%" />
+              </colgroup>
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th role="columnheader" scope="col">{{ content.columns.renter }}</th>
+                  <th role="columnheader" scope="col">{{ content.columns.date }}</th>
+                  <th role="columnheader" scope="col">{{ content.columns.building }}</th>
+                  <th role="columnheader" scope="col">{{ content.columns.group }}</th>
+                  <th role="columnheader" scope="col">{{ content.columns.attention }}</th>
+                </tr>
+              </thead>
+              <tbody role="rowgroup">
+                @for (reservation of rows(); track reservation.id) {
+                  <tr
+                    app-reservation-row
+                    [reservation]="reservation"
+                    [showStatus]="tab() === 'all'"
+                    [selected]="reservation.id === selectedId()"
+                    [replaceUrl]="showDetail()"
+                  ></tr>
+                }
+              </tbody>
+            </table>
+          } @else {
             <div class="empty">
               <p class="empty__title">{{ empty().title }}</p>
               <p>{{ empty().text }}</p>
@@ -139,7 +183,7 @@
           }
         </section>
 
-        <div #detailElement class="detail">
+        <div class="detail">
           @if (view() === 'add') {
             <app-reservation-form
               mode="add"
@@ -173,24 +217,17 @@
               (retryMail)="retryMail(reservation)"
               (webKeyRequested)="updateWebKey(reservation, $event)"
               (edit)="startEdit()"
-              (back)="closeDetail()"
             />
           } @else if (missing()) {
             <aside class="detail__empty" aria-labelledby="reservation-not-found" role="alert">
               <h2 id="reservation-not-found">{{ content.notFound.title }}</h2>
               <p>{{ content.notFound.text }}</p>
-              <button type="button" class="btn btn--outline" (click)="closeDetail()">
+              <a class="btn btn--outline" [href]="listUrl" (click)="backToList($event)">
                 {{ content.back }}
-              </button>
-            </aside>
-          } @else {
-            <aside class="detail__empty" aria-labelledby="no-selection">
-              <h2 id="no-selection">{{ content.noSelection.title }}</h2>
-              <p>{{ content.noSelection.text }}</p>
+              </a>
             </aside>
           }
         </div>
-      </div>
     }
   }
 </div>

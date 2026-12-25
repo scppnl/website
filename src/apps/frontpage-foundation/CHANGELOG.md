@@ -5,6 +5,32 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.22] - 2026-12-24
+
+### Changed
+
+- An opened access request or reservation has the whole page, at every width, with the decision beside the facts, a link
+  back to the list and arrows to the previous and next item ("1 van 4 openstaand"). The page is the only thing that
+  scrolls.
+- The lists are tables with a "Let op" column, and cards on phones. The status of a row is shown in the *Alle* tab only.
+- Back returns from an opened item to the list at the position it was left, also after using the arrows. A reservation row
+  is a link, so it can be opened in a new tab.
+- The other open requests of the same person, with their overlaps, are listed beside the form instead of inside it, also
+  while a decision for them is taken back. They stay listed beside a request that is decided, without being decided with
+  it.
+- A requested reservation can be approved or rejected right away. Cancelling it is a separate link, and *Gegevens
+  wijzigen* moved to the top.
+- *Reservering toevoegen* has its own address, `/beheer/reserveringen/nieuw`.
+- Shorter introduction on the reservations page, and no "Beheer" label above the two titles.
+
+### Fixed
+
+- The status tabs of the reservations page no longer reach past the page on a narrow desktop screen: they wrap.
+- The placeholder of the search in the access request list is no longer cut off.
+- *Goedkeuren* and *Afwijzen* can no longer be switched while the decision is being saved, so the page does not show
+  another decision than the one that was sent.
+- Adding or editing a reservation that takes long no longer pulls you away from what you opened in the meantime.
+
 ## [1.2.21] - 2026-12-24
 
 ### Changed

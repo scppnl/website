@@ -21,6 +21,7 @@ import {
   accessLocks,
   AccessOutcome,
   AccessRequest,
+  AccessRequestStatus,
   StatusTab,
 } from '../../access-requests/access-request';
 import {
@@ -37,7 +38,10 @@ import {
   ValidationError,
 } from '../../access-requests/access-request-errors';
 import { formatPeriod } from '../../access-requests/access-request-format';
-import { accessRequestLink } from '../../access-requests/access-request-links';
+import {
+  ACCESS_REQUESTS_PATH,
+  accessRequestLink,
+} from '../../access-requests/access-request-links';
 import {
   countByStatus,
   displayName,
@@ -45,6 +49,7 @@ import {
   firstName,
   isOwnRequest,
   nextPending,
+  openRequestsBeside,
   overlapsOf,
   seriesMembers,
   seriesOf,
@@ -55,10 +60,12 @@ import { canManageAccessRequests, canManageBookings } from '../../auth/permissio
 import { accessRequestsPage } from '../../content/site-content';
 import { SessionExpiredError } from '../../lock-access/lock-access-request.service';
 import { Icon } from '../../shared/icon/icon';
+import { ItemPager } from '../../shared/item-pager/item-pager';
+import { pagerOf } from '../../shared/item-pager/pager';
+import { focusListRow, followBackToList, openedFromList } from '../../shared/list-navigation';
 import { DecisionError, ReversalPrefill } from './access-decision-form';
 import { AccessRequestPanel } from './access-request-panel';
 import { AccessRequestRow } from './access-request-row';
-import { openedFromList } from './list-navigation';
 
 type LoadState = 'loading' | 'ready' | 'failed' | 'forbidden';
 
@@ -108,13 +115,14 @@ function asOpen(request: AccessRequest): AccessRequest {
 
 @Component({
   selector: 'app-access-requests',
-  imports: [AccessRequestRow, AccessRequestPanel, Icon, RouterLink],
+  imports: [AccessRequestRow, AccessRequestPanel, Icon, ItemPager, RouterLink],
   styleUrl: './access-requests.scss',
   templateUrl: './access-requests.html',
 })
 export class AccessRequests {
   protected readonly content = accessRequestsPage;
   protected readonly link = accessRequestLink;
+  protected readonly listUrl = ACCESS_REQUESTS_PATH;
   protected readonly locks = accessLocks;
   protected readonly period = (request: AccessRequest) => formatPeriod(request.start, request.end);
 
@@ -128,7 +136,6 @@ export class AccessRequests {
   private readonly toastElement = viewChild<ElementRef<HTMLElement>>('toastElement');
   private readonly alertElement = viewChild<ElementRef<HTMLElement>>('alertElement');
   private readonly staleElement = viewChild<ElementRef<HTMLElement>>('staleElement');
-  private readonly detailElement = viewChild<ElementRef<HTMLElement>>('detailElement');
 
   protected readonly aanvraag = toSignal(
     this.router.events.pipe(
@@ -201,6 +208,24 @@ export class AccessRequests {
     })),
   );
 
+  /** Where the open request stands in the list: the tab, the search and the lock filter. */
+  protected readonly pager = computed(() =>
+    pagerOf({
+      ids: this.visible().map((request) => request.id),
+      openId: this.selected()?.id,
+      link: accessRequestLink,
+      position: this.content.pager.position,
+      status:
+        this.tab() === 'all'
+          ? ''
+          : this.content.statusLabels[this.tab() as AccessRequestStatus].toLowerCase(),
+    }),
+  );
+
+  protected fromList(): boolean {
+    return openedFromList(this.location);
+  }
+
   protected readonly selected = computed(() => {
     const id = this.aanvraag();
     return id ? this.all().find((request) => request.id === id) : undefined;
@@ -218,6 +243,13 @@ export class AccessRequests {
   protected readonly siblings = computed(() => {
     const request = this.selected();
     return request && !this.selectedIsOwn() ? seriesMembers(request, this.all()) : [];
+  });
+  /** Shown beside a decision that is already taken. The form and a save only ever take `siblings`. */
+  protected readonly stillOpen = computed(() => {
+    const request = this.selected();
+    return request && request.status !== 'pending' && !this.selectedIsOwn()
+      ? openRequestsBeside(request, this.all())
+      : [];
   });
   protected readonly overlaps = computed(() => {
     const request = this.selected();
@@ -296,16 +328,27 @@ export class AccessRequests {
     afterRenderEffect(() => {
       if (this.listStale()) this.staleElement()?.nativeElement.focus();
     });
-    // On a wide screen the detail column scrolls by itself and is reused for every request. Another request starts at its top,
-    // with the requester's name and period in view, while the window keeps its position next to the list.
-    let shownId: string | null | undefined;
+    // Back on the list, focus the row it was left from, also after the arrows went on to other requests. A message that takes
+    // the focus comes first.
+    let openedId: string | null = null;
     afterRenderEffect(() => {
       const id = this.aanvraag() ?? null;
-      const detail = this.detailElement()?.nativeElement;
-      if (!detail || id === shownId) return;
-      shownId = id;
-      detail.scrollTop = 0;
+      const ready = this.loadState() === 'ready';
+      if (id) openedId ??= id;
+      if (id || !ready || !openedId) return;
+      const from = openedId;
+      openedId = null;
+      untracked(() => {
+        if (!this.toast() && !this.alert() && !this.listStale()) {
+          focusListRow(this.host.nativeElement, from);
+        }
+      });
     });
+  }
+
+  /** Back to the list from a request. */
+  protected backToList(event: MouseEvent): void {
+    followBackToList(event, this.location, this.router, accessRequestLink());
   }
 
   private openId(): string | undefined {

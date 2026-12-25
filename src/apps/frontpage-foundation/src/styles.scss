@@ -475,6 +475,378 @@ select {
   }
 }
 
+/* The management pages that show a list or one of its items. */
+.detail-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  margin-bottom: 1rem;
+}
+
+/* Closer to the header on a large screen, so the decision is in view without scrolling. */
+@media (min-width: 64rem) {
+  .detail-bar {
+    margin-top: -1rem;
+  }
+}
+
+/* An opened item: its name and facts about it on top, then the content with the actions beside it. Neither column scrolls
+   by itself; when they do not fit beside each other the actions go below the content. */
+.detail-head {
+  margin-bottom: 1.5rem;
+
+  h1 {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+    /* Focused when it is opened, for screen readers and the keyboard: it is not a control. */
+    outline: none;
+  }
+}
+
+.detail-head__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.detail-head__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.25rem;
+  margin-top: 0.25rem;
+}
+
+.detail-columns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1.5rem;
+}
+
+.detail-columns__main,
+.detail-columns__side {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  min-width: 0;
+}
+
+.detail-columns__main {
+  flex: 999 1 34rem;
+}
+
+.detail-columns__side {
+  flex: 1 1 clamp(23rem, 29vw, 26rem);
+}
+
+.detail-columns .card h2 {
+  margin-bottom: 0.75rem;
+  font-size: 1.25rem;
+}
+
+/* When an item is: the date and time large, with what follows from it below. */
+.detail-when {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.875rem;
+
+  app-icon {
+    margin-top: 0.25rem;
+    color: var(--color-primary);
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.detail-when__title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+.detail-when__sub {
+  color: var(--color-muted);
+}
+
+/* Goedkeuren and Afwijzen: the two outcomes of a request, side by side. */
+.decision__choices {
+  display: grid;
+  /* Side by side, and below each other where a label would not fit beside the other. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  gap: 0.625rem;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 3.25rem;
+  padding: 0 0.375rem;
+  border: 2px solid var(--color-field-border);
+  border-radius: 0.75rem;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+
+  /* While the decision is being saved. The one that was sent stays as it was. */
+  &:disabled {
+    cursor: default;
+  }
+
+  &:disabled[aria-pressed='false'] {
+    opacity: 0.55;
+  }
+
+  &[aria-pressed='true'].choice--approved {
+    border-color: var(--color-primary);
+    background: var(--color-approved-bg);
+    color: var(--color-primary-dark);
+  }
+
+  &[aria-pressed='true'].choice--rejected {
+    border-color: var(--color-error);
+    background: var(--color-rejected-bg);
+    color: var(--color-rejected);
+  }
+}
+
+/* What gets the focus back on a list stays clear of the sticky header when it has to be scrolled to. */
+[data-id] a,
+.list__caption {
+  scroll-margin-block: calc(var(--admin-header-height, 4.5rem) + 0.5rem) 1rem;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2.75rem;
+  margin-left: -0.5rem;
+  padding-inline: 0.5rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+/* The list of a management page: a table, shown as cards below 64rem. The link with the name covers its whole row. */
+.list-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  overflow: hidden;
+
+  th {
+    padding: 0.625rem 1.25rem;
+    border-bottom: 1px solid var(--color-border);
+    color: var(--color-muted);
+    font-size: 0.875rem;
+    text-align: left;
+  }
+
+  tbody tr {
+    position: relative;
+  }
+
+  tbody tr:hover {
+    background: var(--color-tint);
+  }
+
+  td {
+    padding: 0.875rem 1.25rem;
+    vertical-align: top;
+  }
+
+  .row__who,
+  .row__when,
+  .row__why,
+  .row__group {
+    overflow-wrap: break-word;
+  }
+
+  .row__link {
+    display: block;
+    color: var(--color-text);
+    font-weight: 700;
+    text-decoration: none;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+    }
+
+    &:focus-visible {
+      outline: none;
+    }
+
+    &:focus-visible::after {
+      outline: 3px solid var(--color-primary-dark);
+      outline-offset: -3px;
+    }
+  }
+
+  .row__sub,
+  .row__meta {
+    display: block;
+    color: var(--color-muted);
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+  }
+
+  .row__period {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 600;
+
+    app-icon {
+      color: var(--color-primary);
+    }
+  }
+
+  .row__category,
+  .row__reason,
+  .row__guests,
+  .row__grouptype,
+  .row__key,
+  .row__attention > * {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+  }
+
+  .row__attention > * {
+    font-size: 0.9375rem;
+  }
+
+  .row__attention > * + * {
+    margin-top: 0.375rem;
+  }
+
+  app-access-status-badge,
+  app-reservation-status-badge {
+    display: inline-flex;
+    margin-top: 0.375rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  .list-table tbody tr + tr td {
+    border-top: 1px solid var(--color-border);
+  }
+
+  .list-table .row__period app-icon {
+    display: none;
+  }
+}
+
+@media (max-width: 63.9375rem) {
+  .list-table,
+  .list-table tbody {
+    display: block;
+    border: 0;
+    background: none;
+    overflow: visible;
+  }
+
+  /* The column names stay for screen readers. */
+  .list-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .list-table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .list-table tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.75rem 1.5rem;
+    padding: 1.125rem 1.25rem;
+    border: 2px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+  }
+
+  .list-table tbody tr:hover {
+    border-color: var(--color-field-border);
+  }
+
+  .list-table tbody tr:has([aria-current='true']) {
+    border-color: var(--color-primary);
+    background: var(--color-tint);
+  }
+
+  .list-table tbody td {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .list-table .row__who {
+    flex: 2 1 11.875rem;
+  }
+
+  .list-table .row__when {
+    flex: 2 1 13.75rem;
+  }
+
+  .list-table .row__locks {
+    flex: 2 1 12.5rem;
+    flex-direction: row;
+  }
+
+  .list-table .row__why {
+    flex: 1 1 100%;
+  }
+
+  .list-table tbody .row__attention {
+    flex: 1 1 100%;
+    flex-flow: row wrap;
+    gap: 0.375rem 0.75rem;
+  }
+
+  .list-table tbody .row__attention > * + * {
+    margin-top: 0;
+  }
+
+  /* A card without anything to note has no empty line. */
+  .list-table tbody .row__attention:empty {
+    display: none;
+  }
+
+  .list-table .row__meta {
+    padding-left: 1.625rem;
+  }
+
+  .list-table .row__link {
+    font-size: 1.0625rem;
+  }
+}
+
 html.menu-open {
   overflow: hidden;
 }

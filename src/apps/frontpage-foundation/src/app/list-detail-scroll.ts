@@ -9,37 +9,34 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Route, Router, Scroll } from '@angular/router';
 
-/** From this width the list and the detail of a list-detail page sit side by side. */
-const SIDE_BY_SIDE = '(min-width: 64rem)';
-
-interface Transition {
-  readonly previous: Route | null;
-  readonly current: Route | null;
+/** Where a navigation ended: the list-detail page it is on, and whether its list (no item) is showing. */
+interface Place {
+  readonly page: Route | null;
+  readonly atList: boolean;
 }
 
-/** The route that is marked `listDetail` in its data, if the router is on one. */
-function listDetailRoute(router: Router): Route | null {
+interface Transition extends Place {
+  readonly previous: Route | null;
+}
+
+/** The route that is marked `listDetail` in its data, if the router is on one. Its child with an empty path is the list. */
+function placeOf(router: Router): Place {
   for (let snapshot = router.routerState.snapshot.root; ;) {
     const route = snapshot.routeConfig;
     if (route?.data?.['listDetail']) {
-      return route;
+      return { page: route, atList: snapshot.firstChild?.routeConfig?.path === '' };
     }
     if (!snapshot.firstChild) {
-      return null;
+      return { page: null, atList: false };
     }
     snapshot = snapshot.firstChild;
   }
 }
 
-function samePage({ previous, current }: Transition): boolean {
-  return !!previous && previous === current;
-}
-
 /**
- * Scrolls to the top after a navigation, as `scrollPositionRestoration: 'top'` does, except between two items of the same
- * list-detail page on a wide screen. There the list and the detail are both in view, so opening another item must not move
- * the page. The router cannot do this for a `routerLink`, which has no per-navigation `scroll` option, so it is decided here.
- * Needs `scrollPositionRestoration: 'disabled'` in the router's scrolling options.
+ * Scrolls to the top after a navigation, as `scrollPositionRestoration: 'top'` does, except when going back (or forward) in
+ * history to the list of the same list-detail page: the list then returns to the position it was left at, which the router
+ * supplies in its `Scroll` event. Needs `scrollPositionRestoration: 'disabled'` in the router's scrolling options.
  */
 export function provideListDetailScroll(): EnvironmentProviders {
   return provideAppInitializer(() => {
@@ -55,13 +52,13 @@ export function provideListDetailScroll(): EnvironmentProviders {
     // A Scroll event follows its NavigationEnd after a timeout, so another navigation may have ended in between: remember what
     // each navigation went from and to instead of reading the latest.
     const transitions = new Map<number, Transition>();
-    let page: Route | null = null;
+    let current: Place = { page: null, atList: false };
 
     router.events.pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe((event) => {
       if (event instanceof NavigationEnd) {
-        const current = listDetailRoute(router);
-        transitions.set(event.id, { previous: page, current });
-        page = current;
+        const next = placeOf(router);
+        transitions.set(event.id, { previous: current.page, ...next });
+        current = next;
         return;
       }
       if (!(event instanceof Scroll) || event.scrollBehavior === 'manual') {
@@ -70,8 +67,8 @@ export function provideListDetailScroll(): EnvironmentProviders {
       // An ignored navigation to the URL that is already open ends no navigation: it stays on the same page.
       const id = event.routerEvent instanceof NavigationEnd ? event.routerEvent.id : null;
       const transition = (id === null ? null : transitions.get(id)) ?? {
-        previous: page,
-        current: page,
+        previous: current.page,
+        ...current,
       };
       if (id !== null) {
         // Navigations that ended before this one never get a Scroll event of their own to clean up after.
@@ -83,15 +80,16 @@ export function provideListDetailScroll(): EnvironmentProviders {
       if (event.anchor && !event.position) {
         return;
       }
-      if (
-        samePage(transition) &&
-        typeof matchMedia === 'function' &&
-        matchMedia(SIDE_BY_SIDE).matches
-      ) {
-        return;
-      }
+      // Only the history has a position: a navigation through a link starts at the top.
+      const restore =
+        event.position &&
+        transition.atList &&
+        transition.page !== null &&
+        transition.previous === transition.page;
       // Instant like the router's own scrolling: the global smooth scrolling must not animate the jump.
-      viewportScroller.scrollToPosition([0, 0], { behavior: 'instant' });
+      viewportScroller.scrollToPosition(restore ? event.position! : [0, 0], {
+        behavior: 'instant',
+      });
     });
   });
 }

@@ -140,6 +140,14 @@ describe('returnQuery', () => {
     expect(returnQuery('/beheer/reserveringen?x=1')).toEqual({ return: '/beheer/reserveringen' });
   });
 
+  it('leads back to the list from the address for adding a reservation, which the auth API does not know', () => {
+    expect(returnQuery('/beheer/reserveringen/nieuw')).toEqual({ return: '/beheer/reserveringen' });
+    expect(returnQuery('/beheer/reserveringen/nieuw?x=1#top')).toEqual({
+      return: '/beheer/reserveringen',
+    });
+    expect(isReturnPath('/beheer/reserveringen/nieuw')).toBe(false);
+  });
+
   it('turns an older link to the list with a request in the query into that request', () => {
     expect(returnQuery('/beheer/toegangsaanvragen?aanvraag=AbCdEfGhIjKlMnOpQr09')).toEqual({
       return: '/beheer/toegangsaanvragen/AbCdEfGhIjKlMnOpQr09',

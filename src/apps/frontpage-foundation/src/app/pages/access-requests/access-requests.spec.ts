@@ -81,6 +81,8 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       ],
     });
     harness = await RouterTestingHarness.create(url);
+    // The harness does not do the initial navigation that makes the router follow the history.
+    TestBed.inject(Router).setUpLocationChangeListener();
     await settle(harness);
     page = harness.routeNativeElement as HTMLElement;
   }
@@ -89,7 +91,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
   const $ = <T extends HTMLElement>(selector: string) => page.querySelector<T>(selector);
   const $$ = (selector: string) => Array.from(page.querySelectorAll<HTMLElement>(selector));
-  const rows = () => Array.from(page.querySelectorAll<HTMLElement>('app-access-request-row'));
+  const rows = () => Array.from(page.querySelectorAll<HTMLElement>('[app-access-request-row]'));
   const caption = () => text($('.list__caption'));
   const url = () => TestBed.inject(Router).url;
 
@@ -118,6 +120,13 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
 
   const submit = () => click($<HTMLButtonElement>('button[type="submit"]')!);
 
+  /** The back link goes back in history, which jsdom and the router follow a moment later. */
+  async function back() {
+    await click($<HTMLAnchorElement>('.back-link')!);
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/beheer/toegangsaanvragen'));
+    await settle(harness);
+  }
+
   it('is prerenderable: the heading is there before any data, and the page is not indexed', async () => {
     await render();
     expect(text($('h1'))).toBe('Toegangsaanvragen');
@@ -137,29 +146,10 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     expect(button('Openstaand').getAttribute('aria-pressed')).toBe('true');
   });
 
-  /** jsdom has no layout, so it keeps no scroll offset: give the element one that it keeps. */
-  function scrollable(element: HTMLElement, top: number): HTMLElement {
-    Object.defineProperty(element, 'scrollTop', { value: top, writable: true, configurable: true });
-    return element;
-  }
-
-  it('shows another request from the top of the detail column', async () => {
-    await render();
-    await open('d1');
-    const detail = scrollable($('.detail')!, 624);
-
-    await open('d1');
-    expect(detail.scrollTop).toBe(624);
-
-    await open('d2');
-    expect($('.detail')).toBe(detail);
-    expect(detail.scrollTop).toBe(0);
-  });
-
   it('shows who has more open requests, and an address without a name', async () => {
     await render();
     const list = text($('.list'));
-    expect(list).toContain('3 aanvragen van Mila');
+    expect(list).toContain('3 aanvragen');
     expect(list).toContain('Alle sloten');
     expect(list).toContain('materiaalmeester@scpp.nl');
     expect(list).toContain('Naam niet gevonden');
@@ -234,6 +224,28 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     expect(names.join(' ')).not.toContain('Daan Smit');
   });
 
+  it('focuses the row it opened when the list is back, without moving the page', async () => {
+    await render();
+    await click(rows()[1].querySelector('a')!);
+    const link = rows()[1].querySelector('a')!;
+    const focus = vi.spyOn(link, 'focus');
+
+    await back();
+
+    expect(document.activeElement).toBe(link);
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+  });
+
+  it('focuses the list caption when the request that was open left the tab', async () => {
+    await render('/beheer/toegangsaanvragen/d1');
+    await click(button('Goedkeuren'));
+    await submit();
+
+    await back();
+
+    expect(document.activeElement).toBe($('.list__caption'));
+  });
+
   it('says everything is done when no request is open', async () => {
     await render();
     await open('d1');
@@ -248,18 +260,18 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
 
   it('opens a request through its link and shows it in the address', async () => {
     await render();
-    expect($('.detail__empty')).toBeTruthy();
+    expect($('app-access-request-panel')).toBeNull();
 
     await click(rows()[0].querySelector('a')!);
 
     expect(url()).toContain('/beheer/toegangsaanvragen/d1');
-    expect(text($('app-access-request-panel h2'))).toBe('Daan Smit');
+    expect(text($('#panel-title'))).toBe('Daan Smit');
     expect(rows()[0].querySelector('a')!.getAttribute('aria-current')).toBe('true');
   });
 
   it('opens the request named in the address and ignores an unknown one', async () => {
     await render('/beheer/toegangsaanvragen/m2');
-    expect(text($('app-access-request-panel h2'))).toBe('Mila Koster');
+    expect(text($('#panel-title'))).toBe('Mila Koster');
 
     await open('onbekend');
     expect($('app-access-request-panel')).toBeNull();
@@ -277,7 +289,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
 
       await click(message.querySelector<HTMLElement>('a')!);
       expect(url()).toBe('/beheer/toegangsaanvragen');
-      expect(text($('.detail__empty'))).toContain('Geen aanvraag geselecteerd');
+      expect($('.detail__empty')).toBeNull();
       expect($('.page')!.classList).not.toContain('page--detail');
     });
 
@@ -286,7 +298,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
 
       await click(rows()[0].querySelector('a')!);
       expect(url()).toBe('/beheer/toegangsaanvragen/d1');
-      await click($<HTMLAnchorElement>('.panel__back')!);
+      await click($<HTMLAnchorElement>('.back-link')!);
 
       expect(url()).toBe('/beheer/toegangsaanvragen');
       expect($('#request-not-found')).toBeNull();
@@ -295,13 +307,13 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     it('lets the request in the path win over a stale ?aanvraag=', async () => {
       await render('/beheer/toegangsaanvragen/d1?aanvraag=m1');
 
-      expect(text($('app-access-request-panel h2'))).toBe('Daan Smit');
+      expect(text($('#panel-title'))).toBe('Daan Smit');
       expect(url()).toContain('/beheer/toegangsaanvragen/d1');
     });
 
     it('does not say a request is missing while the list is loading', async () => {
       await render();
-      expect($('.detail__empty')!.textContent).not.toContain('niet gevonden');
+      expect($('#request-not-found')).toBeNull();
     });
 
     it('opens on the status the request has, so its row is in the list', async () => {
@@ -309,7 +321,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
 
       expect(button('Goedgekeurd').getAttribute('aria-pressed')).toBe('true');
       expect(rows().some((row) => text(row).includes('Lotte Jansen'))).toBe(true);
-      expect(text($('app-access-request-panel h2'))).toBe('Lotte Jansen');
+      expect(text($('#panel-title'))).toBe('Lotte Jansen');
       expect(
         rows().find((row) => row.querySelector('a')!.getAttribute('aria-current') === 'true'),
       ).toBeTruthy();
@@ -341,7 +353,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       await render('/beheer/toegangsaanvragen/m2');
 
       expect(url()).toBe('/beheer/toegangsaanvragen/m2');
-      expect(text($('app-access-request-panel h2'))).toBe('Mila Koster');
+      expect(text($('#panel-title'))).toBe('Mila Koster');
     });
 
     it('is not indexed', async () => {
@@ -398,7 +410,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     await render('/beheer/toegangsaanvragen/m2');
     const panel = text($('app-access-request-panel'));
 
-    expect(panel).toContain('Aanvraag beoordelen');
+    expect(text($('.decision__outcome legend'))).toBe('Besluit');
     expect(panel).toContain('Sloten · alle vier');
     expect(panel).toContain('Winterkamp welpen.');
     expect(panel).toContain('Ook toegang in deze periode');
@@ -493,13 +505,13 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
 
     expect(text($('app-access-request-panel .reserved-unavailable'))).toContain('niet');
     expect($('app-access-request-panel .reserved')).toBeNull();
-    expect($('app-access-request-row .row__reserved')).toBeNull();
+    expect($('[app-access-request-row] .row__reserved')).toBeNull();
   });
 
   it('shows no warning on a request without rented periods, and keeps the decision form', async () => {
     await render('/beheer/toegangsaanvragen/m2');
 
-    expect($('app-access-request-row .row__reserved')).toBeNull();
+    expect($('[app-access-request-row] .row__reserved')).toBeNull();
     expect($('app-access-request-panel .reserved')).toBeNull();
     expect($('app-access-decision-form')).toBeTruthy();
   });
@@ -579,7 +591,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
 
   it('offers the e-mail, ticked, and says what happens', async () => {
     await render('/beheer/toegangsaanvragen/d1');
-    const box = $<HTMLInputElement>('.check--plain input')!;
+    const box = $<HTMLInputElement>('.mail input')!;
 
     expect(box.disabled).toBe(false);
     expect(box.checked).toBe(true);
@@ -600,7 +612,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
 
   it('sends no e-mail when the box is turned off, and says the manager has to tell them', async () => {
     await render('/beheer/toegangsaanvragen/d1');
-    const box = $<HTMLInputElement>('.check--plain input')!;
+    const box = $<HTMLInputElement>('.mail input')!;
 
     box.click();
     await settle(harness);
@@ -623,7 +635,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
   it('shows that the unchanged decision was already mailed when the box is turned off', async () => {
     await render('/beheer/toegangsaanvragen/a1');
     await click(button('Besluit herzien'));
-    await click($<HTMLInputElement>('.check--plain input')!);
+    await click($<HTMLInputElement>('.mail input')!);
     await submit();
 
     expect(service.notifies).toEqual([false]);
@@ -675,7 +687,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     await click(button('Ongedaan maken'));
 
     // The rejection was mailed, so taking it back is mailed too, until the manager turns it off.
-    const box = $<HTMLInputElement>('.check--plain input')!;
+    const box = $<HTMLInputElement>('.mail input')!;
     expect(box.checked).toBe(true);
     box.click();
     await settle(harness);
@@ -689,11 +701,11 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
   it('asks nothing about a name it does not have', async () => {
     await render('/beheer/toegangsaanvragen/d3');
 
-    expect(text($('app-access-request-panel h2'))).toBe('materiaalmeester@scpp.nl');
+    expect(text($('#panel-title'))).toBe('materiaalmeester@scpp.nl');
     expect(text($('app-access-request-panel'))).toContain(
       'Bij dit e-mailadres is geen naam gevonden.',
     );
-    expect(text($('.check--plain'))).toBe(
+    expect(text($('.mail .check--plain'))).toBe(
       'Stuur de aanvrager een e-mail met het besluit en de toelichting',
     );
   });
@@ -771,14 +783,14 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     await click(button('Volgende openstaande'));
 
     expect(url()).toContain('/beheer/toegangsaanvragen/d1');
-    expect(text($('app-access-request-panel h2'))).toBe('Daan Smit');
+    expect(text($('#panel-title'))).toBe('Daan Smit');
   });
 
   it('leaves the details with the back link, for the one-screen layout', async () => {
     await render('/beheer/toegangsaanvragen/d1');
     expect($('.page')!.classList).toContain('page--detail');
 
-    await click($<HTMLAnchorElement>('.panel__back')!);
+    await click($<HTMLAnchorElement>('.back-link')!);
     expect(url()).toBe('/beheer/toegangsaanvragen');
     expect($('.page')!.classList).not.toContain('page--detail');
   });
@@ -787,10 +799,89 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     await render('/beheer/toegangsaanvragen/m1');
     expect(text($('app-access-request-panel .overlaps'))).toBe('');
 
-    const series = text($('.series'));
+    const series = text($('.siblings'));
     expect(series).toContain('Alle sloten');
     expect(series).toContain('Ook toegang: Wouter Bos');
     expect(series).toContain('Voordeur kleine gebouw, Magazijn buitendeur');
+  });
+
+  describe('the other requests of a series', () => {
+    const card = () => $('app-access-request-panel .siblings')!;
+    const box = () => $<HTMLInputElement>('.series input[type="checkbox"]')!;
+    const overlaps = () => $$('.siblings__overlap').map(text);
+
+    it('are listed beside the form, with the overlap of each, before the series is approved', async () => {
+      await render('/beheer/toegangsaanvragen/m1');
+
+      expect(text(card().querySelector('h2'))).toBe('Nog 2 openstaande aanvragen van Mila');
+      expect(card().querySelectorAll('li')).toHaveLength(2);
+      expect(overlaps()).toHaveLength(1);
+      expect(overlaps()[0]).toContain('Ook toegang: Wouter Bos');
+      expect(text($('.series'))).toBe('Ook de 2 andere openstaande aanvragen van Mila toepassen');
+      // The form holds the box only: the requests are not listed a second time.
+      expect($('app-access-decision-form ul')).toBeNull();
+    });
+
+    it('show their overlap again when a rejection of the series is taken back', async () => {
+      await render('/beheer/toegangsaanvragen/m1');
+      await click(button('Afwijzen'));
+      await click(box());
+      await type('#decision-comment', 'Dicht.');
+      await submit();
+      expect($('.siblings')).toBeNull();
+
+      await click(button('Ongedaan maken'));
+
+      expect(box().checked).toBe(true);
+      expect(text(card().querySelector('h2'))).toBe('Nog 2 andere aanvragen van Mila');
+      expect(card().querySelectorAll('li')).toHaveLength(2);
+      expect(overlaps()).toHaveLength(1);
+      expect(overlaps()[0]).toContain('Ook toegang: Wouter Bos');
+      expect(text($('.series'))).toBe('Ook de 2 andere aanvragen van Mila goedkeuren');
+    });
+
+    const statusOf = (id: string) => service.stored.find((request) => request.id === id)!.status;
+
+    it('stay listed, with their overlaps, beside a request that was just decided on its own', async () => {
+      await render('/beheer/toegangsaanvragen/m1');
+      await click(button('Goedkeuren'));
+      await submit();
+
+      expect($('form')).toBeNull();
+      expect($('.series')).toBeNull();
+      expect(text(card().querySelector('h2'))).toBe('Nog 2 openstaande aanvragen van Mila');
+      expect(card().querySelectorAll('li')).toHaveLength(2);
+      expect(overlaps()).toHaveLength(1);
+      expect(overlaps()[0]).toContain('Ook toegang: Wouter Bos');
+      expect([statusOf('m2'), statusOf('m3')]).toEqual(['pending', 'pending']);
+    });
+
+    it('are not offered again when that decision is reconsidered, and are left as they are', async () => {
+      await render('/beheer/toegangsaanvragen/m1');
+      await click(button('Goedkeuren'));
+      await submit();
+
+      await click(button('Besluit herzien'));
+      expect($('.siblings')).toBeNull();
+      expect($('.series')).toBeNull();
+      await click(button('Annuleren'));
+      expect(card().querySelectorAll('li')).toHaveLength(2);
+
+      await click(button('Besluit herzien'));
+      await click(button('Afwijzen'));
+      await type('#decision-comment', 'Toch niet.');
+      await submit();
+
+      expect(statusOf('m1')).toBe('rejected');
+      expect([statusOf('m2'), statusOf('m3')]).toEqual(['pending', 'pending']);
+      expect(card().querySelectorAll('li')).toHaveLength(2);
+    });
+
+    it('are not listed beside a decided request of someone with nothing else open', async () => {
+      await render('/beheer/toegangsaanvragen/a1');
+      expect($('.siblings')).toBeNull();
+      expect($('.series')).toBeNull();
+    });
   });
 
   it('no longer says it shows example data', async () => {
@@ -806,7 +897,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
 
     await click(rows()[0].querySelector('a')!);
     expect(url()).toContain('/beheer/toegangsaanvragen/d1');
-    await click($<HTMLAnchorElement>('.panel__back')!);
+    await click($<HTMLAnchorElement>('.back-link')!);
 
     expect(back).toHaveBeenCalledTimes(1);
   });
@@ -819,11 +910,113 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
     // Switching rows replaces this directly opened entry; it must not claim to come from the list.
     await click(rows()[1].querySelector('a')!);
     expect(url()).toContain('/beheer/toegangsaanvragen/d2');
-    await click($<HTMLAnchorElement>('.panel__back')!);
+    await click($<HTMLAnchorElement>('.back-link')!);
 
     expect(back).not.toHaveBeenCalled();
     expect(url()).toBe('/beheer/toegangsaanvragen');
   });
+  describe('the list as a table', () => {
+    it('names its columns and rows for screen readers, also where the rows are shown as cards', async () => {
+      await render();
+
+      expect($('table')!.getAttribute('role')).toBe('table');
+      expect($$('th[role="columnheader"]').map(text)).toEqual([
+        'Aanvrager',
+        'Periode',
+        'Sloten',
+        'Categorie en reden',
+        'Let op',
+      ]);
+      expect(rows().every((row) => row.getAttribute('role') === 'row')).toBe(true);
+      expect(rows()[0].querySelectorAll('td[role="cell"]')).toHaveLength(5);
+      // One link per row, so one tab stop.
+      expect(rows()[0].querySelectorAll('a, button')).toHaveLength(1);
+    });
+
+    it('shows the status only in the tab that holds all of them', async () => {
+      await render();
+      expect($$('app-access-status-badge')).toHaveLength(0);
+
+      await click(button('Alle'));
+      expect(rows()).toHaveLength(10);
+      expect($$('app-access-status-badge')).toHaveLength(10);
+    });
+  });
+
+  describe('the arrows to the previous and next request', () => {
+    const position = () => text($('.pager__position'));
+    const previous = () => $('.pager__previous')!;
+    const next = () => $('.pager__next')!;
+    const href = (element: HTMLElement) => element.getAttribute('href');
+
+    it('count the open tab in the order of the list, with a disabled arrow at each end', async () => {
+      await render('/beheer/toegangsaanvragen/d1');
+      expect(position()).toBe('1 van 6 openstaand');
+      expect(previous().getAttribute('aria-disabled')).toBe('true');
+      expect(href(previous())).toBeNull();
+      expect(href(next())).toBe('/beheer/toegangsaanvragen/d2');
+      expect(next().getAttribute('aria-label')).toBe('Volgende aanvraag');
+
+      await click(next());
+      expect(position()).toBe('2 van 6 openstaand');
+      expect(href(previous())).toBe('/beheer/toegangsaanvragen/d1');
+      expect(document.activeElement).toBe($('#panel-title'));
+
+      await open('m3');
+      expect(position()).toBe('6 van 6 openstaand');
+      expect(next().getAttribute('aria-disabled')).toBe('true');
+      expect(href(previous())).toBe('/beheer/toegangsaanvragen/m2');
+    });
+
+    it('follow the search and the lock filter', async () => {
+      await render();
+      await type('input[type="search"]', 'winterkamp');
+      await click(rows()[0].querySelector('a')!);
+      expect(position()).toBe('1 van 3 openstaand');
+      expect(href(next())).toBe('/beheer/toegangsaanvragen/m2');
+
+      await back();
+      await type('input[type="search"]', '');
+      const select = $<HTMLSelectElement>('.search__lock select')!;
+      select.value = 'Voordeur grote gebouw';
+      select.dispatchEvent(new Event('change'));
+      await settle(harness);
+      await click(rows()[0].querySelector('a')!);
+      expect(position()).toBe('1 van 4 openstaand');
+      expect(href(next())).toBe('/beheer/toegangsaanvragen/m1');
+    });
+
+    it('say nothing of a status in the tab with all of them', async () => {
+      await render();
+      await click(button('Alle'));
+      await click(rows()[0].querySelector('a')!);
+
+      expect(position()).toBe('1 van 10');
+    });
+
+    it('are gone once a decision moves the request out of the tab', async () => {
+      await render('/beheer/toegangsaanvragen/d1');
+      await click(button('Goedkeuren'));
+      await submit();
+
+      expect($('app-item-pager')).toBeNull();
+    });
+
+    it('replace the address, so Back still returns to the list', async () => {
+      await render();
+      await click(rows()[0].querySelector('a')!);
+      const replace = vi.spyOn(TestBed.inject(Location), 'replaceState');
+
+      await click(next());
+      await click(next());
+      expect(url()).toContain('/beheer/toegangsaanvragen/d3');
+      expect(replace).toHaveBeenCalledTimes(2);
+
+      await back();
+      expect(url()).toBe('/beheer/toegangsaanvragen');
+    });
+  });
+
   describe('your own requests', () => {
     /** Earlier than every example, so it is the first open request. */
     const ownRequest = (patch: Partial<AccessRequest> = {}): AccessRequest => ({
@@ -874,6 +1067,23 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       expect(panel).toContain('Goedgekeurd door Karin Willems');
       expect(panel).not.toContain('Besluit herzien');
       expect($('form')).toBeNull();
+    });
+
+    it('lists nothing beside a decided request of your own, also with another one still open', async () => {
+      const decided = ownRequest({
+        id: 'own2',
+        status: 'approved',
+        decidedBy: 'Karin Willems',
+        decidedAt: '1999-12-31T12:00:00.000Z',
+        comment: '',
+        notified: false,
+      });
+      await render('/beheer/toegangsaanvragen/own2', {
+        configure: withOwn(ownRequest(), decided),
+      });
+
+      expect($('.record')).not.toBeNull();
+      expect($('.siblings')).toBeNull();
     });
 
     it('skips it when continuing with the next open request', async () => {
@@ -1804,12 +2014,12 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
 
     it('asks for the e-mail only when the decision it takes back was mailed', async () => {
       await render('/beheer/toegangsaanvragen/d1');
-      $<HTMLInputElement>('.check--plain input')!.click();
+      $<HTMLInputElement>('.mail input')!.click();
       await settle(harness);
       await approveD1();
       await click(button('Ongedaan maken'));
 
-      expect($<HTMLInputElement>('.check--plain input')!.checked).toBe(false);
+      expect($<HTMLInputElement>('.mail input')!.checked).toBe(false);
       expect(text($('#decision-mail-note'))).toBe(
         'Er wordt geen e-mail verstuurd. Laat Daan het besluit zelf weten.',
       );
@@ -1943,7 +2153,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       await rejectSeries();
       await click(button('Ongedaan maken'));
       $<HTMLInputElement>('.series input[type="checkbox"]')!.click();
-      $<HTMLInputElement>('.check--plain input')!.click();
+      $<HTMLInputElement>('.mail input')!.click();
       await settle(harness);
       await type('#decision-comment', 'Toch akkoord.');
       service.fail('decide:m2', new UnavailableError(null));
@@ -1952,7 +2162,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       // The failed save reads the list again, which must not put the cleared boxes and the explanation back.
       expect(text($('.decision__alert'))).toContain('Het opslaan kon niet worden bevestigd.');
       expect($<HTMLInputElement>('.series input[type="checkbox"]')!.checked).toBe(false);
-      expect($<HTMLInputElement>('.check--plain input')!.checked).toBe(false);
+      expect($<HTMLInputElement>('.mail input')!.checked).toBe(false);
       expect($<HTMLTextAreaElement>('#decision-comment')!.value).toBe('Toch akkoord.');
 
       const before = service.calls.length;
@@ -2253,7 +2463,7 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       await approveD1();
       expect($('.toast')).toBeTruthy();
 
-      await click($<HTMLAnchorElement>('.panel__back')!);
+      await click($<HTMLAnchorElement>('.back-link')!);
       expect(url()).toBe('/beheer/toegangsaanvragen');
       expect($('.toast')).toBeNull();
     });
@@ -2297,6 +2507,47 @@ describe('foundation /beheer/toegangsaanvragen page', () => {
       expect($('form')).toBeNull();
       expect(text($('app-access-request-panel'))).toContain('Goedgekeurd door Jan Jansen');
       expect(service.calls).toEqual(['list', 'decide:d1']);
+    });
+  });
+
+  describe('while a decision is under way', () => {
+    it('does not let the outcome that was sent be switched', async () => {
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      await render('/beheer/toegangsaanvragen/d1');
+      const decide = service.decide.bind(service);
+      vi.spyOn(service, 'decide').mockImplementation(async (...args) => {
+        await gate;
+        return decide(...args);
+      });
+      await click($('.choice--approved')!);
+      await submit();
+
+      const choices = $$('.choice') as HTMLButtonElement[];
+      expect(choices.map((choice) => choice.disabled)).toEqual([true, true]);
+      await click($('.choice--rejected')!);
+      expect($('.choice--approved')!.getAttribute('aria-pressed')).toBe('true');
+
+      release();
+      await settle(harness);
+    });
+  });
+
+  describe('back on the list after using the arrows', () => {
+    it('focuses the row the list was left from, and brings it into view', async () => {
+      await render();
+      await click(rows()[0].querySelector('a')!);
+      await click($('.pager__next')!);
+      const link = rows()[0].querySelector('a')!;
+      const scroll = vi.fn();
+      link.scrollIntoView = scroll;
+
+      await back();
+
+      expect(document.activeElement).toBe(link);
+      await vi.waitFor(() =>
+        expect(scroll).toHaveBeenCalledWith({ block: 'nearest', behavior: 'instant' }),
+      );
     });
   });
 });

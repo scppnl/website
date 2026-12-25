@@ -2,58 +2,13 @@
   display: block;
 }
 
-.panel {
-  padding: 1.5rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  background: var(--color-surface);
-}
-
-.panel__back {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  min-height: 2.75rem;
-  margin: -0.5rem 0 0.5rem -0.5rem;
-  padding-inline: 0.5rem;
-  border: 0;
-  background: none;
-  color: var(--color-primary);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-
-  @media (min-width: 64rem) {
-    display: none;
-  }
-}
-
-.panel__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 0.875rem;
-
-  .eyebrow {
-    margin: 0;
-  }
-}
-
-h2 {
-  margin: 0;
-  font-size: 1.75rem;
-  outline: none;
+.panel__edit {
+  margin-left: auto;
 }
 
 h3 {
-  margin: 1.5rem 0 0.5rem;
-  font-size: 1.125rem;
-}
-
-.panel__when {
-  margin: 0.25rem 0 0;
-  font-weight: 600;
+  margin: 1.25rem 0 0.25rem;
+  font-size: 1.0625rem;
 }
 
 .panel__note,
@@ -64,16 +19,19 @@ h3 {
 }
 
 .panel__remarks {
-  margin: 0;
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
 
 .facts {
   display: grid;
-  gap: 0.5rem 1.5rem;
+  gap: 0.75rem 1.5rem;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
   margin: 0;
+
+  .detail-when + & {
+    margin-top: 1.25rem;
+  }
 
   div {
     min-width: 0;
@@ -91,8 +49,16 @@ h3 {
   }
 }
 
-.panel__edit {
-  margin-top: 1rem;
+.action {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+
+  h2,
+  .panel__note,
+  .hint {
+    margin: 0;
+  }
 }
 
 .actions,
@@ -100,6 +66,49 @@ h3 {
   display: flex;
   flex-wrap: wrap;
   gap: 0.625rem;
+
+  .textlink {
+    flex-basis: 100%;
+  }
+}
+
+/* Belongs to the link above it: the link's touch height and the card's gap would set it apart. The note runs into that
+   height, so the link is positioned to stay on top and keep all of it clickable. */
+.action .undo-note {
+  margin-top: -1.25rem;
+}
+
+.action .textlink {
+  position: relative;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 1.25rem;
+}
+
+.textlink {
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: underline;
+  color: var(--color-primary);
+  cursor: pointer;
+
+  &--danger {
+    color: var(--color-error);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
 }
 
 .btn--danger,
@@ -120,7 +129,6 @@ h3 {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem 1rem;
-  margin-top: 0.75rem;
   padding: 0.75rem 1rem;
   border-radius: var(--radius-sm);
   background: var(--color-pending-bg);
@@ -137,7 +145,7 @@ h3 {
   margin: 0;
 }
 
-.status__mail {
+.action .status__mail {
   margin: -0.5rem 0 0 2rem;
 }
 
@@ -163,6 +171,13 @@ h3 {
   &[aria-disabled='true'] {
     opacity: 0.6;
     cursor: wait;
+  }
+
+  &--rejected,
+  &--rejected:hover {
+    border-color: var(--color-error);
+    background: var(--color-error);
+    color: #fff;
   }
 }
 
@@ -221,7 +236,6 @@ h3 {
 }
 
 .conflicts {
-  margin: 1.25rem 0 0;
   padding: 0.75rem 1rem;
   border-radius: 0.5rem;
   background: var(--color-pending-bg);

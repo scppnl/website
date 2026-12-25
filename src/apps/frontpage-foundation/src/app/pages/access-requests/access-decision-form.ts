@@ -1,4 +1,3 @@
-import { categoryLabel } from '../../lock-access/access-request-category';
 import {
   afterNextRender,
   Component,
@@ -26,13 +25,7 @@ import {
   AccessRequest,
   MAX_COMMENT_LENGTH,
 } from '../../access-requests/access-request';
-import { formatPeriod } from '../../access-requests/access-request-format';
-import {
-  displayName,
-  firstName,
-  hasAllLocks,
-  SeriesMember,
-} from '../../access-requests/access-request-queries';
+import { firstName, SeriesMember } from '../../access-requests/access-request-queries';
 import { AUTH_API_BASE_URL } from '../../auth/auth-api-config';
 import { returnQuery } from '../../auth/return-paths';
 import { signInUrl } from '../../auth/sign-in-url';
@@ -122,6 +115,7 @@ function decisionRules(group: AbstractControl): ValidationErrors | null {
             type="button"
             class="choice choice--approved"
             [attr.aria-pressed]="outcome() === 'approved'"
+            [disabled]="saving()"
             (click)="choose('approved')"
           >
             <app-icon name="check" [size]="20" [strokeWidth]="2.6" />
@@ -131,6 +125,7 @@ function decisionRules(group: AbstractControl): ValidationErrors | null {
             type="button"
             class="choice choice--rejected"
             [attr.aria-pressed]="outcome() === 'rejected'"
+            [disabled]="saving()"
             (click)="choose('rejected')"
           >
             <app-icon name="close" [size]="20" [strokeWidth]="2.6" />
@@ -150,7 +145,7 @@ function decisionRules(group: AbstractControl): ValidationErrors | null {
         <textarea
           #comment
           id="decision-comment"
-          rows="4"
+          rows="3"
           formControlName="comment"
           [attr.aria-invalid]="!!commentError()"
           [attr.aria-describedby]="
@@ -175,35 +170,10 @@ function decisionRules(group: AbstractControl): ValidationErrors | null {
       </div>
 
       @if (members().length > 0) {
-        <div class="series">
-          <label class="check">
-            <input type="checkbox" formControlName="applyAll" />
-            <span>{{ siblingsLabel() }}</span>
-          </label>
-          <ul>
-            @for (member of members(); track member.request.id) {
-              <li class="series__item">
-                <span
-                  >{{ period(member.request) }} · {{ categoryLabel(member.request.category) }} ·
-                  {{ member.request.reason }}</span
-                >
-                <span class="series__locks">
-                  <app-icon name="lock" [size]="14" [strokeWidth]="2.2" />
-                  {{ locks(member.request) }}
-                </span>
-                @for (overlap of member.overlaps; track overlap.request.id) {
-                  <span class="series__overlap">
-                    <app-icon name="users" [size]="16" [strokeWidth]="2" />
-                    <span
-                      >Ook toegang: <strong>{{ name(overlap.request) }}</strong> ·
-                      {{ period(overlap.request) }} · {{ overlap.locks.join(', ') }}</span
-                    >
-                  </span>
-                }
-              </li>
-            }
-          </ul>
-        </div>
+        <label class="check check--plain series">
+          <input type="checkbox" formControlName="applyAll" />
+          <span>{{ siblingsLabel() }}</span>
+        </label>
       }
 
       <div class="mail">
@@ -287,9 +257,9 @@ function decisionRules(group: AbstractControl): ValidationErrors | null {
   `,
 })
 export class AccessDecisionForm {
-  protected readonly categoryLabel = categoryLabel;
   readonly request = input.required<AccessRequest>();
-  readonly siblings = input<readonly SeriesMember[]>([]);
+  /** The other requests the box applies the decision to; the details show each of them. */
+  readonly members = input<readonly SeriesMember[]>([]);
   readonly reconsidering = input(false);
   readonly reversal = input<ReversalPrefill | null>(null);
   readonly saving = input(false);
@@ -312,10 +282,6 @@ export class AccessDecisionForm {
         returnQuery(accessRequestPath(this.request().id)).return ?? '/beheer/toegangsaanvragen',
     }),
   );
-  protected readonly period = (request: AccessRequest) => formatPeriod(request.start, request.end);
-  protected readonly name = displayName;
-  protected readonly locks = (request: AccessRequest) =>
-    hasAllLocks(request) ? 'Alle sloten' : request.locks.join(', ');
 
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly commentField = viewChild<ElementRef<HTMLTextAreaElement>>('comment');
@@ -340,11 +306,6 @@ export class AccessDecisionForm {
   );
   private readonly attempted = signal(false);
 
-  protected readonly members = computed<readonly SeriesMember[]>(() => {
-    const taken = this.reversal();
-    if (taken) return taken.others;
-    return this.reconsidering() ? [] : this.siblings();
-  });
   protected readonly outcome = computed(() => this.value().outcome);
   protected readonly first = computed(() => firstName(this.request()));
   protected readonly shownProblem = computed(() =>

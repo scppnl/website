@@ -1,0 +1,40 @@
+:host {
+  display: block;
+  margin-left: auto;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pager__position {
+  margin-right: 0.5rem;
+  font-size: 0.9375rem;
+  color: var(--color-muted);
+}
+
+.pager__arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-primary);
+
+  &:hover {
+    border-color: var(--color-field-border);
+  }
+}
+
+.pager__arrow--off {
+  opacity: 0.45;
+
+  &:hover {
+    border-color: var(--color-border);
+  }
+}

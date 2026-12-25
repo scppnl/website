@@ -2,7 +2,6 @@
   <div class="browse">
     <header class="intro">
       <div class="intro__text">
-        <p class="eyebrow">{{ content.eyebrow }}</p>
         <h1>{{ content.title }}</h1>
         <p class="lead">{{ content.lead }}</p>
       </div>
@@ -47,6 +46,24 @@
       </div>
     }
   </div>
+
+  @if (selected()) {
+    <div class="detail-bar">
+      <a class="back-link" [href]="listUrl" (click)="backToList($event)">
+        <app-icon name="chevron-left" [size]="22" [strokeWidth]="2.2" />
+        {{ content.title }}
+      </a>
+      @if (pager(); as position) {
+        <app-item-pager
+          [pager]="position"
+          [label]="content.pager.label"
+          [previousLabel]="content.pager.previous"
+          [nextLabel]="content.pager.next"
+          [fromList]="fromList()"
+        />
+      }
+    </div>
+  }
 
   @if (toast(); as message) {
     <div
@@ -170,61 +187,81 @@
       </div>
     }
     @case ('ready') {
-      <div class="layout">
-        <section class="list" aria-label="Aanvragen">
-          <p class="list__caption" tabindex="-1">{{ caption() }}</p>
-          @for (row of rows(); track row.request.id) {
-            <app-access-request-row
-              [request]="row.request"
-              [seriesSize]="row.seriesSize"
-              [own]="row.own"
-              [selected]="row.request.id === selected()?.id"
-              [replaceUrl]="!!selected() || notFound()"
-              [now]="now()"
-            />
-          } @empty {
-            <div class="empty">
-              <p class="empty__title">{{ empty().title }}</p>
-              <p>{{ empty().text }}</p>
-            </div>
-          }
-        </section>
+      <section class="list" aria-label="Aanvragen">
+        <p id="access-list-caption" class="list__caption" tabindex="-1">{{ caption() }}</p>
+        @if (rows().length > 0) {
+          <table
+            class="list-table list-table--requests"
+            role="table"
+            aria-labelledby="access-list-caption"
+          >
+            <colgroup>
+              <col style="width: 19%" />
+              <col style="width: 22%" />
+              <col style="width: 22%" />
+              <col style="width: 21%" />
+              <col style="width: 16%" />
+            </colgroup>
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col">{{ content.columns.requester }}</th>
+                <th role="columnheader" scope="col">{{ content.columns.period }}</th>
+                <th role="columnheader" scope="col">{{ content.columns.locks }}</th>
+                <th role="columnheader" scope="col">{{ content.columns.reason }}</th>
+                <th role="columnheader" scope="col">{{ content.columns.attention }}</th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              @for (row of rows(); track row.request.id) {
+                <tr
+                  app-access-request-row
+                  [request]="row.request"
+                  [seriesSize]="row.seriesSize"
+                  [own]="row.own"
+                  [showStatus]="tab() === 'all'"
+                  [selected]="row.request.id === selected()?.id"
+                  [replaceUrl]="!!selected() || notFound()"
+                  [now]="now()"
+                ></tr>
+              }
+            </tbody>
+          </table>
+        } @else {
+          <div class="empty">
+            <p class="empty__title">{{ empty().title }}</p>
+            <p>{{ empty().text }}</p>
+          </div>
+        }
+      </section>
 
-        <div #detailElement class="detail">
-          @if (selected(); as request) {
-            <app-access-request-panel
-              [request]="request"
-              [siblings]="siblings()"
-              [overlaps]="overlaps()"
-              [nextId]="nextId()"
-              [reconsidering]="editingId() === request.id"
-              [reversal]="reversalPrefill()"
-              [own]="selectedIsOwn()"
-              [saving]="saving()"
-              [blocked]="listStale()"
-              [canOpenReservations]="canOpenReservations()"
-              [error]="decisionError()"
-              [now]="now()"
-              (decided)="decide(request, $event)"
-              (reopen)="editingId.set(request.id)"
-              (cancelled)="cancelEditing()"
-              (retryLockAccess)="syncLockAccess(request)"
-            />
-          } @else if (notFound()) {
-            <aside class="detail__empty" aria-labelledby="request-not-found" role="alert">
-              <h2 id="request-not-found">{{ content.requestNotFound.title }}</h2>
-              <p>{{ content.requestNotFound.text }}</p>
-              <a class="btn btn--outline" [routerLink]="link()">{{
-                content.requestNotFound.back
-              }}</a>
-            </aside>
-          } @else {
-            <aside class="detail__empty" aria-labelledby="no-selection">
-              <h2 id="no-selection">Geen aanvraag geselecteerd</h2>
-              <p>Kies een aanvraag in de lijst om de details te zien en een besluit te nemen.</p>
-            </aside>
-          }
-        </div>
+      <div class="detail">
+        @if (selected(); as request) {
+          <app-access-request-panel
+            [request]="request"
+            [siblings]="siblings()"
+            [stillOpen]="stillOpen()"
+            [overlaps]="overlaps()"
+            [nextId]="nextId()"
+            [reconsidering]="editingId() === request.id"
+            [reversal]="reversalPrefill()"
+            [own]="selectedIsOwn()"
+            [saving]="saving()"
+            [blocked]="listStale()"
+            [canOpenReservations]="canOpenReservations()"
+            [error]="decisionError()"
+            [now]="now()"
+            (decided)="decide(request, $event)"
+            (reopen)="editingId.set(request.id)"
+            (cancelled)="cancelEditing()"
+            (retryLockAccess)="syncLockAccess(request)"
+          />
+        } @else if (notFound()) {
+          <aside class="detail__empty" aria-labelledby="request-not-found" role="alert">
+            <h2 id="request-not-found">{{ content.requestNotFound.title }}</h2>
+            <p>{{ content.requestNotFound.text }}</p>
+            <a class="btn btn--outline" [routerLink]="link()">{{ content.requestNotFound.back }}</a>
+          </aside>
+        }
       </div>
     }
   }

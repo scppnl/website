@@ -10,6 +10,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { Location } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, map } from 'rxjs';
@@ -21,6 +22,7 @@ import { signInUrl } from '../../auth/sign-in-url';
 import { newSubmissionId } from '../../booking/submission-id';
 import { reservationsPage } from '../../content/site-content';
 import {
+  RESERVATION_NEW_PATH,
   RESERVATIONS_PATH,
   reservationLink,
   reservationPath,
@@ -30,6 +32,7 @@ import {
   NewReservation,
   Reservation,
   ReservationDetails,
+  ReservationStatus,
   StatusChange,
 } from '../../reservations/reservation';
 import {
@@ -53,6 +56,15 @@ import { latestEntry } from '../../reservations/reservation-rules';
 import { ReservationWebKey } from '../../reservations/reservation-web-key';
 import { ReservationService } from '../../reservations/reservation.service';
 import { Icon } from '../../shared/icon/icon';
+import { ItemPager } from '../../shared/item-pager/item-pager';
+import { pagerOf } from '../../shared/item-pager/pager';
+import {
+  focusListRow,
+  followBackToList,
+  FROM_LIST_STATE,
+  goBackToList,
+  openedFromList,
+} from '../../shared/list-navigation';
 import { ReservationForm } from './reservation-form';
 import { ReservationPanel } from './reservation-panel';
 import { ReservationRow } from './reservation-row';
@@ -93,21 +105,26 @@ interface Toast {
   readonly text: string;
   readonly detail: string;
   readonly undo: UndoEntry | null;
+  /** Leaves the focus where it is: the manager is working on something else by now. */
+  readonly quiet?: boolean;
 }
 
 @Component({
   selector: 'app-reservations',
-  imports: [ReservationRow, ReservationPanel, ReservationForm, Icon, RouterLink],
+  imports: [ReservationRow, ReservationPanel, ReservationForm, Icon, ItemPager, RouterLink],
   styleUrl: './reservations.scss',
   templateUrl: './reservations.html',
 })
 export class Reservations {
   protected readonly content = reservationsPage;
+  protected readonly listUrl = RESERVATIONS_PATH;
   private readonly service = inject(ReservationService);
   private readonly authSession = inject(AuthSessionService);
   private readonly authApiBaseUrl = inject(AUTH_API_BASE_URL);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly location = inject(Location);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   private readonly reservering = toSignal(
     this.router.events.pipe(
@@ -116,13 +133,24 @@ export class Reservations {
     ),
     { initialValue: this.openId() },
   );
+  /** The address says that a reservation is being added. Editing has no address of its own. */
+  private readonly adding = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map(() => this.isAdding()),
+    ),
+    { initialValue: this.isAdding() },
+  );
+  private readonly editing = signal(false);
 
   protected readonly loadState = signal<LoadState>('loading');
   protected readonly traceId = signal<string | null>(null);
   protected readonly all = signal<readonly Reservation[]>([]);
   protected readonly tab = signal<ReservationTab>('requested');
   protected readonly selectedId = signal<string | null>(null);
-  protected readonly view = signal<View>('detail');
+  protected readonly view = computed<View>(() =>
+    this.adding() ? 'add' : this.editing() ? 'edit' : 'detail',
+  );
   protected readonly saving = signal(false);
   protected readonly toast = signal<Toast | null>(null);
   protected readonly alert = signal<ActionAlert | null>(null);
@@ -138,7 +166,8 @@ export class Reservations {
   private readonly toastElement = viewChild<ElementRef<HTMLElement>>('toastElement');
   private readonly alertElement = viewChild<ElementRef<HTMLElement>>('alertElement');
   private readonly staleElement = viewChild<ElementRef<HTMLElement>>('staleElement');
-  private readonly detailElement = viewChild<ElementRef<HTMLElement>>('detailElement');
+  private readonly panel = viewChild(ReservationPanel);
+  private readonly formView = viewChild(ReservationForm);
 
   protected readonly email = computed(() => this.authSession.session()?.email ?? '');
   protected readonly canOpenAccessRequests = computed(() =>
@@ -164,6 +193,26 @@ export class Reservations {
 
   protected readonly missing = computed(() => !!this.selectedId() && !this.selected());
   protected readonly showDetail = computed(() => this.view() !== 'detail' || !!this.selectedId());
+  /** Where the open reservation stands in the list of the tab. Not while it is edited: the arrows would drop what is typed. */
+  protected readonly pager = computed(() =>
+    this.view() === 'detail'
+      ? pagerOf({
+          ids: this.rows().map((item) => item.id),
+          openId: this.selected()?.id,
+          link: reservationLink,
+          position: this.content.pager.position,
+          status:
+            this.tab() === 'all'
+              ? ''
+              : statusLabel(this.tab() as ReservationStatus).toLowerCase(),
+        })
+      : null,
+  );
+
+  protected fromList(): boolean {
+    return openedFromList(this.location);
+  }
+
   protected readonly editable = computed(() => {
     const reservation = this.selected();
     return reservation ? detailsOf(reservation) : null;
@@ -183,9 +232,9 @@ export class Reservations {
     };
   });
   protected readonly alertText = computed(() => this.textOf(this.alert()));
-  /** Opens in a new tab, so what was typed stays. While a reservation is being added the previous one is still selected, so that cancelling can show it again, but it is not what the manager is working on: that leads to the list. */
+  /** Opens in a new tab, so what was typed stays. Adding a reservation leads back to the list. */
   protected readonly signInHref = computed(() => {
-    const id = this.view() === 'add' ? null : this.selectedId();
+    const id = this.selectedId();
     return signInUrl(this.authApiBaseUrl, {
       returnTo: (id ? returnQuery(reservationPath(id)).return : undefined) ?? RESERVATIONS_PATH,
     });
@@ -200,13 +249,23 @@ export class Reservations {
       const id = this.reservering() ?? null;
       untracked(() => {
         if (id === this.selectedId()) return;
-        this.view.set('detail');
+        this.editing.set(false);
         this.selectedId.set(id);
         // A link or the back button can name a reservation outside the status tab that is open: show the tab it is in, so its row
         // is in the list next to it. (The first load does this too, for an address that is opened before the list is there.)
         const linked = this.all().find((item) => item.id === id);
         if (linked && this.tab() !== 'all' && this.tab() !== linked.status)
           this.tab.set(linked.status);
+      });
+    });
+
+    // Opening the form for a new reservation leaves the messages behind. Leaving it keeps the confirmation of what was added.
+    effect(() => {
+      const adding = this.adding();
+      untracked(() => {
+        this.alert.set(null);
+        this.fieldErrors.set({});
+        if (adding) this.toast.set(null);
       });
     });
 
@@ -286,7 +345,7 @@ export class Reservations {
 
     // After saving, the form is gone: move focus to the confirmation so it is announced and found.
     afterRenderEffect(() => {
-      if (this.toast()) this.toastElement()?.nativeElement.focus();
+      if (this.toastTakesFocus()) this.toastElement()?.nativeElement.focus();
     });
     afterRenderEffect(() => {
       if (this.alert()) this.alertElement()?.nativeElement.focus();
@@ -294,16 +353,57 @@ export class Reservations {
     afterRenderEffect(() => {
       if (this.listStale()) this.staleElement()?.nativeElement.focus();
     });
-    // On a wide screen the detail column scrolls by itself and is reused for every reservation. Another reservation starts at
-    // its top, with the renter's name and date in view, while the window keeps its position next to the list.
-    let shownId: string | null | undefined;
+    // Opening a reservation moves focus to its name, so keyboard and screen reader users land on it. A message that takes the
+    // focus comes first.
+    let titled: string | null = null;
     afterRenderEffect(() => {
       const id = this.selectedId();
-      const detail = this.detailElement()?.nativeElement;
-      if (!detail || id === shownId) return;
-      shownId = id;
-      detail.scrollTop = 0;
+      const panel = this.panel();
+      if (!id) titled = null;
+      if (!id || !panel || id === titled) return;
+      titled = id;
+      untracked(() => {
+        if (!this.toastTakesFocus() && !this.alert() && !this.listStale()) panel.focusTitle();
+      });
     });
+
+    // Back on the list, focus the row it was left from (also after the arrows went on to other reservations), or the button
+    // that opened the empty form.
+    let openedId: string | null = null;
+    let wasAdding = false;
+    afterRenderEffect(() => {
+      const id = this.selectedId();
+      const adding = this.adding();
+      const shown = this.showDetail();
+      const ready = this.loadState() === 'ready';
+      if (adding) {
+        openedId = null;
+        wasAdding = true;
+      } else if (id) {
+        openedId ??= id;
+        wasAdding = false;
+      }
+      if (shown || !ready || (!openedId && !wasAdding)) return;
+      const from = openedId;
+      openedId = null;
+      wasAdding = false;
+      untracked(() => {
+        if (this.toastTakesFocus() || this.alert() || this.listStale()) return;
+        const host = this.host.nativeElement;
+        if (from) focusListRow(host, from);
+        else host.querySelector<HTMLElement>('.intro__add')?.focus({ preventScroll: true });
+      });
+    });
+  }
+
+  private toastTakesFocus(): boolean {
+    const toast = this.toast();
+    return !!toast && !toast.quiet;
+  }
+
+  /** Back to the list from a reservation or from the empty form. */
+  protected backToList(event: MouseEvent): void {
+    followBackToList(event, this.location, this.router, reservationLink());
   }
 
   protected async load(): Promise<void> {
@@ -338,42 +438,44 @@ export class Reservations {
     return this.reload();
   }
 
-  protected open(reservation: Reservation): void {
-    this.select(reservation.id);
-  }
-
-  protected closeDetail(): void {
-    this.select(null);
-  }
-
-  private select(id: string | null): void {
-    this.view.set('detail');
+  private select(id: string): void {
+    this.editing.set(false);
     this.selectedId.set(id);
     void this.router.navigate(reservationLink(id));
+  }
+
+  /** The reservation that was added takes the place of the empty form, so Back returns to the list and not to a sent form. */
+  private selectAdded(id: string): void {
+    const state = openedFromList(this.location) ? FROM_LIST_STATE : undefined;
+    this.selectedId.set(id);
+    void this.router.navigate(reservationLink(id), { replaceUrl: true, state });
   }
 
   private openId(): string | undefined {
     return this.route.snapshot.firstChild?.paramMap.get('reservering') ?? undefined;
   }
 
+  private isAdding(): boolean {
+    return this.route.snapshot.firstChild?.routeConfig?.path === 'nieuw';
+  }
+
   protected startAdd(): void {
     this.toast.set(null);
-    this.alert.set(null);
-    this.fieldErrors.set({});
-    this.view.set('add');
+    void this.router.navigate([RESERVATION_NEW_PATH], { state: FROM_LIST_STATE });
   }
 
   protected startEdit(): void {
     this.alert.set(null);
     this.fieldErrors.set({});
     this.editRevision = this.selected()?.revision ?? '';
-    this.view.set('edit');
+    this.editing.set(true);
   }
 
   protected cancelForm(): void {
     this.alert.set(null);
     this.fieldErrors.set({});
-    this.view.set('detail');
+    if (this.adding()) goBackToList(this.location, this.router, reservationLink());
+    else this.editing.set(false);
   }
 
   protected async changeStatus(shown: Reservation, change: StatusChange): Promise<void> {
@@ -437,6 +539,7 @@ export class Reservations {
     details: Omit<NewReservation, 'submissionId'> | ReservationDetails,
   ): Promise<void> {
     const adding = 'status' in details;
+    const sent = this.formView();
     const updated = await this.save(() =>
       adding || !shown
         ? this.service.add({
@@ -446,11 +549,16 @@ export class Reservations {
         : this.service.edit(shown.id, details, this.editRevision),
     );
     if (!updated) return;
-    if (adding) {
-      this.submissionId = newSubmissionId();
+    if (adding) this.submissionId = newSubmissionId();
+    // The manager may have left while it was saving, and even have opened the form again: what they are doing now stays.
+    const stayed =
+      this.formView() === sent && (adding ? this.isAdding() : this.openId() === updated.id);
+    if (stayed && adding) {
       this.tab.set(updated.status);
+      this.selectAdded(updated.id);
+    } else if (stayed) {
+      this.select(updated.id);
     }
-    this.select(updated.id);
     this.toast.set({
       about: updated.id,
       text: (adding ? this.content.toast.added : this.content.toast.edited)
@@ -458,6 +566,7 @@ export class Reservations {
         .replace('{status}', statusLabel(updated.status).toLowerCase()),
       detail: '',
       undo: null,
+      quiet: !stayed,
     });
   }
 
@@ -532,7 +641,7 @@ export class Reservations {
       this.alert.set('submission-conflict');
     else this.alert.set('unavailable');
     // What was typed belongs to an older version of the reservation: look at the new one first.
-    if (this.view() === 'edit' && this.alert() !== 'unavailable') this.view.set('detail');
+    if (this.view() === 'edit' && this.alert() !== 'unavailable') this.editing.set(false);
     await this.reload();
   }
 

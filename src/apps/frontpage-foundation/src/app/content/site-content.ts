@@ -750,7 +750,6 @@ export const contactPage = {
 };
 
 export const accessRequestsPage = {
-  eyebrow: 'Beheer',
   title: 'Toegangsaanvragen',
   lead: 'Leden van de vereniging vragen via het formulier toegang aan tot een of meer sloten. Keur een aanvraag goed of wijs hem af, met een toelichting voor de aanvrager.',
   tabs: [
@@ -764,6 +763,29 @@ export const accessRequestsPage = {
     approved: 'Goedgekeurd',
     rejected: 'Afgewezen',
   } as const,
+  columns: {
+    requester: 'Aanvrager',
+    period: 'Periode',
+    locks: 'Sloten',
+    reason: 'Categorie en reden',
+    attention: 'Let op',
+  },
+  series: '{count} aanvragen',
+  panel: {
+    decision: 'Besluit',
+    history: 'Geschiedenis',
+    siblingsOne: 'Nog 1 openstaande aanvraag van {name}',
+    siblings: 'Nog {count} openstaande aanvragen van {name}',
+    /** After a decision that is taken back, the others are decided already. */
+    othersOne: 'Nog 1 andere aanvraag van {name}',
+    others: 'Nog {count} andere aanvragen van {name}',
+  },
+  pager: {
+    label: 'Bladeren door de aanvragen',
+    position: '{index} van {count}',
+    previous: 'Vorige aanvraag',
+    next: 'Volgende aanvraag',
+  },
   loading: 'Aanvragen laden…',
   loadFailed: {
     title: 'De aanvragen konden niet worden geladen',
@@ -876,9 +898,8 @@ export const accessRequestsPage = {
 };
 
 export const reservationsPage = {
-  eyebrow: 'Beheer',
   title: 'Reserveringen',
-  lead: 'Aanvragen voor het clubhuis komen binnen via het reserveringsformulier. Keur een aanvraag goed of wijs hem af, rond een reservering af of annuleer hem, en voeg een reservering toe die telefonisch of per e-mail binnenkwam.',
+  lead: 'Aanvragen voor het clubhuis komen binnen via het reserveringsformulier. Voeg zelf een reservering toe als die telefonisch of per e-mail binnenkwam.',
   add: 'Reservering toevoegen',
   tabs: [
     { id: 'requested', label: 'Aangevraagd', adjective: 'aangevraagde' },
@@ -918,6 +939,19 @@ export const reservationsPage = {
     business: 'Bedrijf',
     other: 'Anders',
   } as const,
+  columns: {
+    renter: 'Huurder',
+    date: 'Datum',
+    building: 'Gebouw',
+    group: 'Groep',
+    attention: 'Let op',
+  },
+  pager: {
+    label: 'Bladeren door de reserveringen',
+    position: '{index} van {count}',
+    previous: 'Vorige reservering',
+    next: 'Volgende reservering',
+  },
   loading: 'Reserveringen laden…',
   loadFailed: {
     title: 'De reserveringen konden niet worden geladen',
@@ -938,10 +972,6 @@ export const reservationsPage = {
     text: 'Er is hier niets te zien.',
     adjectiveTitle: 'Geen {adjective} reserveringen',
   },
-  noSelection: {
-    title: 'Geen reservering geselecteerd',
-    text: 'Kies een reservering in de lijst om de details te zien en de status te wijzigen.',
-  },
   notFound: {
     title: 'Deze reservering bestaat niet meer',
     text: 'De lijst is bijgewerkt.',
@@ -953,6 +983,8 @@ export const reservationsPage = {
     history: 'Verloop',
     remarks: 'Opmerkingen',
     noRemarks: 'Geen opmerkingen',
+    received: '{source}, binnengekomen op {moment}',
+    dayparts: 'Dagdelen',
     edit: 'Gegevens wijzigen',
     guests: 'personen',
     building: 'Gebouw',
@@ -960,8 +992,6 @@ export const reservationsPage = {
     organisation: 'Organisatie',
     email: 'E-mailadres',
     phone: 'Telefoonnummer',
-    submitted: 'Binnengekomen op',
-    source: 'Hoe',
     holds: 'Deze reservering houdt de dagdelen vast.',
     holdsNothing: 'Deze reservering houdt geen dagdelen vast.',
     lastChange: 'Laatste wijziging',
@@ -976,6 +1006,15 @@ export const reservationsPage = {
     mailSent: 'Huurder gemaild',
     mailFailed: 'Mail aan huurder niet verstuurd',
     unknownBy: 'Beheer',
+  },
+  decision: {
+    title: 'Besluit',
+    next: 'Volgende stap',
+    save: 'Besluit opslaan',
+    choose: 'Kies eerst of je de reservering goedkeurt of afwijst.',
+    cancel: 'Reservering annuleren',
+    completeHint:
+      'Rond af zodra de huurovereenkomst is ondertekend en de huur volledig is betaald.',
   },
   status: {
     legend: 'Nieuwe status',

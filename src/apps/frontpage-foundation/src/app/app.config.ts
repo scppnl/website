@@ -19,7 +19,7 @@ export const appConfig: ApplicationConfig = {
     provideRouter(
       routes,
       withComponentInputBinding(),
-      // Scrolling to the top is left to provideListDetailScroll, which skips it between the items of a list-detail page.
+      // Scrolling to the top is left to provideListDetailScroll, which restores the position of a list instead on the way back.
       withInMemoryScrolling({ scrollPositionRestoration: 'disabled', anchorScrolling: 'enabled' }),
     ),
     provideListDetailScroll(),
