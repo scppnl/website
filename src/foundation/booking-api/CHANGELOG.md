@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.13] - 2026-12-27
+
+### Changed
+
+- A booking's name and organisation can be at most 200 characters, the phone number 50 and the remarks 2,000, both for a
+  new request and when a manager adds or edits a reservation. Longer text is refused with `400 validation-failed`, naming the
+  fields. A stored booking with longer text must be shortened before a manager can save an edit.
+- A request body over 32 KB is refused with `413`.
+
 ## [1.3.12] - 2026-12-23
 
 ### Changed

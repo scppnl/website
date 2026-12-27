@@ -29,7 +29,8 @@ internal sealed partial class BookingRequestValidator(TimeProvider clock)
             errors["status"] = ["Only a manager can choose the status."];
         }
 
-        Details(new(request.Name, request.Email, request.Building, request.GroupType, request.Date, request.Dayparts, request.Guests), null, errors);
+        Details(new(request.Name, request.Email, request.Building, request.GroupType, request.Date, request.Dayparts, request.Guests)
+            { Organisation = request.Organisation, Phone = request.Phone, Remarks = request.Remarks }, null, errors);
         return new System.Collections.ObjectModel.ReadOnlyDictionary<string, string[]>(errors);
     }
 
@@ -44,7 +45,8 @@ internal sealed partial class BookingRequestValidator(TimeProvider clock)
             errors["submissionId"] = ["A submission id must be a lowercase UUID."];
         }
 
-        Details(new(request.Name, request.Email, request.Building, request.GroupType, request.Date, request.Dayparts, request.Guests), null, errors);
+        Details(new(request.Name, request.Email, request.Building, request.GroupType, request.Date, request.Dayparts, request.Guests)
+            { Organisation = request.Organisation, Phone = request.Phone, Remarks = request.Remarks }, null, errors);
         return new System.Collections.ObjectModel.ReadOnlyDictionary<string, string[]>(errors);
     }
 
@@ -52,7 +54,8 @@ internal sealed partial class BookingRequestValidator(TimeProvider clock)
     internal IReadOnlyDictionary<string, string[]> ValidateEdit(BookingEditDto edit, DateOnly currentDate)
     {
         var errors = new Dictionary<string, string[]>();
-        Details(new(edit.Name, edit.Email, edit.Building, edit.GroupType, edit.Date, edit.Dayparts, edit.Guests), currentDate, errors);
+        Details(new(edit.Name, edit.Email, edit.Building, edit.GroupType, edit.Date, edit.Dayparts, edit.Guests)
+            { Organisation = edit.Organisation, Phone = edit.Phone, Remarks = edit.Remarks }, currentDate, errors);
         return new System.Collections.ObjectModel.ReadOnlyDictionary<string, string[]>(errors);
     }
 
@@ -74,7 +77,24 @@ internal sealed partial class BookingRequestValidator(TimeProvider clock)
             errors["groupType"] = ["Choose a supported group type."];
         }
 
+        Lengths(details, errors);
         ValidateBooking(details, keptDate, errors);
+    }
+
+    /// <summary>The text is counted as received, because it is stored untrimmed.</summary>
+    private static void Lengths(BookingDetails details, Dictionary<string, string[]> errors)
+    {
+        AtMost(details.Name, BookingLimits.NameLength, "name", "Name", errors);
+        AtMost(details.Organisation, BookingLimits.OrganisationLength, "organisation", "Organisation", errors);
+        AtMost(details.Phone, BookingLimits.PhoneLength, "phone", "Phone number", errors);
+        AtMost(details.Remarks, BookingLimits.RemarksLength, "remarks", "Remarks", errors);
+    }
+
+    private static void AtMost(string? value, int length, string field, string label, Dictionary<string, string[]> errors)
+    {
+        if (value?.Length > length) {
+            errors[field] = [$"{label} must be at most {length} characters."];
+        }
     }
 
     private void ValidateBooking(BookingDetails details, DateOnly? keptDate, Dictionary<string, string[]> errors)

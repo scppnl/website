@@ -164,6 +164,20 @@ public sealed class BookingEditTests
     }
 
     [TestMethod]
+    public async Task AnEditWithTextOverItsLimitIs400AndChangesNothing()
+    {
+        await using var api = await ManagementApi.StartAsync();
+        await api.SeedAsync(Id);
+
+        using var response = await PutAsync(api, Body(remarks: new string('a', 2001)));
+
+        Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
+        var fields = (await ManagementApi.ReadAsync(response)).GetProperty("error").GetProperty("fields").EnumerateObject().Select(field => field.Name).ToArray();
+        CollectionAssert.AreEqual(new[] { "remarks" }, fields);
+        Assert.AreEqual(0, api.Firestore.Commits);
+    }
+
+    [TestMethod]
     public async Task ARequestWithoutIfMatchIs428AndAStaleOneIs412()
     {
         await using var api = await ManagementApi.StartAsync();

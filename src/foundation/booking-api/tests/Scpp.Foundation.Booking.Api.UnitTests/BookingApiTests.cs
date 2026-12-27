@@ -94,6 +94,50 @@ public sealed class BookingApiTests
     }
 
     [TestMethod]
+    public async Task ARequestBodyOverTheSizeLimitGets413InTheEnvelope()
+    {
+        var request = new BookingRequestDto { Remarks = new string('a', 40_000) };
+
+        using var response = await client.PostAsJsonAsync("/bookings", request, BookingJsonContext.Default.BookingRequestDto);
+
+        Assert.AreEqual(HttpStatusCode.RequestEntityTooLarge, response.StatusCode);
+        Assert.AreEqual("application/json", response.Content.Headers.ContentType!.MediaType);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var error = body.RootElement.GetProperty("error");
+        Assert.AreEqual(413, error.GetProperty("status").GetInt32());
+        Assert.AreEqual("bad-request", error.GetProperty("code").GetString());
+        Assert.AreEqual(response.Headers.GetValues("X-Trace-Id").Single(), body.RootElement.GetProperty("trace").GetProperty("traceId").GetString());
+        Assert.AreEqual(0, verification.Calls);
+        Assert.IsEmpty(firestore.Requests);
+    }
+
+    [TestMethod]
+    public async Task ABookingWithEveryFieldAtItsLimitInNonAsciiTextFitsTheSizeLimit()
+    {
+        // The serializer escapes each of these characters to six bytes, the largest a character gets.
+        var request = new BookingRequestDto
+        {
+            Name = new string('é', 200),
+            Organisation = new string('é', 200),
+            Email = "renter@" + new string('é', 243) + ".org",
+            Phone = new string('é', 50),
+            Remarks = new string('é', 2000),
+            Building = "groot",
+            GroupType = "business",
+            Date = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1)),
+            Dayparts = ["ochtend", "middag", "avond"],
+            Guests = 65,
+            TurnstileToken = new string('t', 2048),
+            SubmissionId = SubmissionId,
+        };
+        Assert.AreEqual(254, request.Email.Length);
+
+        using var response = await client.PostAsJsonAsync("/bookings", request, BookingJsonContext.Default.BookingRequestDto);
+
+        Assert.AreEqual(HttpStatusCode.Created, response.StatusCode);
+    }
+
+    [TestMethod]
     public async Task InvalidBookingReturnsSerializedFieldErrors()
     {
         using var response = await client.PostAsJsonAsync("/bookings", new BookingRequestDto(),

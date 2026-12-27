@@ -86,6 +86,19 @@ public sealed class ManagerBookingTests
     }
 
     [TestMethod]
+    public async Task AnAdditionWithTextOverItsLimitIs400AndStoresNothing()
+    {
+        await using var api = await ManagementApi.StartAsync();
+
+        using var response = await api.SendAsync(HttpMethod.Post, "/bookings", Body(name: new string('a', 201)), TestTokens.Karin());
+
+        Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
+        var fields = (await ManagementApi.ReadAsync(response)).GetProperty("error").GetProperty("fields").EnumerateObject().Select(field => field.Name).ToArray();
+        CollectionAssert.AreEqual(new[] { "name" }, fields);
+        Assert.IsEmpty(api.Firestore.Ids("booking-requests"));
+    }
+
+    [TestMethod]
     public async Task ASubmissionIdThatIsNotALowercaseUuidIs400()
     {
         await using var api = await ManagementApi.StartAsync();

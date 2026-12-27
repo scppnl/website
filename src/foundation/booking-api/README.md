@@ -138,6 +138,23 @@ obtain a fresh token for retries. Replay rejection is provided by Cloudflare and
 may be eventually consistent. Idempotency of a booking comes from the `submissionId`
 (below).
 
+### Limits
+
+| What | Limit |
+|---|---|
+| `name` | 200 characters |
+| `organisation` | 200 characters |
+| `email` | 254 characters |
+| `phone` | 50 characters |
+| `remarks` | 2,000 characters |
+| Request body | 32 KB (32,768 bytes) |
+
+The field limits hold for the public form, a reservation a manager adds and an edit. Text is counted as received,
+without trimming, because it is stored untrimmed; longer text is `400 validation-failed` with the fields named in
+`error.fields`. An existing booking with text over a limit must be shortened before a manager can save an edit; viewing
+it and changing its status do not run this validation. A request body over the size limit is `413` in the same envelope,
+with code `bad-request`.
+
 ## Storage and availability
 
 Every booking that passes validation and verification is stored, before the mail is sent, in the

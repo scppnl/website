@@ -122,6 +122,7 @@ internal static class BookingApi
 
     private static void AddServices(WebApplicationBuilder builder)
     {
+        builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = BookingLimits.RequestBodyBytes);
         builder.Services.ConfigureHttpJsonOptions(options =>
             options.SerializerOptions.TypeInfoResolverChain.Insert(0, BookingJsonContext.Default));
         builder.Services.AddSingleton(TimeProvider.System);

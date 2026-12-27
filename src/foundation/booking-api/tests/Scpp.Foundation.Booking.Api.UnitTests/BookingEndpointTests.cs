@@ -168,6 +168,34 @@ public sealed class BookingEndpointTests
     }
 
     [TestMethod]
+    [DataRow("name", 200)]
+    [DataRow("organisation", 200)]
+    [DataRow("phone", 50)]
+    [DataRow("remarks", 2000)]
+    public void TextAtItsLimitIsAcceptedAndOneCharacterMoreIsRefused(string field, int limit)
+    {
+        var fields = JsonSerializer.SerializeToNode(Request(), BookingJsonContext.Default.BookingRequestDto)!;
+        fields[field] = new string('a', limit);
+        Assert.IsEmpty(new BookingRequestValidator(Clock).Validate(fields.Deserialize(BookingJsonContext.Default.BookingRequestDto)!));
+
+        fields[field] = new string('a', limit + 1);
+        AssertInvalid(fields.Deserialize(BookingJsonContext.Default.BookingRequestDto)!, field);
+    }
+
+    [TestMethod]
+    public void SurroundingSpacesCountTowardsTheLimitBecauseTheTextIsStoredUntrimmed() =>
+        AssertInvalid(Request(name: new string('a', 200) + " "), "name");
+
+    [TestMethod]
+    public void AnEmailAddressAtItsLimitIsAcceptedAndOneCharacterMoreIsRefused()
+    {
+        Assert.IsEmpty(new BookingRequestValidator(Clock).Validate(Request(email: EmailOfLength(254))));
+        AssertInvalid(Request(email: EmailOfLength(255)), "email");
+    }
+
+    private static string EmailOfLength(int length) => "renter@" + new string('a', length - "renter@.org".Length) + ".org";
+
+    [TestMethod]
     public void DateUsesTheVenueCalendarAndAcceptsTodayAndFutureDates()
     {
         AssertInvalid(Request(date: new DateOnly(2027, 6, 4)), "date");
