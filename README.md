@@ -61,14 +61,19 @@ Wrangler preview, dry runs, deployment, custom domains, and existing form stubs.
 ## Roslyn CodeLens MCP server
 
 Claude Code (`.mcp.json`) and Codex (`.codex/config.toml`) start
-[Roslyn CodeLens](https://github.com/MarcelRoozekrans/roslyn-codelens-mcp) for
-`Scpp.slnx`. It gives agents semantic C# tools such as finding references,
-callers and implementations, and running diagnostics.
+[Roslyn CodeLens](https://github.com/MarcelRoozekrans/roslyn-codelens-mcp),
+locally and in cloud sessions. It gives agents semantic C# tools such as finding
+references, callers and implementations, and running diagnostics.
+
+The server loads the nearest solution at or above the folder the agent starts in:
+`Scpp.slnx` from the repository root, or a component's own solution from inside
+that component. Start from the root to analyze every project.
 
 It needs the .NET SDK from `global.json` and access to nuget.org at each start;
 `dotnet tool exec` downloads the pinned version on first use. Restore the
 solution first with `dotnet restore Scpp.slnx`. Claude Code asks once to approve
-the server when you run it interactively.
+the server when you run it interactively. If a slow first download makes it time
+out, reconnect it from `/mcp`.
 
 To upgrade, change the version in both files. Do not move it to
 `.config/dotnet-tools.json`: that file is a shared build input in `nx.json`, so

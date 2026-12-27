@@ -7,9 +7,7 @@
         "tool",
         "exec",
         "RoslynCodeLens.Mcp@2.27.0",
-        "--yes",
-        "--",
-        "${CLAUDE_PROJECT_DIR:-.}/Scpp.slnx"
+        "--yes"
       ],
       "timeout": 300000
     }
