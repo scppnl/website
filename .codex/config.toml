@@ -6,3 +6,9 @@ plan_mode_reasoning_effort = "high"
 enabled = true
 default_subagent_model = "gpt-6.2-sol"
 default_subagent_reasoning_effort = "medium"
+
+[mcp_servers.roslyn-codelens]
+command = "dotnet"
+args = ["tool", "exec", "RoslynCodeLens.Mcp@2.27.0", "--yes"]
+startup_timeout_sec = 60
+tool_timeout_sec = 300

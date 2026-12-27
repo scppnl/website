@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "roslyn-codelens": {
+      "type": "stdio",
+      "command": "dotnet",
+      "args": [
+        "tool",
+        "exec",
+        "RoslynCodeLens.Mcp@2.27.0",
+        "--yes"
+      ],
+      "timeout": 300000
+    }
+  }
+}
