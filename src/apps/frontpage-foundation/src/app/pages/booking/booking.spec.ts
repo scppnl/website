@@ -943,6 +943,66 @@ describe('Booking', () => {
     expect(element.querySelector('.alert--success')).toBeTruthy();
   });
 
+  describe('the length limits', () => {
+    const limits: [string, number][] = [
+      ['name', 200],
+      ['organisation', 200],
+      ['phone', 50],
+      ['remarks', 2000],
+    ];
+
+    it.each(limits)('says %s is too long, and sends nothing', async (id, max) => {
+      const { element, setValue, fillValidForm, submitForm, text } = await setup();
+      fillValidForm();
+      setValue(id, 'a'.repeat(max + 1));
+      await submitForm();
+
+      const input = element.querySelector(`#${id}`)!;
+      expect(text(`#${id} ~ .error`)).toBe(`Gebruik maximaal ${max} tekens.`);
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+      expect(input.hasAttribute('maxlength')).toBe(false);
+      expect(submit).not.toHaveBeenCalled();
+    });
+
+    it('links the error of an optional field to it, next to its hint', async () => {
+      const { element, setValue, fillValidForm, submitForm } = await setup();
+      fillValidForm();
+      setValue('organisation', 'a'.repeat(201));
+      setValue('phone', '1'.repeat(51));
+      setValue('remarks', 'a'.repeat(2001));
+      await submitForm();
+
+      const describedBy = (id: string) => element.querySelector(`#${id}`)!.getAttribute('aria-describedby');
+      expect(describedBy('organisation')).toBe('organisation-error');
+      expect(describedBy('phone')).toBe('phone-error');
+      expect(describedBy('remarks')).toBe('remarks-hint remarks-error');
+    });
+
+    it('sends text that is exactly at each limit', async () => {
+      const { setValue, fillValidForm, submitForm } = await setup();
+      fillValidForm();
+      for (const [id, max] of limits) {
+        setValue(id, 'a'.repeat(max));
+      }
+      await submitForm();
+
+      expect(submit).toHaveBeenCalledOnce();
+      for (const [id, max] of limits) {
+        expect(submit.mock.calls[0][0][id]).toHaveLength(max);
+      }
+    });
+
+    it('counts surrounding spaces, because the text is sent as typed', async () => {
+      const { setValue, fillValidForm, submitForm, text } = await setup();
+      fillValidForm();
+      setValue('name', `${'a'.repeat(200)} `);
+      await submitForm();
+
+      expect(text('#name ~ .error')).toBe('Gebruik maximaal 200 tekens.');
+      expect(submit).not.toHaveBeenCalled();
+    });
+  });
+
   it('prevents duplicate submits while waiting for the API', async () => {
     let finish!: () => void;
     submit.mockReturnValueOnce(new Promise<void>(resolve => { finish = resolve; }));

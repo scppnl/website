@@ -28,6 +28,7 @@ import {
   GroupType,
 } from '../../booking/booking-request';
 import { BookingSlotUnavailableError, BookingSubmissionConflictError } from '../../booking/booking-errors';
+import { bookingLimits, tooLongMessage } from '../../booking/booking-limits';
 import { BookingRequestService } from '../../booking/booking-request.service';
 import { hasDaypartGap } from '../../booking/dayparts';
 import { newSubmissionId } from '../../booking/submission-id';
@@ -118,10 +119,10 @@ export class Booking {
   private attempt: { readonly fingerprint: string; readonly id: string } | null = null;
 
   protected readonly form = this.fb.group({
-    name: ['', Validators.required],
-    organisation: [''],
+    name: ['', [Validators.required, Validators.maxLength(bookingLimits.name)]],
+    organisation: ['', Validators.maxLength(bookingLimits.organisation)],
     email: ['', [Validators.required, Validators.email]],
-    phone: [''],
+    phone: ['', Validators.maxLength(bookingLimits.phone)],
     building: ['' as BuildingChoice | '', Validators.required],
     groupType: ['' as GroupType | '', Validators.required],
     date: ['', [Validators.required, (control: AbstractControl) => this.pastDate(control)]],
@@ -136,7 +137,7 @@ export class Booking {
       null as number | null,
       [Validators.required, Validators.min(1), Validators.max(building.capacity)],
     ],
-    remarks: [''],
+    remarks: ['', Validators.maxLength(bookingLimits.remarks)],
     acceptRules: [false, Validators.requiredTrue],
   });
 
@@ -239,6 +240,12 @@ export class Booking {
   protected showError(controlName: string): boolean {
     const control = this.form.get(controlName);
     return !!control && control.invalid && control.touched;
+  }
+
+  /** The message for text over its limit, or null. */
+  protected lengthError(controlName: keyof typeof bookingLimits): string | null {
+    const error = this.form.controls[controlName].errors?.['maxlength'];
+    return error ? tooLongMessage(error.requiredLength) : null;
   }
 
   protected showDaypartsError(): boolean {

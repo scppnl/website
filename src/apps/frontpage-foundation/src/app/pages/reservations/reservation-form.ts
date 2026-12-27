@@ -19,8 +19,10 @@ import {
   Validators,
 } from '@angular/forms';
 import { amsterdamDay } from '../../access-requests/amsterdam-time';
+import { bookingLimits, tooLongMessage } from '../../booking/booking-limits';
 import { DaypartId, GroupType } from '../../booking/booking-request';
 import { hasDaypartGap } from '../../booking/dayparts';
+import { trimmedMaxLength } from '../../contact/contact-validation';
 import { StoredBuilding } from '../../reservations/reservation';
 import {
   bookingPage,
@@ -146,7 +148,11 @@ function atLeastOneDaypart(group: AbstractControl): ValidationErrors | null {
                 <label for="res-organisation">
                   {{ content.organisation }} <span class="optional">{{ content.optional }}</span>
                 </label>
-                <input id="res-organisation" type="text" autocomplete="off" formControlName="organisation" />
+                <input id="res-organisation" type="text" autocomplete="off" formControlName="organisation"
+                  [attr.aria-invalid]="invalid('organisation') ? 'true' : null" [attr.aria-describedby]="invalid('organisation') ? 'res-organisation-error' : null" />
+                @if (message('organisation'); as text) {
+                  <p id="res-organisation-error" class="error" role="alert">{{ text }}</p>
+                }
               </div>
               <div class="field">
                 <label for="res-email">{{ content.email }}</label>
@@ -160,7 +166,11 @@ function atLeastOneDaypart(group: AbstractControl): ValidationErrors | null {
                 <label for="res-phone">
                   {{ content.phone }} <span class="optional">{{ content.optional }}</span>
                 </label>
-                <input id="res-phone" type="tel" autocomplete="off" formControlName="phone" />
+                <input id="res-phone" type="tel" autocomplete="off" formControlName="phone"
+                  [attr.aria-invalid]="invalid('phone') ? 'true' : null" [attr.aria-describedby]="invalid('phone') ? 'res-phone-error' : null" />
+                @if (message('phone'); as text) {
+                  <p id="res-phone-error" class="error" role="alert">{{ text }}</p>
+                }
               </div>
             </div>
 
@@ -168,7 +178,11 @@ function atLeastOneDaypart(group: AbstractControl): ValidationErrors | null {
               <label for="res-remarks">
                 {{ content.remarks }} <span class="optional">{{ content.optional }}</span>
               </label>
-              <textarea id="res-remarks" rows="3" formControlName="remarks"></textarea>
+              <textarea id="res-remarks" rows="3" formControlName="remarks"
+                [attr.aria-invalid]="invalid('remarks') ? 'true' : null" [attr.aria-describedby]="invalid('remarks') ? 'res-remarks-error' : null"></textarea>
+              @if (message('remarks'); as text) {
+                <p id="res-remarks-error" class="error" role="alert">{{ text }}</p>
+              }
             </div>
           </section>
         </div>
@@ -259,10 +273,10 @@ export class ReservationForm implements OnInit, AfterViewInit {
 
   protected readonly form = this.fb.group({
     status: this.fb.nonNullable.control<'requested' | 'approved'>('requested'),
-    name: ['', [Validators.required, notBlank]],
-    organisation: [''],
+    name: ['', [Validators.required, notBlank, trimmedMaxLength(bookingLimits.name)]],
+    organisation: ['', trimmedMaxLength(bookingLimits.organisation)],
     email: ['', [Validators.required, Validators.email]],
-    phone: [''],
+    phone: ['', trimmedMaxLength(bookingLimits.phone)],
     building: ['' as StoredBuilding | '', Validators.required],
     groupType: ['' as GroupType | '', Validators.required],
     date: ['', [Validators.required, (control: AbstractControl) => this.pastDate(control)]],
@@ -277,7 +291,7 @@ export class ReservationForm implements OnInit, AfterViewInit {
       null as number | null,
       [Validators.required, Validators.min(1), Validators.max(reservationsPage.form.maxGuests)],
     ],
-    remarks: [''],
+    remarks: ['', trimmedMaxLength(bookingLimits.remarks)],
   });
 
   protected readonly showSummary = computed(
@@ -336,6 +350,7 @@ export class ReservationForm implements OnInit, AfterViewInit {
     if (!this.submitted()) return '';
     const control = name === 'dayparts' ? this.form.controls.dayparts : this.form.get(name);
     const errors = control?.errors ?? {};
+    if (errors['maxlength']) return tooLongMessage(errors['maxlength'].requiredLength);
     if (Object.keys(errors).length > 0) return this.content.errors[this.errorKey(name, errors)];
     return api ?? '';
   }

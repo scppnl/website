@@ -1074,6 +1074,46 @@ describe('foundation /beheer/reserveringen page', () => {
       expect($('#res-name')!.getAttribute('aria-invalid')).toBe('true');
     });
 
+    it('refuses text over its limit, saying so next to the field', async () => {
+      await render();
+      await startEdit();
+
+      await type('#res-name', 'a'.repeat(201));
+      await type('#res-organisation', 'a'.repeat(201));
+      await type('#res-phone', '1'.repeat(51));
+      await type('#res-remarks', 'a'.repeat(2001));
+      await submit();
+
+      expect(service.editCalls).toEqual([]);
+      expect(text($('#res-name-error'))).toBe('Gebruik maximaal 200 tekens.');
+      expect(text($('#res-organisation-error'))).toBe('Gebruik maximaal 200 tekens.');
+      expect(text($('#res-phone-error'))).toBe('Gebruik maximaal 50 tekens.');
+      expect(text($('#res-remarks-error'))).toBe('Gebruik maximaal 2000 tekens.');
+      for (const field of ['name', 'organisation', 'phone', 'remarks']) {
+        expect($(`#res-${field}`)!.getAttribute('aria-invalid')).toBe('true');
+        expect($(`#res-${field}`)!.getAttribute('aria-describedby')).toBe(`res-${field}-error`);
+        expect($(`#res-${field}`)!.hasAttribute('maxlength')).toBe(false);
+      }
+    });
+
+    it('saves text at its limit, not counting the spaces around it that are not sent', async () => {
+      await render();
+      await startEdit();
+
+      await type('#res-name', ` ${'a'.repeat(200)} `);
+      await type('#res-organisation', 'a'.repeat(200));
+      await type('#res-phone', '1'.repeat(50));
+      await type('#res-remarks', `${'a'.repeat(2000)}\n`);
+      await submit();
+
+      expect(service.editCalls[0].details).toMatchObject({
+        name: 'a'.repeat(200),
+        organisation: 'a'.repeat(200),
+        phone: '1'.repeat(50),
+        remarks: 'a'.repeat(2000),
+      });
+    });
+
     it('lets the date stay as it is when that is in the past, and refuses a new date in the past', async () => {
       const old = reservation('r-old', 'Oud Gast', { date: '2020-06-06' });
       await render({ items: [old] });
@@ -1256,6 +1296,39 @@ describe('foundation /beheer/reserveringen page', () => {
 
       expect(service.addCalls[0].status).toBe('requested');
       expect(caption()).toBe('3 aangevraagde reserveringen');
+    });
+
+    it('refuses text over its limit before sending it', async () => {
+      await render();
+      await fill();
+      await type('#res-name', 'a'.repeat(201));
+      await type('#res-organisation', 'a'.repeat(201));
+      await type('#res-phone', '1'.repeat(51));
+      await type('#res-remarks', 'a'.repeat(2001));
+      await submit();
+
+      expect(service.addCalls).toEqual([]);
+      expect(text($('#res-name-error'))).toBe('Gebruik maximaal 200 tekens.');
+      expect(text($('#res-organisation-error'))).toBe('Gebruik maximaal 200 tekens.');
+      expect(text($('#res-phone-error'))).toBe('Gebruik maximaal 50 tekens.');
+      expect(text($('#res-remarks-error'))).toBe('Gebruik maximaal 2000 tekens.');
+    });
+
+    it('adds text that is exactly at each limit', async () => {
+      await render();
+      await fill();
+      await type('#res-name', 'a'.repeat(200));
+      await type('#res-organisation', 'a'.repeat(200));
+      await type('#res-phone', '1'.repeat(50));
+      await type('#res-remarks', 'a'.repeat(2000));
+      await submit();
+
+      expect(service.addCalls[0]).toMatchObject({
+        name: 'a'.repeat(200),
+        organisation: 'a'.repeat(200),
+        phone: '1'.repeat(50),
+        remarks: 'a'.repeat(2000),
+      });
     });
 
     it('refuses a date in the past before sending it', async () => {

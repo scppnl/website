@@ -182,7 +182,7 @@
               [attr.aria-invalid]="showError('name')"
             />
             @if (showError('name')) {
-              <p class="error">Vul uw naam in.</p>
+              <p class="error">{{ lengthError('name') ?? 'Vul uw naam in.' }}</p>
             }
           </div>
 
@@ -193,7 +193,12 @@
               type="text"
               formControlName="organisation"
               autocomplete="organization"
+              [attr.aria-invalid]="showError('organisation')"
+              [attr.aria-describedby]="showError('organisation') ? 'organisation-error' : null"
             />
+            @if (showError('organisation')) {
+              <p id="organisation-error" class="error">{{ lengthError('organisation') }}</p>
+            }
           </div>
 
           <div class="field">
@@ -212,7 +217,17 @@
 
           <div class="field">
             <label for="phone">Telefoonnummer</label>
-            <input id="phone" type="tel" formControlName="phone" autocomplete="tel" />
+            <input
+              id="phone"
+              type="tel"
+              formControlName="phone"
+              autocomplete="tel"
+              [attr.aria-invalid]="showError('phone')"
+              [attr.aria-describedby]="showError('phone') ? 'phone-error' : null"
+            />
+            @if (showError('phone')) {
+              <p id="phone-error" class="error">{{ lengthError('phone') }}</p>
+            }
           </div>
 
           <div class="field field--wide">
@@ -222,8 +237,12 @@
               id="remarks"
               rows="4"
               formControlName="remarks"
-              aria-describedby="remarks-hint"
+              [attr.aria-invalid]="showError('remarks')"
+              [attr.aria-describedby]="showError('remarks') ? 'remarks-hint remarks-error' : 'remarks-hint'"
             ></textarea>
+            @if (showError('remarks')) {
+              <p id="remarks-error" class="error">{{ lengthError('remarks') }}</p>
+            }
           </div>
         </div>
       </fieldset>
