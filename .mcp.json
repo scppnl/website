@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "roslyn-codelens": {
+      "type": "stdio",
+      "command": "dotnet",
+      "args": [
+        "tool",
+        "exec",
+        "RoslynCodeLens.Mcp@2.27.0",
+        "--yes",
+        "--",
+        "${CLAUDE_PROJECT_DIR:-.}/Scpp.slnx"
+      ],
+      "timeout": 300000
+    }
+  }
+}
